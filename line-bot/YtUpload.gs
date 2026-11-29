@@ -216,7 +216,12 @@ function ytStart_(folder) {
 // 分段傳送：超過時間預算就先停下，進度已存好，下次接著傳
 function ytTransfer_(st, started) {
   if (st.videoId) return { finished: true, videoId: st.videoId };
-  if (!st.sessionUri) { st.sessionUri = ytInit_(st); st.offset = 0; ytSaveState_(st); }
+  if (!st.sessionUri) {
+    if (!st.publishAt) st.publishAt = ytNextSlot_();   // 第一次建立連線時排定公開時間，之後重試沿用同一個時間
+    st.sessionUri = ytInit_(st);
+    st.offset = 0;
+    ytSaveState_(st);
+  }
   while (st.offset < st.size) {
     if (Date.now() - started > YT_UP_BUDGET_MS_) return { finished: false };
     const end = Math.min(st.offset + YT_UP_CHUNK_, st.size) - 1;
@@ -241,6 +246,38 @@ function ytTransfer_(st, started) {
   return { finished: false };
 }
 
+// 排定公開時間：每天台北時間晚上 9 點一支。今天 9 點還沒過、而且沒有排定影片就排今天，否則往後找第一個空的日子。
+function ytNextSlot_() {
+  const tz = 'Asia/Taipei';
+  const taken = ytScheduledDays_();
+  const now = Date.now();
+  for (let i = 0; i < 60; i++) {
+    const day = Utilities.formatDate(new Date(now + i * 864e5), tz, 'yyyy-MM-dd');
+    const slotMs = new Date(day + 'T21:00:00+08:00').getTime();
+    if (slotMs - now < 15 * 60 * 1000) continue;   // 已過或太近（YouTube 要求至少幾分鐘後）
+    if (taken.indexOf(day) >= 0) continue;
+    return day + 'T21:00:00+08:00';
+  }
+  throw new Error('找不到可排定的日期');
+}
+
+// 頻道上已經排定公開時間的影片，回傳它們的台北日期（yyyy-MM-dd）
+function ytScheduledDays_() {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const sr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50', { muteHttpExceptions: true, headers: auth });
+  if (sr.getResponseCode() !== 200) throw new Error('查詢已排定的影片失敗：' + ytUpErr_(sr));
+  const ids = (JSON.parse(sr.getContentText() || '{}').items || []).map(i => i.id.videoId).filter(Boolean);
+  const days = [];
+  if (!ids.length) return days;
+  const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=status&id=' + ids.join(','), { muteHttpExceptions: true, headers: auth });
+  if (vr.getResponseCode() !== 200) throw new Error('查詢影片排程失敗：' + ytUpErr_(vr));
+  (JSON.parse(vr.getContentText() || '{}').items || []).forEach(v => {
+    const pa = v.status && v.status.publishAt;
+    if (pa) days.push(Utilities.formatDate(new Date(pa), 'Asia/Taipei', 'yyyy-MM-dd'));
+  });
+  return days;
+}
+
 // 建立上傳連線，回傳上傳網址（之後每段都送到這個網址）
 function ytInit_(st) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
@@ -248,7 +285,7 @@ function ytInit_(st) {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': st.mime, 'X-Upload-Content-Length': String(st.size) },
     payload: JSON.stringify({
       snippet: { title: st.title, description: st.desc, tags: st.tags, categoryId: '22' },
-      status: { privacyStatus: 'private', selfDeclaredMadeForKids: false, containsSyntheticMedia: !!st.ai },
+      status: { privacyStatus: 'private', publishAt: st.publishAt, selfDeclaredMadeForKids: false, containsSyntheticMedia: !!st.ai },
     }),
   });
   if (res.getResponseCode() !== 200) throw new Error('建立上傳失敗：' + ytUpErr_(res));
@@ -287,7 +324,8 @@ function ytFinish_(folder, st) {
   ytNotify_('📤 已上傳到 YouTube（目前是私人）\n' + st.title + '\nhttps://youtu.be/' + st.videoId +
     (st.plId ? '\n已加入播放清單：' + st.catName : '') +
     (st.ai ? '\n已標註為 AI 創作（變造或合成內容）' : '') +
-    '\n\n要公開：到 YouTube Studio 把可見範圍改成「公開」，或設定排程發布（建議 12:00 或 21:00）。\nhttps://studio.youtube.com/video/' + st.videoId + '/edit');
+    (st.publishAt ? '\n已排定 ' + st.publishAt.slice(0, 10).replace(/-/g, '/') + ' 晚上 9:00（台北時間）自動公開' : '') +
+    '\nYouTube Studio：https://studio.youtube.com/video/' + st.videoId + '/edit');
 }
 
 // 出錯：影片已上傳但移檔失敗，只重試移檔；其他錯誤累計次數，滿 3 次移到「失敗」資料夾
