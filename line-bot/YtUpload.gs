@@ -247,9 +247,9 @@ function ytTransfer_(st, started) {
 }
 
 // 排定公開時間：每天台北時間晚上 9 點一支。今天 9 點還沒過、而且沒有排定影片就排今天，否則往後找第一個空的日子。
-function ytNextSlot_() {
+function ytNextSlot_(extraTaken) {
   const tz = 'Asia/Taipei';
-  const taken = ytScheduledDays_();
+  const taken = ytScheduledDays_().concat(extraTaken || []);
   const now = Date.now();
   for (let i = 0; i < 60; i++) {
     const day = Utilities.formatDate(new Date(now + i * 864e5), tz, 'yyyy-MM-dd');
@@ -442,6 +442,59 @@ function ytUploadCheck() {
     }
   }
   const text = '🔎 YouTube 上傳檢查\n' + lines.join('\n');
+  ytNotify_(text);
+  return text;
+}
+
+// 一次性：把頻道上已經是私人、還沒排定公開時間的神對話影片（EP 集數），依集數順序排定每天晚上 9 點公開，一天一支。
+// 從今天（或下一個空的日子）開始排。在編輯器選「ytScheduleExisting」按「執行」一次，結果會傳到 LINE／Telegram。
+function ytScheduleExisting() {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const ids = [];
+  let token = '';
+  for (let i = 0; i < 4; i++) {
+    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
+    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
+    if (sr.getResponseCode() !== 200) throw new Error('查詢影片失敗：' + ytUpErr_(sr));
+    const j = JSON.parse(sr.getContentText() || '{}');
+    (j.items || []).forEach(x => { if (x.id && x.id.videoId) ids.push(x.id.videoId); });
+    token = j.nextPageToken || '';
+    if (!token) break;
+  }
+  const vids = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=' + ids.slice(i, i + 50).join(','), { muteHttpExceptions: true, headers: auth });
+    if (vr.getResponseCode() !== 200) throw new Error('查詢影片狀態失敗：' + ytUpErr_(vr));
+    (JSON.parse(vr.getContentText() || '{}').items || []).forEach(v => vids.push(v));
+  }
+  const todo = [];
+  const skipped = [];
+  vids.forEach(v => {
+    const st = v.status || {};
+    if (st.publishAt) return;                       // 已經排定
+    if (st.privacyStatus !== 'private') return;     // 已經公開
+    const m = String((v.snippet && v.snippet.title) || '').match(/EP\s*(\d{1,2})/i);
+    if (!m) return;                                 // 不是 EP 集數的影片
+    if (st.uploadStatus !== 'processed') { skipped.push(v.snippet.title.slice(0, 12)); return; }
+    todo.push({ id: v.id, ep: parseInt(m[1], 10), status: st });
+  });
+  todo.sort((a, b) => a.ep - b.ep);
+  const assigned = [];
+  const lines = [];
+  for (const t of todo) {
+    const iso = ytNextSlot_(assigned);
+    assigned.push(iso.slice(0, 10));
+    const status = { privacyStatus: 'private', publishAt: iso, selfDeclaredMadeForKids: !!t.status.selfDeclaredMadeForKids };
+    if (t.status.containsSyntheticMedia !== undefined) status.containsSyntheticMedia = t.status.containsSyntheticMedia;
+    const ur = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=status', {
+      method: 'put', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true, headers: auth,
+      payload: JSON.stringify({ id: t.id, status: status }),
+    });
+    if (ur.getResponseCode() !== 200) lines.push('❌ EP' + t.ep + '：' + ytUpErr_(ur));
+    else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' 晚上 9:00');
+  }
+  let text = '📅 排定已上傳的神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
+  if (skipped.length) text += '\n\n略過（還在處理中，等處理完再執行一次）：' + skipped.join('、');
   ytNotify_(text);
   return text;
 }
