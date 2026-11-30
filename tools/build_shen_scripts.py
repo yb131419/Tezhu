@@ -69,7 +69,8 @@ def group_html(sec):
     for it in sec['items']:
         # 顯示名稱不帶 .md（只改顯示，檔名與來源不變）
         parts.append('<details class="item" id="%s"><summary>%s</summary>'
-                     '<div class="bar"><button type="button" class="cp">複製全文</button></div>'
+                     '<div class="bar"><button type="button" class="cp">複製全文</button>'
+                     '<button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div>'
                      '<pre>%s</pre></details>' % (it['id'], it['summary'].replace('.md', ''), style_heads(it['pre'])))
     parts.append('</section>')
     return ''.join(parts)
@@ -122,7 +123,7 @@ TEMPLATE = r'''<!doctype html>
   summary::-webkit-details-marker{display:none;}
   summary::after{content:"›";float:right;color:var(--gold);font-size:22px;line-height:1;transition:transform .2s;}
   details[open] summary::after{transform:rotate(90deg);}
-  .bar{padding:0 18px 12px;}
+  .bar{padding:0 18px 12px;display:flex;flex-wrap:wrap;gap:8px;}
   .cp{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:6px 16px;cursor:pointer;}
   .cp.done{color:#1F8A72;}
   pre{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0;padding:14px 18px 20px;border-top:1px solid var(--line);}
@@ -140,7 +141,7 @@ TEMPLATE = r'''<!doctype html>
   <header>
     <p class="kicker">神對話</p>
     <h1>神對話劇本全集</h1>
-    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製，貼到備忘錄時每段標題會是可收合的子標頭。最新版排在最上面。</p>
+    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。要在 Mac 備忘錄每段都能收合：按「下載 .md 檔」，再到備忘錄的「檔案」選單選「匯入 Markdown」。最新版排在最上面。</p>
   </header>
   __NAV__
   __GROUPS__
@@ -198,7 +199,7 @@ TEMPLATE = r'''<!doctype html>
     }).join('');
   }
   document.addEventListener('click', function(e){
-    var b = e.target.closest('.cp'); if (!b) return;
+    var b = e.target.closest('.cp'); if (!b || b.classList.contains('dl')) return;
     e.preventDefault();
     var pre = b.closest('details').querySelector('pre');
     var txt = pre.textContent, rich = toHtml(txt);
@@ -224,6 +225,23 @@ TEMPLATE = r'''<!doctype html>
         })]).then(done, plain);
       } catch (err) { plain(); }
     } else { plain(); }
+  });
+
+  // 下載 .md 檔（2026-11-30）：Mac 備忘錄用「檔案 > 匯入 Markdown」匯入，#、##、### 會變成標題、標頭、子標頭，每段可收合。
+  // 備忘錄貼上格式文字時不會套用標題樣式，所以另外提供這個方式。
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('.cp.dl'); if (!b) return;
+    e.preventDefault();
+    var d = b.closest('details');
+    // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long.*/, 'YiNianZhiJian_long') + '.md';
+    var blob = new Blob([d.querySelector('pre').textContent], { type: 'text/markdown;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    var old = b.textContent; b.textContent = '已下載 ✓'; b.classList.add('done');
+    setTimeout(function(){ b.textContent = old; b.classList.remove('done'); }, 1800);
   });
 
   // 網址帶 #EP10 之類的錨點時，直接展開那一集
