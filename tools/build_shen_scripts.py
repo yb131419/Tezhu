@@ -189,22 +189,24 @@ TEMPLATE = r'''<!doctype html>
   // 另外附一份格式文字給備忘錄：# / ## / ### 是真正的標題（不顯示 # 符號，### 分段可收合），``` 框變成灰色區塊，其餘是一般段落。
   // 用 copy 事件寫入，不帶網頁樣式，也不需要剪貼簿權限。
   function esc(s){ return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  // 2026-11-30 使用者：貼到備忘錄後「段落之間要用空格區分開」→ 原文的空行都保留成空白行，每個標題前後也留一行；**粗體** 轉成粗體不顯示星號。
+  function inline(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
   function toHtml(txt){
-    var out = [], block = null, para = [];
-    var flush = function(){ if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; } };
+    var out = [], block = null;
+    var blank = function(){ if (out.length && out[out.length - 1] !== '<div><br></div>') out.push('<div><br></div>'); };
     txt.split('\n').forEach(function(l){
       if (/^```/.test(l)) {
-        if (block === null) { flush(); block = []; }
+        if (block === null) block = [];
         else { out.push('<pre>' + block.join('\n') + '</pre>'); block = null; }
         return;
       }
       if (block !== null) { block.push(esc(l)); return; }
       var m = l.match(/^(#{1,3}) (.+)$/);
-      if (m) { flush(); out.push('<h' + m[1].length + '>' + esc(m[2]) + '</h' + m[1].length + '>'); return; }
-      if (!l.trim() || /^-{3,}$/.test(l.trim())) { flush(); return; }
-      para.push(esc(l));
+      if (m) { blank(); out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'); return; }
+      if (!l.trim() || /^-{3,}$/.test(l.trim())) { blank(); return; }
+      out.push('<div>' + inline(l) + '</div>');
     });
-    flush(); if (block !== null) out.push('<pre>' + block.join('\n') + '</pre>');
+    if (block !== null) out.push('<pre>' + block.join('\n') + '</pre>');
     return '<meta charset="utf-8">' + out.join('');
   }
   document.addEventListener('click', function(e){
