@@ -185,22 +185,44 @@ TEMPLATE = r'''<!doctype html>
     items.forEach(function(d){ d.open = false; });
   });
 
-  // 複製全文：純文字（2026-11-30 試過帶格式複製，使用者說貼到備忘錄版面更亂，改回純文字）
+  // 複製全文（2026-11-30 照使用者「心經3」在 Mac 備忘錄的樣子）：純文字照舊（貼到影片工具不變），
+  // 另外附一份格式文字給備忘錄：# / ## / ### 是真正的標題（不顯示 # 符號，### 分段可收合），``` 框變成灰色區塊，其餘是一般段落。
+  // 用 copy 事件寫入，不帶網頁樣式，也不需要剪貼簿權限。
+  function esc(s){ return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function toHtml(txt){
+    var out = [], block = null, para = [];
+    var flush = function(){ if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; } };
+    txt.split('\n').forEach(function(l){
+      if (/^```/.test(l)) {
+        if (block === null) { flush(); block = []; }
+        else { out.push('<pre>' + block.join('\n') + '</pre>'); block = null; }
+        return;
+      }
+      if (block !== null) { block.push(esc(l)); return; }
+      var m = l.match(/^(#{1,3}) (.+)$/);
+      if (m) { flush(); out.push('<h' + m[1].length + '>' + esc(m[2]) + '</h' + m[1].length + '>'); return; }
+      if (!l.trim() || /^-{3,}$/.test(l.trim())) { flush(); return; }
+      para.push(esc(l));
+    });
+    flush(); if (block !== null) out.push('<pre>' + block.join('\n') + '</pre>');
+    return '<meta charset="utf-8">' + out.join('');
+  }
   document.addEventListener('click', function(e){
     var b = e.target.closest('.cp'); if (!b || b.classList.contains('dl')) return;
     e.preventDefault();
-    var pre = b.closest('details').querySelector('pre');
-    var txt = pre.textContent;
+    var txt = b.closest('details').querySelector('pre').textContent, rich = toHtml(txt);
     var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };
-    var fallback = function(){
-      var ta = document.createElement('textarea');
-      ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy') ? done() : (b.textContent = '請手動長按複製'); } catch (err) { b.textContent = '請手動長按複製'; }
-      document.body.removeChild(ta);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
-    else fallback();
+    var set = false;
+    var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };
+    document.addEventListener('copy', onCopy);
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (err) {}
+    document.removeEventListener('copy', onCopy); document.body.removeChild(ta);
+    if (set) return done();
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ b.textContent = '請手動長按複製'; });
+    else b.textContent = '請手動長按複製';
   });
 
   // 下載 .md 檔（2026-11-30）：Mac 備忘錄用「檔案 > 匯入 Markdown」匯入，#、##、### 會變成標題、標頭、子標頭，每段可收合。
