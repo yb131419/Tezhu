@@ -2,7 +2,7 @@
 """神對話劇本自動檢查：python3 tools/audit_shen.py
 檢查 shen/9x16、shen/16x9、shen/long 的格式、字數、角色與場景是否一致。
 有問題時列出並以結束碼 1 結束；全部通過結束碼 0。
-規則來源：每段至少 4 秒、台詞字數不超過秒數 3 倍、標題主文字連同標點最多 9 字、封面大字 4 到 8 字、
+規則來源：分段標題「段號｜分:秒–分:秒（秒數）｜景別」、每段至少 4 秒、台詞字數不超過秒數 3 倍、標題主文字連同標點最多 9 字、封面大字 4 到 8 字、
 標籤最多 5 個且含 #與神對話、9:16 為準（16:9 與一念之間的提示詞與台詞要一致）。
 已上架集數的 Code.gs 說明與標記要跟劇本一致，GS 檔版本短碼要是最新（tools/stamp_gas.py），shen-plans.json 要跟 Code.gs 一致（tools/export_plans.py）。
 """
@@ -16,12 +16,17 @@ TAIL = "聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。
 BAN_PROMPT = ["寶殿", "木桌", "燭光", "禪房", "木窗", "風鈴", "木造小殿", "手中一張", "卡片二字", "茶杯",
               "雙手輕合", "合掌", "合十", "淨瓶", "細框眼鏡", "高級長袍"]
 BAN_LINE = ["鏡像神經元"]
-SEG = re.compile(r"^### (?:EP(\d+)-)?(\d+)｜(\d+)–(\d+) 秒｜(\S+)\n+```\n(.*?)\n```\n+台詞：(彥彬|佛祖)：「(.*?)」", re.S | re.M)
+# 分段標題（2026-11-30）：### 段號｜分:秒–分:秒（秒數）｜景別，時間由 tools/shen_times.py 計算
+SEG = re.compile(r"^### (?:EP(\d+)-)?(\d+)｜(\d+):(\d\d)–(\d+):(\d\d)（(\d+) 秒）｜(\S+)\n+```\n(.*?)\n```\n+台詞：(彥彬|佛祖)：「(.*?)」", re.S | re.M)
+
+def pr_shot(pr):
+    m = re.search(r"景別：([^（，]+)", pr); return m[1] if m else ""
 
 def clen(s): return sum(1 for c in s if c not in PUN)
 
 def segs(text):
-    return [dict(ep=m[1], k=int(m[2]), a=int(m[3]), b=int(m[4]), prompt=m[6], who=m[7], line=m[8]) for m in SEG.finditer(text)]
+    return [dict(ep=m[1], k=int(m[2]), a=int(m[3]) * 60 + int(m[4]), b=int(m[5]) * 60 + int(m[6]), d=int(m[7]), shot=m[8],
+                 prompt=m[9], who=m[10], line=m[11]) for m in SEG.finditer(text)]
 
 def yt_titles():
     """Code.gs 裡已上架集數的標題（YouTube 用的標題）。"""
@@ -51,6 +56,8 @@ def main():
             d = x["b"] - x["a"]
             if i and x["a"] != s[i - 1]["b"]: bad(w, f"第 {x['k']} 段時間沒有接續")
             if d < 4: bad(w, f"第 {x['k']} 段只有 {d} 秒（最少 4 秒）")
+            if d != x["d"]: bad(w, f"第 {x['k']} 段標題寫 {x['d']} 秒，時間卻是 {d} 秒")
+            if x["shot"].split("（")[0] != pr_shot(x["prompt"]): bad(w, f"第 {x['k']} 段標題景別「{x['shot']}」與提示詞不一致")
             if clen(x["line"]) > 3 * d: bad(w, f"第 {x['k']} 段台詞 {clen(x['line'])} 字，超過 {3*d} 字：{x['line']}")
             if (x["k"] % 2 == 1) != (x["who"] == "彥彬"): bad(w, f"第 {x['k']} 段說話者順序不對")
             pr = x["prompt"]
@@ -130,6 +137,9 @@ def main():
         elif "與神對話" not in tg or "神對話" in tg: bad("Code.gs", f"{k} 的 TAG_PLAN_ 要用「與神對話」，不要「神對話」")
     st = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp_gas.py"), "--check"], capture_output=True, text=True)
     if st.returncode: bad("GS 檔", "版本短碼過期，請執行 python3 tools/stamp_gas.py")
+    tt = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "shen_times.py"), "--check"], capture_output=True, text=True)
+    if tt.returncode: bad("分段時間", "分段標題的時間要更新，請執行 python3 tools/shen_times.py")
+    if re.search(r"^### [^\n]*\d+–\d+ 秒｜", L, re.M): bad("一念之間", "仍有舊的分段標題寫法")
     ex = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "export_plans.py"), "--check"], capture_output=True, text=True)
     if ex.returncode: bad("shen-plans.json", "跟 Code.gs 的計畫表不一致，請執行 python3 tools/export_plans.py")
     tips = [f"EP{e:02d} 開場是定義式問句：{canon[e][0]['line']}" for e in sorted(canon)
