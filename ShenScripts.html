@@ -38,7 +38,7 @@
   summary::-webkit-details-marker{display:none;}
   summary::after{content:"›";float:right;color:var(--gold);font-size:22px;line-height:1;transition:transform .2s;}
   details[open] summary::after{transform:rotate(90deg);}
-  .bar{padding:0 18px 12px;}
+  .bar{padding:0 18px 12px;display:flex;flex-wrap:wrap;gap:8px;}
   .cp{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:6px 16px;cursor:pointer;}
   .cp.done{color:#1F8A72;}
   pre{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0;padding:14px 18px 20px;border-top:1px solid var(--line);}
@@ -52,14 +52,14 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v 495d1b8 · 2026/11/30 11:35</span></div>
+  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v d562977 · 2026/11/30 13:20</span></div>
   <header>
     <p class="kicker">神對話</p>
     <h1>神對話劇本全集</h1>
-    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製，貼到備忘錄時每段標題會是可收合的子標頭。最新版排在最上面。</p>
+    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。要在 Mac 備忘錄每段都能收合：按「下載 .md 檔」，再到備忘錄的「檔案」選單選「匯入 Markdown」。最新版排在最上面。</p>
   </header>
   <nav class="jump" aria-label="快速導覽"><div class="jtools"><input id="q" type="search" placeholder="搜尋集數或內文，例如 EP10" autocomplete="off"><button type="button" id="collapse">全部收合</button></div><p class="jstat" id="jstat"></p><div class="jrow"><span class="jlab">一念之間</span><a class="chip" href="#long" data-target="long">一念之間</a></div><div class="jrow"><span class="jlab">9:16</span><a class="chip" href="#ep37-916" data-target="ep37-916">EP37</a><a class="chip" href="#ep36-916" data-target="ep36-916">EP36</a><a class="chip" href="#ep35-916" data-target="ep35-916">EP35</a><a class="chip" href="#ep34-916" data-target="ep34-916">EP34</a><a class="chip" href="#ep33-916" data-target="ep33-916">EP33</a><a class="chip" href="#ep32-916" data-target="ep32-916">EP32</a><a class="chip" href="#ep31-916" data-target="ep31-916">EP31</a><a class="chip" href="#ep30-916" data-target="ep30-916">EP30</a><a class="chip" href="#ep29-916" data-target="ep29-916">EP29</a><a class="chip" href="#ep28-916" data-target="ep28-916">EP28</a><a class="chip" href="#ep27-916" data-target="ep27-916">EP27</a><a class="chip" href="#ep26-916" data-target="ep26-916">EP26</a><a class="chip" href="#ep25-916" data-target="ep25-916">EP25</a><a class="chip" href="#ep24-916" data-target="ep24-916">EP24</a><a class="chip" href="#ep23-916" data-target="ep23-916">EP23</a><a class="chip" href="#ep22-916" data-target="ep22-916">EP22</a><a class="chip" href="#ep21-916" data-target="ep21-916">EP21</a><a class="chip" href="#ep20-916" data-target="ep20-916">EP20</a><a class="chip" href="#ep19-916" data-target="ep19-916">EP19</a><a class="chip" href="#ep18-916" data-target="ep18-916">EP18</a><a class="chip" href="#ep17-916" data-target="ep17-916">EP17</a><a class="chip" href="#ep16-916" data-target="ep16-916">EP16</a><a class="chip" href="#ep15-916" data-target="ep15-916">EP15</a><a class="chip" href="#ep14-916" data-target="ep14-916">EP14</a><a class="chip" href="#ep13-916" data-target="ep13-916">EP13</a><a class="chip" href="#ep12-916" data-target="ep12-916">EP12</a><a class="chip" href="#ep11-916" data-target="ep11-916">EP11</a><a class="chip" href="#ep10-916" data-target="ep10-916">EP10</a><a class="chip" href="#ep09-916" data-target="ep09-916">EP09</a><a class="chip" href="#ep08-916" data-target="ep08-916">EP08</a><a class="chip" href="#ep07-916" data-target="ep07-916">EP07</a><a class="chip" href="#ep06-916" data-target="ep06-916">EP06</a><a class="chip" href="#ep05-916" data-target="ep05-916">EP05</a><a class="chip" href="#ep04-916" data-target="ep04-916">EP04</a><a class="chip" href="#ep03-916" data-target="ep03-916">EP03</a><a class="chip" href="#ep02-916" data-target="ep02-916">EP02</a><a class="chip" href="#ep01-916" data-target="ep01-916">EP01</a></div><div class="jrow"><span class="jlab">16:9</span><a class="chip" href="#ep37-169" data-target="ep37-169">EP37</a><a class="chip" href="#ep36-169" data-target="ep36-169">EP36</a><a class="chip" href="#ep35-169" data-target="ep35-169">EP35</a><a class="chip" href="#ep34-169" data-target="ep34-169">EP34</a><a class="chip" href="#ep33-169" data-target="ep33-169">EP33</a><a class="chip" href="#ep32-169" data-target="ep32-169">EP32</a><a class="chip" href="#ep31-169" data-target="ep31-169">EP31</a><a class="chip" href="#ep30-169" data-target="ep30-169">EP30</a><a class="chip" href="#ep29-169" data-target="ep29-169">EP29</a><a class="chip" href="#ep28-169" data-target="ep28-169">EP28</a><a class="chip" href="#ep27-169" data-target="ep27-169">EP27</a><a class="chip" href="#ep26-169" data-target="ep26-169">EP26</a><a class="chip" href="#ep25-169" data-target="ep25-169">EP25</a><a class="chip" href="#ep24-169" data-target="ep24-169">EP24</a><a class="chip" href="#ep23-169" data-target="ep23-169">EP23</a><a class="chip" href="#ep22-169" data-target="ep22-169">EP22</a><a class="chip" href="#ep21-169" data-target="ep21-169">EP21</a><a class="chip" href="#ep20-169" data-target="ep20-169">EP20</a><a class="chip" href="#ep19-169" data-target="ep19-169">EP19</a><a class="chip" href="#ep18-169" data-target="ep18-169">EP18</a><a class="chip" href="#ep17-169" data-target="ep17-169">EP17</a><a class="chip" href="#ep16-169" data-target="ep16-169">EP16</a><a class="chip" href="#ep15-169" data-target="ep15-169">EP15</a><a class="chip" href="#ep14-169" data-target="ep14-169">EP14</a><a class="chip" href="#ep13-169" data-target="ep13-169">EP13</a><a class="chip" href="#ep12-169" data-target="ep12-169">EP12</a><a class="chip" href="#ep11-169" data-target="ep11-169">EP11</a><a class="chip" href="#ep10-169" data-target="ep10-169">EP10</a><a class="chip" href="#ep09-169" data-target="ep09-169">EP09</a><a class="chip" href="#ep08-169" data-target="ep08-169">EP08</a><a class="chip" href="#ep07-169" data-target="ep07-169">EP07</a><a class="chip" href="#ep06-169" data-target="ep06-169">EP06</a><a class="chip" href="#ep05-169" data-target="ep05-169">EP05</a><a class="chip" href="#ep04-169" data-target="ep04-169">EP04</a><a class="chip" href="#ep03-169" data-target="ep03-169">EP03</a><a class="chip" href="#ep02-169" data-target="ep02-169">EP02</a><a class="chip" href="#ep01-169" data-target="ep01-169">EP01</a></div></nav>
-  <section class="grp"><h2 class="sec">一念之間長影片</h2><details class="item" id="long"><summary>神對話 一念之間 長影片</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話：一念之間（16:9 長影片）</span>
+  <section class="grp"><h2 class="sec">一念之間長影片</h2><details class="item" id="long"><summary>神對話 一念之間 長影片</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話：一念之間（16:9 長影片）</span>
 
 **劇名**：神對話：一念之間
 **影片標題**：一念之間｜下一念往哪？ #與神對話 #一念之間 #修心 #慈悲
@@ -3196,7 +3196,7 @@
 
 一念之間，看清因果，從起心動念開始。
 </pre></details></section>
-<section class="grp"><h2 class="sec">直式 9:16（EP26 到 EP01）</h2><details class="item" id="ep37-916"><summary>Ep37 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP37｜又對家人發火了？</span>
+<section class="grp"><h2 class="sec">直式 9:16（EP26 到 EP01）</h2><details class="item" id="ep37-916"><summary>Ep37 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP37｜又對家人發火了？</span>
 
 #與神對話 #懺悔 #慈悲 #修心
 
@@ -3393,7 +3393,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep36-916"><summary>Ep36 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP36｜主管皺眉，你慌了？</span>
+</pre></details><details class="item" id="ep36-916"><summary>Ep36 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP36｜主管皺眉，你慌了？</span>
 
 #與神對話 #念頭 #覺察 #修心
 
@@ -3590,7 +3590,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep35-916"><summary>Ep35 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP35｜被說中，為何生氣？</span>
+</pre></details><details class="item" id="ep35-916"><summary>Ep35 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP35｜被說中，為何生氣？</span>
 
 #與神對話 #善知識 #覺察 #修心
 
@@ -3787,7 +3787,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep34-916"><summary>Ep34 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP34｜沒被約，是被討厭？</span>
+</pre></details><details class="item" id="ep34-916"><summary>Ep34 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP34｜沒被約，是被討厭？</span>
 
 #與神對話 #念頭 #放下 #修心
 
@@ -3984,7 +3984,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep33-916"><summary>Ep33 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP33｜家裡塞滿，心也亂？</span>
+</pre></details><details class="item" id="ep33-916"><summary>Ep33 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP33｜家裡塞滿，心也亂？</span>
 
 #與神對話 #斷捨離 #放下 #修心
 
@@ -4181,7 +4181,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep32-916"><summary>Ep32 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP32｜越修行，越挑剔？</span>
+</pre></details><details class="item" id="ep32-916"><summary>Ep32 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP32｜越修行，越挑剔？</span>
 
 #與神對話 #修行 #覺察 #修心
 
@@ -4378,7 +4378,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep31-916"><summary>Ep31 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP31｜說錯話，一直後悔？</span>
+</pre></details><details class="item" id="ep31-916"><summary>Ep31 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP31｜說錯話，一直後悔？</span>
 
 #與神對話 #懺悔 #修行 #修心
 
@@ -4575,7 +4575,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep30-916"><summary>Ep30 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP30｜比較，為何心不服？</span>
+</pre></details><details class="item" id="ep30-916"><summary>Ep30 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP30｜比較，為何心不服？</span>
 
 #與神對話 #比較 #我慢 #修心
 
@@ -4772,7 +4772,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep29-916"><summary>Ep29 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP29｜期待落空，為何痛？ #與神對話 #期待 #放下 #修心</span>
+</pre></details><details class="item" id="ep29-916"><summary>Ep29 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP29｜期待落空，為何痛？ #與神對話 #期待 #放下 #修心</span>
 
 #與神對話 #期待 #放下 #修心
 
@@ -4969,7 +4969,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep28-916"><summary>Ep28 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP28｜被誇，為何不安？ #與神對話 #隨喜 #無我 #修心</span>
+</pre></details><details class="item" id="ep28-916"><summary>Ep28 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP28｜被誇，為何不安？ #與神對話 #隨喜 #無我 #修心</span>
 
 #與神對話 #隨喜 #無我 #修心
 
@@ -5166,7 +5166,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep27-916"><summary>Ep27 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP27｜你最怕失去什麼？ #與神對話 #放下 #執著 #修心</span>
+</pre></details><details class="item" id="ep27-916"><summary>Ep27 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP27｜你最怕失去什麼？ #與神對話 #放下 #執著 #修心</span>
 
 #與神對話 #放下 #執著 #修心
 
@@ -5363,7 +5363,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep26-916"><summary>Ep26 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP26｜誤會你，你要辯嗎？ #與神對話 #無我 #忍辱 #念頭 #修心</span>
+</pre></details><details class="item" id="ep26-916"><summary>Ep26 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP26｜誤會你，你要辯嗎？ #與神對話 #無我 #忍辱 #念頭 #修心</span>
 
 #與神對話 #無我 #忍辱 #念頭 #修心
 
@@ -5560,7 +5560,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep25-916"><summary>Ep25 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP25｜幫了人，卻被嫌？ #與神對話 #菩提心 #布施 #慈悲 #善念</span>
+</pre></details><details class="item" id="ep25-916"><summary>Ep25 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP25｜幫了人，卻被嫌？ #與神對話 #菩提心 #布施 #慈悲 #善念</span>
 
 #與神對話 #菩提心 #布施 #慈悲 #善念
 
@@ -5756,7 +5756,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep24-916"><summary>Ep24 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP24｜他不回，你猜幾次？ #與神對話 #念頭 #放下 #無我 #修心</span>
+</pre></details><details class="item" id="ep24-916"><summary>Ep24 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP24｜他不回，你猜幾次？ #與神對話 #念頭 #放下 #無我 #修心</span>
 
 #與神對話 #念頭 #放下 #無我 #修心
 
@@ -5952,7 +5952,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep23-916"><summary>Ep23 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP23｜老師罵你，還敬他？ #與神對話 #善知識 #修行 #智慧</span>
+</pre></details><details class="item" id="ep23-916"><summary>Ep23 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP23｜老師罵你，還敬他？ #與神對話 #善知識 #修行 #智慧</span>
 
 #與神對話 #善知識 #修行 #智慧
 
@@ -6150,7 +6150,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep22-916"><summary>Ep22 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP22｜做好事，不想被記？ #與神對話 #迴向 #功德 #慈悲</span>
+</pre></details><details class="item" id="ep22-916"><summary>Ep22 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP22｜做好事，不想被記？ #與神對話 #迴向 #功德 #慈悲</span>
 
 #與神對話 #迴向 #功德 #慈悲
 
@@ -6346,7 +6346,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep21-916"><summary>Ep21 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP21｜愛消失，你放得下？ #與神對話 #無常 #珍惜 #放下</span>
+</pre></details><details class="item" id="ep21-916"><summary>Ep21 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP21｜愛消失，你放得下？ #與神對話 #無常 #珍惜 #放下</span>
 
 #與神對話 #無常 #珍惜 #放下
 
@@ -6542,7 +6542,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep20-916"><summary>Ep20 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP20｜你最想先給誰？ #與神對話 #菩薩道 #慈悲</span>
+</pre></details><details class="item" id="ep20-916"><summary>Ep20 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP20｜你最想先給誰？ #與神對話 #菩薩道 #慈悲</span>
 
 #與神對話 #菩薩道 #慈悲
 
@@ -6739,7 +6739,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep19-916"><summary>Ep19 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP19｜傷你的人，也平等？ #與神對話 #平等心 #慈悲 #智慧 #修心</span>
+</pre></details><details class="item" id="ep19-916"><summary>Ep19 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP19｜傷你的人，也平等？ #與神對話 #平等心 #慈悲 #智慧 #修心</span>
 
 #與神對話 #平等心 #慈悲 #智慧 #修心
 
@@ -6936,7 +6936,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep18-916"><summary>Ep18 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP18｜哪個念頭自在？ #與神對話 #無我 #放下 #自在 #智慧</span>
+</pre></details><details class="item" id="ep18-916"><summary>Ep18 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP18｜哪個念頭自在？ #與神對話 #無我 #放下 #自在 #智慧</span>
 
 #與神對話 #無我 #放下 #自在 #智慧
 
@@ -7133,7 +7133,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep17-916"><summary>Ep17 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP17｜別人好，你難受嗎？ #與神對話 #隨喜 #善念 #慈悲</span>
+</pre></details><details class="item" id="ep17-916"><summary>Ep17 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP17｜別人好，你難受嗎？ #與神對話 #隨喜 #善念 #慈悲</span>
 
 #與神對話 #隨喜 #善念 #慈悲
 
@@ -7330,7 +7330,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep16-916"><summary>Ep16 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP16｜幫人，要怎麼說？ #與神對話 #方便 #慈悲 #智慧</span>
+</pre></details><details class="item" id="ep16-916"><summary>Ep16 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP16｜幫人，要怎麼說？ #與神對話 #方便 #慈悲 #智慧</span>
 
 #與神對話 #方便 #慈悲 #智慧
 
@@ -7527,7 +7527,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談方便與慈悲，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep15-916"><summary>Ep15 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP15｜解脫了，還要發願？ #與神對話 #菩提心 #慈悲 #修心</span>
+</pre></details><details class="item" id="ep15-916"><summary>Ep15 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP15｜解脫了，還要發願？ #與神對話 #菩提心 #慈悲 #修心</span>
 
 #與神對話 #菩提心 #慈悲 #修心
 
@@ -7724,7 +7724,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談菩提心與慈悲，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep14-916"><summary>Ep14 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP14｜看清了，就能解脫？ #與神對話 #解脫 #覺察 #修心</span>
+</pre></details><details class="item" id="ep14-916"><summary>Ep14 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP14｜看清了，就能解脫？ #與神對話 #解脫 #覺察 #修心</span>
 
 #與神對話 #解脫 #覺察 #修心
 
@@ -7921,7 +7921,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談解脫與覺察，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep13-916"><summary>Ep13 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP13｜懂了，還是放不下？ #與神對話 #般若 #智慧 #修心</span>
+</pre></details><details class="item" id="ep13-916"><summary>Ep13 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP13｜懂了，還是放不下？ #與神對話 #般若 #智慧 #修心</span>
 
 #與神對話 #般若 #智慧 #修心
 
@@ -8118,7 +8118,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談般若與看清念頭，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep12-916"><summary>Ep12 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP12｜修了行，還在輪迴？ #與神對話 #六道輪迴 #修心 #慈悲</span>
+</pre></details><details class="item" id="ep12-916"><summary>Ep12 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP12｜修了行，還在輪迴？ #與神對話 #六道輪迴 #修心 #慈悲</span>
 
 #與神對話 #六道輪迴 #修心 #慈悲
 
@@ -8316,7 +8316,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談修心與六道輪迴，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep11-916"><summary>Ep11 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP11｜念頭吵到睡不著？ #與神對話 #禪定 #修行 #覺察</span>
+</pre></details><details class="item" id="ep11-916"><summary>Ep11 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP11｜念頭吵到睡不著？ #與神對話 #禪定 #修行 #覺察</span>
 
 #與神對話 #禪定 #修行 #覺察
 
@@ -8512,7 +8512,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談禪定，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep10-916"><summary>Ep10 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP10｜做到一半，想放棄？ #與神對話 #精進 #修行 #覺察</span>
+</pre></details><details class="item" id="ep10-916"><summary>Ep10 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP10｜做到一半，想放棄？ #與神對話 #精進 #修行 #覺察</span>
 
 #與神對話 #精進 #修行 #覺察
 
@@ -8707,7 +8707,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談精進與回到正軌，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep09-916"><summary>Ep09 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP09｜被罵，你還忍嗎？ #與神對話 #忍辱 #修行 #覺察</span>
+</pre></details><details class="item" id="ep09-916"><summary>Ep09 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP09｜被罵，你還忍嗎？ #與神對話 #忍辱 #修行 #覺察</span>
 
 #與神對話 #忍辱 #修行 #覺察
 
@@ -8902,7 +8902,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談忍辱與回應，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep08-916"><summary>Ep08 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP08｜給了，還想要回報？ #與神對話 #布施 #修行 #慈悲</span>
+</pre></details><details class="item" id="ep08-916"><summary>Ep08 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP08｜給了，還想要回報？ #與神對話 #布施 #修行 #慈悲</span>
 
 #與神對話 #布施 #修行 #慈悲
 
@@ -9098,7 +9098,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談布施與不求回報，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep07-916"><summary>Ep07 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP07｜守規矩，綁住你？ #與神對話 #持戒 #修行 #慈悲</span>
+</pre></details><details class="item" id="ep07-916"><summary>Ep07 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP07｜守規矩，綁住你？ #與神對話 #持戒 #修行 #慈悲</span>
 
 #與神對話 #持戒 #修行 #慈悲
 
@@ -9293,7 +9293,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談守戒與界線，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep06-916"><summary>Ep06 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP06｜委屈了，要忍嗎？ #與神對話 #慈悲 #忍讓 #修心</span>
+</pre></details><details class="item" id="ep06-916"><summary>Ep06 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP06｜委屈了，要忍嗎？ #與神對話 #慈悲 #忍讓 #修心</span>
 
 #與神對話 #慈悲 #忍讓 #修心
 
@@ -9488,7 +9488,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談慈悲與界線，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep05-916"><summary>Ep05 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP05｜放下了，念頭還來？ #與神對話 #放下 #修心 #覺察</span>
+</pre></details><details class="item" id="ep05-916"><summary>Ep05 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP05｜放下了，念頭還來？ #與神對話 #放下 #修心 #覺察</span>
 
 #與神對話 #放下 #修心 #覺察
 
@@ -9683,7 +9683,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 角色外型與 Ep01 至 Ep04 一致：彥彬穿白色長袍，佛祖為二十五歲的年輕女相，蓮花座與佛光每段固定描述。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep04-916"><summary>Ep04 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP04｜放不下，還要輪迴？ #與神對話 #輪迴 #選擇 #修心</span>
+</pre></details><details class="item" id="ep04-916"><summary>Ep04 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP04｜放不下，還要輪迴？ #與神對話 #輪迴 #選擇 #修心</span>
 
 #與神對話 #輪迴 #選擇 #修心
 
@@ -9879,7 +9879,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談「放不下」時只談心裡的念頭與鬆開，沒有渲染恐懼，也沒有提到自傷或暴力情節。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep03-916"><summary>Ep03 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP03｜許了願，落空了？ #與神對話 #許願 #願力 #修心</span>
+</pre></details><details class="item" id="ep03-916"><summary>Ep03 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP03｜許了願，落空了？ #與神對話 #許願 #願力 #修心</span>
 
 #與神對話 #許願 #願力 #修心
 
@@ -10089,7 +10089,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 劇本沒有提到療效、收入或成效保證，也沒有涉及自傷或暴力情節。
 - 「一定會實現」的說法在劇情中被修正為「不是許了就等」，避免給人保證結果的感覺。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep02-916"><summary>Ep02 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP02｜前世的錯，要還嗎？ #與神對話 #業力 #因果 #修心</span>
+</pre></details><details class="item" id="ep02-916"><summary>Ep02 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP02｜前世的錯，要還嗎？ #與神對話 #業力 #因果 #修心</span>
 
 #與神對話 #業力 #因果 #修心
 
@@ -10287,7 +10287,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖的蓮花座與佛光每段都用同一段固定描述：盛開的白色蓮花座（蓮瓣層層展開），身後固定的圓形柔和金色佛光。
 - 劇本沒有提到療效、收入或成效保證，也沒有涉及自傷或暴力情節。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep01-916"><summary>Ep01 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP01｜火氣上來，你停嗎？ #與神對話 #引果 #覺察 #放下</span>
+</pre></details><details class="item" id="ep01-916"><summary>Ep01 劇本</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP01｜火氣上來，你停嗎？ #與神對話 #引果 #覺察 #放下</span>
 
 #與神對話 #引果 #覺察 #放下
 
@@ -10512,7 +10512,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 角色外型依照統一設定：彥彬穿白色長袍，佛祖已改為佛祖（女相），與 Ep02 同步。
 - 短劇台詞已精簡為約 260 字，以一般語速約 50 多秒可以念完。神對話部分保留原文，沒有精簡。
 </pre></details></section>
-<section class="grp"><h2 class="sec">橫式 16:9（EP26 到 EP01）</h2><details class="item" id="ep37-169"><summary>Ep37 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP37：又對家人發火了？（16:9 橫式）</span>
+<section class="grp"><h2 class="sec">橫式 16:9（EP26 到 EP01）</h2><details class="item" id="ep37-169"><summary>Ep37 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP37：又對家人發火了？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -10656,7 +10656,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep36-169"><summary>Ep36 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP36：主管皺眉，你慌了？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep36-169"><summary>Ep36 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP36：主管皺眉，你慌了？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -10800,7 +10800,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep35-169"><summary>Ep35 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP35：被說中，為何生氣？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep35-169"><summary>Ep35 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP35：被說中，為何生氣？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -10944,7 +10944,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep34-169"><summary>Ep34 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP34：沒被約，是被討厭？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep34-169"><summary>Ep34 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP34：沒被約，是被討厭？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -11088,7 +11088,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep33-169"><summary>Ep33 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP33：家裡塞滿，心也亂？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep33-169"><summary>Ep33 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP33：家裡塞滿，心也亂？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -11232,7 +11232,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep32-169"><summary>Ep32 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP32：越修行，越挑剔？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep32-169"><summary>Ep32 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP32：越修行，越挑剔？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -11376,7 +11376,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep31-169"><summary>Ep31 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP31：說錯話，一直後悔？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep31-169"><summary>Ep31 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP31：說錯話，一直後悔？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -11520,7 +11520,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep30-169"><summary>Ep30 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP30：比較，為何心不服？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep30-169"><summary>Ep30 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP30：比較，為何心不服？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -11664,7 +11664,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep29-169"><summary>Ep29 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP29：期待落空，為何痛？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep29-169"><summary>Ep29 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP29：期待落空，為何痛？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -11808,7 +11808,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep28-169"><summary>Ep28 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP28：被誇，為何不安？（16:9 橫式）</span>
+</pre></details><details class="item" id="ep28-169"><summary>Ep28 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP28：被誇，為何不安？（16:9 橫式）</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -11952,7 +11952,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep27-169"><summary>Ep27 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP27｜你最怕失去什麼？ #與神對話 #放下 #執著 #修心</span>
+</pre></details><details class="item" id="ep27-169"><summary>Ep27 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP27｜你最怕失去什麼？ #與神對話 #放下 #執著 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -12096,7 +12096,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep26-169"><summary>Ep26 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP26｜誤會你，你要辯嗎？ #與神對話 #無我 #忍辱 #念頭 #修心</span>
+</pre></details><details class="item" id="ep26-169"><summary>Ep26 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP26｜誤會你，你要辯嗎？ #與神對話 #無我 #忍辱 #念頭 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -12240,7 +12240,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep25-169"><summary>Ep25 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP25｜幫了人，卻被嫌？ #與神對話 #菩提心 #布施 #慈悲 #善念</span>
+</pre></details><details class="item" id="ep25-169"><summary>Ep25 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP25｜幫了人，卻被嫌？ #與神對話 #菩提心 #布施 #慈悲 #善念</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -12395,7 +12395,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep24-169"><summary>Ep24 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP24｜他不回，你猜幾次？ #與神對話 #念頭 #放下 #無我 #修心</span>
+</pre></details><details class="item" id="ep24-169"><summary>Ep24 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP24｜他不回，你猜幾次？ #與神對話 #念頭 #放下 #無我 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -12550,7 +12550,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep23-169"><summary>Ep23 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP23｜老師罵你，還敬他？ #與神對話 #善知識 #修行 #智慧</span>
+</pre></details><details class="item" id="ep23-169"><summary>Ep23 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP23｜老師罵你，還敬他？ #與神對話 #善知識 #修行 #智慧</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -12707,7 +12707,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep22-169"><summary>Ep22 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP22｜做好事，不想被記？ #與神對話 #迴向 #功德 #慈悲</span>
+</pre></details><details class="item" id="ep22-169"><summary>Ep22 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP22｜做好事，不想被記？ #與神對話 #迴向 #功德 #慈悲</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -12862,7 +12862,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep21-169"><summary>Ep21 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP21｜愛消失，你放得下？ #與神對話 #無常 #珍惜 #放下</span>
+</pre></details><details class="item" id="ep21-169"><summary>Ep21 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP21｜愛消失，你放得下？ #與神對話 #無常 #珍惜 #放下</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -13017,7 +13017,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖只執楊枝，左手放於膝上，不持其他物件；畫面不出現任何文字。
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
-</pre></details><details class="item" id="ep20-169"><summary>Ep20 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP20｜你最想先給誰？ #與神對話 #菩薩道 #慈悲</span>
+</pre></details><details class="item" id="ep20-169"><summary>Ep20 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP20｜你最想先給誰？ #與神對話 #菩薩道 #慈悲</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -13173,7 +13173,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep19-169"><summary>Ep19 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP19｜傷你的人，也平等？ #與神對話 #平等心 #慈悲 #智慧 #修心</span>
+</pre></details><details class="item" id="ep19-169"><summary>Ep19 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP19｜傷你的人，也平等？ #與神對話 #平等心 #慈悲 #智慧 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -13329,7 +13329,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep18-169"><summary>Ep18 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP18｜哪個念頭自在？ #與神對話 #無我 #放下 #自在 #智慧</span>
+</pre></details><details class="item" id="ep18-169"><summary>Ep18 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP18｜哪個念頭自在？ #與神對話 #無我 #放下 #自在 #智慧</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -13485,7 +13485,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep17-169"><summary>Ep17 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP17｜別人好，你難受嗎？ #與神對話 #隨喜 #善念 #慈悲</span>
+</pre></details><details class="item" id="ep17-169"><summary>Ep17 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP17｜別人好，你難受嗎？ #與神對話 #隨喜 #善念 #慈悲</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -13641,7 +13641,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep16-169"><summary>Ep16 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP16｜幫人，要怎麼說？ #與神對話 #方便 #慈悲 #智慧</span>
+</pre></details><details class="item" id="ep16-169"><summary>Ep16 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP16｜幫人，要怎麼說？ #與神對話 #方便 #慈悲 #智慧</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -13797,7 +13797,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談方便與慈悲，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep15-169"><summary>Ep15 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP15｜解脫了，還要發願？ #與神對話 #菩提心 #慈悲 #修心</span>
+</pre></details><details class="item" id="ep15-169"><summary>Ep15 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP15｜解脫了，還要發願？ #與神對話 #菩提心 #慈悲 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -13953,7 +13953,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談菩提心與慈悲，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep14-169"><summary>Ep14 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP14｜看清了，就能解脫？ #與神對話 #解脫 #覺察 #修心</span>
+</pre></details><details class="item" id="ep14-169"><summary>Ep14 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP14｜看清了，就能解脫？ #與神對話 #解脫 #覺察 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -14109,7 +14109,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談解脫與覺察，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep13-169"><summary>Ep13 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP13｜懂了，還是放不下？ #與神對話 #般若 #智慧 #修心</span>
+</pre></details><details class="item" id="ep13-169"><summary>Ep13 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP13｜懂了，還是放不下？ #與神對話 #般若 #智慧 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -14265,7 +14265,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談般若與看清念頭，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep12-169"><summary>Ep12 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP12｜修了行，還在輪迴？ #與神對話 #六道輪迴 #修心 #慈悲</span>
+</pre></details><details class="item" id="ep12-169"><summary>Ep12 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP12｜修了行，還在輪迴？ #與神對話 #六道輪迴 #修心 #慈悲</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -14422,7 +14422,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談修心與六道輪迴，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep11-169"><summary>Ep11 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP11｜念頭吵到睡不著？ #與神對話 #禪定 #修行 #覺察</span>
+</pre></details><details class="item" id="ep11-169"><summary>Ep11 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP11｜念頭吵到睡不著？ #與神對話 #禪定 #修行 #覺察</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -14577,7 +14577,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談禪定，沒有提到療效、收入或成效保證，也沒有渲染恐懼。
 - 台詞依各段秒數控制，每秒約 3 字以內，語速放慢。
 
-</pre></details><details class="item" id="ep10-169"><summary>Ep10 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP10｜做到一半，想放棄？ #與神對話 #精進 #修行 #覺察</span>
+</pre></details><details class="item" id="ep10-169"><summary>Ep10 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP10｜做到一半，想放棄？ #與神對話 #精進 #修行 #覺察</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -14731,7 +14731,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談精進與回到正軌，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep09-169"><summary>Ep09 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP09｜被罵，你還忍嗎？ #與神對話 #忍辱 #修行 #覺察</span>
+</pre></details><details class="item" id="ep09-169"><summary>Ep09 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP09｜被罵，你還忍嗎？ #與神對話 #忍辱 #修行 #覺察</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -14885,7 +14885,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談忍辱與回應，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep08-169"><summary>Ep08 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP08｜給了，還想要回報？ #與神對話 #布施 #修行 #慈悲</span>
+</pre></details><details class="item" id="ep08-169"><summary>Ep08 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP08｜給了，還想要回報？ #與神對話 #布施 #修行 #慈悲</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -15040,7 +15040,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談布施與不求回報，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep07-169"><summary>Ep07 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP07｜守規矩，綁住你？ #與神對話 #持戒 #修行 #慈悲</span>
+</pre></details><details class="item" id="ep07-169"><summary>Ep07 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP07｜守規矩，綁住你？ #與神對話 #持戒 #修行 #慈悲</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -15194,7 +15194,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談守戒與界線，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep06-169"><summary>Ep06 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP06｜委屈了，要忍嗎？ #與神對話 #慈悲 #忍讓 #修心</span>
+</pre></details><details class="item" id="ep06-169"><summary>Ep06 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP06｜委屈了，要忍嗎？ #與神對話 #慈悲 #忍讓 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -15348,7 +15348,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談慈悲與界線，沒有提到自傷或暴力情節，也沒有渲染恐懼。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep05-169"><summary>Ep05 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP05｜放下了，念頭還來？ #與神對話 #放下 #修心 #覺察</span>
+</pre></details><details class="item" id="ep05-169"><summary>Ep05 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP05｜放下了，念頭還來？ #與神對話 #放下 #修心 #覺察</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -15502,7 +15502,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 角色外型與 Ep01 至 Ep04 一致：彥彬穿白色長袍，佛祖為二十五歲的年輕女相，蓮花座與佛光每段固定描述。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep04-169"><summary>Ep04 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP04｜放不下，還要輪迴？ #與神對話 #輪迴 #選擇 #修心</span>
+</pre></details><details class="item" id="ep04-169"><summary>Ep04 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP04｜放不下，還要輪迴？ #與神對話 #輪迴 #選擇 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -15657,7 +15657,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 本集談「放不下」時只談心裡的念頭與鬆開，沒有渲染恐懼，也沒有提到自傷或暴力情節。
 - 劇本沒有提到療效、收入或成效保證。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep03-169"><summary>Ep03 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP03｜許了願，落空了？ #與神對話 #許願 #願力 #修心</span>
+</pre></details><details class="item" id="ep03-169"><summary>Ep03 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP03｜許了願，落空了？ #與神對話 #許願 #願力 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -15826,7 +15826,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 劇本沒有提到療效、收入或成效保證，也沒有涉及自傷或暴力情節。
 - 「一定會實現」的說法在劇情中被修正為「不是許了就等」，避免給人保證結果的感覺。
 - 台詞約 260 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep02-169"><summary>Ep02 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP02｜前世的錯，要還嗎？ #與神對話 #業力 #因果 #修心</span>
+</pre></details><details class="item" id="ep02-169"><summary>Ep02 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP02｜前世的錯，要還嗎？ #與神對話 #業力 #因果 #修心</span>
 
 <span class="h2"><span class="hm">## </span>一、基本資料</span>
 
@@ -15983,7 +15983,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
 - 佛祖的蓮花座與佛光每段都用同一段固定描述：盛開的白色蓮花座（蓮瓣層層展開），身後固定的圓形柔和金色佛光。
 - 劇本沒有提到療效、收入或成效保證，也沒有涉及自傷或暴力情節。
 - 台詞約 250 字，以一般語速約 50 多秒可以念完。
-</pre></details><details class="item" id="ep01-169"><summary>Ep01 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP01｜火氣上來，你停嗎？ #與神對話 #引果 #覺察 #放下</span>
+</pre></details><details class="item" id="ep01-169"><summary>Ep01 劇本 16x9</summary><div class="bar"><button type="button" class="cp">複製全文</button><button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div><pre><span class="h1"><span class="hm"># </span>神對話系列 EP01｜火氣上來，你停嗎？ #與神對話 #引果 #覺察 #放下</span>
 
 <span class="h2"><span class="hm">## </span>一、一分鐘短劇腳本（橫式 16:9，55 秒，無字幕，每段都有提示詞與台詞）</span>
 
@@ -16221,7 +16221,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
     }).join('');
   }
   document.addEventListener('click', function(e){
-    var b = e.target.closest('.cp'); if (!b) return;
+    var b = e.target.closest('.cp'); if (!b || b.classList.contains('dl')) return;
     e.preventDefault();
     var pre = b.closest('details').querySelector('pre');
     var txt = pre.textContent, rich = toHtml(txt);
@@ -16247,6 +16247,23 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
         })]).then(done, plain);
       } catch (err) { plain(); }
     } else { plain(); }
+  });
+
+  // 下載 .md 檔（2026-11-30）：Mac 備忘錄用「檔案 > 匯入 Markdown」匯入，#、##、### 會變成標題、標頭、子標頭，每段可收合。
+  // 備忘錄貼上格式文字時不會套用標題樣式，所以另外提供這個方式。
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('.cp.dl'); if (!b) return;
+    e.preventDefault();
+    var d = b.closest('details');
+    // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long.*/, 'YiNianZhiJian_long') + '.md';
+    var blob = new Blob([d.querySelector('pre').textContent], { type: 'text/markdown;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    var old = b.textContent; b.textContent = '已下載 ✓'; b.classList.add('done');
+    setTimeout(function(){ b.textContent = old; b.classList.remove('done'); }, 1800);
   });
 
   // 網址帶 #EP10 之類的錨點時，直接展開那一集
