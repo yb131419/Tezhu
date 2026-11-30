@@ -141,7 +141,7 @@ TEMPLATE = r'''<!doctype html>
   <header>
     <p class="kicker">神對話</p>
     <h1>神對話劇本全集</h1>
-    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製，貼到 Mac 備忘錄時每段標題會是標題格式；若仍沒有，可按「下載 .md 檔」再到備忘錄「檔案」選單選「匯入 Markdown」。最新版排在最上面。</p>
+    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。最新版排在最上面。</p>
   </header>
   __NAV__
   __GROUPS__
@@ -185,52 +185,22 @@ TEMPLATE = r'''<!doctype html>
     items.forEach(function(d){ d.open = false; });
   });
 
-  // 複製全文：同時放純文字與格式文字（2026-11-30 使用者指示「劇本全部改成可以段落的格式」）。
-  // 貼到備忘錄等支援格式的 App 時，# 變「標題」、## 變「標頭」、### 分段標題變「子標頭」，每段都可以收合；
-  // 貼到只吃純文字的地方（例如影片生成工具）時，內容和以前完全一樣。
-  function esc(s){ return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  // 格式版：跟從網頁或 AI 對話複製時一樣，標題是真正的標題（不顯示 # 符號），提示詞不放 ``` 框（2026-11-30 使用者給心經3 範例）
-  function toHtml(txt){
-    var fence = false;
-    return txt.split('\n').map(function(l){
-      if (/^```/.test(l)) { fence = !fence; return ''; }
-      var m = !fence && l.match(/^(#{1,3}) (.+)$/);
-      if (m) { var n = m[1].length; return '<h' + n + '>' + esc(m[2]) + '</h' + n + '>'; }
-      return l ? '<p>' + esc(l) + '</p>' : '';
-    }).join('');
-  }
+  // 複製全文：純文字（2026-11-30 試過帶格式複製，使用者說貼到備忘錄版面更亂，改回純文字）
   document.addEventListener('click', function(e){
     var b = e.target.closest('.cp'); if (!b || b.classList.contains('dl')) return;
     e.preventDefault();
     var pre = b.closest('details').querySelector('pre');
-    var txt = pre.textContent, rich = toHtml(txt);
+    var txt = pre.textContent;
     var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };
-    // 主要做法：把格式版放進頁面、選取後用瀏覽器原生的「拷貝」，和手動選取網頁文字複製一樣，
-    // Safari 會一起放入網頁封存與 RTF，備忘錄才認得標題（也不需要剪貼簿權限，Claude 頁面內也能用）。
-    var nativeCopy = function(){
-      var box = document.createElement('div');
-      box.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;white-space:normal;';
-      box.innerHTML = rich; document.body.appendChild(box);
-      var r = document.createRange(); r.selectNodeContents(box);
-      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
-      var ok = false;
-      try { ok = document.execCommand('copy'); } catch (err) {}
-      s.removeAllRanges(); document.body.removeChild(box);
-      return ok;
+    var fallback = function(){
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy') ? done() : (b.textContent = '請手動長按複製'); } catch (err) { b.textContent = '請手動長按複製'; }
+      document.body.removeChild(ta);
     };
-    var plain = function(){
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ b.textContent = '請手動長按複製'; });
-      else b.textContent = '請手動長按複製';
-    };
-    if (nativeCopy()) { done(); return; }
-    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-      try {
-        navigator.clipboard.write([new ClipboardItem({
-          'text/plain': new Blob([txt], { type: 'text/plain' }),
-          'text/html': new Blob([rich], { type: 'text/html' })
-        })]).then(done, plain);
-      } catch (err) { plain(); }
-    } else { plain(); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
+    else fallback();
   });
 
   // 下載 .md 檔（2026-11-30）：Mac 備忘錄用「檔案 > 匯入 Markdown」匯入，#、##、### 會變成標題、標頭、子標頭，每段可收合。
