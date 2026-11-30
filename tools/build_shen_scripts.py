@@ -140,7 +140,7 @@ TEMPLATE = r'''<!doctype html>
   <header>
     <p class="kicker">神對話</p>
     <h1>神對話劇本全集</h1>
-    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。最新版排在最上面。</p>
+    <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製，貼到備忘錄時每段標題會是可收合的子標頭。最新版排在最上面。</p>
   </header>
   __NAV__
   __GROUPS__
@@ -184,21 +184,46 @@ TEMPLATE = r'''<!doctype html>
     items.forEach(function(d){ d.open = false; });
   });
 
-  // 複製全文
+  // 複製全文：同時放純文字與格式文字（2026-11-30 使用者指示「劇本全部改成可以段落的格式」）。
+  // 貼到備忘錄等支援格式的 App 時，# 變「標題」、## 變「標頭」、### 分段標題變「子標頭」，每段都可以收合；
+  // 貼到只吃純文字的地方（例如影片生成工具）時，內容和以前完全一樣。
+  function esc(s){ return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function toHtml(txt){
+    var fence = false;
+    return txt.split('\n').map(function(l){
+      if (/^```/.test(l)) { fence = !fence; return '<div>' + esc(l) + '</div>'; }
+      var m = !fence && l.match(/^(#{1,3}) (.+)$/);
+      if (m) { var n = m[1].length; return '<h' + n + '>' + esc(l) + '</h' + n + '>'; }
+      return l ? '<div>' + esc(l) + '</div>' : '<div><br></div>';
+    }).join('');
+  }
   document.addEventListener('click', function(e){
     var b = e.target.closest('.cp'); if (!b) return;
     e.preventDefault();
     var pre = b.closest('details').querySelector('pre');
-    var txt = pre.textContent;
+    var txt = pre.textContent, rich = toHtml(txt);
     var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };
-    var fallback = function(){
-      var r = document.createRange(); r.selectNodeContents(pre);
+    var fallback = function(){   // 舊瀏覽器：選取一份格式文字再複製
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:-9999px;top:0;white-space:normal;';
+      box.innerHTML = rich; document.body.appendChild(box);
+      var r = document.createRange(); r.selectNodeContents(box);
       var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
       try { document.execCommand('copy'); done(); } catch (err) { b.textContent = '請手動長按複製'; }
+      s.removeAllRanges(); document.body.removeChild(box);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(done, fallback);
-    } else { fallback(); }
+    var plain = function(){
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
+      else fallback();
+    };
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      try {
+        navigator.clipboard.write([new ClipboardItem({
+          'text/plain': new Blob([txt], { type: 'text/plain' }),
+          'text/html': new Blob([rich], { type: 'text/html' })
+        })]).then(done, plain);
+      } catch (err) { plain(); }
+    } else { plain(); }
   });
 
   // 網址帶 #EP10 之類的錨點時，直接展開那一集
