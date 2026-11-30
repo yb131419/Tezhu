@@ -53,6 +53,15 @@ def nav_row(sec):
     return '<div class="jrow"><span class="jlab">%s</span>%s</div>' % (row_label(sec['title']), chips)
 
 
+# 劇本內文的標題行（# 主標題、## 子標題、### 分段標題）顯示成標題大小（2026-11-30 使用者指示「每段標題改成子標題的大小」）。
+# 只加樣式，文字與 # 符號都保留，複製全文和搜尋的內容不變。
+HEAD_RE = re.compile(r'^(#{1,3}) (.+)$', re.M)
+
+
+def style_heads(pre):
+    return HEAD_RE.sub(lambda m: '<span class="h%d"><span class="hm">%s </span>%s</span>' % (len(m.group(1)), m.group(1), m.group(2)), pre)
+
+
 def group_html(sec):
     parts = ['<section class="grp">']
     if sec['title']:
@@ -61,7 +70,7 @@ def group_html(sec):
         # 顯示名稱不帶 .md（只改顯示，檔名與來源不變）
         parts.append('<details class="item" id="%s"><summary>%s</summary>'
                      '<div class="bar"><button type="button" class="cp">複製全文</button></div>'
-                     '<pre>%s</pre></details>' % (it['id'], it['summary'].replace('.md', ''), it['pre']))
+                     '<pre>%s</pre></details>' % (it['id'], it['summary'].replace('.md', ''), style_heads(it['pre'])))
     parts.append('</section>')
     return ''.join(parts)
 
@@ -117,6 +126,11 @@ TEMPLATE = r'''<!doctype html>
   .cp{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:6px 16px;cursor:pointer;}
   .cp.done{color:#1F8A72;}
   pre{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0;padding:14px 18px 20px;border-top:1px solid var(--line);}
+  pre .h1,pre .h2,pre .h3{display:inline-block;width:100%;box-sizing:border-box;font-family:var(--serif);font-weight:700;color:var(--gold-deep);letter-spacing:1px;line-height:1.5;}
+  pre .h1{font-size:19px;margin:4px 0 2px;}
+  pre .h2,pre .h3{font-size:16px;margin:6px 0 0;}
+  pre .h3{padding-top:8px;border-top:1px dashed var(--line);}
+  pre .hm{color:var(--ink-faint);font-weight:400;}
   .cp:focus-visible,summary:focus-visible,.back:focus-visible,.chip:focus-visible,#collapse:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 </style>
 </head>
