@@ -67,19 +67,26 @@ def main():
         raise SystemExit('GitHub 上找不到 Code.gs，已取消部署')
 
     remote = http('GET', base + '/content', tok).get('files', [])
+    # 編輯器裡的 Code.gs 叫「程式碼」。以前的自動部署誤建了一個叫「Code」的重複檔，這裡會移除它（內容以 GitHub 的 Code.gs 為準）
+    remote_names = {f['name'] for f in remote}
+    code_name = '程式碼' if '程式碼' in remote_names else 'Code'
     names, files = set(), []
     for f in remote:
         n = f['name']
+        if n == 'Code' and code_name != 'Code':
+            continue
         names.add(n)
         if n == 'appsscript':
             files.append({'name': n, 'type': 'JSON', 'source': merge_manifest(f.get('source', ''), manifest_repo)})
-        elif n in repo:
-            files.append({'name': n, 'type': f.get('type', 'SERVER_JS'), 'source': repo[n]})
+        elif n == code_name or n in repo:
+            src = repo['Code'] if n == code_name else repo[n]
+            files.append({'name': n, 'type': f.get('type', 'SERVER_JS'), 'source': src})
         else:   # 只在專案裡的檔案：原樣保留
             files.append({'name': n, 'type': f.get('type', 'SERVER_JS'), 'source': f.get('source', '')})
     for n, src in repo.items():
-        if n not in names:
-            files.append({'name': n, 'type': 'SERVER_JS', 'source': src})
+        target = code_name if n == 'Code' else n
+        if target not in names:
+            files.append({'name': target, 'type': 'SERVER_JS', 'source': src})
 
     # 安全檢查：同一個頂層 const／let／var 名稱若出現在兩個檔案，Apps Script 載入時會 SyntaxError，會讓線上小乖整個壞掉，所以先擋下來
     decl = {}
