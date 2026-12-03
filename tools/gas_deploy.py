@@ -5,6 +5,7 @@
 - CLASP_RC_JSON：clasp login 產生的 .clasprc.json 全文（用來換取存取權杖）
 - GAS_SCRIPT_ID：Apps Script 專案的指令碼 ID
 - GAS_DEPLOY_ID：要切換的網頁部署 ID（助理小乖007）
+- GAS_ALERT_KEY（選填）：版本數超過 100 時通知小乖用的金鑰，與 Apps Script 的 VERSION_ALERT_KEY 相同
 
 安全做法：只更新 GitHub 上有的 .gs；專案裡只存在於 Apps Script、不在 GitHub 的檔案原樣保留；
 appsscript.json 只加入 GitHub 版有、專案裡沒有的權限與進階服務，不刪既有項目。
@@ -87,6 +88,43 @@ def main():
         'scriptId': sid, 'versionNumber': ver['versionNumber'], 'manifestFileName': 'appsscript',
         'description': cfg.get('description', '助理小乖007')}})
     print(f'已自動部署：{len(repo)} 個程式檔，網頁部署切到第 {ver["versionNumber"]} 版，網址不變。')
+    notify_versions(base, tok, did)
+
+
+def count_versions(base, tok):
+    total, token = 0, ''
+    while True:
+        q = '?pageSize=200' + (('&pageToken=' + token) if token else '')
+        r = http('GET', base + '/versions' + q, tok)
+        total += len(r.get('versions', []))
+        token = r.get('nextPageToken', '')
+        if not token:
+            return total
+
+
+def notify_versions(base, tok, did):
+    """版本數超過 100 就通知小乖（LINE／Telegram）提醒清理；未設定 GAS_ALERT_KEY 或失敗都不影響部署。"""
+    key = os.environ.get('GAS_ALERT_KEY', '').strip()
+    try:
+        n = count_versions(base, tok)
+    except SystemExit as e:
+        print('版本數檢查略過：', e)
+        return
+    print(f'目前 Apps Script 版本數：{n}')
+    if n <= 100:
+        return
+    if not key:
+        print('版本超過 100，但尚未設定 GAS_ALERT_KEY，略過通知。')
+        return
+    url = f'https://script.google.com/macros/s/{did}/exec'
+    body = json.dumps({'action': 'gasVersionAlert', 'key': key, 'count': n}).encode()
+    req = urllib.request.Request(url, data=body, method='POST', headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=60):
+            pass
+        print('已通知小乖提醒清理版本。')
+    except Exception as e:
+        print('通知小乖失敗（不影響部署）：', e)
 
 
 if __name__ == '__main__':

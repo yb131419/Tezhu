@@ -513,6 +513,13 @@ function doPost(e) {
   // 網頁 AI 代理（ai-proxy/AiProxy.gs 一起貼進專案後才會啟用）
   if (body.action === 'openai' && typeof handleAiProxy_ === 'function') return handleAiProxy_(body);
 
+  // GitHub Actions 自動部署後回報版本數：超過 100 個就推 LINE／Telegram 提醒清理（金鑰在指令碼屬性 VERSION_ALERT_KEY）
+  if (body.action === 'gasVersionAlert') {
+    if (!prop_('VERSION_ALERT_KEY') || String(body.key || '') !== prop_('VERSION_ALERT_KEY')) return text_('forbidden');
+    try { versionAlertPush_(Number(body.count) || 0); } catch (err) { console.error(err); }
+    return text_('ok');
+  }
+
   // 小乖主頁（Assistant.html）：程式不放在公開的 GitHub，由這裡回傳。密碼放在 POST 本文（不進網址、不進請求紀錄）；
   // 用文字回傳（不用 HtmlService），因為主頁以 fetch 取得後再寫入頁面，HtmlService 不能跨網域讀取。
   if (body.action === 'assistant') {
@@ -762,6 +769,22 @@ function lineImage_(messageId) {
   });
   if (res.getResponseCode() !== 200) throw new Error('LINE 圖片下載失敗');
   return dataUrl_(res.getBlob());
+}
+
+
+// 版本數提醒：推給彥彬的 LINE（OWNER_USER_ID）與 Telegram（TG_OWNER_CHAT_ID）
+function versionAlertPush_(n) {
+  const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
+  const owner = prop_('OWNER_USER_ID');
+  if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text);
+  const tg = prop_('TG_OWNER_CHAT_ID');
+  if (tg && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tg, text);
+}
+// 一次性設定：在編輯器選「setVersionAlertKey」按「執行」，會產生一組金鑰存進指令碼屬性，並印在執行紀錄（「執行紀錄」裡複製「金鑰：」後面那一串）。
+function setVersionAlertKey() {
+  const k = Utilities.getUuid().replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty('VERSION_ALERT_KEY', k);
+  Logger.log('金鑰（存到 GitHub Secret「GAS_ALERT_KEY」）：' + k);
 }
 
 /* ============ YouTube 頻道：查頻道數據、依數據給改善建議（YouTube Data API v3，金鑰在指令碼屬性 YOUTUBE_API_KEY） ============ */
@@ -8057,4 +8080,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'b983893'; }
+function gasStampCode_() { return '9a3df8a'; }
