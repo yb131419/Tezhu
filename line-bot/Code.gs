@@ -827,7 +827,7 @@ function appUpdApi_(method, url, body) {
   if (body !== undefined) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
   const r = UrlFetchApp.fetch(url, opt);
   const code = r.getResponseCode();
-  if (code < 200 || code >= 300) throw new Error('Apps Script API ' + code + '：' + r.getContentText().slice(0, 160));
+  if (code < 200 || code >= 300) throw new Error('Apps Script API ' + code + '：' + r.getContentText().replace(/\s+/g, ' ').slice(0, 700));
   return JSON.parse(r.getContentText() || '{}');
 }
 function appUpdLatestSha_() {
@@ -871,6 +871,15 @@ function appUpdTarget_(id) {
 // 一次性設定：在 Apps Script 編輯器選「setupAutoUpdate」按「執行」一次。會跳出授權畫面，按「允許」即可。
 // 之後小乖的「🔁 更新程式」按鈕才能用。會列出網頁部署，確認有找到「助理小乖007」那一個。
 function setupAutoUpdate() {
+  // 第一步：看這次執行的授權實際拿到哪些權限（會寫在執行紀錄「權限：」那一行）
+  const tok = ScriptApp.getOAuthToken();
+  const ti = UrlFetchApp.fetch('https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
+  let have = '';
+  try { have = JSON.parse(ti.getContentText()).scope || ''; } catch (e) { have = '（讀不到：' + ti.getResponseCode() + '）'; }
+  Logger.log('權限：' + have);
+  const need = ['script.projects', 'script.deployments'].filter(k => have.indexOf(k) < 0);
+  if (need.length) { Logger.log('缺少權限：' + need.join('、') + '。請到 myaccount.google.com/permissions 移除這個專案的存取權，再執行一次 setupAutoUpdate。'); return; }
+  // 第二步：列出網頁部署
   const id = ScriptApp.getScriptId();
   const r = appUpdApi_('get', 'https://script.googleapis.com/v1/projects/' + id + '/deployments');
   Logger.log('專案 ID：' + id);
