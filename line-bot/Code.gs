@@ -778,10 +778,18 @@ function appUpdateLinks_() {
   const base = 'https://raw.githubusercontent.com/' + UPD_REPO + '/' + sha + '/line-bot/';
   return { text: '🔁 更新程式（GitHub 最新版 ' + sha.slice(0, 7) + '）\n\n① Code.gs（全部取代後儲存）\n' + base + 'Code.gs\n\n② appsscript.json（有變更時才貼）\n' + base + 'appsscript.json', buttons: [[UPD_BTN, MENU_BTN]] };
 }
+// 取得 GitHub main 最新 commit：先讀網頁的 Atom 動態（不走 API，不會被限流），失敗再試 API，都失敗就用上次成功的版本
 function appUpdLatestSha_() {
-  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + UPD_REPO + '/commits/' + UPD_BRANCH, { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
-  if (r.getResponseCode() !== 200) throw new Error('GitHub 回應 ' + r.getResponseCode());
-  return JSON.parse(r.getContentText()).sha;
+  const sha = (txt) => { const m = String(txt || '').match(/commit\/([0-9a-f]{40})/); return m ? m[1] : ''; };
+  let got = '';
+  try { const r = UrlFetchApp.fetch('https://github.com/' + UPD_REPO + '/commits/' + UPD_BRANCH + '.atom', { muteHttpExceptions: true }); if (r.getResponseCode() === 200) got = sha(r.getContentText()); } catch (e) {}
+  if (!got) {
+    try { const r = UrlFetchApp.fetch('https://api.github.com/repos/' + UPD_REPO + '/commits/' + UPD_BRANCH, { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'xiaoguai-update' } }); if (r.getResponseCode() === 200) got = JSON.parse(r.getContentText()).sha || ''; } catch (e) {}
+  }
+  if (got) { setProp_('UPD_LAST_SHA', got); return got; }
+  const last = prop_('UPD_LAST_SHA');
+  if (last) return last;
+  throw new Error('GitHub 暫時讀不到，請稍後再試');
 }
 
 /* ============ YouTube 頻道：查頻道數據、依數據給改善建議（YouTube Data API v3，金鑰在指令碼屬性 YOUTUBE_API_KEY） ============ */
@@ -8079,4 +8087,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'f56ee9c'; }
+function gasStampCode_() { return '90b6bf7'; }
