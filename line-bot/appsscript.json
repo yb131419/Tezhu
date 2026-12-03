@@ -31,8 +31,6 @@
     "https://www.googleapis.com/auth/calendar",
     "https://www.googleapis.com/auth/presentations",
     "https://www.googleapis.com/auth/script.external_request",
-    "https://www.googleapis.com/auth/script.projects",
-    "https://www.googleapis.com/auth/script.deployments",
     "https://www.googleapis.com/auth/script.scriptapp",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
     "https://www.googleapis.com/auth/youtube.force-ssl",
