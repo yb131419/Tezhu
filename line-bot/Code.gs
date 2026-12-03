@@ -43,10 +43,9 @@ const HERO_BTN = '👤 設定主角';   // 短劇主角：按了一步步問名�
 const HERO2_BTN = '👤 設定第二主角';   // 短劇第二位主角（需一男一女）
 const QUICK = [['🐾 小乖', MENU_BTN, '🪶軍師'],['📋 試算', AUTO_TOGGLE_BTN, PASTE_EV_BTN, HERO_BTN, HERO2_BTN]];   // 「🪶軍師」不加空格：「🪶 軍師」是軍師卡片裡的「軍師判定」主題按鈕
 const WALL_BTN = '🔎 見證庫';   // 見證庫網頁按鈕（LINE／Telegram 直接打開網頁）
-const UPD_BTN = '🔁 更新程式';   // 小乖卡片的更新程式（要放在 MENU_CARDS 前面宣告）
 const CHAN_BTN = '📺 頻道數據', CHAN_ADV_BTN = '💡 改善建議', CHAN_DIAG_BTN = '🧪 頻道診斷';   // YouTube 頻道：查數據、依數據給改善建議
 const MENU_CARDS = [
-  { en: 'XIAOGUAI', title: '小乖', sub: '你的專屬特助，語音對話、使用說明', items: [['🐾 小乖', '語音・選照片'], ['📈 下單', '智能下單・持倉・平倉'], ['📅 行程', '今天・接下來・新增'], ['⏰ 每日更新', '每天早上自動更新'], ['🔄 手動更新', '立刻更新一次頻道數據'], [UPD_BTN, '最新程式連結，貼上即更新'], ['❓ 說明', '使用方式']] },
+  { en: 'XIAOGUAI', title: '小乖', sub: '你的專屬特助，語音對話、使用說明', items: [['🐾 小乖', '語音・選照片'], ['📈 下單', '智能下單・持倉・平倉'], ['📅 行程', '今天・接下來・新增'], ['⏰ 每日更新', '每天早上自動更新'], ['🔄 手動更新', '立刻更新一次頻道數據'], ['❓ 說明', '使用方式']] },
   { en: 'CHANNEL', title: 'YT頻道', sub: '數據、改標題與說明、診斷，都先預覽再確認', items: [[CHAN_BTN, '訂閱・觀看・各集數據'], ['✏️ 更改全部', '標題、說明、標記一起改'], ['🏷️ 只改標題', '只改影片標題'], ['📝 只改說明', '只改影片說明'], ['🔖 只改標記', '觀眾看不到的搜尋關鍵字'], [CHAN_ADV_BTN, '依數據給改善方向'], [CHAN_DIAG_BTN, '分析為什麼沒出來'], ['⏰ 每日更新', '每天早上自動更新']] },   // 放在軍師卡片前面；TITLE_* 常數在後面才宣告，所以這裡直接寫字串
   { en: 'REPLY', title: '回覆', sub: '貼上別人的留言，照神對話的角度寫溫和回覆', items: [['📨 回覆留言', '貼上留言，寫溫和回覆'], ['📷 上傳截圖', '傳留言的截圖，讀出後回覆'], ['🔎 Threads 搜尋', '搜別人的公開貼文，列出前 10 則']] },   // 獨立卡片，放在頻道後面（字串直接寫，因為 RP_BTN 在後面才宣告）
   { en: 'CONCIERGE', title: '軍師', sub: '經營文案與個人化設定', items: [['🪶 智囊軍師', '經營文案'], ['✍️ 貼文案改寫', '貼上文案，照主題改寫'], ['🧘 修行', '修行分享・彥彬與佛祖的對話'], ['📕 7張＋PDF', '輪播圖卡＋PDF'], ['⚙️ 圖卡設定', '署名・標題'], ['👤 設定主角', '短劇的主角・一步步設定'], ['👤 設定第二主角', '短劇的第二位主角（一男一女）'], ['💬 自動留言', '按一下開／關'], ['🕗 自動發文', '看狀態・開關在快速回覆']] },
@@ -763,33 +762,6 @@ function lineImage_(messageId) {
   });
   if (res.getResponseCode() !== 200) throw new Error('LINE 圖片下載失敗');
   return dataUrl_(res.getBlob());
-}
-
-/* ============ 更新程式：回傳 GitHub 最新版 Code.gs 與 appsscript.json 的固定連結，手機直接開、複製貼上即可 ============ */
-const UPD_REPO = 'yb131419/Tezhu', UPD_BRANCH = 'main';
-function appUpdateAsk_(t) {
-  const cmd = String(t || '').replace(/\s+/g, '').replace(/^[^一-龥A-Za-z]+/u, '');
-  if (/^(更新程式|一鍵更新|程式更新|更新小乖)$/.test(cmd)) return appUpdateLinks_();
-  return null;
-}
-function appUpdateLinks_() {
-  let sha = '';
-  try { sha = appUpdLatestSha_(); } catch (e) { return { text: '🔁 更新程式：查不到 GitHub 最新版（' + e.message + '），稍後再試。', buttons: [[UPD_BTN, MENU_BTN]] }; }
-  const base = 'https://raw.githubusercontent.com/' + UPD_REPO + '/' + sha + '/line-bot/';
-  return { text: '🔁 更新程式（GitHub 最新版 ' + sha.slice(0, 7) + '）\n\n① Code.gs（全部取代後儲存）\n' + base + 'Code.gs\n\n② appsscript.json（有變更時才貼）\n' + base + 'appsscript.json', buttons: [[UPD_BTN, MENU_BTN]] };
-}
-// 取得 GitHub main 最新 commit：先讀網頁的 Atom 動態（不走 API，不會被限流），失敗再試 API，都失敗就用上次成功的版本
-function appUpdLatestSha_() {
-  const sha = (txt) => { const m = String(txt || '').match(/commit\/([0-9a-f]{40})/); return m ? m[1] : ''; };
-  let got = '';
-  try { const r = UrlFetchApp.fetch('https://github.com/' + UPD_REPO + '/commits/' + UPD_BRANCH + '.atom', { muteHttpExceptions: true }); if (r.getResponseCode() === 200) got = sha(r.getContentText()); } catch (e) {}
-  if (!got) {
-    try { const r = UrlFetchApp.fetch('https://api.github.com/repos/' + UPD_REPO + '/commits/' + UPD_BRANCH, { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'xiaoguai-update' } }); if (r.getResponseCode() === 200) got = JSON.parse(r.getContentText()).sha || ''; } catch (e) {}
-  }
-  if (got) { setProp_('UPD_LAST_SHA', got); return got; }
-  const last = prop_('UPD_LAST_SHA');
-  if (last) return last;
-  throw new Error('GitHub 暫時讀不到，請稍後再試');
 }
 
 /* ============ YouTube 頻道：查頻道數據、依數據給改善建議（YouTube Data API v3，金鑰在指令碼屬性 YOUTUBE_API_KEY） ============ */
@@ -1968,8 +1940,6 @@ function answer_(text) {
   const ytr = ytAsk_(t2, raw);   // 「🎬 貼文改寫YT」：貼文章 → 選模板 → 回 YouTube 標題與說明
   if (ytr) return ytr;
   if (isChanAdvice_(raw)) return chanUpgrade_(raw);   // 貼上「頻道改善建議」的四段：寫升級腳本與提升方案
-  const upd = appUpdateAsk_(t2);   // 「🔁 更新程式」：手機一鍵更新（GitHub 最新版 → Apps Script，網址不變）
-  if (upd) return upd;
   const chn = chanReply_(t2);   // 「📺 頻道數據」「💡 改善建議」：查 YouTube 頻道數據、依數據給建議
   if (chn) return chn;
   const ap = autoAsk_(t2);   // 「自動發文 開／關」：每天晚上自動發智囊軍師 7 張圖卡
@@ -8087,4 +8057,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '90b6bf7'; }
+function gasStampCode_() { return 'b983893'; }
