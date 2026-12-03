@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""GitHub Actions 自動部署：把 main 的 line-bot/ 更新到使用者的 Apps Script，並把網頁部署切到新版本（網址不變）。
+
+需要的 GitHub Secrets（沒設定就直接略過，不會失敗）：
+- CLASP_RC_JSON：clasp login 產生的 .clasprc.json 全文（用來換取存取權杖）
+- GAS_SCRIPT_ID：Apps Script 專案的指令碼 ID
+- GAS_DEPLOY_ID：要切換的網頁部署 ID（助理小乖007）
+
+安全做法：只更新 GitHub 上有的 .gs；專案裡只存在於 Apps Script、不在 GitHub 的檔案原樣保留；
+appsscript.json 只加入 GitHub 版有、專案裡沒有的權限與進階服務，不刪既有項目。
+"""
+import json, os, pathlib, sys, urllib.error, urllib.parse, urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / 'line-bot'
+API = 'https://script.googleapis.com/v1/projects/'
+
+
+def http(method, url, token=None, body=None, form=None):
+    headers, data = {}, None
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
+        headers['Content-Type'] = 'application/x-www-form-urlencoded'
+    elif body is not None:
+        data = json.dumps(body).encode()
+        headers['Content-Type'] = 'application/json'
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            raw = r.read().decode('utf-8')
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f'{method} {url.split("?")[0]} 回應 {e.code}：{e.read().decode("utf-8", "replace")[:500]}')
+
+
+def merge_manifest(cur_text, repo_text):
+    cur = json.loads(cur_text or '{}')
+    rep = json.loads(repo_text or '{}')
+    cur['oauthScopes'] = list(dict.fromkeys((cur.get('oauthScopes') or []) + (rep.get('oauthScopes') or [])))
+    deps = cur.setdefault('dependencies', {})
+    svc = deps.get('enabledAdvancedServices') or []
+    for s in (rep.get('dependencies') or {}).get('enabledAdvancedServices') or []:
+        if not any(x.get('serviceId') == s.get('serviceId') for x in svc):
+            svc.append(s)
+    deps['enabledAdvancedServices'] = svc
+    return json.dumps(cur, ensure_ascii=False, indent=2)
+
+
+def main():
+    rc_text = os.environ.get('CLASP_RC_JSON', '').strip()
+    sid = os.environ.get('GAS_SCRIPT_ID', '').strip()
+    did = os.environ.get('GAS_DEPLOY_ID', '').strip()
+    if not (rc_text and sid and did):
+        print('尚未設定 CLASP_RC_JSON／GAS_SCRIPT_ID／GAS_DEPLOY_ID，略過自動部署。')
+        return
+    t = json.loads(rc_text)['tokens']['default']
+    tok = http('POST', 'https://oauth2.googleapis.com/token', form={
+        'client_id': t['client_id'], 'client_secret': t['client_secret'],
+        'refresh_token': t['refresh_token'], 'grant_type': 'refresh_token'})['access_token']
+
+    base = API + sid
+    manifest_repo = (ROOT / 'appsscript.json').read_text('utf-8')
+    repo = {p.stem: p.read_text('utf-8') for p in sorted(ROOT.glob('*.gs'))}
+    if 'Code' not in repo:
+        raise SystemExit('GitHub 上找不到 Code.gs，已取消部署')
+
+    remote = http('GET', base + '/content', tok).get('files', [])
+    names, files = set(), []
+    for f in remote:
+        n = f['name']
+        names.add(n)
+        if n == 'appsscript':
+            files.append({'name': n, 'type': 'JSON', 'source': merge_manifest(f.get('source', ''), manifest_repo)})
+        elif n in repo:
+            files.append({'name': n, 'type': f.get('type', 'SERVER_JS'), 'source': repo[n]})
+        else:   # 只在專案裡的檔案：原樣保留
+            files.append({'name': n, 'type': f.get('type', 'SERVER_JS'), 'source': f.get('source', '')})
+    for n, src in repo.items():
+        if n not in names:
+            files.append({'name': n, 'type': 'SERVER_JS', 'source': src})
+
+    http('PUT', base + '/content', tok, {'files': files})                       # ① 更新程式檔
+    ver = http('POST', base + '/versions', tok, {'description': 'auto ' + os.environ.get('GITHUB_SHA', '')[:7]})   # ② 新版本
+    cfg = http('GET', base + '/deployments/' + did, tok).get('deploymentConfig', {})
+    http('PUT', base + '/deployments/' + did, tok, {'deploymentConfig': {   # ③ 切換網頁部署（網址不變）
+        'scriptId': sid, 'versionNumber': ver['versionNumber'], 'manifestFileName': 'appsscript',
+        'description': cfg.get('description', '助理小乖007')}})
+    print(f'已自動部署：{len(repo)} 個程式檔，網頁部署切到第 {ver["versionNumber"]} 版，網址不變。')
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,21 @@
+name: 自動部署 GAS
+on:
+  push:
+    branches: [main]
+    paths: ['line-bot/**', 'tools/gas_deploy.py', '.github/workflows/gas-deploy.yml']
+  workflow_dispatch:
+concurrency:
+  group: gas-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 更新 Apps Script 並切換網頁部署
+        env:
+          CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_DEPLOY_ID: ${{ secrets.GAS_DEPLOY_ID }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python3 tools/gas_deploy.py
