@@ -10,7 +10,7 @@
 安全做法：只更新 GitHub 上有的 .gs；專案裡只存在於 Apps Script、不在 GitHub 的檔案原樣保留；
 appsscript.json 只加入 GitHub 版有、專案裡沒有的權限與進階服務，不刪既有項目。
 """
-import json, os, pathlib, sys, urllib.error, urllib.parse, urllib.request
+import json, os, pathlib, re, sys, urllib.error, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / 'line-bot'
 API = 'https://script.googleapis.com/v1/projects/'
@@ -80,6 +80,16 @@ def main():
     for n, src in repo.items():
         if n not in names:
             files.append({'name': n, 'type': 'SERVER_JS', 'source': src})
+
+    # 安全檢查：同一個頂層 const／let／var 名稱若出現在兩個檔案，Apps Script 載入時會 SyntaxError，會讓線上小乖整個壞掉，所以先擋下來
+    decl = {}
+    for f in files:
+        for m in re.finditer(r'^(?:const|let|var)\s+([A-Za-z_$][\w$]*)', f.get('source', ''), re.M):
+            decl.setdefault(m.group(1), []).append(f['name'])
+    dups = {k: v for k, v in decl.items() if len(v) > 1}
+    print('專案裡的檔案：' + '、'.join(f['name'] for f in files))
+    if dups:
+        raise SystemExit('取消部署：下列名稱在多個檔案重複宣告，請先到編輯器刪掉多餘的檔案（例如舊的副本）：' + '；'.join(f'{k}（{"、".join(v)}）' for k, v in dups.items()))
 
     http('PUT', base + '/content', tok, {'files': files})                       # ① 更新程式檔
     ver = http('POST', base + '/versions', tok, {'description': 'auto ' + os.environ.get('GITHUB_SHA', '')[:7]})   # ② 新版本
