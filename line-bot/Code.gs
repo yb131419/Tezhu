@@ -43,10 +43,10 @@ const HERO_BTN = '👤 設定主角';   // 短劇主角：按了一步步問名�
 const HERO2_BTN = '👤 設定第二主角';   // 短劇第二位主角（需一男一女）
 const QUICK = [['🐾 小乖', MENU_BTN, '🪶軍師'],['📋 試算', AUTO_TOGGLE_BTN, PASTE_EV_BTN, HERO_BTN, HERO2_BTN]];   // 「🪶軍師」不加空格：「🪶 軍師」是軍師卡片裡的「軍師判定」主題按鈕
 const WALL_BTN = '🔎 見證庫';   // 見證庫網頁按鈕（LINE／Telegram 直接打開網頁）
-const UPD_BTN = '🔁 更新程式';   // 小乖卡片的手機一鍵更新（要放在 MENU_CARDS 前面宣告）
+const UPD_BTN = '🔁 更新程式';   // 小乖卡片的更新程式（要放在 MENU_CARDS 前面宣告）
 const CHAN_BTN = '📺 頻道數據', CHAN_ADV_BTN = '💡 改善建議', CHAN_DIAG_BTN = '🧪 頻道診斷';   // YouTube 頻道：查數據、依數據給改善建議
 const MENU_CARDS = [
-  { en: 'XIAOGUAI', title: '小乖', sub: '你的專屬特助，語音對話、使用說明', items: [['🐾 小乖', '語音・選照片'], ['📈 下單', '智能下單・持倉・平倉'], ['📅 行程', '今天・接下來・新增'], ['⏰ 每日更新', '每天早上自動更新'], ['🔄 手動更新', '立刻更新一次頻道數據'], [UPD_BTN, '手機一鍵更新，網址不變'], ['❓ 說明', '使用方式']] },
+  { en: 'XIAOGUAI', title: '小乖', sub: '你的專屬特助，語音對話、使用說明', items: [['🐾 小乖', '語音・選照片'], ['📈 下單', '智能下單・持倉・平倉'], ['📅 行程', '今天・接下來・新增'], ['⏰ 每日更新', '每天早上自動更新'], ['🔄 手動更新', '立刻更新一次頻道數據'], [UPD_BTN, '最新程式連結，貼上即更新'], ['❓ 說明', '使用方式']] },
   { en: 'CHANNEL', title: 'YT頻道', sub: '數據、改標題與說明、診斷，都先預覽再確認', items: [[CHAN_BTN, '訂閱・觀看・各集數據'], ['✏️ 更改全部', '標題、說明、標記一起改'], ['🏷️ 只改標題', '只改影片標題'], ['📝 只改說明', '只改影片說明'], ['🔖 只改標記', '觀眾看不到的搜尋關鍵字'], [CHAN_ADV_BTN, '依數據給改善方向'], [CHAN_DIAG_BTN, '分析為什麼沒出來'], ['⏰ 每日更新', '每天早上自動更新']] },   // 放在軍師卡片前面；TITLE_* 常數在後面才宣告，所以這裡直接寫字串
   { en: 'REPLY', title: '回覆', sub: '貼上別人的留言，照神對話的角度寫溫和回覆', items: [['📨 回覆留言', '貼上留言，寫溫和回覆'], ['📷 上傳截圖', '傳留言的截圖，讀出後回覆'], ['🔎 Threads 搜尋', '搜別人的公開貼文，列出前 10 則']] },   // 獨立卡片，放在頻道後面（字串直接寫，因為 RP_BTN 在後面才宣告）
   { en: 'CONCIERGE', title: '軍師', sub: '經營文案與個人化設定', items: [['🪶 智囊軍師', '經營文案'], ['✍️ 貼文案改寫', '貼上文案，照主題改寫'], ['🧘 修行', '修行分享・彥彬與佛祖的對話'], ['📕 7張＋PDF', '輪播圖卡＋PDF'], ['⚙️ 圖卡設定', '署名・標題'], ['👤 設定主角', '短劇的主角・一步步設定'], ['👤 設定第二主角', '短劇的第二位主角（一男一女）'], ['💬 自動留言', '按一下開／關'], ['🕗 自動發文', '看狀態・開關在快速回覆']] },
@@ -765,126 +765,23 @@ function lineImage_(messageId) {
   return dataUrl_(res.getBlob());
 }
 
-/* ============ 手機一鍵更新程式：用 Apps Script API 從 GitHub 最新版抓 .gs 與 appsscript.json，更新這個專案並切換原本的網頁部署（網址不變） ============
-   第一次要在編輯器做的設定見「setupAutoUpdate」函式的說明；之後在小乖按「🔁 更新程式」→「✅ 確認更新」即可。
-   安全做法：沒有出現在 GitHub 的檔案（例如使用者自己加的檔案）一律保留；appsscript.json 只「加入」權限與服務，不刪既有項目。 */
-const UPD_REPO = 'yb131419/Tezhu', UPD_DIR = 'line-bot', UPD_BRANCH = 'main';
+/* ============ 更新程式：回傳 GitHub 最新版 Code.gs 與 appsscript.json 的固定連結，手機直接開、複製貼上即可 ============ */
+const UPD_REPO = 'yb131419/Tezhu', UPD_BRANCH = 'main';
 function appUpdateAsk_(t) {
   const cmd = String(t || '').replace(/\s+/g, '').replace(/^[^一-龥A-Za-z]+/u, '');
-  if (/^(更新程式|一鍵更新|程式更新|更新小乖)$/.test(cmd)) return appUpdateCard_();
-  if (/^確認更新$/.test(cmd)) return appUpdateRun_();
-  if (/^不要更新$/.test(cmd)) return { text: '好，程式先不更新。', buttons: [[UPD_BTN, MENU_BTN]] };
+  if (/^(更新程式|一鍵更新|程式更新|更新小乖)$/.test(cmd)) return appUpdateLinks_();
   return null;
 }
-function appUpdateCard_() {
+function appUpdateLinks_() {
   let sha = '';
-  try { sha = appUpdLatestSha_().slice(0, 7); } catch (e) { return { text: '程式更新：查不到 GitHub 最新版（' + e.message + '），稍後再試。', buttons: [[UPD_BTN, MENU_BTN]] }; }
-  const lines = [
-    { type: 'text', text: '目前版本：' + verTag_(), size: 'xs', weight: 'bold', color: CHCARD_.INK, wrap: true },
-    { type: 'text', text: 'GitHub 最新版：' + sha, size: 'xxs', color: CHCARD_.SOFT, margin: 'sm', wrap: true },
-    { type: 'text', text: '會更新這個專案的程式，並切換到原本的網頁部署。網址不會變，約 10–30 秒。', size: 'xxs', color: CHCARD_.SOFT, margin: 'md', wrap: true },
-  ];
-  const content = [{ type: 'box', layout: 'vertical', paddingStart: '22px', paddingEnd: '22px', contents: [
-    { type: 'box', layout: 'vertical', paddingAll: '12px', cornerRadius: '12px', backgroundColor: '#FFFFFF', borderWidth: '1px', borderColor: CHCARD_.LINE, spacing: 'xs', contents: lines }] }];
-  const buttons = [
-    { type: 'button', style: 'primary', color: '#A07C34', height: 'sm', action: { type: 'message', label: '確認更新', text: '確認更新' } },
-    { type: 'button', style: 'secondary', height: 'sm', action: { type: 'message', label: '不要更新', text: '不要更新' } },
-  ];
-  return { text: '🔁 程式更新：GitHub 最新版 ' + sha + '，按「確認更新」才會更新。', flex: chanBubble_(chanHead_('小乖 · UPDATE', '更新程式', '從 GitHub 抓最新程式，更新後網址不變'), content, buttons), alt: '🔁 更新程式', buttons: [[UPD_BTN, MENU_BTN]] };
-}
-function appUpdateRun_() {
-  if (VOICE_IN_) return '更新只能按卡片上的「確認更新」按鈕，不能用語音直接更新。';
-  return withLock_(() => {
-    let sha = '';
-    try {
-      sha = appUpdLatestSha_();
-      const repo = appUpdRepoFiles_(sha);
-      const id = ScriptApp.getScriptId();
-      const cur = appUpdApi_('get', 'https://script.googleapis.com/v1/projects/' + id + '/content').files || [];
-      const curNames = {};
-      const files = cur.map(f => {
-        curNames[f.name] = true;
-        if (f.name === 'appsscript') return { name: 'appsscript', type: 'JSON', source: appUpdMergeManifest_(f.source, repo.manifest) };
-        if (repo.gs[f.name]) return { name: f.name, type: f.type || 'SERVER_JS', source: repo.gs[f.name] };
-        return { name: f.name, type: f.type, source: f.source };   // 只在這個專案裡的檔案：保留原樣
-      });
-      Object.keys(repo.gs).forEach(n => { if (!curNames[n]) files.push({ name: n, type: 'SERVER_JS', source: repo.gs[n] }); });
-      if (!repo.gs['Code']) throw new Error('GitHub 上找不到 Code.gs，已取消更新');
-      appUpdApi_('put', 'https://script.googleapis.com/v1/projects/' + id + '/content', { files: files });   // ① 程式檔更新
-      const ver = appUpdApi_('post', 'https://script.googleapis.com/v1/projects/' + id + '/versions', { description: 'GitHub ' + sha.slice(0, 7) });   // ② 建立新版本
-      const dep = appUpdTarget_(id);
-      appUpdApi_('put', 'https://script.googleapis.com/v1/projects/' + id + '/deployments/' + dep.id, { deploymentConfig: {   // ③ 切換網頁部署到新版（網址不變）
-        scriptId: id, versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: dep.desc || '助理小乖' } });
-      return { text: '✅ 程式更新完成（GitHub 最新版 ' + sha.slice(0, 7) + '）\n已更新 ' + Object.keys(repo.gs).length + ' 個程式檔，網頁部署切到第 ' + ver.versionNumber + ' 版，網址沒有變。', buttons: [[UPD_BTN, MENU_BTN]] };
-    } catch (e) {
-      console.error('程式更新出錯：' + e);
-      return { text: '❌ 程式更新沒有完成：' + e.message + '\n\n如果提到「權限」或「403」，請先在 Apps Script 編輯器執行一次 setupAutoUpdate。檔案若已更新、部署還沒切換，再按一次「🔁 更新程式」即可。', buttons: [[UPD_BTN, MENU_BTN]] };
-    }
-  });
-}
-function appUpdApi_(method, url, body) {
-  const opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
-  if (body !== undefined) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
-  const r = UrlFetchApp.fetch(url, opt);
-  const code = r.getResponseCode();
-  if (code < 200 || code >= 300) throw new Error('Apps Script API ' + code + '：' + r.getContentText().replace(/\s+/g, ' ').slice(0, 700));
-  return JSON.parse(r.getContentText() || '{}');
+  try { sha = appUpdLatestSha_(); } catch (e) { return { text: '🔁 更新程式：查不到 GitHub 最新版（' + e.message + '），稍後再試。', buttons: [[UPD_BTN, MENU_BTN]] }; }
+  const base = 'https://raw.githubusercontent.com/' + UPD_REPO + '/' + sha + '/line-bot/';
+  return { text: '🔁 更新程式（GitHub 最新版 ' + sha.slice(0, 7) + '）\n\n① Code.gs（全部取代後儲存）\n' + base + 'Code.gs\n\n② appsscript.json（有變更時才貼）\n' + base + 'appsscript.json', buttons: [[UPD_BTN, MENU_BTN]] };
 }
 function appUpdLatestSha_() {
   const r = UrlFetchApp.fetch('https://api.github.com/repos/' + UPD_REPO + '/commits/' + UPD_BRANCH, { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
   if (r.getResponseCode() !== 200) throw new Error('GitHub 回應 ' + r.getResponseCode());
   return JSON.parse(r.getContentText()).sha;
-}
-// 讀出固定 commit 的 line-bot/*.gs 與 appsscript.json（用固定 commit 網址，避免抓到快取的舊版）
-function appUpdRepoFiles_(sha) {
-  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + UPD_REPO + '/contents/' + UPD_DIR + '?ref=' + sha, { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
-  if (r.getResponseCode() !== 200) throw new Error('讀不到 GitHub 檔案清單（' + r.getResponseCode() + '）');
-  const out = { gs: {}, manifest: '' };
-  JSON.parse(r.getContentText()).forEach(f => {
-    if (f.type !== 'file') return;
-    if (!/\.gs$/.test(f.name) && f.name !== 'appsscript.json') return;
-    const raw = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + UPD_REPO + '/' + sha + '/' + UPD_DIR + '/' + f.name, { muteHttpExceptions: true });
-    if (raw.getResponseCode() !== 200 || !raw.getContentText()) throw new Error('下載 ' + f.name + ' 失敗（' + raw.getResponseCode() + '），已取消更新');
-    if (f.name === 'appsscript.json') out.manifest = raw.getContentText();
-    else out.gs[f.name.replace(/\.gs$/, '')] = raw.getContentText();
-  });
-  return out;
-}
-// 權限清單只「加入」GitHub 版有、這裡沒有的權限與進階服務，不刪既有項目
-function appUpdMergeManifest_(curText, repoText) {
-  const cur = JSON.parse(curText || '{}'), rep = JSON.parse(repoText || '{}');
-  cur.oauthScopes = Array.from(new Set((cur.oauthScopes || []).concat(rep.oauthScopes || [])));
-  cur.dependencies = cur.dependencies || {};
-  const svc = cur.dependencies.enabledAdvancedServices || [];
-  ((rep.dependencies || {}).enabledAdvancedServices || []).forEach(s => { if (!svc.some(x => x.serviceId === s.serviceId)) svc.push(s); });
-  cur.dependencies.enabledAdvancedServices = svc;
-  return JSON.stringify(cur, null, 2);
-}
-// 找要切換的網頁部署（只看有版本號的網頁應用程式）；超過一個時，只用說明含「小乖」或「007」的那一個
-function appUpdTarget_(id) {
-  const r = appUpdApi_('get', 'https://script.googleapis.com/v1/projects/' + id + '/deployments');
-  let webs = (r.deployments || []).filter(d => (d.entryPoints || []).some(e => e.entryPointType === 'WEB_APP') && d.deploymentConfig && d.deploymentConfig.versionNumber);
-  if (webs.length > 1) webs = webs.filter(d => /小乖|007/.test(d.deploymentConfig.description || ''));
-  if (webs.length !== 1) throw new Error('網頁部署找到 ' + webs.length + ' 個，無法判斷要更新哪一個，請告訴協調者');
-  return { id: webs[0].deploymentId, desc: webs[0].deploymentConfig.description || '' };
-}
-// 一次性設定：在 Apps Script 編輯器選「setupAutoUpdate」按「執行」一次。會跳出授權畫面，按「允許」即可。
-// 之後小乖的「🔁 更新程式」按鈕才能用。會列出網頁部署，確認有找到「助理小乖007」那一個。
-function setupAutoUpdate() {
-  // 第一步：看這次執行的授權實際拿到哪些權限（會寫在執行紀錄「權限：」那一行）
-  const tok = ScriptApp.getOAuthToken();
-  const ti = UrlFetchApp.fetch('https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
-  let have = '';
-  try { have = JSON.parse(ti.getContentText()).scope || ''; } catch (e) { have = '（讀不到：' + ti.getResponseCode() + '）'; }
-  Logger.log('權限：' + have);
-  const need = ['script.projects', 'script.deployments'].filter(k => have.indexOf(k) < 0);
-  if (need.length) { Logger.log('缺少權限：' + need.join('、') + '。請到 myaccount.google.com/permissions 移除這個專案的存取權，再執行一次 setupAutoUpdate。'); return; }
-  // 第二步：列出網頁部署
-  const id = ScriptApp.getScriptId();
-  const r = appUpdApi_('get', 'https://script.googleapis.com/v1/projects/' + id + '/deployments');
-  Logger.log('專案 ID：' + id);
-  (r.deployments || []).forEach(d => Logger.log('部署：' + d.deploymentId + '｜' + ((d.deploymentConfig || {}).description || '') + '｜版本 ' + ((d.deploymentConfig || {}).versionNumber || '（HEAD）')));
-  Logger.log('設定完成：之後在小乖按「🔁 更新程式」→「✅ 確認更新」即可。');
 }
 
 /* ============ YouTube 頻道：查頻道數據、依數據給改善建議（YouTube Data API v3，金鑰在指令碼屬性 YOUTUBE_API_KEY） ============ */
@@ -8182,4 +8079,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'd5f2480'; }
+function gasStampCode_() { return 'f56ee9c'; }
