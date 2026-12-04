@@ -286,16 +286,20 @@ function assistantHtml_() {
   catch (e2) { throw new Error('讀取檔案失敗（ID ' + target + '）：' + errText_(e2) + (advErr ? '；進階服務：' + advErr : '')); }
 }
 
-// 把 GitHub 上的小乖主頁（assistant-src/Assistant.html）寫進雲端硬碟的主頁檔，檔案 ID 不變
-function assistantSync_() {
+// 小乖主頁自動同步：每 5 分鐘（checkReminders）比對 GitHub 上的 assistant-src/Assistant.html，
+// 內容有變就寫進雲端硬碟的主頁檔（檔案 ID 不變）。不需要密碼、不開放網址，只做這一件事。
+function assistantAutoSync_() {
   const src = 'https://raw.githubusercontent.com/yb131419/Tezhu/main/assistant-src/Assistant.html?t=' + Date.now();
   const res = UrlFetchApp.fetch(src, { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) return '讀取 GitHub 失敗：' + res.getResponseCode();
   const html = res.getContentText('UTF-8');
   if (html.indexOf('<html') < 0) return '內容看起來不對，沒有更新';
-  const id = String(PropertiesService.getScriptProperties().getProperty('ASSISTANT_FILE_ID') || '').trim();
+  const hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, html));
+  if (hash === prop_('ASSISTANT_SYNC_HASH')) return '沒有變動';
+  const id = prop_('ASSISTANT_FILE_ID').trim();
   if (!id) return '尚未設定主頁檔案 ID';
   DriveApp.getFileById(id).setContent(html);
+  setProp_('ASSISTANT_SYNC_HASH', hash);
   return '已同步小乖主頁，長度 ' + html.length;
 }
 
@@ -535,8 +539,6 @@ function doPost(e) {
 
   // 小乖主頁（Assistant.html）：程式不放在公開的 GitHub，由這裡回傳。密碼放在 POST 本文（不進網址、不進請求紀錄）；
   // 用文字回傳（不用 HtmlService），因為主頁以 fetch 取得後再寫入頁面，HtmlService 不能跨網域讀取。
-  // 小乖主頁檔自動同步：GitHub 的 assistant-src/Assistant.html 合併後，由 Actions 呼叫這裡寫進雲端硬碟（不需要密碼，只會寫入公開的同一份檔案）
-  if (body.action === 'assistantSync') return text_(assistantSync_());
   if (body.action === 'assistant') {
     if (!prop_('SYNC_KEY') || String(body.key || '') !== prop_('SYNC_KEY')) return text_('同步密碼不對');
     try { return text_(assistantHtml_()); }
@@ -5344,6 +5346,7 @@ function lineApi_(kind, payload) {
 
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
 function checkReminders() {
+  try { assistantAutoSync_(); } catch (e) { console.error(e); }
   try { kitWatch_(); } catch (e) { console.error(e); }
   try { igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
