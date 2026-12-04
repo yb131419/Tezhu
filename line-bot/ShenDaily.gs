@@ -89,6 +89,51 @@ function shenCardItems_(body) {
   return out.length ? out : [{ num: '', text: s, lead: true }];
 }
 
+// 2026-12-04 使用者指示「GAS 有更動也要納入每日回報、分類給我」：摘要改成分類格式
+// 【劇本】…【數據】…【GAS 更新】…【建議】①…②…【不確定】…；沒有【】的舊格式照舊用 shenCardItems_ 解析。
+function shenSummarySections_(body) {
+  const s = String(body || '').replace(/\r/g, '');
+  if (!/【[^】]+】/.test(s)) return null;
+  const out = [];
+  s.split(/(?=【[^】]+】)/).forEach(seg => {
+    const m = seg.match(/^【([^】]+)】([\s\S]*)$/);
+    if (!m) return;
+    const label = m[1].trim(), text = m[2].replace(/\n+/g, ' ').trim();
+    if (!text || /^不確定/.test(label)) return;   // 「不確定」不上圖卡（文字訊息仍保留）
+    out.push({ label: label, text: text });
+  });
+  return out;
+}
+// 建議區：用 ①②… 或 1. 2. 分點
+function shenNumItems_(text) {
+  const s = String(text || '').trim();
+  const marks = '①②③④⑤⑥⑦⑧⑨';
+  const norm = s.replace(/(^|\s)([1-9])[.、．]\s*/g, (all, sp, d) => sp + marks[Number(d) - 1]);
+  const ci = norm.search(/[①②③④⑤⑥⑦⑧⑨]/);
+  const out = [];
+  const lead = (ci >= 0 ? norm.slice(0, ci) : norm).trim();
+  if (lead) out.push({ num: '', text: lead });
+  if (ci >= 0) norm.slice(ci).split(/(?=[①②③④⑤⑥⑦⑧⑨])/).forEach(seg => {
+    const m = seg.match(/^([①②③④⑤⑥⑦⑧⑨])\s*([\s\S]*)$/);
+    if (m && m[2].trim()) out.push({ num: m[1], text: m[2].replace(/[；;]\s*$/, '').trim() });
+  });
+  return out;
+}
+// 最近 24 小時 GitHub 上 line-bot/ 的更動（含自動部署、修錯、新功能；不含自動產生的版本短碼提交）。連不上就回傳 null。
+function gasRecentChanges_() {
+  try {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const r = UrlFetchApp.fetch('https://api.github.com/repos/' + GAS_REPO_ + '/commits?path=line-bot&per_page=30&since=' + encodeURIComponent(since),
+      { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
+    if (r.getResponseCode() !== 200) return null;
+    const seen = {};
+    return JSON.parse(r.getContentText())
+      .map(c => String(c.commit && c.commit.message || '').split('\n')[0].trim())
+      .filter(m => m && !/^GS 檔版本短碼自動更新/.test(m) && !seen[m] && (seen[m] = true))
+      .reverse();
+  } catch (e) { console.error('GAS 更動查詢失敗：' + e); return null; }
+}
+
 // 把一段結論依句號拆成幾句，讓手機上一句一行好讀
 function scSentences_(t) {
   // 句末標點後面接右引號、括號時不拆（例如「……？」）
@@ -324,12 +369,15 @@ function shenDailyRun_(resend) {
     console.log(ytNote);
   }
   const gasNote = gasUpdateNote_();
+  const gasChanges = gasRecentChanges_();
   const extraNote = [ytNote, gasNote].filter(Boolean).join('\n\n');
   const parts = [];
   if (chanText) parts.push(chanText);
   pending.forEach(p => parts.push('🌿 神對話每日迭代（' + p.date + '）\n\n' + p.body + '\n\n📜 劇本網址：' + p.url));
   if (kwLine) parts.push('🔎 ' + kwLine);
   if (ytNote) parts.push(ytNote);
+  if (!pending.some(p => /【GAS/i.test(p.body))) parts.push('🛠 GAS 更新（最近 24 小時）\n' + (gasChanges === null ? '查不到 GitHub 的更動紀錄。'
+    : gasChanges.length ? gasChanges.map(x => '・' + x).join('\n') : '沒有更動。'));
   if (gasNote) parts.push(gasNote);
   const msg = parts.join('\n\n━━━━━━━━\n\n') + '\n\n' + verTag_();
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
@@ -341,21 +389,34 @@ function shenDailyRun_(resend) {
   // 沒設定的管道不算失敗；設定了但沒有成功送出，才算失敗
   let lineOk = !owner, tgOk = !tgOn;
   try {
-    // 把摘要拆成幾區：今日重點、熱門歸納（劇本關鍵字）、頻道改善建議（①–⑨）；「不確定」的內容不上圖卡
-    const items = [];
-    pending.forEach(p => shenCardItems_(p.body).forEach(it => items.push(it)));
-    const leads = items.filter(it => it.lead);
-    const kw = items.filter(it => it.muted && String(it.text).indexOf('劇本關鍵字') === 0);
-    const nums = items.filter(it => it.num);
-    if (kwLine && !kw.length) kw.push({ num: '', text: kwLine, muted: true });
-    const sections = [];
-    if (leads.length) sections.push({ label: '今日重點', items: leads.reduce((a, it) => a.concat(scSentences_(it.text).map(t => ({ num: '・', text: t }))), []) });
-    if (kw.length) {
-      const body = String(kw[0].text).replace(/^劇本關鍵字[^：]*：/, '');
-      sections.push({ label: '熱門歸納', items: body.split('、').map(t => t.trim()).filter(Boolean).map(t => ({ num: '・', text: t })) });
-    }
-    if (nums.length) sections.push({ label: '頻道改善建議', items: nums.map(it => ({ num: it.num, text: it.text })) });
-    if (!sections.length) sections.push({ label: '今日重點', items: [{ text: '今天還沒有新的神對話迭代建議。' }] });
+    // 把摘要拆成幾區：劇本、數據、熱門歸納（劇本關鍵字）、GAS 更新、頻道改善建議（①–⑨）；「不確定」的內容不上圖卡
+    const byLabel = {};
+    const add = (label, list) => { if (list && list.length) byLabel[label] = (byLabel[label] || []).concat(list); };
+    const bullets = text => scSentences_(text).map(x => ({ num: '・', text: x }));
+    const legacy = [];
+    pending.forEach(p => {
+      const ss = shenSummarySections_(p.body);
+      if (!ss) { shenCardItems_(p.body).forEach(it => legacy.push(it)); return; }
+      ss.forEach(x => {
+        if (/建議/.test(x.label)) add('頻道改善建議', shenNumItems_(x.text));
+        else if (/GAS/i.test(x.label)) add('GAS 更新', bullets(x.text));
+        else add(x.label, bullets(x.text));
+      });
+    });
+    const leads = legacy.filter(it => it.lead);
+    const kw = legacy.filter(it => it.muted && String(it.text).indexOf('劇本關鍵字') === 0);
+    add('今日重點', leads.reduce((a, it) => a.concat(bullets(it.text)), []));
+    add('頻道改善建議', legacy.filter(it => it.num).map(it => ({ num: it.num, text: it.text })));
+    const kwText = kw.length ? String(kw[0].text) : kwLine;
+    if (kwText) add('熱門歸納', kwText.replace(/^劇本關鍵字[^：]*：/, '').split('、').map(x => x.trim()).filter(Boolean).map(x => ({ num: '・', text: x })));
+    // GAS 更新：摘要沒寫就從 GitHub 查最近 24 小時 line-bot/ 的更動；有檔案要手動貼上時加一行提醒
+    if (!byLabel['GAS 更新']) add('GAS 更新', gasChanges === null ? [{ num: '・', text: '查不到 GitHub 的更動紀錄。' }]
+      : gasChanges.length ? gasChanges.map(x => ({ num: '・', text: x })) : [{ num: '・', text: '昨天到今天沒有更動。' }]);
+    byLabel['GAS 更新'].push({ num: '・', text: gasNote ? '有 GS 檔需要貼到 Apps Script，連結在下方文字訊息。' : 'Apps Script 已是 GitHub 最新版。' });
+    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', 'GAS 更新', '頻道改善建議'];
+    const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+    const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
+    if (sections.length === 1 && labels[0] === 'GAS 更新') sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
     const pages = scPages_(chanSt, sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
@@ -447,4 +508,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '51b938a'; }
+function gasStampShenDaily_() { return '9dc9b24'; }
