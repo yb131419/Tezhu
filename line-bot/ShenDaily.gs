@@ -299,6 +299,29 @@ function shenTgSend_(chatId, payload) {
   return code;
 }
 
+// LINE 輪播：每張圖卡一個泡泡（3:4），左右滑動看下一頁；點圖可放大
+function shenCarousel_(urls) {
+  return { type: 'flex', altText: '小乖每日回報（' + urls.length + ' 頁，左右滑動）',
+    contents: { type: 'carousel', contents: urls.slice(0, 12).map(u => ({ type: 'bubble', size: 'giga',
+      hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } })) } };
+}
+
+// Telegram 相簿（sendMediaGroup）：最多 10 張，說明文字放在第一張
+function shenTgAlbum_(chatId, pngs, caption) {
+  const token = prop_('TELEGRAM_BOT_TOKEN');
+  const body = { chat_id: String(chatId) };
+  const media = pngs.slice(0, 10).map((p, i) => {
+    body['p' + i] = p.copyBlob().setName('card' + i + '.png');
+    return i === 0 ? { type: 'photo', media: 'attach://p' + i, caption: String(caption || '').slice(0, 1000) } : { type: 'photo', media: 'attach://p' + i };
+  });
+  body.media = JSON.stringify(media);
+  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMediaGroup', { method: 'post', muteHttpExceptions: true, payload: body });
+  const code = res.getResponseCode();
+  console.log('Telegram sendMediaGroup 回應：' + code + ' ' + res.getContentText().slice(0, 200));
+  if (code !== 200) throw new Error('Telegram HTTP ' + code);
+  return code;
+}
+
 // LINE：lineApi_ 會回傳 HTTP 狀態碼，非 200 就丟錯
 function shenLinePush_(to, messages) {
   const code = lineApi_('push', { to: to, messages: messages });
@@ -426,18 +449,31 @@ function shenDailyRun_(resend) {
       const imgs = urls.map(u => ({ type: 'image', originalContentUrl: u, previewImageUrl: u }));
       if (owner) {
         try {
-          // LINE 每次最多 5 則訊息，超過就分批推送
-          for (let i = 0; i < imgs.length; i += 5) {
-            const batch = imgs.slice(i, i + 5);
-            if (i + 5 >= imgs.length) batch.push({ type: 'text', text: '📜 劇本網址：' + SHEN_PAGE_URL + (extraNote ? '\n\n' + extraNote : '') });
-            shenLinePush_(owner, i === 0 ? withQuick_(batch) : batch);
+          const tail = { type: 'text', text: '📜 劇本網址：' + SHEN_PAGE_URL + (extraNote ? '\n\n' + extraNote : '') };
+          // 2026-12-04 使用者指示「回報改成左右顯示，而不是上下」：多張圖卡放進同一則可左右滑動的輪播
+          let carouselOk = false;
+          try { shenLinePush_(owner, withQuick_([shenCarousel_(urls), tail])); carouselOk = true; }
+          catch (e) { console.error('LINE 輪播送不出去，改成一張張送：' + e); }
+          if (!carouselOk) {
+            // LINE 每次最多 5 則訊息，超過就分批推送
+            for (let i = 0; i < imgs.length; i += 5) {
+              const batch = imgs.slice(i, i + 5);
+              if (i + 5 >= imgs.length) batch.push(tail);
+              shenLinePush_(owner, i === 0 ? withQuick_(batch) : batch);
+            }
           }
           lineOk = true;
         } catch (e) { errs.push('LINE 圖卡：' + e); }
       }
       if (tgOn) {
         try {
-          pngs.forEach(p => shenTgSend_(tgOwner, { text: '📜 劇本網址：' + SHEN_PAGE_URL, png: p }));
+          // 多張圖卡用相簿一次送出（點開可左右滑動）；相簿送不出去才一張張送
+          let albumOk = false;
+          if (pngs.length > 1) {
+            try { shenTgAlbum_(tgOwner, pngs, '📜 劇本網址：' + SHEN_PAGE_URL); albumOk = true; }
+            catch (e) { console.error('Telegram 相簿送不出去，改成一張張送：' + e); }
+          }
+          if (!albumOk) pngs.forEach(p => shenTgSend_(tgOwner, { text: '📜 劇本網址：' + SHEN_PAGE_URL, png: p }));
           if (extraNote) shenTgSend_(tgOwner, { text: extraNote });
           tgOk = true;
         } catch (e) { errs.push('Telegram 圖卡：' + e); }
@@ -508,4 +544,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '9dc9b24'; }
+function gasStampShenDaily_() { return 'ee0230b'; }
