@@ -2932,7 +2932,13 @@ function addPending_(t, raw) {
 // 按「📋 貼上行程」後 5 分鐘內的下一段文字就是要整理的行程；按了別的功能或打「取消」就不加
 function pasteEv_(t, raw) {
   const flat = String(t || '').replace(/\s+/g, '');
-  const pending = Number(prop_('PASTE_UNTIL')) > Date.now();
+  let pending = Number(prop_('PASTE_UNTIL')) > Date.now();
+  // 一次貼好：整段行程文字最後一行是「新增行程」（或開頭是「貼上行程」）也直接整理，不必先按按鈕
+  let pastedBody = '';
+  const trail = /^([\s\S]*\S)\s*(?:📋|➕)?\s*(?:新增行程|加行程)$/u.exec(String(raw || t || '').trim());
+  const head = /^(?:📋|➕)?\s*(?:貼上行程|新增行程|加行程)\s*\n([\s\S]+)$/u.exec(String(raw || t || '').trim());
+  if (!pending && trail && /\d/.test(trail[1]) && trail[1].length >= 6) { pending = true; pastedBody = trail[1]; }
+  else if (!pending && head && /\d/.test(head[1])) { pending = true; pastedBody = head[1]; }
   if (/^(📋|➕)?(貼上行程|新增行程|加行程|再加一筆)$/u.test(flat)) {
     setProp_('PASTE_UNTIL', String(Date.now() + 5 * 60 * 1000));
     return { text: '📋 好，直接打或貼上行程（可以一次貼好幾行，語音也可以）。\n例如：\n明天下午3點 跟王姐喝咖啡\n10/25 早上9點 開會\n\n小乖會自動加進行程。（打「取消」就不加）', buttons: [['取消']] };
@@ -2942,7 +2948,7 @@ function pasteEv_(t, raw) {
   const menuWord = [].concat.apply([], MENU.concat(MENU_GROUPS, QUICK)).some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === flat);
   if (menuWord) return null;
   if (/^(取消|不用|算了)$/.test(flat)) return { text: '好，不加行程。', buttons: MENU };
-  const text = String(raw || t || '').trim();
+  const text = pastedBody ? pastedBody.trim() : String(raw || t || '').trim();
   let evs = [];
   try { evs = pasteEvParse_(text); } catch (err) {
     console.error('貼上行程失敗：' + err.message);
@@ -2973,6 +2979,8 @@ function pasteEvParse_(text) {
     '今天是 ' + today + '（' + evWk_(today) + '），時區 Asia/Taipei。「明天」「後天」「週三」「下週一」等都以今天為準換算成正確日期；沒有年份就用最近的未來日期。',
     '規則：',
     '・date 必須是 YYYY-MM-DD；time 是 24 小時制 HH:MM，沒有寫時間就空字串（會變成整天）；下午 3 點是 15:00，晚上 8 點是 20:00。',
+    '・民國年要加 1911（115年 = 2026年）；「(週六)」之類的星期只當參考，日期以月日為準；「上午10點」是 10:00，「9點30分」是 09:30。',
+    '・一段文字可能有多筆（例如公告、通知的條列），每一筆各自一個行程；地點寫在 place，不要混進 title。',
     '・title 是要做的事，保留原文的字，不要改寫或加字，最多 40 字；place 是地點，沒有就空字串。',
     '・完全不是行程的文字（例如問句、閒聊）就不要列出來；不要編造沒寫的行程。',
     '只輸出 JSON：{"events":[{"date":"2026-10-25","time":"09:00","title":"開會","place":""}]}',
