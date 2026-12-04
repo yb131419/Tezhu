@@ -6596,6 +6596,22 @@ function merge_(a, b) {
 const SCHEDULE_URL = 'https://yb131419.github.io/Tezhu/Assistant.html#sched';
 function eventApi_(b) {
   if (b.action === 'evList') return { ok: true, events: readAll_().events.slice().sort(evCmp_) };
+  // 貼上行程一次送出整批：一次讀寫、一把鎖，全部照單筆新增的規則（時間、提醒）處理
+  if (b.action === 'evSaveMany') {
+    const list = (Array.isArray(b.events) ? b.events : []).slice(0, 30);
+    const saved = [], now2 = Date.now();
+    withLock_(() => {
+      const d = readAll_();
+      list.forEach(x => {
+        const title = String(x && x.title || '').trim().slice(0, 80), date = String(x && x.date || '');
+        if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        const ev = { id: uid_(), title: title, date: date, time: hm_(x.time), place: '', u: now2 };
+        d.events.push(ev); evRemind_(d, ev); saved.push(ev);
+      });
+      writeAll_(d);
+    });
+    return { ok: true, events: saved };
+  }
   const now = Date.now();
   if (b.action === 'evDel') {
     const id = String(b.id || '');
