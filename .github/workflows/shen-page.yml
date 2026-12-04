@@ -11,6 +11,7 @@ on:
       - 'tools/build_shen_from_repo.py'
       - 'tools/build_shen_scripts.py'
       - 'tools/export_plans.py'
+      - 'shen-tags.json'
       - 'tools/shen_times.py'
       - '.github/workflows/shen-page.yml'
   workflow_dispatch:
@@ -40,14 +41,25 @@ jobs:
       - name: 匯出標題、說明、標記計畫表
         run: python3 tools/export_plans.py
 
-      - name: 有變動才推回 main
+      # 同一次合併會同時觸發好幾個自動提交的流程（劇本頁、GS 短碼），先推的會讓後推的被拒絕
+      # （cannot lock ref）。被拒絕就拉最新的 main、重新產生一次再推，最多試 5 次。
+      - name: 有變動才推回 main（被拒絕會自動重試）
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ShenScripts.html shen-latest.json shen-plans.json shen
-          if git diff --cached --quiet; then
-            echo "劇本頁沒有變動"
-          else
-            git commit -m "神劇本頁自動更新（依最新標題、影片說明與播放清單連結重新產生）"
-            git push origin HEAD:main
-          fi
+          for i in 1 2 3 4 5; do
+            git add ShenScripts.html shen-latest.json shen-plans.json shen
+            if git diff --cached --quiet; then
+              echo "劇本頁沒有變動"; exit 0
+            fi
+            git commit -q -m "神劇本頁自動更新（依最新標題、影片說明與播放清單連結重新產生）"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "推送被拒絕（main 剛被其他流程更新），第 $i 次重試"
+            sleep $((i * 5))
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 tools/shen_times.py
+            python3 tools/build_shen_from_repo.py
+            python3 tools/export_plans.py
+          done
+          echo "重試 5 次仍推送失敗"; exit 1
