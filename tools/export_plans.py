@@ -6,11 +6,14 @@
 #   標記＝與神對話＋標題的井號詞＋修行、心靈成長。Code.gs 已經規劃過的集數一律以 Code.gs 為準。
 # 用法：python3 tools/export_plans.py            （產生 shen-plans.json）
 #       python3 tools/export_plans.py --check    （只檢查，跟 Code.gs／劇本不一致就回傳 1）
+# 標記（2026-12-04 起）：shen-tags.json 有的集數以它為準（依影片內容＋頻道搜尋字詞，每日迭代會更新），
+#   蓋過 Code.gs 的 TAG_PLAN_；「與神對話」固定排第一、不用「神對話」。
 import glob, json, os, re, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CODE = os.path.join(ROOT, 'line-bot', 'Code.gs')
 OUT = os.path.join(ROOT, 'shen-plans.json')
+TAGS = os.path.join(ROOT, 'shen-tags.json')
 SHEN = os.path.join(ROOT, 'shen', '9x16')
 SI = re.compile(r"[&?]si=[A-Za-z0-9_-]+")
 NAMES = ['TITLE_PLAN_', 'TITLE_EP_PLAN_', 'DESC_PLAN_', 'TAG_PLAN_']
@@ -44,6 +47,14 @@ def build():
         data['TITLE_EP_PLAN_'].setdefault(key, title)
         data['DESC_PLAN_'].setdefault(key, SI.sub('', d[1]).strip())
         data['TAG_PLAN_'].setdefault(key, tags)
+    if os.path.exists(TAGS):
+        for key, arr in json.load(open(TAGS, encoding='utf-8')).items():
+            tags = ['與神對話']
+            for x in arr:
+                x = str(x).strip()
+                if x and x != '神對話' and x not in tags:
+                    tags.append(x)
+            data['TAG_PLAN_'][key] = tags
     return json.dumps(data, ensure_ascii=False, indent=1, sort_keys=False) + '\n'
 
 
