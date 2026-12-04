@@ -123,6 +123,8 @@ def main():
         _, descs = load_plans(code)
         tm = re.search(r"const TAG_PLAN_ = (\{.*?\});", code)
         tagp = json.loads(tm[1]) if tm else {}
+        tpath = os.path.join(ROOT, "shen-tags.json")
+        if os.path.exists(tpath): tagp.update(json.load(open(tpath, encoding="utf-8")))
     except Exception as e:
         descs, tagp = {}, {}; bad("Code.gs", f"讀不到說明或標記清單：{e}")
     SI = re.compile(r"[&?]si=[A-Za-z0-9_-]+")
@@ -135,6 +137,11 @@ def main():
         tg = tagp.get(k)
         if not tg: bad("Code.gs", f"{k} 已上架，TAG_PLAN_ 缺這集的標記")
         elif "與神對話" not in tg or "神對話" in tg: bad("Code.gs", f"{k} 的 TAG_PLAN_ 要用「與神對話」，不要「神對話」")
+    # 標記（2026-12-04）：要符合影片內容；不提佛（標記不出現佛、菩薩、菩提、利他）；總長不超過 450 字
+    for k, tg in sorted(tagp.items()):
+        hit = [t for t in tg if re.search(r"佛|菩薩|菩提|利他", t)]
+        if hit: bad("標記", f"{k} 有不提佛的禁用詞：{'、'.join(hit)}")
+        if len(",".join(tg)) > 450: bad("標記", f"{k} 標記總長超過 450 字")
     st = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp_gas.py"), "--check"], capture_output=True, text=True)
     if st.returncode: bad("GS 檔", "版本短碼過期，請執行 python3 tools/stamp_gas.py")
     tt = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "shen_times.py"), "--check"], capture_output=True, text=True)
