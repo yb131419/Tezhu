@@ -2965,6 +2965,18 @@ function sEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;'
 function sDayLabel(ds){const [y,m,d]=ds.split('-').map(Number);return m+'/'+d+'（週'+sWeek[new Date(y,m-1,d).getDay()]+'）'+(ds===sToday()?'・今天':'');}
 function sCmp(a,b){return (a.date+(a.time||'00:00')).localeCompare(b.date+(b.time||'00:00'));}
 // 成功浮窗：畫面中央短暫顯示，不擋操作
+// 儲存中的浮窗：寫入完成才關閉；失敗也關閉，改由表單顯示錯誤
+function sSaving(m){
+ let o=document.getElementById('sSaveOv');
+ if(!o){
+  o=document.createElement('div');o.id='sSaveOv';
+  o.style.cssText='position:fixed;inset:0;z-index:2147483500;display:none;align-items:center;justify-content:center;background:rgba(14,11,7,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
+  o.innerHTML='<div style="background:#FFFDF8;border:1px solid rgba(154,116,64,.28);border-radius:22px;padding:28px 34px;min-width:220px;text-align:center;box-shadow:0 34px 70px -30px rgba(0,0,0,.55)"><div style="width:36px;height:36px;margin:0 auto 16px;border-radius:50%;border:3px solid rgba(154,116,64,.18);border-top-color:#B8905A;animation:sSpin .9s linear infinite"></div><div id="sSaveT" style="font-size:16px;letter-spacing:1px;color:#6B4F25;font-weight:600"></div><div style="font-size:12px;color:#9A8B70;margin-top:6px">請稍候，資料寫入中</div></div>';
+  if(!document.getElementById('sSpinCss')){const st=document.createElement('style');st.id='sSpinCss';st.textContent='@keyframes sSpin{to{transform:rotate(360deg)}}';document.head.appendChild(st);}
+  document.body.appendChild(o);
+ }
+ document.getElementById('sSaveT').textContent=m;o.style.display='flex';}
+function sSaved(){const o=document.getElementById('sSaveOv');if(o)o.style.display='none';}
 function sPop(m){
  let el=document.getElementById('spop');
  if(!el){el=document.createElement('div');el.id='spop';
@@ -3022,13 +3034,13 @@ async function sSave(){
  if(!title)return sErr('請填行程名稱');
  if(!date)return sErr('請選日期');
  if(!allDay&&!time)return sErr('請選時間，或勾選「整天」');
- sBusy=true;$('sfS').disabled=true;$('sfS').textContent='儲存中…';
+ sBusy=true;$('sfS').disabled=true;$('sfS').textContent='儲存中…';sSaving('儲存行程中…');
  try{
   const o=await sApi({action:'evSave',id:sEditId||undefined,title,date,time,place});
   const i=sEvents.findIndex(e=>e.id===o.event.id);
   if(i>=0)sEvents[i]=o.event;else sEvents.push(o.event);
-  sCloseForm();sRender();sPop('已儲存行程');
- }catch(e){sErr('儲存失敗：'+e.message);$('sfS').disabled=false;}
+  sSaved();sCloseForm();sRender();sPop('已儲存行程');
+ }catch(e){sSaved();sErr('儲存失敗：'+e.message);$('sfS').disabled=false;}
  finally{sBusy=false;$('sfS').textContent='儲存';}}
 async function sDel(){
  const id=sEditId;if(!id)return;
@@ -3139,15 +3151,15 @@ async function sPasteSave(){
  const pick=sPasteRows.filter(r=>r.on);
  if(!pick.length)return sErr('請勾選要儲存的行程');
  sBusy=true;
- const btn=$('sfPs');btn.disabled=true;btn.textContent='儲存中 '+pick.length+' 筆…';
+ const btn=$('sfPs');btn.disabled=true;btn.textContent='儲存中 '+pick.length+' 筆…';sSaving('新增 '+pick.length+' 筆行程中…');
  // 一次送出整批（後端一次寫入）：不再一筆一個請求，手機網路慢或同時寫入時比較不會中途失敗
  try{
   const o=await sApi({action:'evSaveMany',events:pick.map(r=>({title:r.title,date:r.date,time:r.time}))});
   if(o.events&&o.events.length)sEvents.push(...o.events);
-  sBusy=false;sPasteRows=[];
+  sSaved();sBusy=false;sPasteRows=[];
   sCloseForm();sRender();sPop('已新增 '+((o.events||[]).length)+' 筆行程');
  }catch(e){
-  sBusy=false;sPasteShow();
+  sSaved();sBusy=false;sPasteShow();
   sErr('儲存失敗：'+e.message+'（這次沒有寫入，請再按一次儲存）');
  }}
 $('spaste').onclick=sOpenPaste;
