@@ -584,7 +584,7 @@ function doPost(e) {
   }
 
   // 行程網頁（Schedule.html）：列出、新增或修改、刪除行程
-  if (['evList', 'evSave', 'evDel'].indexOf(body.action) >= 0) {
+  if (['evList', 'evSave', 'evSaveMany', 'evDel'].indexOf(body.action) >= 0) {
     if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼錯誤' });
     try { return json_(eventApi_(body)); } catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
   }
