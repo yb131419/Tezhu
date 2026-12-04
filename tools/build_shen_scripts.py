@@ -99,6 +99,9 @@ TEMPLATE = r'''<!doctype html>
   .wrap{max-width:760px;margin:0 auto;}
   .top{display:flex;align-items:center;gap:12px;padding:18px 0 6px;}
   .back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--gold-deep);font-size:14px;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:6px 14px;}
+  .cats{display:flex;gap:8px;margin:14px 0 4px;}
+  .cat{font:inherit;font-size:14px;text-decoration:none;color:var(--ink-soft);border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:7px 16px;}
+  .cat.on{color:var(--gold-deep);border-color:rgba(168,120,46,.45);background:var(--gold-wash);font-weight:600;}
   header{padding:14px 0 14px;}
   .kicker{font-family:var(--serif);font-size:12px;letter-spacing:5px;color:var(--gold);font-weight:600;margin:0 0 6px;}
   h1{font-family:var(--serif);font-size:26px;letter-spacing:3px;margin:0 0 8px;font-weight:700;}
@@ -138,6 +141,7 @@ TEMPLATE = r'''<!doctype html>
 <body>
 <div class="wrap">
   <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">__STAMP__</span></div>
+  <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">神對話</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
   <header>
     <p class="kicker">神對話</p>
     <h1>神對話劇本全集</h1>
