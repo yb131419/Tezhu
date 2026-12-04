@@ -2977,7 +2977,8 @@ let sPopT=null, sBusy=false;
 function sMsg(m){$('smsg').textContent=m;clearTimeout(sMsgT);sMsgT=setTimeout(()=>{$('smsg').textContent='';},1800);}
 async function sApi(b){
  const r=await fetch(TURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...b,key:KEY})});
- const o=await r.json();if(!o.ok)throw new Error(o.error||'連線失敗');return o;}
+ const txt=await r.text();let o;try{o=JSON.parse(txt);}catch(e){throw new Error('伺服器回應不對，請稍後再試');}
+ if(!o.ok)throw new Error(o.error||'連線失敗');return o;}
 async function sLoad(){
  try{const o=await sApi({action:'evList'});sEvents=o.events||[];sRender();}
  catch(e){$('slist').innerHTML='<div class="sempty">讀取失敗：'+sEsc(e.message)+'</div>';}}
@@ -3109,9 +3110,16 @@ function sOpenPaste(){
  $('sfPv').onclick=sPastePreview;}
 // 一段 LINE 訊息可能把 (一)(二)… 接在同一行，先在編號前換行再逐行解析
 function sSplitPaste(text){
- return String(text||'').replace(/\r/g,'').replace(/([（(][一二三四五六七八九十]+[）)])/g,'\n$1').split('\n');}
+ return String(text||'').replace(/\r/g,'')
+  .replace(/([（(][一二三四五六七八九十]+[）)])/g,'\n$1')
+  .replace(/[，,；;]\s*(?=(上午|下午|中午|晚上|凌晨)?\s*\d{1,2}\s*[點時:：])/g,'\n')
+  .split('\n').filter(x=>x.trim());}
 function sPastePreview(){
- const rows=sSplitPaste($('sfPaste').value).map(sParseLine).filter(Boolean);
+ // 同一段裡沒寫日期的一行（例如「下午2點土城門市辦事」接在上一筆後面），沿用上一筆的日期
+ let lastD='';
+ const rows=sSplitPaste($('sfPaste').value).map(sParseLine).filter(Boolean).map(r=>{
+   if(!r.date&&lastD&&r.err==='缺日期'){r.date=lastD;r.err=r.title?'':'缺行程名稱';}
+   if(r.date)lastD=r.date;return r;});
  if(!rows.length)return sErr('請先貼上行程');
  sPasteRows=rows.map(r=>({...r,on:!r.err}));
  sPasteShow();}
