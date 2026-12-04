@@ -5,29 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>真誠同行｜EP04 有人陪，走得久</title>
 <style>
-  :root { --ink:#1f2a24; --muted:#6b756f; --paper:#f7f4ee; --card:#ffffff; --accent:#2f6b57; --line:#e4ded3; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: "PingFang TC","Noto Sans TC",system-ui,sans-serif; background:var(--paper); color:var(--ink); line-height:1.7; }
-  main { max-width:720px; margin:0 auto; padding:28px 18px 60px; }
-  h1 { font-size:22px; margin:0 0 6px; letter-spacing:.04em; }
-  .sub { color:var(--muted); font-size:14px; margin-bottom:22px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:12px; }
-  .seg-head { font-size:14px; font-weight:700; color:var(--accent); margin-bottom:6px; }
-  .seg-head span { font-weight:400; color:var(--muted); margin-left:6px; }
-  .line { font-size:17px; }
-  .line b { color:var(--ink); }
-  .scene { color:var(--muted); font-size:14px; font-style:italic; }
-  .caption { text-align:center; font-weight:700; background:#eef5f1; border-color:#cfe3d9; }
-  .note { margin-top:26px; font-size:13px; color:var(--muted); border-top:1px solid var(--line); padding-top:14px; }
-  a { color:var(--accent); }
-  .ep-list a { display:block; text-decoration:none; color:var(--ink); }
-  .ep-list .card:hover { border-color:var(--accent); }
+  :root{--paper:#F5F0E3;--paper-2:#FFFCF6;--ink:#1E1A14;--ink-soft:#5C5343;--ink-faint:#A0937A;--line:rgba(30,25,18,.11);--gold:#A8782E;--gold-deep:#7E5A22;--gold-soft:#D9B873;--gold-wash:rgba(168,120,46,.12);--shadow:0 1px 2px rgba(30,25,18,.04),0 16px 36px rgba(30,25,18,.08);--serif:"Noto Serif TC","Songti TC","PMingLiU",serif;--sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#17140F;--paper-2:#1F1B15;--ink:#F1EADB;--ink-soft:#BDB39C;--ink-faint:#867D68;--line:rgba(255,245,225,.10);--gold:#D9B873;--gold-deep:#E8CB92;--gold-wash:rgba(217,184,115,.12);--shadow:0 16px 36px rgba(0,0,0,.35);}}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);}
+  body{font-family:var(--sans);font-size:15px;line-height:1.7;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px));}
+  .wrap{max-width:760px;margin:0 auto;}
+  .top{display:flex;align-items:center;gap:12px;padding:18px 0 6px;}
+  .back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--gold-deep);font-size:14px;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:6px 14px;}
+  .cats{display:flex;gap:8px;margin:14px 0 4px;}
+  .cat{font:inherit;font-size:14px;text-decoration:none;color:var(--ink-soft);border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:7px 16px;}
+  .cat.on{color:var(--gold-deep);border-color:rgba(168,120,46,.45);background:var(--gold-wash);font-weight:600;}
+  header{padding:14px 0 14px;}
+  .kicker{font-family:var(--serif);font-size:12px;letter-spacing:5px;color:var(--gold);font-weight:600;margin:0 0 6px;}
+  h1{font-family:var(--serif);font-size:26px;letter-spacing:3px;margin:0 0 8px;font-weight:700;}
+  .sub{color:var(--ink-soft);font-size:13px;margin:0 0 18px;}
+  .sec{font-family:var(--serif);font-size:15px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:26px 2px 12px;}
+  .card{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 10px;box-shadow:var(--shadow);}
+  .seg-head{font-family:var(--serif);font-size:14px;font-weight:700;color:var(--gold-deep);letter-spacing:1px;margin-bottom:6px;}
+  .seg-head span{font-family:var(--sans);font-weight:400;color:var(--ink-faint);margin-left:6px;letter-spacing:0;}
+  .line{font-size:17px;}
+  .line b{color:var(--gold-deep);font-weight:700;margin-right:2px;}
+  .scene{color:var(--ink-soft);font-size:14px;font-style:italic;}
+  .ep-list a{display:block;text-decoration:none;color:var(--ink);}
+  .ep-list .card{transition:border-color .2s;}
+  .ep-list a:hover .card,.ep-list a:active .card{border-color:var(--gold-soft);}
+  .ep-list .seg-head{margin-bottom:2px;}
+  .ep-list .ttl{font-family:var(--serif);font-size:18px;font-weight:700;letter-spacing:1px;}
+  .note{margin-top:26px;font-size:13px;color:var(--ink-faint);border-top:1px solid var(--line);padding-top:14px;}
+  a{color:var(--gold-deep);}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 </style>
 </head>
 <body>
 <main>
-  <h1>真誠同行｜EP04 有人陪，走得久</h1>
-  <div class="sub">約 57 秒｜9:16｜固定角色：彥彬、若熙｜場景：咖啡廳窗邊</div>
+<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a></div>
+<header><p class="kicker">真誠同行</p>
+<h1>EP04 有人陪，走得久</h1>
+<p class="sub">約 57 秒｜9:16｜固定角色：彥彬、若熙｜場景：咖啡廳窗邊</p></header>
   <div class="card"><div class="seg-head">1｜0:00–0:04<span>（4 秒）｜近景</span></div>
     <div class="scene">週末下午，社區圖書館長桌，若熙攤開筆記本，眼神有點緊張。</div></div>
   <div class="card"><div class="seg-head">2｜0:04–0:10<span>（6 秒）｜中景</span></div>
@@ -48,7 +63,7 @@
     <div class="line"><b>彥彬：</b>「這個方向很好，慢慢來。」</div></div>
   <div class="card"><div class="seg-head">10｜0:50–0:57<span>（7 秒）｜中景</span></div>
     <div class="line"><b>若熙：</b>「我們就一步一步來。」</div></div>
-  <div class="note">本系列為經營理念分享，非收益承諾。</div>
+  <div class="note">本系列為經營理念分享，非收益承諾。</div></div>
 </main>
 </body>
 </html>
