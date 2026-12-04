@@ -28,14 +28,23 @@ jobs:
       - name: 更新版本短碼
         run: python3 tools/stamp_gas.py
 
-      - name: 有變動才推回 main
+      # 同一次合併會同時觸發好幾個自動提交的流程（劇本頁、GS 短碼），先推的會讓後推的被拒絕
+      # （cannot lock ref）。被拒絕就拉最新的 main、重新產生一次再推，最多試 5 次。
+      - name: 有變動才推回 main（被拒絕會自動重試）
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add line-bot/*.gs
-          if git diff --cached --quiet; then
-            echo "版本短碼沒有變動"
-          else
-            git commit -m "GS 檔版本短碼自動更新"
-            git push origin HEAD:main
-          fi
+          for i in 1 2 3 4 5; do
+            git add line-bot/*.gs
+            if git diff --cached --quiet; then
+              echo "版本短碼沒有變動"; exit 0
+            fi
+            git commit -q -m "GS 檔版本短碼自動更新"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "推送被拒絕（main 剛被其他流程更新），第 $i 次重試"
+            sleep $((i * 5))
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 tools/stamp_gas.py
+          done
+          echo "重試 5 次仍推送失敗"; exit 1
