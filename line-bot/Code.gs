@@ -5334,6 +5334,7 @@ function lineApi_(kind, payload) {
 
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
 function checkReminders() {
+  try { withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }   // 日曆補同步（批次貼上後）
   try { kitWatch_(); } catch (e) { console.error(e); }
   try { igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
@@ -6613,7 +6614,7 @@ function eventApi_(b) {
         const ev = { id: uid_(), title: title, date: date, time: hm_(x.time), place: '', u: now2 };
         d.events.push(ev); evRemind_(d, ev); saved.push(ev);
       });
-      writeAll_(d);
+      writeAll_(d, true);
     });
     return { ok: true, events: saved };
   }
@@ -6671,7 +6672,7 @@ function readAll_() {
   return d;
 }
 
-function writeAll_(d) {
+function writeAll_(d, skipCal) {
   const ss = ss_();
   COLS.forEach(c => {
     // 最新的在最上面（依建立時間，沒有就用更新時間）
@@ -6681,7 +6682,7 @@ function writeAll_(d) {
   });
   replaceRows_(ss.getSheetByName(SHEETS.deleted), Object.keys(d.deleted || {}).map(id => [id, d.deleted[id]]).sort((x, y) => y[1] - x[1]), 2);
   replaceRows_(ss.getSheetByName(SHEETS.profile), [[JSON.stringify(d.profile || {})]], 1);
-  gcalSync_(d);
+  if (!skipCal) gcalSync_(d);   // 批次貼上時不在這裡同步日曆（會拖慢回應），交給每 5 分鐘的提醒檢查補上
 }
 
 // 第一次用日曆同步：在編輯器選這個函式按「執行」，允許存取日曆；之後就會把今天以後的行程寫進日曆
@@ -8109,4 +8110,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '7bf2fc7'; }
+function gasStampCode_() { return 'c2b8610'; }
