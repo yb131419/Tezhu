@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v 558a7a6 · 2026/12/05 22:45">
+<meta name="xg-version" content="v 68619a5 · 2026/12/05 22:55">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -1304,6 +1304,17 @@ html[data-theme=dark] #view-chat.active{--bg:#0F0D0B;--card:#1A1713;--ink:#F3EEE
       .qa-paste b{display:block;font-size:15px;letter-spacing:.06em;color:#7A5A2B;}
       .qa-paste small{display:block;font-size:12px;color:#8C8377;margin-top:2px;}
       .qa-paste-go{margin-left:auto;font-size:20px;color:#B8905A;}
+      .ev-selchip{margin-left:auto;}
+      .item.ev-pickable{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:box-shadow .15s,border-color .15s;}
+      .item.ev-picked{border-color:rgba(184,144,90,.75)!important;box-shadow:0 0 0 2px rgba(201,165,106,.35);}
+      .ev-ck{flex:none;width:24px;height:24px;margin-top:3px;border-radius:50%;border:1.5px solid rgba(154,116,64,.55);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#FFF8EE;}
+      .item.ev-picked .ev-ck{background:linear-gradient(180deg,#D9B77A,#A8834A);border-color:transparent;}
+      .ev-bar{position:sticky;bottom:12px;z-index:5;display:flex;gap:10px;margin-top:14px;padding:10px;border-radius:18px;background:rgba(255,253,248,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(154,116,64,.25);box-shadow:0 18px 40px -22px rgba(0,0,0,.45);}
+      .ev-bar button{height:46px;border-radius:14px;font:inherit;font-size:15px;font-weight:700;letter-spacing:.05em;padding:0 16px;border:1px solid rgba(154,116,64,.3);background:transparent;color:#2A2418;}
+      .ev-bar .ev-del{flex:1;border:none;color:#FFF8EE;background:linear-gradient(180deg,#C9653F,#A8462A);box-shadow:0 8px 18px -10px rgba(168,70,42,.7);}
+      .ev-bar .ev-del:disabled{opacity:.4;}
+      [data-theme="dark"] .ev-bar{background:rgba(28,24,18,.92);}
+      [data-theme="dark"] .ev-bar button{color:#F3E9D6;}
     </style>
     <div class="qa-card">
       <div class="qa-prompt">要新增什麼行程？</div>
@@ -1930,29 +1941,59 @@ function purgePast(){
   gone.forEach(id=>{ state.deleted[id]=now; });
   return true;
 }
-function deleteEvent(id){
-  state.events=state.events.filter(e=>e.id!==id);
-  state.reminders=state.reminders.filter(r=>r.src!==id);
+// 刪除前一定先跳防呆浮窗（使用者 2026-12-05：按 × 不可直接刪）；「選取」可一次刪多筆
+let evSel=false, evPick=new Set();
+function evRemove(ids){
+  const now=Date.now();
+  state.events=state.events.filter(e=>ids.indexOf(e.id)<0);
+  state.reminders=state.reminders.filter(r=>{ if(ids.indexOf(r.src)>=0){ state.deleted[r.id]=now; return false; } return true; });
+  ids.forEach(id=>{ state.deleted[id]=now; });
   save(); renderEvents();
+}
+async function deleteEvent(id){
+  const e=state.events.find(x=>x.id===id); if(!e) return;
+  const ok=await sConfirm("刪除這筆行程？", dateLabel(e.date)+" "+(e.time||"整天")+"　"+e.title+"。刪除後無法復原。", "刪除");
+  if(!ok) return;
+  evRemove([id]); toast("已刪除 1 筆行程");
+}
+function evSelToggle(on){ evSel=on; evPick=new Set(); renderEvents(); }
+function evPickToggle(id){ if(!evSel) return; evPick.has(id)?evPick.delete(id):evPick.add(id); renderEvents(); }
+function evPickAll(){
+  const t=ymd(); const ids=state.events.filter(e=> evShowPast? e.date<t : e.date>=t).map(e=>e.id);
+  const all=ids.length&&ids.every(id=>evPick.has(id)); evPick=new Set(all?[]:ids); renderEvents();
+}
+async function evDelPicked(){
+  const ids=[...evPick].filter(id=>state.events.some(e=>e.id===id)); if(!ids.length) return;
+  const names=state.events.filter(e=>ids.indexOf(e.id)>=0).sort(evCmp).slice(0,5).map(e=>e.title).join("、");
+  const ok=await sConfirm("刪除已選的 "+ids.length+" 筆行程？", names+(ids.length>5?" 等":"")+"。刪除後無法復原。", "刪除 "+ids.length+" 筆");
+  if(!ok) return;
+  evSel=false; evPick=new Set(); evRemove(ids); toast("已刪除 "+ids.length+" 筆行程");
 }
 function renderEvents(){
   if(!document.getElementById("evDate").value) document.getElementById("evDate").value=ymd();
   const t=ymd();
   const pastN=state.events.filter(e=>e.date<t).length;
   document.getElementById("evFilter").innerHTML =
-    `<button class="f-chip ${!evShowPast?"on":""}" onclick="evShowPast=false;renderEvents()">接下來</button>`+
-    `<button class="f-chip ${evShowPast?"on":""}" onclick="evShowPast=true;renderEvents()">過去（${pastN}）</button>`;
+    `<button class="f-chip ${!evShowPast?"on":""}" onclick="evShowPast=false;evPick=new Set();renderEvents()">接下來</button>`+
+    `<button class="f-chip ${evShowPast?"on":""}" onclick="evShowPast=true;evPick=new Set();renderEvents()">過去（${pastN}）</button>`+
+    `<button class="f-chip ev-selchip ${evSel?"on":""}" onclick="evSelToggle(${!evSel})">${evSel?"取消選取":"選取"}</button>`;
   let list=state.events.filter(e=> evShowPast? e.date<t : e.date>=t).sort(evCmp);
   if(evShowPast) list.reverse();
   let html="", last="";
   list.forEach(e=>{
     if(e.date!==last){ html+=`<div class="day-label">${esc(dateLabel(e.date))}</div>`; last=e.date; }
-    html+=`<div class="item ${evShowPast?"past":""}">
+    const pk=evPick.has(e.id);
+    html+=`<div class="item ${evShowPast?"past":""} ${evSel?"ev-pickable":""} ${pk?"ev-picked":""}" ${evSel?`onclick="evPickToggle('${e.id}')"`:""}>
+      ${evSel?`<span class="ev-ck">${pk?"✓":""}</span>`:""}
       <div class="t-time" style="padding-top:3px">${esc(e.time||"整天")}</div>
       <div class="it-main"><div class="it-text">${esc(e.title)}</div>${e.place?`<div class="it-sub">📍 ${esc(e.place)}</div>`:""}</div>
-      <button class="it-x" onclick="deleteEvent('${e.id}')" aria-label="刪除">×</button>
+      ${evSel?"":`<button class="it-x" onclick="deleteEvent('${e.id}')" aria-label="刪除">×</button>`}
     </div>`;
   });
+  if(evSel && list.length){
+    const n=list.filter(e=>evPick.has(e.id)).length, all=n===list.length;
+    html+=`<div class="ev-bar"><button type="button" onclick="evPickAll()">${all?"全不選":"全選"}</button><button type="button" class="ev-del" onclick="evDelPicked()" ${n?"":"disabled"}>刪除已選（${n} 筆）</button></div>`;
+  }
   document.getElementById("evList").innerHTML = html || `<div class="empty">${evShowPast?"沒有過去的行程":"接下來沒有行程"}</div>`;
 }
 
