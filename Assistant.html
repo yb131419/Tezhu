@@ -47,13 +47,14 @@ button.go:disabled{opacity:.5;cursor:default}
   function readGate(){
     try {
       var g = JSON.parse(localStorage.getItem(GATE_KEY) || "null");
-      return (g && g.day === today() && g.html) ? g.html : null;
+      // 快取只用 5 分鐘：超過就重新向小乖取得最新主頁，合併後很快就會看到新版
+      return (g && g.day === today() && g.html && (Date.now() - (g.at || 0)) < 5*60*1000) ? g.html : null;
     } catch(e){ return null; }
   }
   // 登錄成功：記下網址與密碼（給小乖主頁用），並記下今天的主頁內容
   function saveUnlock(url, key, html){
     var a = readStore(); a.syncUrl = url; a.syncKey = key; writeStore(a);
-    try { localStorage.setItem(GATE_KEY, JSON.stringify({ day: today(), html: html })); } catch(e){}
+    try { localStorage.setItem(GATE_KEY, JSON.stringify({ day: today(), at: Date.now(), html: html })); } catch(e){}
   }
   // 密碼錯誤：清掉密碼與當天記錄，要重新輸入
   function clearUnlock(){
