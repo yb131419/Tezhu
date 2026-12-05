@@ -29,6 +29,21 @@
   .bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
   .cp{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:6px 16px;cursor:pointer;}
   .cp.done{color:#1F8A72;}
+  .jump{position:sticky;top:0;z-index:5;background:var(--paper);padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:6px;}
+  .jtools{display:flex;gap:8px;align-items:center;}
+  #q{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);outline:none;}
+  #collapse{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:8px 14px;white-space:nowrap;cursor:pointer;}
+  .jrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .chip{font-size:13px;color:var(--gold-deep);text-decoration:none;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:4px 11px;}
+  .jstat{font-size:13px;color:var(--ink-faint);margin-top:6px;}
+  details.item{scroll-margin-top:200px;background:var(--paper-2);border:1px solid var(--line);border-radius:18px;margin:0 0 10px;overflow:hidden;box-shadow:var(--shadow);}
+  details.item[open]{border-color:var(--gold-soft);}
+  details.item summary{cursor:pointer;padding:15px 18px;font-family:var(--serif);font-weight:700;letter-spacing:1px;list-style:none;}
+  details.item summary::-webkit-details-marker{display:none;}
+  details.item summary::after{content:"›";float:right;color:var(--gold);font-size:22px;line-height:1;transition:transform .2s;}
+  details.item[open] summary::after{transform:rotate(90deg);}
+  details.item .bar{padding:0 18px 12px;}
+  details.item pre{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0;padding:14px 18px 20px;border-top:1px solid var(--line);}
   pre.prompt{white-space:pre-wrap;word-break:break-word;background:#0f0d0a;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7;margin:6px 0 10px;}
   .line b{color:var(--gold-deep);font-weight:700;margin-right:2px;}
   .scene{color:var(--ink-soft);font-size:14px;font-style:italic;}
@@ -44,7 +59,7 @@
 </head>
 <body>
 <main>
-<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/05 23:35</span></div>
+<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/05 23:40</span></div>
 <header><p class="kicker">真誠同行</p>
 <h1>EP04｜有人陪，走得久</h1>
 <p class="sub">約 57 秒｜9:16｜固定角色：彥彬、若熙｜場景：咖啡廳窗邊</p></header>
