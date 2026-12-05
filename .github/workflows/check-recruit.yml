@@ -27,9 +27,10 @@ jobs:
             SEG_OK=$(echo "$EP" | grep -c '角色：彥彬' || true)
             YT_OK=$(echo "$EP" | grep -c '三、YouTube 發布內容' || true)
             COPY_OK=$(echo "$EP" | grep -c 'id="copyall"' || true)
-            echo "第 $i 次：EP01 年齡=[$AGE_OK] 更新時間=$STAMP_OK 分段角色=$SEG_OK 基本資料=$FORMAT_OK YT發布=$YT_OK 複製全文=$COPY_OK"
-            if echo "$AGE_OK" | grep -q "$WANT" && [ "$STAMP_OK" != "0" ] && [ "$SEG_OK" != "0" ] && [ "$FORMAT_OK" != "0" ] && [ "$YT_OK" != "0" ] && [ "$COPY_OK" != "0" ]; then
-              echo "✅ 六項都已上線"; exit 0
+            SEARCH_OK=$(echo "$INDEX" | grep -c 'id="collapse"' || true)
+            echo "第 $i 次：EP01 年齡=[$AGE_OK] 更新時間=$STAMP_OK 分段角色=$SEG_OK 基本資料=$FORMAT_OK YT發布=$YT_OK 複製全文=$COPY_OK 搜尋收合=$SEARCH_OK"
+            if echo "$AGE_OK" | grep -q "$WANT" && [ "$STAMP_OK" != "0" ] && [ "$SEG_OK" != "0" ] && [ "$FORMAT_OK" != "0" ] && [ "$YT_OK" != "0" ] && [ "$COPY_OK" != "0" ] && [ "$SEARCH_OK" != "0" ]; then
+              echo "✅ 七項都已上線"; exit 0
             fi
             sleep 30
           done
