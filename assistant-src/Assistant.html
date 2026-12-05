@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v 13055dc · 2026/12/05 22:22">
+<meta name="xg-version" content="v 14bb6aa · 2026/12/05 22:33">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -851,7 +851,7 @@ html:not([data-theme=dark]) #view-chat #sched .box, html:not([data-theme=dark]) 
 #view-chat .sbar{display:flex;gap:8px;margin-top:10px}
 #view-chat .sbar[hidden]{display:none}
 #view-chat .sbar button{height:48px;border-radius:14px;width:auto;font-size:15px;font-weight:700;padding:0 14px;background:transparent;border:1px solid var(--line);color:var(--ink)}
-#view-chat .sbar #sDelSel{flex:1;color:#D98A6B;border-color:rgba(217,138,107,.4)}
+#view-chat .sbar #sDelSel{flex:1;color:#FFF8EE;border:none;background:linear-gradient(180deg,#C9653F,#A8462A);box-shadow:0 8px 18px -10px rgba(168,70,42,.7)}
 #view-chat .sbar #sDelSel:disabled{opacity:.4}
 #view-chat .sx{width:40px;height:40px;border-radius:50%;padding:0;background:transparent;border:1px solid var(--line);color:var(--gold);font-size:22px;line-height:1}
 #view-chat .stabs{display:flex;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px}
@@ -1316,7 +1316,7 @@ html[data-theme=dark] #view-chat.active{--bg:#0F0D0B;--card:#1A1713;--ink:#F3EEE
         <input type="date" id="evDate" aria-label="日期">
         <label class="qa-chk"><input type="checkbox" id="evRemind" checked> 提前 30 分鐘提醒</label>
       </div>
-      <button type="button" class="qa-paste" onclick="openSched();sOpenPaste();"><span class="qa-paste-ic">📋</span><span><b>貼上多筆行程</b><small>從訊息或通知整段貼上，自動拆成多筆</small></span><span class="qa-paste-go">›</span></button>
+      <button type="button" class="qa-paste" onclick="openView('chat');openSched();sOpenPaste();"><span class="qa-paste-ic">📋</span><span><b>貼上多筆行程</b><small>從訊息或通知整段貼上，自動拆成多筆</small></span><span class="qa-paste-go">›</span></button>
       <div class="qa-hint">時間寫在最前面就會自動設定，例如「5點 開會」、「下午3:30 取件」</div>
     </div>
     <div class="filter" id="evFilter"></div>
@@ -2982,6 +2982,21 @@ function sDayLabel(ds){const [y,m,d]=ds.split('-').map(Number);return m+'/'+d+'�
 function sCmp(a,b){return (a.date+(a.time||'00:00')).localeCompare(b.date+(b.time||'00:00'));}
 // 成功浮窗：畫面中央短暫顯示，不擋操作
 // 儲存中的浮窗：寫入完成才關閉；失敗也關閉，改由表單顯示錯誤
+// 防呆確認浮窗：取代瀏覽器的 confirm（LINE 內建瀏覽器常把 confirm 擋掉，按了像沒反應）
+function sConfirm(title,msg,okText){return new Promise(res=>{
+ let o=document.getElementById('sCfm');if(o)o.remove();
+ o=document.createElement('div');o.id='sCfm';
+ o.style.cssText='position:fixed;inset:0;z-index:2147483550;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(14,11,7,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
+ o.innerHTML='<div style="width:100%;max-width:340px;background:#FFFDF8;border:1px solid rgba(154,116,64,.28);border-radius:22px;padding:26px 22px 20px;text-align:center;box-shadow:0 34px 70px -30px rgba(0,0,0,.55)">'+
+  '<div style="width:52px;height:52px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(180,83,47,.10);color:#B4532F;font-size:24px">!</div>'+
+  '<div style="font-size:18px;font-weight:700;letter-spacing:1px;color:#2A2418;margin-bottom:8px">'+sEsc(title)+'</div>'+
+  '<div style="font-size:14px;line-height:1.7;color:#7A6C55;margin-bottom:20px">'+sEsc(msg)+'</div>'+
+  '<div style="display:flex;gap:10px"><button type="button" id="sCfmNo" style="flex:1;height:48px;border-radius:14px;border:1px solid rgba(154,116,64,.3);background:transparent;color:#2A2418;font-size:16px;font-weight:700">取消</button>'+
+  '<button type="button" id="sCfmOk" style="flex:1;height:48px;border-radius:14px;border:none;background:linear-gradient(180deg,#C9653F,#A8462A);color:#FFF8EE;font-size:16px;font-weight:700;letter-spacing:1px">'+sEsc(okText||'確定')+'</button></div></div>';
+ document.body.appendChild(o);
+ const end=v=>{o.remove();res(v);};
+ o.querySelector('#sCfmNo').onclick=()=>end(false);o.querySelector('#sCfmOk').onclick=()=>end(true);
+ o.onclick=e=>{if(e.target===o)end(false);};});}
 function sSaving(m){
  let o=document.getElementById('sSaveOv');
  if(!o){
@@ -3060,9 +3075,10 @@ async function sSave(){
  finally{sBusy=false;$('sfS').textContent='儲存';}}
 async function sDel(){
  const id=sEditId;if(!id)return;
- if(!confirm('確定要刪除這筆行程嗎？'))return;
- try{await sApi({action:'evDel',id});sEvents=sEvents.filter(e=>e.id!==id);sCloseForm();sRender();sMsg('已刪除');}
- catch(e){sErr('刪除失敗：'+e.message);}}
+ if(!await sConfirm('刪除這筆行程？','刪除後會連同提醒一起移除，無法復原。','刪除'))return;
+ sSaving('刪除中…');
+ try{await sApi({action:'evDel',id});sEvents=sEvents.filter(e=>e.id!==id);sSaved();sCloseForm();sRender();sPop('已刪除');}
+ catch(e){sSaved();sErr('刪除失敗：'+e.message);}}
 // 多選刪除：勾選後一次刪除；每筆仍照單筆刪除的規則（刪除紀錄、提醒一起刪）
 function sVisible(){const t=sToday();return sEvents.filter(e=>sTab==='next'?e.date>=t:e.date<t);}
 function sSelUI(){
@@ -3084,14 +3100,16 @@ $('sAll').onclick=()=>{const vis=sVisible();const all=vis.length>0&&vis.every(e=
  sRender();sSelUI();};
 $('sDelSel').onclick=async()=>{
  const ids=[...sPicked];if(!ids.length)return;
- if(!confirm('確定要刪除這 '+ids.length+' 筆行程嗎？'))return;
+ if(!await sConfirm('刪除 '+ids.length+' 筆行程？','刪除後會連同提醒一起移除，無法復原。','刪除 '+ids.length+' 筆'))return;
  $('sDelSel').disabled=true;
  let done=0,failed=0;
  for(const id of ids){
+  sSaving('刪除中 '+(done+failed+1)+' / '+ids.length+' 筆…');
   try{await sApi({action:'evDel',id});done++;sEvents=sEvents.filter(e=>e.id!==id);sPicked.delete(id);}
   catch(e){failed++;}
  }
- sSelMode=false;sPicked.clear();sRender();sSelUI();
+ sSaved();sSelMode=false;sPicked.clear();sRender();sSelUI();try{if(typeof syncNow==='function')syncNow(false);}catch(e){}
+ if(!failed)sPop('已刪除 '+done+' 筆');
  sMsg(failed?'已刪除 '+done+' 筆，'+failed+' 筆失敗，請再試一次':'已刪除 '+done+' 筆');};
 // 貼上行程：一次貼多行 → 解析成預覽（看不懂的標紅不能存）→ 勾選後才照單筆新增的規則逐筆寫入，不經過對話串
 let sPasteRows=[];
