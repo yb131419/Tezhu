@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v 52bad80 · 2026/12/05 22:13">
+<meta name="xg-version" content="v 0057241 · 2026/12/05 22:19">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -2671,8 +2671,10 @@ function xtrSend(side){if(!XT.p)return;const out=document.getElementById('xtrOut
 const TOPEN=/[?&]open=chat(?:&|$)/.test(location.search)||/^#(sched|menu)$/.test(location.hash);
 let KEY='',TURL='';const $=id=>document.getElementById(id);
 // 設定記在這支手機（localStorage），網址列不會出現密碼；小乖主頁（Assistant.html）設過同步的話直接沿用
-try{const c=JSON.parse(localStorage.getItem('xg_talk')||'{}');KEY=c.key||'';TURL=c.url||'';
- if(!KEY||!TURL){const a=JSON.parse(localStorage.getItem('xiaoguai_v1')||'{}');KEY=KEY||a.syncKey||'';TURL=TURL||a.syncUrl||'';}}catch(e){}
+// 網址與密碼以入口頁剛驗證成功的那組（xiaoguai_v1）為準；對話頁舊存的網址可能是已失效的部署，會讓所有連線 Load failed
+try{const a=JSON.parse(localStorage.getItem('xiaoguai_v1')||'{}'),c=JSON.parse(localStorage.getItem('xg_talk')||'{}');
+ KEY=a.syncKey||c.key||'';TURL=a.syncUrl||c.url||'';
+ if(a.syncUrl&&a.syncKey&&(c.url!==a.syncUrl||c.key!==a.syncKey))localStorage.setItem('xg_talk',JSON.stringify({key:KEY,url:TURL}));}catch(e){}
 // 從小乖傳的連結打開：網址在 #u= 後面，自動填好，再把 # 清掉
 try{const m=location.search.match(/[?&]u=([^&]+)/)||location.hash.match(/[#&]u=([^&]+)/);if(m){const u=decodeURIComponent(m[1]);if(/^https:\/\/script\.google\.com\//.test(u)){TURL=u.replace(/\?.*$/,'');try{const c=JSON.parse(localStorage.getItem('xg_talk')||'{}');c.url=TURL;localStorage.setItem('xg_talk',JSON.stringify(c));}catch(e){}}history.replaceState(null,'',location.pathname+(/^#(menu|sched)$/.test(location.hash)?location.hash:''));}}catch(e){}
 function vsOpen(){if(!KEY||!TURL){login();return;}$('vscp').textContent='① 複製小乖專用網址';$('vs').style.display='flex';}
