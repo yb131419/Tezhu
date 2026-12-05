@@ -528,6 +528,11 @@ function doPost(e) {
 
   // 小乖主頁（Assistant.html）：程式不放在公開的 GitHub，由這裡回傳。密碼放在 POST 本文（不進網址、不進請求紀錄）；
   // 用文字回傳（不用 HtmlService），因為主頁以 fetch 取得後再寫入頁面，HtmlService 不能跨網域讀取。
+  // 上線檢查：只回目前主頁的版本號（不含任何資料，不需要密碼），給 GitHub 的「檢查主頁是否上線」用
+  if (body.action === 'assistantVersion') {
+    try { const m = /<meta name="xg-version" content="([^"]*)">/.exec(assistantHtml_()); return text_('主頁版本：' + (m ? m[1] : '（沒有版本號）')); }
+    catch (err) { return text_('主頁讀取失敗：' + errText_(err)); }
+  }
   if (body.action === 'assistant') {
     if (!prop_('SYNC_KEY') || String(body.key || '') !== prop_('SYNC_KEY')) return text_('同步密碼不對');
     try { return text_(assistantHtml_()); }
@@ -8111,4 +8116,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'a3c6d43'; }
+function gasStampCode_() { return 'a874301'; }
