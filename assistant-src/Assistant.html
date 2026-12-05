@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v a472b1a · 2026/12/05 09:26">
+<meta name="xg-version" content="v 52bad80 · 2026/12/05 22:11">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -3159,16 +3159,32 @@ async function sPasteSave(){
  if(!pick.length)return sErr('請勾選要儲存的行程');
  sBusy=true;
  const btn=$('sfPs');btn.disabled=true;btn.textContent='儲存中 '+pick.length+' 筆…';sSaving('新增 '+pick.length+' 筆行程中…');
- // 一次送出整批（後端一次寫入）：不再一筆一個請求，手機網路慢或同時寫入時比較不會中途失敗
+ const sig=x=>x.date+'|'+(x.time||'')+'|'+String(x.title||'').trim().slice(0,80);
+ const done=n=>{sSaved();sBusy=false;sPasteRows=[];sCloseForm();sRender();sPop('已新增 '+n+' 筆行程');};
+ // 一次送出整批（後端一次寫入）
  try{
   const o=await sApi({action:'evSaveMany',list:pick.map(r=>({title:r.title,date:r.date,time:r.time}))});
   if(o.events&&o.events.length)sEvents.push(...o.events);
-  sSaved();sBusy=false;sPasteRows=[];
-  sCloseForm();sRender();sPop('已新增 '+((o.events||[]).length)+' 筆行程');
- }catch(e){
-  sSaved();sBusy=false;sPasteShow();
-  sErr('儲存失敗：'+e.message+'（這次沒有寫入，請再按一次儲存）');
- }}
+  return done((o.events||[]).length);
+ }catch(e){ console.warn('批次儲存失敗，改逐筆檢查：',e); }
+ // 批次沒有收到回應（手機網路中斷、Load failed）：先重新讀行程，已寫進去的就不重複存，沒寫進去的再一筆一筆存
+ let ok=0,fail=0,lastErr='';
+ try{
+  sSaving('確認寫入狀況…');
+  const l=await sApi({action:'evList'});sEvents=l.events||[];
+  const have=new Set(sEvents.map(sig));
+  const miss=pick.filter(r=>!have.has(sig(r)));ok=pick.length-miss.length;
+  for(const r of miss){
+   sSaving('新增行程中 '+(ok+fail+1)+' / '+pick.length+' 筆…');
+   try{const o=await sApi({action:'evSave',title:r.title,date:r.date,time:r.time,place:''});if(o&&o.event)sEvents.push(o.event);ok++;}
+   catch(e){fail++;lastErr=e.message;}
+  }
+ }catch(e){fail=pick.length-ok;lastErr=e.message;}
+ if(!fail)return done(ok);
+ const have2=new Set(sEvents.map(sig));sPasteRows=sPasteRows.filter(r=>!have2.has(sig(r)));   // 已存的從清單拿掉，再按儲存不會重複
+ sSaved();sBusy=false;sRender();sPasteShow();
+ sErr('已新增 '+ok+' 筆，'+fail+' 筆沒有存成功：'+lastErr+'（請再按一次儲存，已存的不會重複）');
+ }
 $('spaste').onclick=sOpenPaste;
 $('schedx').onclick=closeSched;
 // 右上角 ☰ 選單：對齊 LINE 的大項目（小乖、行程、交易、軍師、見證、試算、搜尋、頻道）再加 ⚙ 設定。交易等結果只顯示在網頁面板，不送進對話串（下單仍要按提案的確認）；data-f 只帶入輸入列，data-cam 開照片選擇
