@@ -486,14 +486,14 @@ function doPost(e) {
   try { body = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return json_({ ok: false, error: '格式錯誤' }); }
 
   // 官方 LINE「彥彬｜生活筆記」的 Webhook（網址帶 ?oa=通關密碼，跟小乖自己的 LINE 分開）
-  if (Array.isArray(body.events) && e.parameter.oa !== undefined) {
+  if (Array.isArray(body.events) && !body.action && e.parameter.oa !== undefined) {
     if (!prop_('OA_KEY') || e.parameter.oa !== prop_('OA_KEY')) return text_('forbidden');
     body.events.forEach(ev => { try { oaHandle_(ev); } catch (err) { console.error(err); } });
     return ack_();
   }
 
   // LINE Webhook（Apps Script 讀不到 X-Line-Signature，改用網址上的 key 當通關密碼）
-  if (Array.isArray(body.events)) {
+  if (Array.isArray(body.events) && !body.action) {   // LINE 的通知沒有 action；網頁的請求（例如批次貼上行程）有 action，不能被這裡攔下
     if (e.parameter.key !== prop_('SYNC_KEY')) return text_('forbidden');
     body.events.forEach(ev => {
       try { handleLine_(ev); } catch (err) { console.error(err); }
@@ -6604,7 +6604,7 @@ function eventApi_(b) {
   if (b.action === 'evList') return { ok: true, events: readAll_().events.slice().sort(evCmp_) };
   // 貼上行程一次送出整批：一次讀寫、一把鎖，全部照單筆新增的規則（時間、提醒）處理
   if (b.action === 'evSaveMany') {
-    const list = (Array.isArray(b.list) ? b.list : []).slice(0, 30);
+    const list = (Array.isArray(b.list) ? b.list : Array.isArray(b.events) ? b.events : []).slice(0, 30);   // 舊版頁面送 events，也照收
     const saved = [], now2 = Date.now();
     withLock_(() => {
       const d = readAll_();
@@ -8110,4 +8110,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '9c311b9'; }
+function gasStampCode_() { return '6b22653'; }
