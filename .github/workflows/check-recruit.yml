@@ -1,5 +1,5 @@
 # 檢查真誠同行上線：在 GitHub 的執行環境抓線上頁面，確認三件事都已出現：
-# 1. 系列總頁的角色年齡（主線上的版本）  2. 右上角更新時間  3. 每段的角色設定（EP01）
+# 1. EP01 的角色年齡  2. 系列總頁右上角更新時間  3. 每段角色設定  4. 神對話格式的基本資料區塊（EP01）
 name: 檢查真誠同行上線
 
 on:
@@ -15,17 +15,19 @@ jobs:
           ref: main
       - name: 確認三項都已上線
         run: |
-          WANT=$(grep -o '[0-9]* 歲' recruit/index.html | sort -u | head -1)
+          WANT='35 歲'
+          grep -q "$WANT" recruit/EP01.html || { echo '主線 EP01 找不到年齡，中止'; exit 1; }
           echo "主線上的年齡文字：$WANT"
           for i in $(seq 1 12); do
             INDEX=$(curl -sL "https://yb131419.github.io/Tezhu/recruit/index.html?t=$(date +%s)")
             EP=$(curl -sL "https://yb131419.github.io/Tezhu/recruit/EP01.html?t=$(date +%s)")
-            AGE_OK=$(echo "$INDEX" | grep -o '[0-9]* 歲' | sort -u | tr '\n' ' ')
+            AGE_OK=$(echo "$EP" | grep -o '[0-9]* 歲' | sort -u | tr '\n' ' ')
+            FORMAT_OK=$(echo "$EP" | grep -c '基本資料' || true)
             STAMP_OK=$(echo "$INDEX" | grep -c 'class="ver">更新 ' || true)
             SEG_OK=$(echo "$EP" | grep -c '角色：彥彬' || true)
-            echo "第 $i 次：年齡=[$AGE_OK] 更新時間=$STAMP_OK 分段角色=$SEG_OK"
-            if echo "$AGE_OK" | grep -q "$WANT" && [ "$STAMP_OK" != "0" ] && [ "$SEG_OK" != "0" ]; then
-              echo "✅ 三項都已上線"; exit 0
+            echo "第 $i 次：EP01 年齡=[$AGE_OK] 更新時間=$STAMP_OK 分段角色=$SEG_OK 基本資料=$FORMAT_OK"
+            if echo "$AGE_OK" | grep -q "$WANT" && [ "$STAMP_OK" != "0" ] && [ "$SEG_OK" != "0" ] && [ "$FORMAT_OK" != "0" ]; then
+              echo "✅ 四項都已上線"; exit 0
             fi
             sleep 30
           done
