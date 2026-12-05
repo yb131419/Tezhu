@@ -3160,7 +3160,7 @@ async function sPasteSave(){
  const btn=$('sfPs');btn.disabled=true;btn.textContent='儲存中 '+pick.length+' 筆…';sSaving('新增 '+pick.length+' 筆行程中…');
  // 一次送出整批（後端一次寫入）：不再一筆一個請求，手機網路慢或同時寫入時比較不會中途失敗
  try{
-  const o=await sApi({action:'evSaveMany',events:pick.map(r=>({title:r.title,date:r.date,time:r.time}))});
+  const o=await sApi({action:'evSaveMany',list:pick.map(r=>({title:r.title,date:r.date,time:r.time}))});
   if(o.events&&o.events.length)sEvents.push(...o.events);
   sSaved();sBusy=false;sPasteRows=[];
   sCloseForm();sRender();sPop('已新增 '+((o.events||[]).length)+' 筆行程');
