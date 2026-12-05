@@ -38,7 +38,7 @@ button.go:disabled{opacity:.5;cursor:default}
   var STORE_KEY = "xiaoguai_v1";      // 小乖主頁原本的設定（網址、同步密碼）
   var GATE_KEY  = "xg_gate_v1";       // 當天解鎖記錄：日期＋主頁內容
   var TIMEOUT_MS = 25000;             // 超過這個時間沒回應就停止等待
-  var STAMP = "v f623939 · 2026/12/05 08:44";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
+  var STAMP = "v 3fe587e · 2026/12/05 09:26";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
   var $ = function(id){ return document.getElementById(id); };
 
   function today(){ var d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
@@ -76,12 +76,14 @@ button.go:disabled{opacity:.5;cursor:default}
     return out.replace(/<\/head>/i, guard + '</head>');
   }
   // 版本標示：低調的小字，貼在主頁右下角（只做標示用，不影響操作）
-  function stampTag(){
-    return '<div style="position:fixed;right:8px;bottom:4px;font:11px/1 sans-serif;letter-spacing:.5px;color:#8a7d66;opacity:.5;pointer-events:none;z-index:2147483000">' + STAMP + '</div>';
+  // 顯示主頁本身的版本（主頁檔裡的 xg-version），沒有才顯示入口頁的版本
+  function stampTag(html){
+    var m = /<meta name="xg-version" content="([^"]+)">/.exec(html || "");
+    return '<div style="position:fixed;right:8px;bottom:4px;font:11px/1 sans-serif;letter-spacing:.5px;color:#8a7d66;opacity:.5;pointer-events:none;z-index:2147483000">' + (m ? m[1] : STAMP) + '</div>';
   }
   function show(html){
     var out = lockZoom(html);
-    out = out.replace(/<\/body>/i, stampTag() + '</body>');
+    out = out.replace(/<\/body>/i, stampTag(html) + '</body>');
     document.open(); document.write(out); document.close();
   }
 
