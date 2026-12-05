@@ -273,7 +273,8 @@ const ASSISTANT_CODE_VERSION = 'gh-v1';
 function assistantHtml_() {
   // 先讀 GitHub 上最新的主頁（assistant-src/Assistant.html），合併後立刻生效，不用再同步雲端硬碟
   try {
-    const gh = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/main/assistant-src/Assistant.html?t=' + Date.now(), { muteHttpExceptions: true });
+    // 用最新 commit 的固定網址讀，避開 GitHub 的 main 快取（最多 5 分鐘），合併後馬上就是新版
+    const gh = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + gitMainSha_() + '/assistant-src/Assistant.html', { muteHttpExceptions: true });
     if (gh.getResponseCode() === 200 && gh.getContentText('UTF-8').indexOf('<html') >= 0) return gh.getContentText('UTF-8');
   } catch (e) { console.error('讀取 GitHub 主頁失敗，改用雲端硬碟：' + e); }
   const id = String(PropertiesService.getScriptProperties().getProperty('ASSISTANT_FILE_ID') || '').trim();
@@ -8110,4 +8111,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '6b22653'; }
+function gasStampCode_() { return 'a3c6d43'; }
