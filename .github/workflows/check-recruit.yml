@@ -1,0 +1,25 @@
+# 檢查真誠同行頁是否真的上線：在 GitHub 的執行環境抓 recruit/index.html，確認出現主線上的角色年齡。
+name: 檢查真誠同行上線
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 比對角色設定
+        run: |
+          WANT=$(grep -o '[0-9]* 歲' recruit/index.html | sort -u | head -1)
+          echo "主線上的年齡文字：$WANT"
+          for i in $(seq 1 12); do
+            LIVE=$(curl -sL "https://yb131419.github.io/Tezhu/recruit/index.html?t=$(date +%s)" | grep -o '[0-9]* 歲' | sort -u | tr '\n' ' ')
+            echo "第 $i 次：線上頁面的年齡文字：$LIVE"
+            if [ -n "$LIVE" ] && echo "$LIVE" | grep -q "$WANT"; then echo "✅ 已上線：$WANT"; exit 0; fi
+            sleep 30
+          done
+          echo "❌ 6 分鐘內線上頁面沒有出現 $WANT"; exit 1
