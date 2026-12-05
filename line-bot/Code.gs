@@ -6604,7 +6604,7 @@ function eventApi_(b) {
   if (b.action === 'evList') return { ok: true, events: readAll_().events.slice().sort(evCmp_) };
   // 貼上行程一次送出整批：一次讀寫、一把鎖，全部照單筆新增的規則（時間、提醒）處理
   if (b.action === 'evSaveMany') {
-    const list = (Array.isArray(b.events) ? b.events : []).slice(0, 30);
+    const list = (Array.isArray(b.list) ? b.list : []).slice(0, 30);
     const saved = [], now2 = Date.now();
     withLock_(() => {
       const d = readAll_();
