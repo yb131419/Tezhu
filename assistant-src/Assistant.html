@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v 68619a5 · 2026/12/05 22:55">
+<meta name="xg-version" content="v bbf2bfd · 2026/12/05 23:39">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -1325,7 +1325,7 @@ html[data-theme=dark] #view-chat.active{--bg:#0F0D0B;--card:#1A1713;--ink:#F3EEE
       </div>
       <div class="qa-meta">
         <input type="date" id="evDate" aria-label="日期">
-        <label class="qa-chk"><input type="checkbox" id="evRemind" checked> 提前 30 分鐘提醒</label>
+        <label class="qa-chk"><input type="checkbox" id="evRemind" checked> 提前 1 小時提醒</label>
       </div>
       <button type="button" class="qa-paste" onclick="openView('chat');openSched();sOpenPaste();"><span class="qa-paste-ic">📋</span><span><b>貼上多筆行程</b><small>從訊息或通知整段貼上，自動拆成多筆</small></span><span class="qa-paste-go">›</span></button>
       <div class="qa-hint">時間寫在最前面就會自動設定，例如「5點 開會」、「下午3:30 取件」</div>
@@ -1926,12 +1926,12 @@ function addEvent(){
   document.getElementById("evQuick").value="";
   renderEvents(); toast("已加入行程");
 }
-function addEventReminder(ev){
-  const at=new Date(`${ev.date}T${ev.time}`); at.setMinutes(at.getMinutes()-30);
-  if(at.getTime()>Date.now())
-    state.reminders.push({id:uid(),text:`30 分鐘後：${ev.title}${ev.place?"（"+ev.place+"）":""}`,at:localDT(at),repeat:"none",fired:false,src:ev.id});
+function addEventReminder(ev){   // 開始前 1 小時提醒（id 用 h1_＋行程 id，跟小乖伺服器同一筆，不會重複）
+  const at=new Date(`${ev.date}T${ev.time}`); at.setMinutes(at.getMinutes()-60);
+  if(at.getTime()>Date.now()&&!state.reminders.some(r=>r.id==="h1_"+ev.id))
+    state.reminders.push({id:"h1_"+ev.id,text:`1 小時後：${ev.title}${ev.place?"（"+ev.place+"）":""}`,at:localDT(at),repeat:"none",fired:false,src:ev.id});
 }
-// 過了日期的行程自動刪掉（連同它的 30 分鐘前提醒），記進刪除紀錄，同步時 LINE 那邊也會刪
+// 過了日期的行程自動刪掉（連同它的提醒），記進刪除紀錄，同步時 LINE 那邊也會刪
 function purgePast(){
   const t=ymd(), now=Date.now();
   const gone=state.events.filter(e=>e.date&&e.date<t).map(e=>e.id);
@@ -3090,7 +3090,7 @@ function sOpenForm(ev){
   '<label class="ff sw2"><span>整天</span><input id="sfA" type="checkbox"'+(v.time?'':' checked')+'></label>'+
   '<label class="ff">時間<input id="sfM" class="fi" type="time" value="'+sEsc(v.time||'')+'"'+(v.time?'':' disabled')+'></label>'+
   '<label class="ff">地點（選填）<input id="sfP" class="fi" type="text" maxlength="80" value="'+sEsc(v.place||'')+'"></label>'+
-  '<div class="ffh">有填時間的行程，會在開始前 30 分鐘與 1 小時前，由 LINE、Telegram 提醒你。</div>'+
+  '<div class="ffh">有填時間的行程，會在開始前 1 小時，由 LINE、Telegram 提醒你。</div>'+
   '<div class="ferr" id="sfE"></div>'+
   '<div class="frow">'+(ev?'<button id="sfDel" type="button" class="dl">刪除</button>':'')+'<button id="sfC" type="button">取消</button><button id="sfS" type="button" class="sv">儲存</button></div>';
  $('sform').style.display='flex';

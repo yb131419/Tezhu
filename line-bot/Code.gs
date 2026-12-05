@@ -3050,15 +3050,22 @@ function hourRemind_(d, ev) {
     repeat: 'none', fired: false, src: ev.id, u: Date.now() });
   return true;
 }
-// 有時間的行程自動加「開始前 30 分鐘」提醒（跟小乖主頁一樣；2026-10-16 使用者選「要提醒」）
+// 有時間的行程只在開始前 1 小時提醒（2026-12-05 使用者：「提前30分鐘改成提前一小時就好」，原本的 30 分鐘提醒拿掉）
 function evRemind_(d, ev) {
-  hourRemind_(d, ev);
-  if (!ev.time) return false;
-  const t = parseAt_(ev.date + 'T' + hm_(ev.time));
-  if (!t || t - 30 * 6e4 <= Date.now()) return false;
-  d.reminders.push({ id: uid_(), text: ev.title + (ev.place ? '（' + ev.place + '）' : ''), at: fmtAt_(t - 30 * 6e4),
-    repeat: 'none', fired: false, src: ev.id, u: Date.now() });
-  return true;
+  return hourRemind_(d, ev);
+}
+// 舊行程還沒發出的「30 分鐘前」提醒：行程自動加的（有 src、不是 h1_、時間剛好是行程前 30 分鐘）一併移除，只留 1 小時前
+function drop30Remind_(d) {
+  const now = Date.now(); let n = 0;
+  d.reminders = d.reminders.filter(r => {
+    if (r.fired || !r.src || String(r.id).indexOf('h1_') === 0) return true;
+    const ev = d.events.find(e => e.id === r.src);
+    if (!ev || !hm_(ev.time)) return true;
+    const t = parseAt_(ev.date + 'T' + hm_(ev.time));
+    if (!t || parseAt_(r.at) !== t - 30 * 6e4) return true;
+    d.deleted[r.id] = now; n++; return false;
+  });
+  return n;
 }
 function evFlow_(t, raw) {
   const flat = String(t || '').replace(/\s+/g, '');
@@ -5352,6 +5359,7 @@ function checkReminders() {
     const purged = purgePast_(d);   // 順便把過了日期的行程刪掉
     let hourAdded = 0;              // 舊行程補上「1 小時前」提醒（新增的行程已在 evRemind_ 加過）
     d.events.forEach(e => { if (hourRemind_(d, e)) hourAdded++; });
+    hourAdded += drop30Remind_(d);
     d.reminders.forEach(r => {
       if (r.fired) return;
       const t = parseAt_(r.at);
@@ -5380,7 +5388,7 @@ function checkReminders() {
   if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tgOwner, note);
 }
 
-// 過了日期的行程自動刪除（連同它的 30 分鐘前提醒），記進刪除紀錄，網頁同步時才不會加回來
+// 過了日期的行程自動刪除（連同它的提醒），記進刪除紀錄，網頁同步時才不會加回來
 function purgePast_(d) {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), now = Date.now();
   const gone = d.events.filter(e => e.date && e.date < today).map(e => e.id);
@@ -6706,7 +6714,7 @@ function authorizeCalendar() {
   writeAll_(readAll_());
 }
 /* ============ Google 日曆同步（2026-10-16 使用者選「同步日曆」：手機通知中心跳提醒） ============ */
-// 每次存資料後比對：今天以後的行程寫進預設日曆（有時間的設 30 分鐘前跳通知），改了就重建，刪了就一起刪。
+// 每次存資料後比對：今天以後的行程寫進預設日曆（有時間的設 1 小時前跳通知），改了就重建，刪了就一起刪。
 // 對照表存在指令碼屬性 GCAL_MAP：{ 行程id: [日曆id, 日期, 內容簽名] }；設定 GCAL=off 可關掉
 function gcalSync_(d) {
   if (prop_('GCAL') === 'off' || typeof CalendarApp === 'undefined') return;
@@ -6734,7 +6742,7 @@ function gcalSync_(d) {
         if (hm_(e.time)) {
           const st = new Date(parseAt_(e.date + 'T' + hm_(e.time)));
           ce = calendar().createEvent(e.title, st, new Date(st.getTime() + 36e5), e.place ? { location: e.place } : {});
-          ce.removeAllReminders(); ce.addPopupReminder(30);
+          ce.removeAllReminders(); ce.addPopupReminder(60);
         } else {
           ce = calendar().createAllDayEvent(e.title, new Date(parseAt_(e.date + 'T00:00')));
           ce.removeAllReminders();
@@ -8126,4 +8134,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '49485c4'; }
+function gasStampCode_() { return '8981e92'; }
