@@ -6614,13 +6614,20 @@ function eventApi_(b) {
     const saved = [], now2 = Date.now();
     withLock_(() => {
       const d = readAll_();
+      // 防重複：手機常常沒收到回應就重送（Load failed），同一個 id 或同日期、時間、名稱已經有了，就不再新增
+      const byId = {}, bySig = {};
+      d.events.forEach(e => { byId[e.id] = e; bySig[evSig_(e)] = e; });
+      let added = 0;
       list.forEach(x => {
         const title = String(x && x.title || '').trim().slice(0, 80), date = String(x && x.date || '');
         if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-        const ev = { id: uid_(), title: title, date: date, time: hm_(x.time), place: '', u: now2 };
-        d.events.push(ev); evRemind_(d, ev); saved.push(ev);
+        const id = String(x && x.id || '').replace(/[^\w-]/g, '').slice(0, 40) || uid_();
+        const ev = { id: id, title: title, date: date, time: hm_(x.time), place: '', u: now2 };
+        const dup = byId[id] || bySig[evSig_(ev)];
+        if (dup) { saved.push(dup); return; }
+        d.events.push(ev); evRemind_(d, ev); saved.push(ev); byId[id] = ev; bySig[evSig_(ev)] = ev; added++;
       });
-      writeAll_(d, true);
+      if (added) writeAll_(d, true);
     });
     return { ok: true, events: saved };
   }
@@ -6639,10 +6646,12 @@ function eventApi_(b) {
   const title = String(b.title || '').trim().slice(0, 80), date = String(b.date || '');
   if (!title) return { ok: false, error: '請填行程名稱' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: '日期格式不對' };
-  const ev = { id: String(b.id || uid_()), title: title, date: date, time: hm_(b.time), place: String(b.place || '').trim().slice(0, 80), u: now };
+  let ev = { id: String(b.id || uid_()), title: title, date: date, time: hm_(b.time), place: String(b.place || '').trim().slice(0, 80), u: now };
   withLock_(() => {
     const d = readAll_();
     const old = d.events.filter(e => e.id === ev.id)[0];
+    // 新增時（沒有帶 id）同日期、時間、名稱已經有了，就當作已存過（手機重送不會變兩筆）
+    if (!b.id) { const dup = d.events.filter(e => evSig_(e) === evSig_(ev))[0]; if (dup) { ev = dup; return; } }
     d.events = d.events.filter(e => e.id !== ev.id).concat([ev]);
     // 日期、時間、名稱或地點有改，就把這筆行程的提醒照新時間重排
     const key = x => JSON.stringify([x.date, x.time, x.title, x.place]);
@@ -6814,6 +6823,7 @@ function canon_(d) {
   return JSON.stringify(o);
 }
 function hm_(t) { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }   // 「9:00」補成「09:00」才排得對
+function evSig_(e) { return e.date + '|' + hm_(e.time) + '|' + String(e.title || '').trim(); }   // 判斷是不是同一筆行程（防重複新增）
 function evCmp_(a, b) { return (a.date + (hm_(a.time) || '00:00')).localeCompare(b.date + (hm_(b.time) || '00:00')); }
 function parseAt_(s) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(s || ''))) return 0;
@@ -8116,4 +8126,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'a874301'; }
+function gasStampCode_() { return '49485c4'; }

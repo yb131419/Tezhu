@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v 14bb6aa · 2026/12/05 22:33">
+<meta name="xg-version" content="v 558a7a6 · 2026/12/05 22:45">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -3186,31 +3186,39 @@ async function sPasteSave(){
  if(!pick.length)return sErr('請勾選要儲存的行程');
  sBusy=true;
  const btn=$('sfPs');btn.disabled=true;btn.textContent='儲存中 '+pick.length+' 筆…';sSaving('新增 '+pick.length+' 筆行程中…');
+ // 每筆先給固定編號：手機沒收到回應（Load failed）時，伺服器常常其實已經存好；重送同一個編號，伺服器只會存一次
+ pick.forEach((r,i)=>{if(!r.id)r.id='p'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,6);});
  const sig=x=>x.date+'|'+(x.time||'')+'|'+String(x.title||'').trim().slice(0,80);
+ const wait=ms=>new Promise(f=>setTimeout(f,ms));
  const done=n=>{sSaved();sBusy=false;sPasteRows=[];sCloseForm();sRender();sPop('已新增 '+n+' 筆行程');try{if(typeof syncNow==='function')syncNow(false);}catch(e){}};   // 首頁行程表也跟著更新
- // 一次送出整批（後端一次寫入）
- try{
-  const o=await sApi({action:'evSaveMany',list:pick.map(r=>({title:r.title,date:r.date,time:r.time}))});
-  if(o.events&&o.events.length)sEvents.push(...o.events);
-  return done((o.events||[]).length);
- }catch(e){ console.warn('批次儲存失敗，改逐筆檢查：',e); }
- // 批次沒有收到回應（手機網路中斷、Load failed）：先重新讀行程，已寫進去的就不重複存，沒寫進去的再一筆一筆存
- let ok=0,fail=0,lastErr='';
- try{
-  sSaving('確認寫入狀況…');
-  const l=await sApi({action:'evList'});sEvents=l.events||[];
-  const have=new Set(sEvents.map(sig));
-  const miss=pick.filter(r=>!have.has(sig(r)));ok=pick.length-miss.length;
-  for(const r of miss){
-   sSaving('新增行程中 '+(ok+fail+1)+' / '+pick.length+' 筆…');
-   try{const o=await sApi({action:'evSave',title:r.title,date:r.date,time:r.time,place:''});if(o&&o.event)sEvents.push(o.event);ok++;}
-   catch(e){fail++;lastErr=e.message;}
+ const body={action:'evSaveMany',list:pick.map(r=>({id:r.id,title:r.title,date:r.date,time:r.time}))};
+ let lastErr='';
+ for(let k=0;k<3;k++){
+  // 1) 送出整批（重送也不會重複）
+  try{
+   if(k)sSaving('網路不穩，重新送出（第 '+(k+1)+' 次）…');
+   const o=await sApi(body);
+   const ids=new Set(sEvents.map(e=>e.id));(o.events||[]).forEach(e=>{if(!ids.has(e.id))sEvents.push(e);});
+   return done(pick.length);
+  }catch(e){lastErr=e.message;console.warn('批次儲存沒有收到回應：',e);}
+  // 2) 沒收到回應：等幾秒再讀行程，確認伺服器是不是已經存好
+  for(const ms of [3000,6000]){
+   sSaving('確認寫入狀況…');await wait(ms);
+   try{
+    const l=await sApi({action:'evList'});sEvents=l.events||[];
+    const ids=new Set(sEvents.map(e=>e.id)),sigs=new Set(sEvents.map(sig));
+    const left=pick.filter(r=>!ids.has(r.id)&&!sigs.has(sig(r)));
+    if(!left.length)return done(pick.length);
+    body.list=left.map(r=>({id:r.id,title:r.title,date:r.date,time:r.time}));   // 只重送還沒存到的
+    break;
+   }catch(e){lastErr=e.message;}
   }
- }catch(e){fail=pick.length-ok;lastErr=e.message;}
- if(!fail)return done(ok);
- const have2=new Set(sEvents.map(sig));sPasteRows=sPasteRows.filter(r=>!have2.has(sig(r)));   // 已存的從清單拿掉，再按儲存不會重複
+ }
+ const have=new Set(sEvents.map(sig)),hid=new Set(sEvents.map(e=>e.id));
+ sPasteRows=sPasteRows.filter(r=>!(r.on&&(hid.has(r.id)||have.has(sig(r)))));   // 已存的從清單拿掉
+ const ok=pick.length-sPasteRows.filter(r=>r.on).length;
  sSaved();sBusy=false;sRender();sPasteShow();
- sErr('已新增 '+ok+' 筆，'+fail+' 筆沒有存成功：'+lastErr+'（請再按一次儲存，已存的不會重複）');
+ sErr((ok?'已新增 '+ok+' 筆，':'')+'還有 '+(pick.length-ok)+' 筆沒有確認存好（'+lastErr+'）。網路可能不穩，請稍後再按一次儲存，已存的不會重複。');
  }
 $('spaste').onclick=sOpenPaste;
 $('schedx').onclick=closeSched;
