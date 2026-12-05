@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v bbf2bfd · 2026/12/05 23:39">
+<meta name="xg-version" content="v 7299139 · 2026/12/05 23:49">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -426,6 +426,12 @@
   .t-row{border-bottom-color:var(--line-2);padding:14px 0;}
   .t-pin{width:6px;height:6px;box-shadow:0 0 0 3px var(--paper-2),0 0 0 4px currentColor;}
   .t-time{font-family:var(--num);font-size:17px;font-weight:600;color:var(--gold-deep);min-width:52px;letter-spacing:.5px;}
+  .t-row.t-tap{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .t-ck{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(154,116,64,.55);background:transparent;display:flex;align-items:center;justify-content:center;color:transparent;font-size:15px;font-weight:800;line-height:1;transition:background .2s,border-color .2s,transform .15s;}
+  .t-row.t-tap:active .t-ck{transform:scale(.9);}
+  .t-row.done .t-ck{background:linear-gradient(180deg,#D9B77A,#A8834A);border-color:transparent;color:#FFF8EE;box-shadow:0 4px 10px -4px rgba(168,131,74,.7);}
+  .t-row.done .t-text{text-decoration:line-through;text-decoration-color:rgba(154,116,64,.6);color:var(--ink-faint);}
+  .t-row.done .t-time{opacity:.5;}
   .t-empty{font-family:var(--serif);letter-spacing:1px;padding:20px 4px;}
 
   /* 功能入口 */
@@ -1796,6 +1802,15 @@ function greet(){
   return `${g}${state.nick?"，"+state.nick:""}！`;
 }
 const IC={todo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.2l2.5 2.5 4.9-5.2"/></svg>',sched:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',remind:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12.5 6.5l5 5"/></svg>',chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4.5 20l1.3-4.2A7.5 7.5 0 1 1 20 12z"/></svg>'};
+function todayDone(ty,id){
+  const t=ymd(); let on=false;
+  if(ty==="e"){ const e=state.events.find(x=>x.id===id); if(!e) return; e.done=on=!e.done;
+    // 完成的行程，它還沒發出的提醒就不用再叫了；取消完成時，時間還沒到的提醒恢復
+    state.reminders.forEach(r=>{ if(r.src!==id) return; if(on&&!r.fired){ r.fired=true; r.doneBy=id; } else if(!on&&r.doneBy===id){ delete r.doneBy; if(new Date(r.at).getTime()>Date.now()) r.fired=false; } }); }
+  else if(ty==="r"){ const r=state.reminders.find(x=>x.id===id); if(!r) return; on=r.doneDay!==t; if(on){ r.fired=true; r.doneDay=t; } else { delete r.doneDay; if(new Date(r.at).getTime()>Date.now()) r.fired=false; } }
+  else { const x=state.todos.find(y=>y.id===id); if(!x) return; x.done=on=!x.done; x.doneAt=on?Date.now():null; if(on) x.doneDay=t; else delete x.doneDay; }
+  save(); renderHome(); toast(on?"已完成 ✓":"已取消完成");
+}
 function renderHome(){
   renderHeader();
   const now=new Date();
@@ -1807,17 +1822,18 @@ function renderHome(){
   // 今日總覽
   const t=ymd();
   const rows=[];
+  // 每一項前面都有圓圈，點一下打勾完成（再點一次取消）；完成的留在今天，劃線排到最後（使用者 2026-12-05：「完成要打勾」）
   state.events.filter(e=>e.date===t).sort((a,b)=>(a.time||"").localeCompare(b.time||""))
-    .forEach(e=>rows.push({k:e.time||"00:00",c:"var(--c-sched)",tm:e.time||"整天",tx:e.title+(e.place?"・"+e.place:"")}));
+    .forEach(e=>rows.push({k:e.time||"00:00",c:"var(--c-sched)",tm:e.time||"整天",tx:e.title+(e.place?"・"+e.place:""),ty:"e",id:e.id,done:!!e.done}));
   const endOfDay=new Date(t+"T23:59:59").getTime();
-  state.reminders.filter(r=>!r.fired && new Date(r.at).getTime()<=endOfDay)
+  state.reminders.filter(r=>(!r.fired||r.doneDay===t) && new Date(r.at).getTime()<=endOfDay && !(r.src&&state.events.some(e=>e.id===r.src&&e.done)))
     .sort((a,b)=>a.at.localeCompare(b.at))
-    .forEach(r=>{ const d=new Date(r.at); rows.push({k:ymd(d)<t?"":`${pad(d.getHours())}:${pad(d.getMinutes())}`,c:"var(--c-remind)",tm:ymd(d)<t?"逾時":`${pad(d.getHours())}:${pad(d.getMinutes())}`,tx:"⏰ "+r.text}); });
-  state.todos.filter(x=>!x.done && (x.due && x.due<=t || x.pri==="high"))
-    .forEach(x=>rows.push({k:"99",c:"var(--c-todo)",tm:x.due&&x.due<t?"逾期":"待辦",tx:(x.pri==="high"?"🔥 ":"")+x.text}));
-  rows.sort((a,b)=>a.k.localeCompare(b.k));
+    .forEach(r=>{ const d=new Date(r.at); rows.push({k:ymd(d)<t?"":`${pad(d.getHours())}:${pad(d.getMinutes())}`,c:"var(--c-remind)",tm:ymd(d)<t?"逾時":`${pad(d.getHours())}:${pad(d.getMinutes())}`,tx:"⏰ "+r.text,ty:"r",id:r.id,done:r.doneDay===t}); });
+  state.todos.filter(x=>(!x.done||x.doneDay===t) && (x.due && x.due<=t || x.pri==="high"))
+    .forEach(x=>rows.push({k:"99",c:"var(--c-todo)",tm:x.due&&x.due<t?"逾期":"待辦",tx:(x.pri==="high"?"🔥 ":"")+x.text,ty:"t",id:x.id,done:!!x.done}));
+  rows.sort((a,b)=>(a.done-b.done)||a.k.localeCompare(b.k));
   document.getElementById("todayBox").innerHTML = rows.length
-    ? rows.slice(0,8).map(r=>`<div class="t-row"><span class="t-pin" style="background:${r.c}"></span><span class="t-time">${esc(r.tm)}</span><span class="t-text">${esc(r.tx)}</span></div>`).join("")
+    ? rows.slice(0,8).map(r=>`<div class="t-row t-tap ${r.done?"done":""}" role="button" aria-pressed="${r.done}" onclick="todayDone('${r.ty}','${r.id}')"><span class="t-ck">✓</span><span class="t-time">${esc(r.tm)}</span><span class="t-text">${esc(r.tx)}</span></div>`).join("")
       + (rows.length>8?`<div class="t-empty">還有 ${rows.length-8} 項…</div>`:"")
     : `<div class="t-empty">今天沒有排定的事，好好享受 ☕</div>`;
 
