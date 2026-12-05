@@ -269,8 +269,13 @@ function doGet(e) {
 
 // 小乖主頁的程式存在使用者的雲端硬碟（不在 GitHub）。檔案 ID 存在「指令碼屬性」ASSISTANT_FILE_ID，只需執行一次 setAssistantFileId。
 // 程式版本標記：貼上新檔後，執行記錄與錯誤訊息會顯示這個版本，方便確認是不是新版
-const ASSISTANT_CODE_VERSION = 'prop-v4';
+const ASSISTANT_CODE_VERSION = 'gh-v1';
 function assistantHtml_() {
+  // 先讀 GitHub 上最新的主頁（assistant-src/Assistant.html），合併後立刻生效，不用再同步雲端硬碟
+  try {
+    const gh = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/main/assistant-src/Assistant.html?t=' + Date.now(), { muteHttpExceptions: true });
+    if (gh.getResponseCode() === 200 && gh.getContentText('UTF-8').indexOf('<html') >= 0) return gh.getContentText('UTF-8');
+  } catch (e) { console.error('讀取 GitHub 主頁失敗，改用雲端硬碟：' + e); }
   const id = String(PropertiesService.getScriptProperties().getProperty('ASSISTANT_FILE_ID') || '').trim();
   if (!id) throw new Error('尚未設定小乖主頁檔案 ID：請在編輯器執行一次 setAssistantFileId');
   // 第一步：用 Drive 進階服務看這個 ID 是什麼（捷徑改找目標、資料夾直接說明）
@@ -284,23 +289,6 @@ function assistantHtml_() {
   // 第二步：讀取檔案內容，失敗時把 Drive 的錯誤與進階服務的結果一併回報
   try { return DriveApp.getFileById(target).getBlob().getDataAsString('UTF-8'); }
   catch (e2) { throw new Error('讀取檔案失敗（ID ' + target + '）：' + errText_(e2) + (advErr ? '；進階服務：' + advErr : '')); }
-}
-
-// 小乖主頁自動同步：每 5 分鐘（checkReminders）比對 GitHub 上的 assistant-src/Assistant.html，
-// 內容有變就寫進雲端硬碟的主頁檔（檔案 ID 不變）。不需要密碼、不開放網址，只做這一件事。
-function assistantAutoSync_() {
-  const src = 'https://raw.githubusercontent.com/yb131419/Tezhu/main/assistant-src/Assistant.html?t=' + Date.now();
-  const res = UrlFetchApp.fetch(src, { muteHttpExceptions: true });
-  if (res.getResponseCode() !== 200) return '讀取 GitHub 失敗：' + res.getResponseCode();
-  const html = res.getContentText('UTF-8');
-  if (html.indexOf('<html') < 0) return '內容看起來不對，沒有更新';
-  const hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, html));
-  if (hash === prop_('ASSISTANT_SYNC_HASH')) return '沒有變動';
-  const id = prop_('ASSISTANT_FILE_ID').trim();
-  if (!id) return '尚未設定主頁檔案 ID';
-  DriveApp.getFileById(id).setContent(html);
-  setProp_('ASSISTANT_SYNC_HASH', hash);
-  return '已同步小乖主頁，長度 ' + html.length;
 }
 
 // 一次性：在 Apps Script 編輯器選「setAssistantFileId」按「執行」一次，把檔案 ID 寫進指令碼屬性。
@@ -5346,7 +5334,6 @@ function lineApi_(kind, payload) {
 
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
 function checkReminders() {
-  try { assistantAutoSync_(); } catch (e) { console.error(e); }
   try { kitWatch_(); } catch (e) { console.error(e); }
   try { igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
@@ -8122,4 +8109,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'ef66309'; }
+function gasStampCode_() { return '7bf2fc7'; }

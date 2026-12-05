@@ -38,7 +38,7 @@ button.go:disabled{opacity:.5;cursor:default}
   var STORE_KEY = "xiaoguai_v1";      // 小乖主頁原本的設定（網址、同步密碼）
   var GATE_KEY  = "xg_gate_v1";       // 當天解鎖記錄：日期＋主頁內容
   var TIMEOUT_MS = 25000;             // 超過這個時間沒回應就停止等待
-  var STAMP = "v d35a2f9 · 2026/11/25 14:27";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
+  var STAMP = "v f623939 · 2026/12/05 08:44";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
   var $ = function(id){ return document.getElementById(id); };
 
   function today(){ var d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
@@ -47,13 +47,14 @@ button.go:disabled{opacity:.5;cursor:default}
   function readGate(){
     try {
       var g = JSON.parse(localStorage.getItem(GATE_KEY) || "null");
-      return (g && g.day === today() && g.html) ? g.html : null;
+      // 快取只用 5 分鐘：超過就重新向小乖取得最新主頁，合併後很快就會看到新版
+      return (g && g.day === today() && g.html && (Date.now() - (g.at || 0)) < 5*60*1000) ? g.html : null;
     } catch(e){ return null; }
   }
   // 登錄成功：記下網址與密碼（給小乖主頁用），並記下今天的主頁內容
   function saveUnlock(url, key, html){
     var a = readStore(); a.syncUrl = url; a.syncKey = key; writeStore(a);
-    try { localStorage.setItem(GATE_KEY, JSON.stringify({ day: today(), html: html })); } catch(e){}
+    try { localStorage.setItem(GATE_KEY, JSON.stringify({ day: today(), at: Date.now(), html: html })); } catch(e){}
   }
   // 密碼錯誤：清掉密碼與當天記錄，要重新輸入
   function clearUnlock(){
