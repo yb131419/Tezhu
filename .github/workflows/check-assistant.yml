@@ -1,0 +1,31 @@
+# 檢查主頁是否真的上線：比對 GitHub 上的版本號，與入口頁（GitHub Pages）、小乖實際送出的主頁版本號。
+name: 檢查主頁是否上線
+
+on:
+  workflow_run:
+    workflows: ["自動部署 GAS", "小乖主頁版本標示"]
+    types: [completed]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 比對版本號
+        env:
+          GAS_DEPLOY_ID: ${{ secrets.GAS_DEPLOY_ID }}
+        run: |
+          WANT=$(grep -o '<meta name="xg-version" content="[^"]*">' assistant-src/Assistant.html | sed 's/.*content="v \([0-9a-f]*\).*/\1/')
+          echo "GitHub 上的主頁版本：$WANT"
+          for i in 1 2 3 4 5 6 7 8; do
+            GATE=$(curl -sL "https://yb131419.github.io/Tezhu/Assistant.html?t=$(date +%s)" | grep -c 'xg-version' || true)
+            LIVE=$(curl -sL -H 'Content-Type: text/plain' --data '{"action":"assistantVersion"}' "https://script.google.com/macros/s/${GAS_DEPLOY_ID}/exec" | head -c 200)
+            echo "第 $i 次：入口頁支援主頁版本號=$GATE｜小乖送出的$LIVE"
+            if [ "$GATE" != "0" ] && echo "$LIVE" | grep -q "$WANT"; then echo "✅ 已上線：$WANT"; exit 0; fi
+            sleep 30
+          done
+          echo "❌ 4 分鐘內沒有看到新版上線"; exit 1
