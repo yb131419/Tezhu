@@ -47,8 +47,8 @@ function tradeAutoEquity_() {
 }
 
 function tradeAutoSwitch_(on) {
-  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'tradeAutoTick') ScriptApp.deleteTrigger(t); });
-  if (!on) { tradeAutoSave_({ on: false }); return '⏸ 自動模擬單已關閉。'; }
+  ScriptApp.getProjectTriggers().forEach(t => { if (['tradeAutoTick', 'tradeAutoReportPush'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  if (!on) { tradeAutoSave_({ on: false }); return '⏸ 自動模擬單已關閉，定時回報也停止。'; }
   const why = tradeAutoAllowed_();
   if (why) { tradeAutoSave_({ on: false }); return '沒有開啟：' + why; }
   const eq = tradeAutoEquity_();
@@ -58,6 +58,7 @@ function tradeAutoSwitch_(on) {
     start: a.start > 0 ? a.start : (isFinite(eq) ? eq : null), seen: a.seen || {}, log: a.log || [],
   });
   ScriptApp.newTrigger('tradeAutoTick').timeBased().everyMinutes(15).create();
+  tradeAutoReportTriggers_();
   return '▶️ 自動模擬單已開啟（IG 模擬帳戶），每 15 分鐘檢查一次訊號。' + (isFinite(eq) ? '\n起始淨值：' + eq.toFixed(2) : '\n（暫時取不到模擬帳戶淨值，報酬率會從下次取得時開始算）');
 }
 
@@ -66,6 +67,8 @@ function tradeAutoTick() {
   try {
     const a = tradeAutoState_();
     if (!a.on) return;
+    tradeAutoSave_({ lastTick: Date.now() });
+    if (!a.reportOk) tradeAutoReportTriggers_();   // 舊版開啟的，補上定時回報
     const why = tradeAutoAllowed_();
     if (why) { tradeAutoSwitch_(false); tradeNotify_('🤖 自動模擬單已停止\n' + why); return; }
     const eq = tradeAutoEquity_();
@@ -98,6 +101,10 @@ function tradeAutoTick() {
     }
   } catch (err) {
     console.error(err);
+    const msg = String(err && err.message || err).slice(0, 120);
+    const a = tradeAutoState_();
+    tradeAutoSave_({ lastErr: { at: Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm'), msg: msg } });
+    if (!a.lastErr || a.lastErr.msg !== msg) tradeNotify_('⚠️ 自動模擬單出錯\n' + msg);   // 同一個錯誤只通知一次
   }
 }
 
@@ -117,6 +124,12 @@ function tradeAutoPlace_(name, side, today, n) {
 
 // 狀態：開關、起始與目前淨值、報酬率、最近自動單
 function tradeAutoStatus_(note) {
+  if (tradeAutoState_().on || tradeAutoState_().since) {
+    const a0 = tradeAutoState_();
+    const rows0 = [[a0.on ? '⏸ 關閉自動模擬' : '▶️ 開啟自動模擬'], ['📊 查看持倉', '📋 停損停利紀錄']];
+    const text0 = (note ? note + '\n\n' : '') + tradeAutoReport_() + '\n\n回報時間：每天 ' + AUTO_REPORT_HOURS.map(h => ('0' + h).slice(-2) + ':00').join('、') + ' 推到 Telegram。';
+    return { text: text0, buttons: rows0, flex: tradeFlex_('🤖 自動模擬單', text0, rows0), alt: '🤖 自動模擬單' };
+  }
   const a = tradeAutoState_();
   const why = tradeAutoAllowed_();
   const eq = why ? NaN : tradeAutoEquity_();
@@ -142,7 +155,7 @@ function tradeAutoStatus_(note) {
 // 指令入口（Trade.gs 的 tradeAsk_ 先呼叫這裡）
 function tradeAutoAsk_(raw) {
   const s = String(raw || '').replace(/\s+/g, '').replace(/^[^\p{L}\p{N}]+/u, '');
-  if (/^(自動模擬|自動模擬單)$/.test(s)) return tradeAutoStatus_('');
+  if (/^(自動模擬|自動模擬單|自動模擬回報)$/.test(s)) return tradeAutoStatus_('');
   if (/^(開啟自動模擬|確認開啟自動模擬)$/.test(s) && VOICE_IN_) return '自動模擬單不能用語音開啟，請在卡片上按按鈕。';
   if (s === '開啟自動模擬') {
     const why = tradeAutoAllowed_();
@@ -154,4 +167,95 @@ function tradeAutoAsk_(raw) {
   if (s === '確認開啟自動模擬') return tradeAutoStatus_(tradeAutoSwitch_(true));
   if (s === '關閉自動模擬') return tradeAutoStatus_(tradeAutoSwitch_(false));
   return null;
+}
+
+/* ---------- 定時回報：每天 08:00、20:00 推到 Telegram（LINE 依 TRADE_CFG.notify.line） ----------
+   重點是「能不能養活自己」：累積損益、每日平均、照這個速度 30 天的推估；
+   另外列出持倉與持續時間，並做異常檢查。 */
+const AUTO_REPORT_HOURS = [8, 20];
+
+function tradeAutoReportTriggers_() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'tradeAutoReportPush') ScriptApp.deleteTrigger(t); });
+  AUTO_REPORT_HOURS.forEach(h => ScriptApp.newTrigger('tradeAutoReportPush').timeBased().everyDays(1).atHour(h).nearMinute(0).inTimezone('Asia/Taipei').create());
+  tradeAutoSave_({ reportOk: true });
+}
+
+function tradeAutoReportPush() {
+  try {
+    if (!tradeAutoState_().on) return;
+    tradeNotify_(tradeAutoReport_());
+  } catch (err) {
+    console.error(err);
+    tradeNotify_('⚠️ 自動模擬回報產生失敗：' + String(err && err.message || err).slice(0, 120));
+  }
+}
+
+// 持續時間文字：例如「1 天 4 小時」「35 分鐘」
+function tradeAutoDur_(ms) {
+  if (!(ms > 0)) return '不明';
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d > 0 ? d + ' 天 ' + h + ' 小時' : h > 0 ? h + ' 小時 ' + (m % 60) + ' 分鐘' : m + ' 分鐘';
+}
+
+function tradeAutoReport_() {
+  const a = tradeAutoState_();
+  const now = Date.now();
+  const why = tradeAutoAllowed_();
+  const eq = why ? NaN : tradeAutoEquity_();
+  const out = ['🤖 自動模擬回報 ' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm')];
+  const warn = [];
+
+  // 1. 養活自己：累積損益、每日平均、30 天推估
+  out.push('', '【能不能養活自己】');
+  const startMs = a.since ? Date.parse(String(a.since).replace(/\//g, '-').replace(' ', 'T') + ':00+08:00') : NaN;
+  const days = isFinite(startMs) ? Math.max((now - startMs) / 86400000, 1 / 24) : NaN;
+  if (a.start > 0 && isFinite(eq)) {
+    const pnl = eq - a.start, ret = pnl / a.start * 100;
+    out.push('起始淨值 ' + a.start.toFixed(2) + ' → 目前 ' + eq.toFixed(2));
+    out.push('累積損益 ' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '（' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%）');
+    if (isFinite(days)) {
+      out.push('已運行 ' + tradeAutoDur_(now - startMs) + '，平均每天 ' + (pnl / days >= 0 ? '+' : '') + (pnl / days).toFixed(2));
+      out.push('照這個速度，30 天約 ' + (pnl / days * 30 >= 0 ? '+' : '') + (pnl / days * 30).toFixed(2) + (days < 7 ? '（運行不到 7 天，推估不準）' : ''));
+    }
+    out.push(pnl > 0 ? '目前是賺的。' : pnl < 0 ? '目前是虧的，還沒辦法養活自己。' : '目前打平。');
+  } else {
+    out.push('取不到淨值，無法計算。');
+    warn.push('取不到模擬帳戶淨值');
+  }
+
+  // 2. 持倉與持續時間
+  out.push('', '【持倉】');
+  let open = [];
+  if (!why) {
+    try { open = tradeOpenPositions_(); } catch (e) { warn.push('查持倉失敗：' + String(e.message || e).slice(0, 60)); }
+  }
+  if (!open.length) out.push('・目前沒有持倉');
+  open.forEach(x => {
+    const it = TRADE_ITEMS[x.name] || { prec: x.prec };
+    const nowPx = x.dir === 'buy' ? x.bid : x.offer;
+    const upl = (x.dir === 'buy' ? nowPx - x.open : x.open - nowPx) * x.size;
+    const born = Date.parse(String(x.created || '').replace(/Z?$/, 'Z'));
+    out.push('・' + tradeLabelOf_(x.name) + ' ' + x.dirZh + ' ' + x.size + ' 單位，開倉 ' + Number(x.open).toFixed(it.prec) + '，現價 ' + (isFinite(nowPx) ? nowPx.toFixed(it.prec) : '—'));
+    out.push('  未實現損益 ' + (isFinite(upl) ? (upl >= 0 ? '+' : '') + upl.toFixed(2) : '—') + '，持續 ' + tradeAutoDur_(now - born));
+    out.push('  停損 ' + (x.sl == null ? '未設定' : x.sl) + '，停利 ' + (x.tp == null ? '未設定' : x.tp));
+    if (x.sl == null || x.tp == null) warn.push(tradeLabelOf_(x.name) + ' 持倉沒有停損或停利');
+    if (now - born > 7 * 86400000) warn.push(tradeLabelOf_(x.name) + ' 持倉超過 7 天');
+  });
+
+  // 3. 最近自動單
+  const log = (a.log || []).slice(-5).reverse();
+  out.push('', '【最近自動單】');
+  out.push(log.length ? log.map(x => '・' + x.at + ' ' + tradeLabelOf_(x.name) + ' ' + (x.side === 'buy' ? '買進' : '賣出') + (x.ok ? ' 已成交' : ' 未成交')).join('\n') : '・還沒有');
+  if (log.length && !log[0].ok) warn.push('最近一筆自動單沒有成交');
+
+  // 4. 異常檢查
+  if (!a.on) warn.push('自動模擬單是關閉的');
+  if (why) warn.push(why);
+  if (a.on && !(a.lastTick > 0 && now - a.lastTick < 45 * 60000)) warn.push('排程超過 45 分鐘沒有執行' + (a.lastTick ? '（上次 ' + Utilities.formatDate(new Date(a.lastTick), 'Asia/Taipei', 'MM/dd HH:mm') + '）' : ''));
+  if (a.on && !ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'tradeAutoTick')) warn.push('找不到每 15 分鐘的排程');
+  if (a.lastErr && a.lastErr.msg) warn.push('最近錯誤（' + a.lastErr.at + '）：' + a.lastErr.msg);
+  if (a.start > 0 && isFinite(eq) && eq < a.start * (1 - AUTO_STOP_DD / 2)) warn.push('淨值回撤超過 ' + (AUTO_STOP_DD * 50) + '%，再少到 ' + (AUTO_STOP_DD * 100) + '% 會自動停止');
+  out.push('', '【異常檢查】');
+  out.push(warn.length ? warn.map(w => '⚠️ ' + w).join('\n') : '✅ 沒有發現異常');
+  return out.join('\n');
 }

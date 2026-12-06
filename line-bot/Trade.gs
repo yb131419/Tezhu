@@ -271,6 +271,7 @@ function tradeOpenPositions_() {
       size: size, open: open, sl: x.position.stopLevel, tp: x.position.limitLevel,
       bid: Number(x.market.bid), offer: Number(x.market.offer), prec: (TRADE_ITEMS[name] || { prec: 2 }).prec,
       cur: cur, margin: tradeMarginOf_(open, size, info, cur),
+      created: x.position.createdDateUTC || '',   // 開倉時間（UTC），自動模擬回報算持續時間用
     };
   });
 }
