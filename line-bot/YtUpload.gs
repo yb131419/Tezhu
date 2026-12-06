@@ -224,6 +224,7 @@ function ytEnsurePlaylists_(force) {
   const mark = today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
   if (!force && prop_('YT_PL_CHECKED') === mark) return;
   const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明']];
+  let allOk = true;
   Object.keys(YT_UP_CATS_).forEach(cat => {
     const title = YT_UP_CATS_[cat].playlist;
     let id = ytPlaylistId_(cat, title);
@@ -234,7 +235,12 @@ function ytEnsurePlaylists_(force) {
       info = ytPlaylistInfo_(id);
     }
     const want = YT_UP_CATS_[cat].desc;
-    if (info && want && info.desc !== want) { ytPlaylistSetDesc_(id, info.title, want); info = ytPlaylistInfo_(id) || info; }
+    if (info && want && info.desc.trim() !== want.trim()) {
+      const saved = ytPlaylistSetDesc_(id, info.title, want);   // 直接用 YouTube 回傳的內容確認
+      info = ytPlaylistInfo_(id) || info;
+      if (!info.desc && saved) info.desc = saved;
+      if (info.desc.trim() !== want.trim()) allOk = false;      // 沒確認寫入：今天不打勾，下次排程再試
+    }
     rows.push([cat, info ? info.title : title, id, 'https://youtube.com/playlist?list=' + id,
       info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), info ? info.desc : '']);
   });
@@ -242,7 +248,7 @@ function ytEnsurePlaylists_(force) {
   const sh = ss.getSheetByName('YT播放清單') || ss.insertSheet('YT播放清單');
   sh.clearContents();
   sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-  setProp_('YT_PL_CHECKED', mark);
+  if (allOk) setProp_('YT_PL_CHECKED', mark);
 }
 // 寫入播放清單說明（標題沿用 YouTube 上現有的，不改名）
 function ytPlaylistSetDesc_(id, title, desc) {
@@ -252,6 +258,9 @@ function ytPlaylistSetDesc_(id, title, desc) {
     payload: JSON.stringify({ id: id, snippet: { title: title, description: desc } }),
   });
   if (res.getResponseCode() !== 200) throw new Error('更新播放清單說明失敗：' + ytUpErr_(res));
+  const j = JSON.parse(res.getContentText() || '{}');
+  console.log('播放清單說明已送出：' + id + '，回傳長度 ' + String((j.snippet || {}).description || '').length);
+  return (j.snippet || {}).description || '';
 }
 function ytPlaylistInfo_(id) {
   if (!id) return null;
