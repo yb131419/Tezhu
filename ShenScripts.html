@@ -55,7 +55,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v 71f1bab · 2026/12/06 19:02</span></div>
+  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v 71f1bab · 2026/12/06 19:20</span></div>
   <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">神對話</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
   <header>
     <p class="kicker">神對話</p>
@@ -18762,7 +18762,7 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
   });
 
   // 複製全文（2026-11-30 照使用者「心經3」在 Mac 備忘錄的樣子）：純文字照舊（貼到影片工具不變），
-  // 另外附一份格式文字給備忘錄：# / ## / ### 是真正的標題（不顯示 # 符號，### 分段可收合），``` 框變成灰色區塊，其餘是一般段落。
+  // 另外附一份格式文字給備忘錄：# / ## / ### 變成一般大小的粗體（不顯示 # 符號），``` 框變成灰色區塊，其餘是一般段落。
   // 用 copy 事件寫入，不帶網頁樣式，也不需要剪貼簿權限。
   function esc(s){ return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   // 2026-11-30 使用者：貼到備忘錄後「段落之間要用空格區分開」→ 原文的空行都保留成空白行，每個標題前後也留一行；**粗體** 轉成粗體不顯示星號。
@@ -18778,7 +18778,9 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
       }
       if (block !== null) { block.push(esc(l)); return; }
       var m = l.match(/^(#{1,3}) (.+)$/);
-      if (m) { blank(); out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'); return; }
+      // 2026-12-06 使用者回報貼到備忘錄「字變很大、又無法縮小」：標題不再用 h1–h3（備忘錄會放大字、又不會變成可收合標題），
+      // 改成一般大小的粗體，和 PR #573 的結論一致；要收合時在備忘錄手動設「子標題」。
+      if (m) { blank(); out.push('<div><b>' + inline(m[2]) + '</b></div>'); return; }
       if (!l.trim() || /^-{3,}$/.test(l.trim())) { blank(); return; }
       out.push('<div>' + inline(l) + '</div>');
     });

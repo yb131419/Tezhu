@@ -194,6 +194,11 @@ PIN = {
 
 COPY_JS = "<script>\n(function(){\n  // 複製全文：純文字照舊，另附格式文字（標題、灰色區塊），貼到 Mac 備忘錄可用。\n  var b = document.getElementById('copyall'); if (!b) return;\n  b.addEventListener('click', function(e){\n    e.preventDefault();\n    var txt = document.getElementById('fulltxt').value;\n    var rich = document.getElementById('fullrich').innerHTML;\n    var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };\n    var set = false;\n    var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };\n    document.addEventListener('copy', onCopy);\n    var ta = document.createElement('textarea');\n    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';\n    document.body.appendChild(ta); ta.select();\n    try { document.execCommand('copy'); } catch (err) {}\n    document.removeEventListener('copy', onCopy); document.body.removeChild(ta);\n    if (set) return done();\n    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ b.textContent = '請手動長按複製'; });\n    else b.textContent = '請手動長按複製';\n  });\n})();\n</script>\n"
 
+def quote(text):
+    """台詞本身已帶「」時不再多包一層（避免提示詞出現「「…」」）。"""
+    t = text.strip()
+    return t if t.startswith("「") else f"「{t}」"
+
 def full_script(ep, title, segs):
     """整集純文字與格式文字（複製全文用）：標題、全部台詞、基本資料、複製貼上提示詞、YT 發布內容。"""
     setting = SETTING[ep]
@@ -230,7 +235,7 @@ def full_script(ep, title, segs):
             ch = SEG_CHAR.get(spk, spk)
             shot = "中景" if n % 3 == 1 else ("近景" if n % 3 == 2 else "中景")
             prompt = (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{setting}，"
-                      f"{ch}，{spk}說：「{text}」，溫暖自然光，紀錄片隨手拍風格，"
+                      f"{ch}，{spk}說：{quote(text)}，溫暖自然光，紀錄片隨手拍風格，"
                       "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
             L.append(("h3", f"{n}｜0:{start:02d}–0:{end:02d}（{sec} 秒）｜{shot}"))
             L.append(("p", f"{spk}：{text}"))
@@ -241,15 +246,28 @@ def full_script(ep, title, segs):
     L.append(("h3", "置頂留言")); L.append(("code", PIN[ep]))
     L.append(("h3", "標籤")); L.append(("code", TAGS))
     L.append(("p", "本系列為經營理念分享，非收益承諾。"))
-    plain = "\n".join(t for _, t in L)
+    # 2026-12-06 使用者回報貼到備忘錄「字變很大、又無法縮小」：照 PR #573 的結論，
+    # 純文字段落之間留空行；格式文字的標題用一般大小的粗體（不用 h1–h3，備忘錄會放大字），
+    # 提示詞是灰色區塊；要收合時在備忘錄手動設「子標題」。
+    plain_lines = []
     esc_ = lambda x: html.escape(x, quote=False)
     rich = []
+    def gap():
+        if plain_lines and plain_lines[-1] != "": plain_lines.append("")
+        if rich and rich[-1] != "<div><br></div>": rich.append("<div><br></div>")
     for k, t in L:
-        if k == "h1": rich.append(f"<h1>{esc_(t)}</h1>")
-        elif k == "h2": rich.append(f"<h2>{esc_(t)}</h2>")
-        elif k == "h3": rich.append(f"<h3>{esc_(t)}</h3>")
-        elif k == "code": rich.append(f"<pre>{esc_(t)}</pre>")
-        else: rich.append(f"<div>{esc_(t)}</div>")
+        if k in ("h1", "h2", "h3"):
+            gap(); plain_lines.append(t); rich.append(f"<div><b>{esc_(t)}</b></div>")
+        elif k == "code":
+            plain_lines.append(t); rich.append(f"<pre>{esc_(t)}</pre>"); gap()
+        else:
+            for part in t.split("\n"):
+                if part.strip():
+                    plain_lines.append(part); rich.append(f"<div>{esc_(part)}</div>")
+                else:
+                    gap()
+    while plain_lines and plain_lines[-1] == "": plain_lines.pop()
+    plain = "\n".join(plain_lines)
     return plain, "<meta charset=\"utf-8\">" + "".join(rich)
 
 def ep_page(ep, title, segs):
@@ -299,7 +317,7 @@ def ep_page(ep, title, segs):
             ch = SEG_CHAR.get(spk, spk)
             shot = "中景" if n % 3 == 1 else ("近景" if n % 3 == 2 else "中景")
             prompt = (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{setting}，"
-                      f"{ch}，{spk}說：「{text}」，溫暖自然光，紀錄片隨手拍風格，"
+                      f"{ch}，{spk}說：{quote(text)}，溫暖自然光，紀錄片隨手拍風格，"
                       "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
             parts.append(f'<div class="card"><div class="seg-head">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></div>'
                          f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>'
