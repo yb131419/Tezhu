@@ -1085,15 +1085,44 @@ function tradeReconcile_(cur) {
     if (!kind) { price = tradeNowOf_(p); kind = tradeKindOf_(p, price); }
     if (kind) {
       stops.push({ at: Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm'), name: p.name, dirZh: p.dirZh, dir: p.dir, size: p.size, trigger: kind, price: price, prec: p.prec, open: p.open || null, margin: p.margin || null, cur: p.cur || '', src: 'real' });
-      // 停損或停利被平掉時也發通知，格式與平倉通知一致；價格是上次看到的報價，實際成交價以 IG 為準
-      tradeNotify_('📣 ' + kind + '通知\n' + tradeLabelOf_(p.name) + ' 平' + p.dirZh + ' ' + p.size + ' 單位，觸發價約 ' + Number(price).toFixed(p.prec) + '\n（實際成交價以 IG 為準）');
+      // 停損或停利被平掉時也發通知：每一筆都附持倉、持續時間、損益與異常檢查；價格是上次看到的報價，實際成交價以 IG 為準
+      tradeNotify_(tradeCloseReport_(p, kind, price));
+    } else {
+      // 持倉不見了，但報價沒碰到停損或停利，也不是小乖平倉的（小乖平倉會先從快照移除）：原因不明，當作異常通知
+      tradeNotify_(tradeCloseReport_(p, '', tradeNowOf_(p)));
     }
   });
   const snap = cur.map(x => {
     const now = x.dir === 'buy' ? x.bid : x.offer;
-    return { dealId: x.dealId, name: x.name, dir: x.dir, dirZh: x.dirZh, size: x.size, sl: x.sl === null || x.sl === undefined || x.sl === '' ? null : Number(x.sl), tp: x.tp === null || x.tp === undefined || x.tp === '' ? null : Number(x.tp), open: x.open > 0 ? x.open : null, margin: x.margin > 0 ? x.margin : null, cur: x.cur || '', now: isFinite(now) ? now : 0, prec: x.prec };
+    return { dealId: x.dealId, name: x.name, dir: x.dir, dirZh: x.dirZh, size: x.size, sl: x.sl === null || x.sl === undefined || x.sl === '' ? null : Number(x.sl), tp: x.tp === null || x.tp === undefined || x.tp === '' ? null : Number(x.tp), open: x.open > 0 ? x.open : null, margin: x.margin > 0 ? x.margin : null, cur: x.cur || '', now: isFinite(now) ? now : 0, prec: x.prec, created: x.created || '' };
   });
   tradeSaveState_(Object.assign(tradeState_(), { snap: snap, stops: stops.slice(-20) }));
+}
+
+// 持續時間文字：例如「1 天 4 小時」「2 小時 5 分鐘」
+function tradeDur_(ms) {
+  if (!(ms > 0)) return '不明';
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d > 0 ? d + ' 天 ' + h + ' 小時' : h > 0 ? h + ' 小時 ' + (m % 60) + ' 分鐘' : m + ' 分鐘';
+}
+
+// 每一筆平倉的回報：持倉、持續時間、損益（約）與異常檢查。kind 空字串代表原因不明
+function tradeCloseReport_(p, kind, price) {
+  const born = Date.parse(String(p.created || '').replace(/Z?$/, 'Z'));
+  const px = Number(price);
+  const upl = p.open > 0 && isFinite(px) ? (p.dir === 'buy' ? px - p.open : p.open - px) * p.size : NaN;
+  const warn = [];
+  if (!kind) warn.push('持倉不見了，但報價沒碰到停損或停利，也不是小乖平倉的，請到 IG 確認原因');
+  if (kind === '停損' && p.sl !== null && isFinite(px) && Math.abs(px - p.sl) > Math.abs(p.sl - (p.open || p.sl)) * 0.5) warn.push('觸發價離停損價很遠，可能有跳空或滑價');
+  if (!(born > 0)) warn.push('取不到開倉時間');
+  return '📣 ' + (kind ? kind + '通知' : '平倉通知（原因不明）') + '\n' +
+    '【持倉】' + tradeLabelOf_(p.name) + ' ' + p.dirZh + ' ' + p.size + ' 單位\n' +
+    '開倉 ' + (p.open > 0 ? Number(p.open).toFixed(p.prec) : '不明') + ' → ' + (kind ? '觸發價約 ' : '現價約 ') + (isFinite(px) && px > 0 ? px.toFixed(p.prec) : '不明') + '\n' +
+    '停損 ' + (p.sl === null ? '未設定' : p.sl) + '，停利 ' + (p.tp === null ? '未設定' : p.tp) + '\n' +
+    '損益約 ' + (isFinite(upl) ? (upl >= 0 ? '+' : '') + upl.toFixed(2) : '不明') + '\n' +
+    '【持續時間】' + (born > 0 ? tradeDur_(Date.now() - born) + '（' + Utilities.formatDate(new Date(born), 'Asia/Taipei', 'MM/dd HH:mm') + ' 開倉）' : '不明') + '\n' +
+    '【異常檢查】' + (warn.length ? '\n' + warn.map(w => '⚠️ ' + w).join('\n') : '✅ 沒有異常') + '\n' +
+    '（實際成交價以 IG 為準）';
 }
 
 // 價格碰到這筆持倉的停損回傳「停損」，碰到停利回傳「停利」，都沒有就回傳空字串

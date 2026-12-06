@@ -119,7 +119,29 @@ function tradeAutoPlace_(name, side, today, n) {
   const a = tradeAutoState_();
   const log = (a.log || []).concat([{ at: Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm'), name: name, side: side, ok: ok, note: ok ? '' : text.split('\n')[0].slice(0, 60) }]).slice(-20);
   tradeAutoSave_({ day: today, n: ok ? n + 1 : n, log: log });
-  if (!ok) tradeNotify_('🤖 自動模擬單沒有成交：' + tradeLabelOf_(name) + ' ' + (side === 'buy' ? '買進' : '賣出') + '\n' + text.split('\n')[0]);
+  if (!ok) { tradeNotify_('🤖 自動模擬單沒有成交：' + tradeLabelOf_(name) + ' ' + (side === 'buy' ? '買進' : '賣出') + '\n【異常檢查】⚠️ ' + text.split('\n')[0]); return; }
+  tradeNotify_(tradeAutoOpenReport_(name, side, p));
+}
+
+// 每一筆自動開倉的回報：持倉、持續時間（剛開倉）、異常檢查（有沒有帶停損停利、數量對不對）
+function tradeAutoOpenReport_(name, side, p) {
+  const it = TRADE_ITEMS[name];
+  const warn = [];
+  let x = null;
+  try {
+    const list = tradeOpenPositions_().filter(y => y.epic === it.epic && y.dir === side);
+    x = list.sort((u, v) => String(v.created).localeCompare(String(u.created)))[0] || null;
+  } catch (e) { warn.push('查持倉失敗：' + String(e.message || e).slice(0, 60)); }
+  if (!x) warn.push('IG 持倉裡找不到這筆單，請按「📊 查看持倉」核對');
+  if (x && (x.sl == null || x.tp == null)) warn.push('這筆持倉沒有停損或停利');
+  if (x && Math.abs(x.size - p.size) > 1e-9) warn.push('持倉數量 ' + x.size + ' 跟下單數量 ' + p.size + ' 不一樣');
+  const born = x ? Date.parse(String(x.created || '').replace(/Z?$/, 'Z')) : NaN;
+  return '🤖 自動開倉回報\n' +
+    '【持倉】' + tradeLabelOf_(name) + ' ' + (side === 'buy' ? '多' : '空') + ' ' + (x ? x.size : p.size) + ' 單位\n' +
+    '開倉 ' + (x ? Number(x.open).toFixed(it.prec) : p.price.toFixed(it.prec) + '（提案參考價）') + '\n' +
+    '停損 ' + (x ? (x.sl == null ? '未設定' : x.sl) : p.sl.toFixed(it.prec)) + '，停利 ' + (x ? (x.tp == null ? '未設定' : x.tp) : p.tp.toFixed(it.prec)) + '\n' +
+    '【持續時間】' + (born > 0 ? '剛開倉（' + Utilities.formatDate(new Date(born), 'Asia/Taipei', 'MM/dd HH:mm') + '）' : '剛開倉') + '\n' +
+    '【異常檢查】' + (warn.length ? '\n' + warn.map(w => '⚠️ ' + w).join('\n') : '✅ 沒有異常');
 }
 
 // 狀態：開關、起始與目前淨值、報酬率、最近自動單
@@ -191,11 +213,7 @@ function tradeAutoReportPush() {
 }
 
 // 持續時間文字：例如「1 天 4 小時」「35 分鐘」
-function tradeAutoDur_(ms) {
-  if (!(ms > 0)) return '不明';
-  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
-  return d > 0 ? d + ' 天 ' + h + ' 小時' : h > 0 ? h + ' 小時 ' + (m % 60) + ' 分鐘' : m + ' 分鐘';
-}
+function tradeAutoDur_(ms) { return tradeDur_(ms); }
 
 function tradeAutoReport_() {
   const a = tradeAutoState_();
