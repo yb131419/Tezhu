@@ -494,6 +494,34 @@
   .build-tag{font-family:var(--num);letter-spacing:3px;color:var(--ink-faint);}
   .t-time,.count,.le-no,.build-tag,.brand-tag{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1;}
 
+  /* ---------- 自動模擬持倉（今天下方）：象牙紙卡＋香檳金細線，數字用襯線等寬 ---------- */
+  :root{--up:#2F7D57;--dn:#B4513A;}
+  html[data-theme=dark]{--up:#6FD3A0;--dn:#F08E7A;}
+  .pos-card{position:relative;overflow:hidden;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:20px 20px 16px;margin-bottom:20px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s var(--spring);}
+  .pos-card:active{transform:scale(.985);}
+  .pos-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.7;}
+  .pos-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;}
+  .pos-k{font-size:11.5px;letter-spacing:3px;color:var(--ink-faint);}
+  .pos-big{font-family:var(--num);font-size:34px;font-weight:600;line-height:1.1;margin-top:4px;font-variant-numeric:lining-nums tabular-nums;}
+  .pos-big small{font-size:16px;margin-left:6px;opacity:.85;}
+  .pos-st{font-size:12px;letter-spacing:1px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--gold-deep);white-space:nowrap;}
+  .pos-st.off{color:var(--ink-faint);}
+  .pos-sub{margin-top:8px;font-size:12.5px;color:var(--ink-soft);line-height:1.7;font-variant-numeric:lining-nums tabular-nums;}
+  .pos-row{padding:14px 0 12px;border-top:1px solid var(--line-2);}
+  .pos-row:first-of-type{margin-top:14px;}
+  .pos-l1{display:flex;align-items:center;gap:10px;}
+  .pos-dir{font-family:var(--serif);font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid currentColor;}
+  .pos-name{flex:1;min-width:0;font-family:var(--serif);font-size:16px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pos-upl{font-family:var(--num);font-size:20px;font-weight:600;font-variant-numeric:lining-nums tabular-nums;}
+  .pos-l2{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:12.5px;color:var(--ink-soft);font-variant-numeric:lining-nums tabular-nums;}
+  .pos-l3{margin-top:3px;font-size:12px;color:var(--ink-faint);font-variant-numeric:lining-nums tabular-nums;}
+  .up{color:var(--up);} .dn{color:var(--dn);}
+  .pos-none{padding:14px 0 6px;border-top:1px solid var(--line-2);margin-top:14px;font-size:13px;color:var(--ink-faint);text-align:center;}
+  .pos-chk{margin-top:10px;padding:10px 12px;border-radius:14px;font-size:12.5px;line-height:1.7;background:var(--gold-wash);color:var(--ink-soft);}
+  .pos-chk.bad{background:rgba(180,81,58,.08);color:var(--dn);}
+  .pos-foot{margin-top:10px;font-size:11px;letter-spacing:1px;color:var(--ink-faint);text-align:right;}
+
   /* ================= 黑色系列（右上 ☾／☀ 切換，記在這支手機） ================= */
   html[data-theme=dark]{color-scheme:dark;
     --paper:#0F0D0B; --paper-2:#1A1713; --ink:#F3EEE5; --ink-soft:rgba(243,238,229,.72); --ink-faint:rgba(243,238,229,.45);
@@ -1235,6 +1263,11 @@ html[data-theme=dark] #view-chat.active{--bg:#0F0D0B;--card:#1A1713;--ink:#F3EEE
     <div class="section-label">今天</div>
     <div class="today" id="todayBox"></div>
 
+    <div id="posWrap" hidden>
+      <div class="section-label">自動模擬持倉</div>
+      <div class="pos-card" id="posBox" role="button" onclick="xtrOpen();xtrRun('🤖 自動模擬','🤖 自動模擬單')"></div>
+    </div>
+
     <div class="section-label">小乖幫你管</div>
     <div id="entryList"></div>
     <a class="lib-entry" href="ShenScripts.html" style="text-decoration:none;color:inherit;">
@@ -1811,7 +1844,45 @@ function todayDone(ty,id){
   else { const x=state.todos.find(y=>y.id===id); if(!x) return; x.done=on=!x.done; x.doneAt=on?Date.now():null; if(on) x.doneDay=t; else delete x.doneDay; }
   save(); renderHome(); toast(on?"已完成 ✓":"已取消完成");
 }
+/* 自動模擬持倉卡片：讀小乖網址的 autoPos（只讀）。先顯示上次的結果，再背景更新；沒設定或從沒開過就不顯示 */
+let POS_T=0;
+function posLoad(force){
+  if(!state.syncUrl||!state.syncKey) return;
+  if(!force&&Date.now()-POS_T<60000) return; POS_T=Date.now();
+  fetch(state.syncUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"autoPos",key:state.syncKey})})
+    .then(r=>r.json()).then(d=>{ if(!d||!d.ok) return; try{localStorage.setItem("xg_autopos",JSON.stringify(d));}catch(e){} posRender(d); }).catch(()=>{});
+}
+function posRender(d){
+  const wrap=document.getElementById("posWrap"), box=document.getElementById("posBox");
+  if(!wrap||!box) return;
+  if(!d||(!d.on&&!d.since&&!(d.positions||[]).length)){wrap.hidden=true;return;}
+  wrap.hidden=false;
+  const sg=v=>(v>=0?"+":"")+Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const cls=v=>v>0?"up":v<0?"dn":"";
+  let h=`<div class="pos-head"><div><div class="pos-k">累積損益</div>`;
+  h+= d.pnl!=null ? `<div class="pos-big ${cls(d.pnl)}">${sg(d.pnl)}<small>${sg(d.ret)}%</small></div>` : `<div class="pos-big">—</div>`;
+  h+=`</div><span class="pos-st ${d.on?"":"off"}">${d.on?"● 執行中":"○ 已關閉"}</span></div>`;
+  const sub=[];
+  if(d.runFor) sub.push("已運行 "+esc(d.runFor));
+  if(d.perDay!=null) sub.push("日均 "+sg(d.perDay));
+  if(d.month!=null) sub.push("30 天推估 "+sg(d.month)+(d.days<7?"（未滿 7 天）":""));
+  if(sub.length) h+=`<div class="pos-sub">${sub.join("　·　")}</div>`;
+  const ps=d.positions||[];
+  if(!ps.length) h+=`<div class="pos-none">目前沒有持倉</div>`;
+  ps.forEach(x=>{
+    const f=v=>v==null?"—":Number(v).toFixed(x.prec);
+    h+=`<div class="pos-row"><div class="pos-l1"><span class="pos-dir ${x.dir==="buy"?"up":"dn"}">${x.dir==="buy"?"多":"空"}</span>`+
+       `<span class="pos-name">${esc(x.label)}　${esc(x.size)} 單位</span><span class="pos-upl ${cls(x.upl)}">${x.upl==null?"—":sg(x.upl)}</span></div>`+
+       `<div class="pos-l2"><span>${f(x.open)} → ${f(x.now)}</span><span>持續 ${esc(x.dur)}</span></div>`+
+       `<div class="pos-l3">停損 ${x.sl==null?"未設定":f(x.sl)}　停利 ${x.tp==null?"未設定":f(x.tp)}${x.since?"　·　"+esc(x.since)+" 開倉":""}</div></div>`;
+  });
+  const w=d.warn||[];
+  h+= w.length ? `<div class="pos-chk bad">${w.map(t=>"⚠️ "+esc(t)).join("<br>")}</div>` : `<div class="pos-chk">✅ 異常檢查：一切正常</div>`;
+  h+=`<div class="pos-foot">更新於 ${esc(d.at||"")}　·　點一下看完整回報</div>`;
+  box.innerHTML=h;
+}
 function renderHome(){
+  try{const c=JSON.parse(localStorage.getItem("xg_autopos")||"null");if(c)posRender(c);}catch(e){} posLoad(false);
   renderHeader();
   const now=new Date();
   document.getElementById("heroHi").textContent=greet();

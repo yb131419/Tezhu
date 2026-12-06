@@ -215,65 +215,74 @@ function tradeAutoReportPush() {
 // 持續時間文字：例如「1 天 4 小時」「35 分鐘」
 function tradeAutoDur_(ms) { return tradeDur_(ms); }
 
-function tradeAutoReport_() {
+// 自動模擬的資料（回報文字與小乖主頁「持倉」卡片共用）：淨值、養活自己指標、持倉與持續時間、最近自動單、異常
+function tradeAutoData_() {
   const a = tradeAutoState_();
   const now = Date.now();
   const why = tradeAutoAllowed_();
   const eq = why ? NaN : tradeAutoEquity_();
-  const out = ['🤖 自動模擬回報 ' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm')];
   const warn = [];
-
-  // 1. 養活自己：累積損益、每日平均、30 天推估
-  out.push('', '【能不能養活自己】');
+  const d = { on: !!a.on, since: a.since || '', start: a.start > 0 ? Number(a.start) : null, equity: isFinite(eq) ? eq : null,
+    pnl: null, ret: null, days: null, perDay: null, month: null, runFor: '', positions: [], log: [], warn: warn, at: Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm') };
   const startMs = a.since ? Date.parse(String(a.since).replace(/\//g, '-').replace(' ', 'T') + ':00+08:00') : NaN;
   const days = isFinite(startMs) ? Math.max((now - startMs) / 86400000, 1 / 24) : NaN;
-  if (a.start > 0 && isFinite(eq)) {
-    const pnl = eq - a.start, ret = pnl / a.start * 100;
-    out.push('起始淨值 ' + a.start.toFixed(2) + ' → 目前 ' + eq.toFixed(2));
-    out.push('累積損益 ' + (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '（' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%）');
-    if (isFinite(days)) {
-      out.push('已運行 ' + tradeAutoDur_(now - startMs) + '，平均每天 ' + (pnl / days >= 0 ? '+' : '') + (pnl / days).toFixed(2));
-      out.push('照這個速度，30 天約 ' + (pnl / days * 30 >= 0 ? '+' : '') + (pnl / days * 30).toFixed(2) + (days < 7 ? '（運行不到 7 天，推估不準）' : ''));
-    }
-    out.push(pnl > 0 ? '目前是賺的。' : pnl < 0 ? '目前是虧的，還沒辦法養活自己。' : '目前打平。');
-  } else {
-    out.push('取不到淨值，無法計算。');
-    warn.push('取不到模擬帳戶淨值');
-  }
-
-  // 2. 持倉與持續時間
-  out.push('', '【持倉】');
+  if (d.start && d.equity !== null) {
+    d.pnl = d.equity - d.start; d.ret = d.pnl / d.start * 100;
+    if (isFinite(days)) { d.days = days; d.perDay = d.pnl / days; d.month = d.perDay * 30; d.runFor = tradeAutoDur_(now - startMs); }
+  } else if (a.on || a.since) warn.push('取不到模擬帳戶淨值');
   let open = [];
-  if (!why) {
-    try { open = tradeOpenPositions_(); } catch (e) { warn.push('查持倉失敗：' + String(e.message || e).slice(0, 60)); }
-  }
-  if (!open.length) out.push('・目前沒有持倉');
+  if (!why) { try { open = tradeOpenPositions_(); } catch (e) { warn.push('查持倉失敗：' + String(e.message || e).slice(0, 60)); } }
   open.forEach(x => {
     const it = TRADE_ITEMS[x.name] || { prec: x.prec };
     const nowPx = x.dir === 'buy' ? x.bid : x.offer;
     const upl = (x.dir === 'buy' ? nowPx - x.open : x.open - nowPx) * x.size;
     const born = Date.parse(String(x.created || '').replace(/Z?$/, 'Z'));
-    out.push('・' + tradeLabelOf_(x.name) + ' ' + x.dirZh + ' ' + x.size + ' 單位，開倉 ' + Number(x.open).toFixed(it.prec) + '，現價 ' + (isFinite(nowPx) ? nowPx.toFixed(it.prec) : '—'));
-    out.push('  未實現損益 ' + (isFinite(upl) ? (upl >= 0 ? '+' : '') + upl.toFixed(2) : '—') + '，持續 ' + tradeAutoDur_(now - born));
-    out.push('  停損 ' + (x.sl == null ? '未設定' : x.sl) + '，停利 ' + (x.tp == null ? '未設定' : x.tp));
-    if (x.sl == null || x.tp == null) warn.push(tradeLabelOf_(x.name) + ' 持倉沒有停損或停利');
-    if (now - born > 7 * 86400000) warn.push(tradeLabelOf_(x.name) + ' 持倉超過 7 天');
+    const w = [];
+    if (x.sl == null || x.tp == null) w.push('沒有停損或停利');
+    if (now - born > 7 * 86400000) w.push('持倉超過 7 天');
+    w.forEach(t => warn.push(tradeLabelOf_(x.name) + ' ' + t));
+    d.positions.push({ name: x.name, label: tradeLabelOf_(x.name), dir: x.dir, dirZh: x.dirZh, size: x.size, prec: it.prec,
+      open: Number(x.open), now: isFinite(nowPx) ? nowPx : null, upl: isFinite(upl) ? upl : null,
+      sl: x.sl == null ? null : Number(x.sl), tp: x.tp == null ? null : Number(x.tp),
+      since: born > 0 ? Utilities.formatDate(new Date(born), 'Asia/Taipei', 'MM/dd HH:mm') : '', dur: tradeAutoDur_(now - born), warn: w });
   });
-
-  // 3. 最近自動單
-  const log = (a.log || []).slice(-5).reverse();
-  out.push('', '【最近自動單】');
-  out.push(log.length ? log.map(x => '・' + x.at + ' ' + tradeLabelOf_(x.name) + ' ' + (x.side === 'buy' ? '買進' : '賣出') + (x.ok ? ' 已成交' : ' 未成交')).join('\n') : '・還沒有');
-  if (log.length && !log[0].ok) warn.push('最近一筆自動單沒有成交');
-
-  // 4. 異常檢查
+  d.log = (a.log || []).slice(-5).reverse().map(x => ({ at: x.at, label: tradeLabelOf_(x.name), side: x.side, ok: !!x.ok }));
+  if (d.log.length && !d.log[0].ok) warn.push('最近一筆自動單沒有成交');
   if (!a.on) warn.push('自動模擬單是關閉的');
   if (why) warn.push(why);
   if (a.on && !(a.lastTick > 0 && now - a.lastTick < 45 * 60000)) warn.push('排程超過 45 分鐘沒有執行' + (a.lastTick ? '（上次 ' + Utilities.formatDate(new Date(a.lastTick), 'Asia/Taipei', 'MM/dd HH:mm') + '）' : ''));
   if (a.on && !ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'tradeAutoTick')) warn.push('找不到每 15 分鐘的排程');
   if (a.lastErr && a.lastErr.msg) warn.push('最近錯誤（' + a.lastErr.at + '）：' + a.lastErr.msg);
-  if (a.start > 0 && isFinite(eq) && eq < a.start * (1 - AUTO_STOP_DD / 2)) warn.push('淨值回撤超過 ' + (AUTO_STOP_DD * 50) + '%，再少到 ' + (AUTO_STOP_DD * 100) + '% 會自動停止');
+  if (d.start && d.equity !== null && d.equity < d.start * (1 - AUTO_STOP_DD / 2)) warn.push('淨值回撤超過 ' + (AUTO_STOP_DD * 50) + '%，再少到 ' + (AUTO_STOP_DD * 100) + '% 會自動停止');
+  return d;
+}
+
+// 小乖主頁「持倉」卡片用（Code.gs doPost 的 action: 'autoPos'）
+function tradeAutoPosApi_() { return Object.assign({ ok: true }, tradeAutoData_()); }
+
+function tradeAutoReport_() {
+  const d = tradeAutoData_();
+  const sg = v => (v >= 0 ? '+' : '') + v.toFixed(2);
+  const out = ['🤖 自動模擬回報 ' + d.at, '', '【能不能養活自己】'];
+  if (d.pnl !== null) {
+    out.push('起始淨值 ' + d.start.toFixed(2) + ' → 目前 ' + d.equity.toFixed(2));
+    out.push('累積損益 ' + sg(d.pnl) + '（' + sg(d.ret) + '%）');
+    if (d.days !== null) {
+      out.push('已運行 ' + d.runFor + '，平均每天 ' + sg(d.perDay));
+      out.push('照這個速度，30 天約 ' + sg(d.month) + (d.days < 7 ? '（運行不到 7 天，推估不準）' : ''));
+    }
+    out.push(d.pnl > 0 ? '目前是賺的。' : d.pnl < 0 ? '目前是虧的，還沒辦法養活自己。' : '目前打平。');
+  } else out.push('取不到淨值，無法計算。');
+  out.push('', '【持倉】');
+  if (!d.positions.length) out.push('・目前沒有持倉');
+  d.positions.forEach(x => {
+    out.push('・' + x.label + ' ' + x.dirZh + ' ' + x.size + ' 單位，開倉 ' + x.open.toFixed(x.prec) + '，現價 ' + (x.now !== null ? x.now.toFixed(x.prec) : '—'));
+    out.push('  未實現損益 ' + (x.upl !== null ? sg(x.upl) : '—') + '，持續 ' + x.dur);
+    out.push('  停損 ' + (x.sl === null ? '未設定' : x.sl) + '，停利 ' + (x.tp === null ? '未設定' : x.tp));
+  });
+  out.push('', '【最近自動單】');
+  out.push(d.log.length ? d.log.map(x => '・' + x.at + ' ' + x.label + ' ' + (x.side === 'buy' ? '買進' : '賣出') + (x.ok ? ' 已成交' : ' 未成交')).join('\n') : '・還沒有');
   out.push('', '【異常檢查】');
-  out.push(warn.length ? warn.map(w => '⚠️ ' + w).join('\n') : '✅ 沒有發現異常');
+  out.push(d.warn.length ? d.warn.map(w => '⚠️ ' + w).join('\n') : '✅ 沒有發現異常');
   return out.join('\n');
 }
