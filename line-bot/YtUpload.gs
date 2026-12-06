@@ -23,6 +23,7 @@ const YT_UP_CATS_ = {
 // 一次性：在編輯器選「ytUploadSetup」按「執行」一次。會找（或建立）雲端硬碟根目錄的「YT自動上傳」資料夾。
 function ytUploadSetup() {
   const f = ytFolder_();
+  ytEnsureCatFolders_(f);
   Logger.log('已設定 YT_UPLOAD_FOLDER_ID：' + f.getId() + '（資料夾：' + f.getName() + '）');
 }
 
@@ -45,6 +46,10 @@ function ytFolder_() {
   setProp_('YT_UPLOAD_FOLDER_ID', f.getId());
   return f;
 }
+// 每次檢查時確認每個分類子資料夾（神對話、真誠同行…）都存在，不存在就自動建立
+function ytEnsureCatFolders_(folder) {
+  Object.keys(YT_UP_CATS_).forEach(name => ytSubFolder_(folder, name));
+}
 function ytSubFolder_(folder, name) {
   const it = folder.getFoldersByName(name);
   return it.hasNext() ? it.next() : folder.createFolder(name);
@@ -64,6 +69,7 @@ function ytUploadNow() {
   try {
     const started = Date.now();
     const folder = ytFolder_();
+    ytEnsureCatFolders_(folder);
     const out = [];
     for (let i = 0; i < 50; i++) {          // 50 只是保險上限，正常用不到
       const r = ytStep_(folder, started);
