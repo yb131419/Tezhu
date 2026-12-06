@@ -17,7 +17,19 @@ const YT_UP_NOTED_KEY_ = 'YT_UP_NOTED';
 // 子資料夾分類：資料夾名稱 → 要加入的播放清單、是否標註 AI 創作。沒列在這裡的子資料夾會略過並通知一次。
 const YT_UP_CATS_ = {
   '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true, plans: 'shen', hour: 21 },
-  '真誠同行': { playlist: '真誠同行｜經營理念分享', ai: true, plans: 'zhenchen', hour: 12 },
+  '真誠同行': { playlist: '真誠同行｜經營理念分享', ai: true, plans: 'zhenchen', hour: 12, desc: [
+    '每天中午 12 點，一分鐘的真誠對話。',
+    '',
+    '彥彬和若熙在咖啡廳窗邊，聊工作、家庭、帳單與時間，也聊一個人為什麼想改變。',
+    '這個系列不賣產品，只分享經營理念：找到自己的為什麼、做出選擇、熱愛所做的事、守護重要的人。',
+    '',
+    '每一集都把風險講清楚，你再自己判斷；不適合就不做。',
+    '如果你也在想，日子能不能換一種過法，歡迎從第一集開始看。',
+    '',
+    '本系列為經營理念分享，非收益承諾。',
+    '',
+    '#真誠同行 #經營理念 #找到為什麼 #溝通 #陪伴',
+  ].join('\n') },
 };
 
 // 一次性：在編輯器選「ytUploadSetup」按「執行」一次。會找（或建立）雲端硬碟根目錄的「YT自動上傳」資料夾。
@@ -209,8 +221,9 @@ function ytPlaylistId_(catName, title) {
 // 每天檢查一次：每個分類的播放清單都要存在（不存在就自動建立、公開），並寫到試算表「YT播放清單」分頁
 function ytEnsurePlaylists_(force) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
-  if (!force && prop_('YT_PL_CHECKED') === today) return;
-  const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間']];
+  const mark = today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
+  if (!force && prop_('YT_PL_CHECKED') === mark) return;
+  const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明']];
   Object.keys(YT_UP_CATS_).forEach(cat => {
     const title = YT_UP_CATS_[cat].playlist;
     let id = ytPlaylistId_(cat, title);
@@ -220,14 +233,25 @@ function ytEnsurePlaylists_(force) {
       id = ytPlaylistId_(cat, title);
       info = ytPlaylistInfo_(id);
     }
+    const want = YT_UP_CATS_[cat].desc;
+    if (info && want && info.desc !== want) { ytPlaylistSetDesc_(id, info.title, want); info = ytPlaylistInfo_(id) || info; }
     rows.push([cat, info ? info.title : title, id, 'https://youtube.com/playlist?list=' + id,
-      info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm')]);
+      info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), info ? info.desc : '']);
   });
   const ss = ss_();
   const sh = ss.getSheetByName('YT播放清單') || ss.insertSheet('YT播放清單');
   sh.clearContents();
   sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-  setProp_('YT_PL_CHECKED', today);
+  setProp_('YT_PL_CHECKED', mark);
+}
+// 寫入播放清單說明（標題沿用 YouTube 上現有的，不改名）
+function ytPlaylistSetDesc_(id, title, desc) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet', {
+    method: 'put', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ id: id, snippet: { title: title, description: desc } }),
+  });
+  if (res.getResponseCode() !== 200) throw new Error('更新播放清單說明失敗：' + ytUpErr_(res));
 }
 function ytPlaylistInfo_(id) {
   if (!id) return null;
@@ -235,7 +259,7 @@ function ytPlaylistInfo_(id) {
     { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
   if (res.getResponseCode() !== 200) throw new Error('查詢播放清單失敗：' + ytUpErr_(res));
   const it = (JSON.parse(res.getContentText() || '{}').items || [])[0];
-  return it ? { title: it.snippet.title, privacy: (it.status || {}).privacyStatus || '' } : null;
+  return it ? { title: it.snippet.title, desc: it.snippet.description || '', privacy: (it.status || {}).privacyStatus || '' } : null;
 }
 // 手動執行用（下拉選單看得到）：立刻檢查並建立播放清單
 function ytSetupPlaylists() { ytEnsurePlaylists_(true); return '播放清單已檢查完成，結果在試算表「YT播放清單」分頁。'; }
