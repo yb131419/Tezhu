@@ -1374,4 +1374,4 @@ function tradeBackfill_(days, write) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampTrade_() { return '00cce52'; }
+function gasStampTrade_() { return 'b9c57d1'; }
