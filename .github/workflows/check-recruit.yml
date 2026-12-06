@@ -32,9 +32,10 @@ jobs:
             VOICE_OK=$(echo "$EP" | grep -c '最讓你睡不好的' || true)
             RISK_OK=$(echo "$INDEX" | grep -c '把風險講清楚' || true)
             PL_OK=$(echo "$EP" | grep -c '四、YouTube 播放清單與發布設定' || true)
-            echo "第 $i 次：EP01 年齡=[$AGE_OK] 更新時間=$STAMP_OK 分段角色=$SEG_OK 基本資料=$FORMAT_OK YT發布=$YT_OK 複製全文=$COPY_OK 搜尋收合=$SEARCH_OK 新標題=$TITLE_OK 新台詞=$VOICE_OK 只講風險=$RISK_OK 播放清單設定=$PL_OK"
-            if echo "$AGE_OK" | grep -q "$WANT" && [ "$STAMP_OK" != "0" ] && [ "$SEG_OK" != "0" ] && [ "$FORMAT_OK" != "0" ] && [ "$YT_OK" != "0" ] && [ "$COPY_OK" != "0" ] && [ "$SEARCH_OK" != "0" ] && [ "$TITLE_OK" != "0" ] && [ "$VOICE_OK" != "0" ] && [ "$RISK_OK" != "0" ] && [ "$PL_OK" != "0" ]; then
-              echo "✅ 十一項都已上線"; exit 0
+            LINK_OK=$(echo "$EP" | grep -c 'PLTTW3qwHiQm8' || true)
+            echo "第 $i 次：EP01 年齡=[$AGE_OK] 更新時間=$STAMP_OK 分段角色=$SEG_OK 基本資料=$FORMAT_OK YT發布=$YT_OK 複製全文=$COPY_OK 搜尋收合=$SEARCH_OK 新標題=$TITLE_OK 新台詞=$VOICE_OK 只講風險=$RISK_OK 播放清單設定=$PL_OK 播放清單連結=$LINK_OK"
+            if echo "$AGE_OK" | grep -q "$WANT" && [ "$STAMP_OK" != "0" ] && [ "$SEG_OK" != "0" ] && [ "$FORMAT_OK" != "0" ] && [ "$YT_OK" != "0" ] && [ "$COPY_OK" != "0" ] && [ "$SEARCH_OK" != "0" ] && [ "$TITLE_OK" != "0" ] && [ "$VOICE_OK" != "0" ] && [ "$RISK_OK" != "0" ] && [ "$PL_OK" != "0" ] && [ "$LINK_OK" != "0" ]; then
+              echo "✅ 十二項都已上線"; exit 0
             fi
             sleep 30
           done

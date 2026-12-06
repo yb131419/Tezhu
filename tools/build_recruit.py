@@ -202,11 +202,13 @@ def quote(text):
     return t if t.startswith("「") else f"「{t}」"
 
 
+PL_URL = "https://youtube.com/playlist?list=PLTTW3qwHiQm8"
+
 # 四、YouTube 播放清單與發布設定（照 line-bot/YtUpload.gs 的「真誠同行」實際上傳設定寫）
 def yt_settings(ep):
     main_title = STORY[ep][0]
     return [
-        ("播放清單", "真誠同行｜經營理念分享（公開播放清單；上傳時自動加入，沒有這個清單就自動建立）"),
+        ("播放清單", "真誠同行｜經營理念分享（公開，已建立：" + PL_URL + "；上傳時自動加入）"),
         ("上傳方式", f"影片放進雲端硬碟「YT自動上傳／真誠同行」，檔名要有集數（例：{ep}.mp4），每 15 分鐘自動上傳"),
         ("公開時間", "每天中午 12:00（台北時間）公開一支，依集數順序；先以私人上傳，再排程公開"),
         ("標題、說明、標記", "自動讀 recruit/plans.json（與本頁三、YouTube 發布內容相同）"),
@@ -236,7 +238,7 @@ def full_script(ep, title, segs):
         f"真誠同行 {ep}，這段對話想告訴你：{theme}",
         "",
         "本集重點：",
-    ] + ["・" + b for b in bullets] + ["", "本系列為經營理念分享，非收益承諾。", "", TAGS])
+    ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列為經營理念分享，非收益承諾。", "", TAGS])
     L = []  # (kind, text): h1 / h2 / p / code
     L.append(("h1", f"真誠同行 {ep}｜{main_title}"))
     L.append(("h2", "全部台詞"))
@@ -315,7 +317,7 @@ def ep_page(ep, title, segs):
         f"真誠同行 {ep_no}，這段對話想告訴你：{theme}",
         "",
         "本集重點：",
-    ] + ["・" + b for b in bullets] + ["", "本系列為經營理念分享，非收益承諾。", "", TAGS])
+    ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列為經營理念分享，非收益承諾。", "", TAGS])
     plain_all, rich_all = full_script(ep, title, segs)
     parts = ['<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a></div>',
              '<header><p class="kicker">真誠同行</p>', f'<h1>真誠同行 {ep_no}｜{main_title}</h1>', f'<p class="sub">{SUB}</p></header>',
@@ -446,7 +448,7 @@ def plans_entry(ep):
     main_title, story, hook, theme, bullets = STORY[ep]
     desc = "\n".join(["關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。", hook,
                       f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
-                     ["本系列為經營理念分享，非收益承諾。", TAGS])
+                     ["真誠同行播放清單：" + PL_URL, "本系列為經營理念分享，非收益承諾。", TAGS])
     return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": [t.lstrip("#") for t in TAGS.split()]}
 
 import json
