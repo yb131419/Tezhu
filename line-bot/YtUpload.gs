@@ -16,8 +16,8 @@ const YT_UP_STATE_KEY_ = 'YT_UP_STATE';
 const YT_UP_NOTED_KEY_ = 'YT_UP_NOTED';
 // 子資料夾分類：資料夾名稱 → 要加入的播放清單、是否標註 AI 創作。沒列在這裡的子資料夾會略過並通知一次。
 const YT_UP_CATS_ = {
-  '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true, plans: 'shen' },
-  '真誠同行': { playlist: '真誠同行｜經營理念分享', ai: true, plans: 'zhenchen' },
+  '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true, plans: 'shen', hour: 21 },
+  '真誠同行': { playlist: '真誠同行｜經營理念分享', ai: true, plans: 'zhenchen', hour: 12 },
 };
 
 // 一次性：在編輯器選「ytUploadSetup」按「執行」一次。會找（或建立）雲端硬碟根目錄的「YT自動上傳」資料夾。
@@ -218,7 +218,7 @@ function ytStart_(folder) {
     title: m.title, desc: m.desc, tags: m.tags,
     mime: /\.mov$/i.test(f.getName()) ? 'video/quicktime' : 'video/mp4',
     size: f.getSize(), offset: 0, sessionUri: '', fails: 0, videoId: '',
-    plId: pick.plId, plDone: !pick.plId, ai: !!pick.cat.ai,
+    plId: pick.plId, plDone: !pick.plId, ai: !!pick.cat.ai, hour: pick.cat.hour || 21,
   };
   ytSaveState_(st);
   return st;
@@ -228,7 +228,7 @@ function ytStart_(folder) {
 function ytTransfer_(st, started) {
   if (st.videoId) return { finished: true, videoId: st.videoId };
   if (!st.sessionUri) {
-    if (!st.publishAt) st.publishAt = ytNextSlot_();   // 第一次建立連線時排定公開時間，之後重試沿用同一個時間
+    if (!st.publishAt) st.publishAt = ytNextSlot_(st.hour || 21);   // 第一次建立連線時排定公開時間，之後重試沿用同一個時間
     st.sessionUri = ytInit_(st);
     st.offset = 0;
     ytSaveState_(st);
@@ -257,37 +257,45 @@ function ytTransfer_(st, started) {
   return { finished: false };
 }
 
-// 排定公開時間：每天台北時間晚上 9 點一支。今天 9 點還沒過、而且沒有排定影片就排今天，否則往後找第一個空的日子。
-function ytNextSlot_(extraTaken) {
+// 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間），每天每個時段只排一支。
+// 今天的時段還沒過、而且沒有排定影片就排今天，否則往後找第一個空的日子。
+function ytNextSlot_(hour, extraDays) {
   const tz = 'Asia/Taipei';
-  const taken = ytScheduledDays_().concat(extraTaken || []);
+  const hh = ('0' + hour).slice(-2);
+  const taken = ytScheduledSlots_().filter(x => x.hour === hour).map(x => x.day).concat(extraDays || []);
   const now = Date.now();
   for (let i = 0; i < 60; i++) {
     const day = Utilities.formatDate(new Date(now + i * 864e5), tz, 'yyyy-MM-dd');
-    const slotMs = new Date(day + 'T21:00:00+08:00').getTime();
+    const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
     if (slotMs - now < 15 * 60 * 1000) continue;   // 已過或太近（YouTube 要求至少幾分鐘後）
     if (taken.indexOf(day) >= 0) continue;
-    return day + 'T21:00:00+08:00';
+    return day + 'T' + hh + ':00:00+08:00';
   }
   throw new Error('找不到可排定的日期');
 }
 
-// 頻道上已經排定公開時間的影片，回傳它們的台北日期（yyyy-MM-dd）
-function ytScheduledDays_() {
+// 頻道上已經排定公開時間的影片，回傳 [{day: yyyy-MM-dd, hour: 台北時間小時}]
+function ytScheduledSlots_() {
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
   const sr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50', { muteHttpExceptions: true, headers: auth });
   if (sr.getResponseCode() !== 200) throw new Error('查詢已排定的影片失敗：' + ytUpErr_(sr));
   const ids = (JSON.parse(sr.getContentText() || '{}').items || []).map(i => i.id.videoId).filter(Boolean);
-  const days = [];
-  if (!ids.length) return days;
+  const out = [];
+  if (!ids.length) return out;
   const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=status&id=' + ids.join(','), { muteHttpExceptions: true, headers: auth });
   if (vr.getResponseCode() !== 200) throw new Error('查詢影片排程失敗：' + ytUpErr_(vr));
   (JSON.parse(vr.getContentText() || '{}').items || []).forEach(v => {
     const pa = v.status && v.status.publishAt;
-    if (pa) days.push(Utilities.formatDate(new Date(pa), 'Asia/Taipei', 'yyyy-MM-dd'));
+    if (!pa) return;
+    out.push({
+      day: Utilities.formatDate(new Date(pa), 'Asia/Taipei', 'yyyy-MM-dd'),
+      hour: parseInt(Utilities.formatDate(new Date(pa), 'Asia/Taipei', 'H'), 10),
+    });
   });
-  return days;
+  return out;
 }
+
+function ytHourText_(h) { return (h < 12 ? '上午 ' : h === 12 ? '中午 ' : '晚上 ') + (h > 12 ? h - 12 : h) + ':00'; }
 
 // 建立上傳連線，回傳上傳網址（之後每段都送到這個網址）
 function ytInit_(st) {
@@ -335,7 +343,7 @@ function ytFinish_(folder, st) {
   ytNotify_('📤 已上傳到 YouTube（目前是私人）\n' + st.title + '\nhttps://youtu.be/' + st.videoId +
     (st.plId ? '\n已加入播放清單：' + st.catName : '') +
     (st.ai ? '\n已標註為 AI 創作（變造或合成內容）' : '') +
-    (st.publishAt ? '\n已排定 ' + st.publishAt.slice(0, 10).replace(/-/g, '/') + ' 晚上 9:00（台北時間）自動公開' : '') +
+    (st.publishAt ? '\n已排定 ' + st.publishAt.slice(0, 10).replace(/-/g, '/') + ' ' + ytHourText_(st.hour || 21) + '（台北時間）自動公開' : '') +
     '\nYouTube Studio：https://studio.youtube.com/video/' + st.videoId + '/edit');
 }
 
@@ -512,7 +520,7 @@ function ytScheduleExisting() {
   const assigned = [];
   const lines = [];
   for (const t of todo) {
-    const iso = ytNextSlot_(assigned);
+    const iso = ytNextSlot_(21, assigned);
     assigned.push(iso.slice(0, 10));
     const status = { privacyStatus: 'private', publishAt: iso, selfDeclaredMadeForKids: !!t.status.selfDeclaredMadeForKids };
     if (t.status.containsSyntheticMedia !== undefined) status.containsSyntheticMedia = t.status.containsSyntheticMedia;
@@ -521,7 +529,7 @@ function ytScheduleExisting() {
       payload: JSON.stringify({ id: t.id, status: status }),
     });
     if (ur.getResponseCode() !== 200) lines.push('❌ EP' + t.ep + '：' + ytUpErr_(ur));
-    else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' 晚上 9:00');
+    else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' ' + ytHourText_(21));
   }
   let text = '📅 排定已上傳的神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
   if (skipped.length) text += '\n\n略過（還在處理中，等處理完再執行一次）：' + skipped.join('、');
