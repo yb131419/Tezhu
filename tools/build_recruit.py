@@ -150,6 +150,9 @@ def char_block():
     rows = "".join(f'<div class="card"><div class="seg-head">{html.escape(n)}</div><div class="line">{html.escape(d)}</div></div>' for n, d in CHARS)
     return '<div class="sec">角色設定</div>' + rows
 
+# 兩人同框的段落（集數, 段號）；沒列在這裡的段落只放說話者一人。目前沒有兩人同框的段落。
+TWO_SHOT = set()
+
 SEG_CHAR = {
   "若熙": "若熙｜女性，35 歲，160 公分，體型正常。長捲髮，側邊編成麻花辮；開朗溫暖的表情。服裝：米白荷葉邊上衣、米色長裙、淺色平底鞋。色彩：米白、米色、深棕髮色。",
   "彥彬": "彥彬｜男性，35 歲，體型正常。圓框銀色細邊眼鏡，短黑髮。服裝：白色格紋襯衫、深灰長褲、咖啡色皮帶與皮鞋。色彩：白、深灰、咖啡、眼鏡銀。",
@@ -225,14 +228,14 @@ def full_script(ep, title, segs):
     L.append(("p", "格式：直式 9:16 與橫式 16:9 同一套台詞，約 57 秒，10 段。"))
     L.append(("p", f"封面大字：{main_title}"))
     L.append(("h2", "二、複製貼上專區"))
-    L.append(("p", "每一段的提示詞都已包含完整的角色設定（彥彬與若熙），直接複製即可。"))
+    L.append(("p", "每一段的提示詞只寫畫面中入鏡的角色：只有一人入鏡就只放一位角色，兩人同框才放兩位，直接複製即可。"))
     for label, prefix in (("9:16 直式", "9:16 直式"), ("16:9 橫式", "16:9 橫式")):
         L.append(("h3", label))
         t = 0
         for n, (sec, kind, spk, text) in enumerate(segs, 1):
             start, end = t, t + sec
             t = end
-            ch = SEG_CHAR.get(spk, spk)
+            ch = "，".join(SEG_CHAR[k] for k in ("彥彬", "若熙")) if (ep, n) in TWO_SHOT else SEG_CHAR.get(spk, spk)
             shot = "中景" if n % 3 == 1 else ("近景" if n % 3 == 2 else "中景")
             prompt = (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{setting}，"
                       f"{ch}，{spk}說：{quote(text)}，溫暖自然光，紀錄片隨手拍風格，"
@@ -306,7 +309,7 @@ def ep_page(ep, title, segs):
                  f'<div class="line"><b>封面大字：</b>{esc(main_title)}</div></div>')
     # 二、複製貼上專區
     parts.append('<div class="sec">二、複製貼上專區</div>')
-    parts.append('<div class="note">每一段的提示詞都已包含完整的角色設定（彥彬與若熙），直接複製即可。</div>')
+    parts.append('<div class="note">每一段的提示詞只寫畫面中入鏡的角色：只有一人入鏡就只放一位角色，兩人同框才放兩位，直接複製即可。</div>')
     shots = ["近景", "中景", "遠景"]
     for label, prefix in (("9:16 直式", "9:16 直式"), ("16:9 橫式", "16:9 橫式")):
         parts.append(f'<div class="sec">{label}</div>')
@@ -314,7 +317,7 @@ def ep_page(ep, title, segs):
         for n, (sec, kind, spk, text) in enumerate(segs, 1):
             start, end = t, t + sec
             t = end
-            ch = SEG_CHAR.get(spk, spk)
+            ch = "，".join(SEG_CHAR[k] for k in ("彥彬", "若熙")) if (ep, n) in TWO_SHOT else SEG_CHAR.get(spk, spk)
             shot = "中景" if n % 3 == 1 else ("近景" if n % 3 == 2 else "中景")
             prompt = (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{setting}，"
                       f"{ch}，{spk}說：{quote(text)}，溫暖自然光，紀錄片隨手拍風格，"
