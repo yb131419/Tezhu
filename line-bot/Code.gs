@@ -1037,9 +1037,23 @@ function titleBuildItems_(mode) {
   const snaps = titleFetch_(all);
   const items = [];
   const P = titlePlans_();
+  const Z = auto ? titleZhenchenPlans_() : {};
   all.forEach(vid => {
     const s = snaps[vid];
     if (!s) return;
+    // 真誠同行（2026-12-07 使用者指示「關鍵字也要納入每日迭代，兩套劇本都是」）：每日自動更新時，
+    // 已上架的真誠同行影片也依 recruit/plans.json 套用標題、說明、標記；沒有規劃的集數不碰
+    const zm = auto && String(s.title || '').match(/^\s*真誠同行\s*(EP\d{2})\b/);
+    if (zm) {
+      const z = Z[zm[1]];
+      if (!z || !z.title || !z.desc) return;
+      const zt = String(z.title).slice(0, 100), zd = String(z.desc).slice(0, 4800), zg = titleFitTags_(z.tags || []);
+      const tc = zt !== s.title, dc = titleNormDesc_(zd) !== titleNormDesc_(s.description || ''), gc = !titleSameTags_(zg, s.tags);
+      if (!tc && !dc && !gc) return;
+      const zs = { t: titleHash_(s.title || ''), d: titleHash_(titleNormDesc_(s.description || '')), g: titleHash_(JSON.stringify(s.tags || [])) };
+      items.push({ id: vid, key: '真誠同行 ' + zm[1], from: s.title, to: zt, toDesc: zd, toTags: zg, fromTags: s.tags || [], titleChg: tc, descChg: dc, tagsChg: gc, snap: zs });
+      return;
+    }
     const key = titleKey_(vid, s.title);
     let to = s.title;
     const planned = P.title.find(x => x[0] === vid);
@@ -1066,6 +1080,14 @@ function titleBuildItems_(mode) {
     items.push({ id: vid, key: key || '', from: s.title, to: to, toDesc: toDesc, toTags: toTags, fromTags: s.tags || [], titleChg: titleChg, descChg: descChg, tagsChg: tagsChg, snap: snap });
   });
   return items;
+}
+// 真誠同行的計畫表：GitHub 上的 recruit/plans.json（由 tools/build_recruit.py 產生）；讀不到回傳空物件，當天就不改真誠同行
+function titleZhenchenPlans_() {
+  try {
+    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + gitMainSha_() + '/recruit/plans.json', { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return {};
+    return JSON.parse(res.getContentText('UTF-8') || '{}') || {};
+  } catch (e) { console.error('讀取真誠同行清單失敗：' + e); return {}; }
 }
 // 說明統一格式：換行改成 \n、去掉每行行尾空白與頭尾空白
 function titleNormDesc_(t) {
@@ -8134,4 +8156,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '83ab5fd'; }
+function gasStampCode_() { return '13ae91b'; }

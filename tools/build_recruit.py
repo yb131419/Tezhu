@@ -185,6 +185,18 @@ STORY = {
  "EP05": ("家人擔心被騙", "媽媽擔心若熙被騙，若熙先認同、問出她真正的顧慮，說清楚不借錢、不辭職，也把風險查清楚講給家人聽。", "家人擔心你被騙，你會先問什麼？", "先聽懂家人的擔心，再把為什麼說清楚。", ["先認同，再問出真正的顧慮", "不借錢、不辭職，先講底線", "風險查清楚，講給家人聽"]),
 }
 TAGS = "#真誠同行 #經營理念 #找到為什麼 #溝通 #陪伴"
+# 每集的 YouTube 標記（2026-12-07 使用者指示「關鍵字也要納入每日迭代，兩套劇本都是」「關鍵字要符合我的劇本去引流」）：
+# 共用的 TAGS 之外，再加符合該集內容、觀眾會搜尋的生活說法。不寫收入、健康、產品，不用「制度」「成本」「女兒」「兒子」。
+EP_TAGS = {
+ "EP01": ["帳單壓力", "經濟壓力", "好累", "人生方向", "夢想"],
+ "EP02": ["猶豫", "做決定", "選擇", "怕後悔", "風險"],
+ "EP03": ["被拒絕", "挫折", "堅持", "熱愛", "成長"],
+ "EP04": ["怕學不會", "新手", "孤單", "有人陪", "學習"],
+ "EP05": ["家人擔心", "家人溝通", "怕被騙", "信任", "底線"],
+}
+def ep_tags(ep):
+    base = [t.lstrip("#") for t in TAGS.split()]
+    return base + [t for t in EP_TAGS.get(ep, []) if t not in base]
 PIN = {
  "EP01": "如果壓力不見了，你最想把時間放在哪裡？留言告訴我。",
  "EP02": "做決定前，你最想先問清楚什麼？留言分享。",
@@ -272,6 +284,7 @@ def full_script(ep, title, segs):
     L.append(("h3", "影片說明")); L.append(("code", desc))
     L.append(("h3", "置頂留言")); L.append(("code", PIN[ep]))
     L.append(("h3", "標籤")); L.append(("code", TAGS))
+    L.append(("h3", "YouTube 標記")); L.append(("code", "、".join(ep_tags(ep))))
     L.append(("h2", "四、YouTube 播放清單與發布設定"))
     for k, v in yt_settings(ep):
         L.append(("p", f"{k}：{v}"))
@@ -360,7 +373,8 @@ def ep_page(ep, title, segs):
                  f'<div class="line"><b>影片標題</b></div><pre class="prompt">{esc(yt_title)}</pre>'
                  f'<div class="line"><b>影片說明</b></div><pre class="prompt">{esc(desc)}</pre>'
                  f'<div class="line"><b>置頂留言</b></div><pre class="prompt">{esc(PIN[ep])}</pre>'
-                 f'<div class="line"><b>標籤</b></div><pre class="prompt">{esc(TAGS)}</pre></div>')
+                 f'<div class="line"><b>標籤</b></div><pre class="prompt">{esc(TAGS)}</pre>'
+                 f'<div class="line"><b>YouTube 標記</b></div><pre class="prompt">{esc("、".join(ep_tags(ep)))}</pre></div>')
     parts.append('<div class="sec">四、YouTube 播放清單與發布設定</div><div class="card">' +
                  "".join(f'<div class="line"><b>{esc(k)}：</b>{esc(v)}</div>' for k, v in yt_settings(ep)) + '</div>')
     parts.append('<div class="sec">五、備註</div><div class="card">' +
@@ -449,7 +463,7 @@ def plans_entry(ep):
     desc = "\n".join(["關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。", hook,
                       f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
                      ["真誠同行播放清單：" + PL_URL, "本系列為經營理念分享，非收益承諾。", TAGS])
-    return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": [t.lstrip("#") for t in TAGS.split()]}
+    return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep)}
 
 import json
 (OUT / "plans.json").write_text(json.dumps({ep: plans_entry(ep) for ep in sorted(EPS)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
