@@ -221,11 +221,13 @@ function ytPlaylistId_(catName, title) {
 // 每天檢查一次：每個分類的播放清單都要存在（不存在就自動建立、公開），並寫到試算表「YT播放清單」分頁
 function ytEnsurePlaylists_(force) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
-  const mark = 'v3|' + today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
+  const mark = 'v4|' + today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
   if (!force && prop_('YT_PL_CHECKED') === mark) return;
-  const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明']];
+  const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明', '說明寫入結果']];
   let allOk = true;
   Object.keys(YT_UP_CATS_).forEach(cat => {
+   let note = '';
+   try {
     const title = YT_UP_CATS_[cat].playlist;
     let id = ytPlaylistId_(cat, title);
     let info = ytPlaylistInfo_(id);
@@ -238,11 +240,16 @@ function ytEnsurePlaylists_(force) {
     if (info && want && info.desc.trim() !== want.trim()) {
       const saved = ytPlaylistSetDesc_(id, info.title, want);   // 直接用 YouTube 回傳的內容確認
       info = ytPlaylistInfo_(id) || info;
+      note = '已送出，YouTube 回傳說明 ' + saved.length + ' 字，回讀 ' + info.desc.length + ' 字';
       if (!info.desc && saved) info.desc = saved;
       if (info.desc.trim() !== want.trim()) allOk = false;      // 沒確認寫入：今天不打勾，下次排程再試
-    }
+    } else if (want) note = '已一致';
     rows.push([cat, info ? info.title : title, id, 'https://youtube.com/playlist?list=' + id,
-      info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), info ? info.desc : '']);
+      info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), info ? info.desc : '', note]);
+   } catch (e) {
+    allOk = false;
+    rows.push([cat, YT_UP_CATS_[cat].playlist, prop_('YT_PL_' + cat), '', '', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), '', '錯誤：' + String(e && e.message || e)]);
+   }
   });
   const ss = ss_();
   const sh = ss.getSheetByName('YT播放清單') || ss.insertSheet('YT播放清單');
