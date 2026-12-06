@@ -206,7 +206,7 @@ def full_script(ep, title, segs):
     """整集純文字與格式文字（複製全文用）：標題、全部台詞、基本資料、複製貼上提示詞、YT 發布內容。"""
     setting = SETTING[ep]
     main_title, story, hook, theme, bullets = STORY[ep]
-    yt_title = f"{ep}｜{main_title} {TAGS.split()[0]}"
+    yt_title = f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}"
     desc = "\n".join([
         "關注頻道，每天一則真誠同行。",
         "覺得有幫助，就分享給需要的朋友，順手按個讚。",
@@ -216,7 +216,7 @@ def full_script(ep, title, segs):
         "本集重點：",
     ] + ["・" + b for b in bullets] + ["", "本系列為經營理念分享，非收益承諾。", "", TAGS])
     L = []  # (kind, text): h1 / h2 / p / code
-    L.append(("h1", f"{ep}｜{main_title}"))
+    L.append(("h1", f"真誠同行 {ep}｜{main_title}"))
     L.append(("h2", "全部台詞"))
     for sec, kind, spk, text in segs:
         if kind == "line":
@@ -279,7 +279,7 @@ def ep_page(ep, title, segs):
     setting = SETTING[ep]
     main_title, story, hook, theme, bullets = STORY[ep]
     ep_no = ep
-    yt_title = f"{ep_no}｜{main_title} {TAGS.split()[0]}"
+    yt_title = f"真誠同行 {ep_no}｜{main_title} {TAGS.split()[0]}"
     desc = "\n".join([
         "關注頻道，每天一則真誠同行。",
         "覺得有幫助，就分享給需要的朋友，順手按個讚。",
@@ -290,7 +290,7 @@ def ep_page(ep, title, segs):
     ] + ["・" + b for b in bullets] + ["", "本系列為經營理念分享，非收益承諾。", "", TAGS])
     plain_all, rich_all = full_script(ep, title, segs)
     parts = ['<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a></div>',
-             '<header><p class="kicker">真誠同行</p>', f'<h1>{ep_no}｜{main_title}</h1>', f'<p class="sub">{SUB}</p></header>',
+             '<header><p class="kicker">真誠同行</p>', f'<h1>真誠同行 {ep_no}｜{main_title}</h1>', f'<p class="sub">{SUB}</p></header>',
              '<div class="bar"><button type="button" class="cp" id="copyall">複製全文</button></div>',
              f'<textarea id="fulltxt" hidden>{html.escape(plain_all, quote=False)}</textarea>',
              f'<template id="fullrich">{rich_all}</template>']
@@ -393,7 +393,7 @@ def index_page(entries):
     for ep, title in entries:
         segs = EPS[ep][1]
         plain, rich = full_script(ep, title, segs)
-        parts.append(f'<details class="item" id="{ep}"><summary>{esc(ep)}｜{esc(title)}</summary>'
+        parts.append(f'<details class="item" id="{ep}"><summary>真誠同行 {esc(ep)}｜{esc(title)}</summary>'
                      f'<div class="bar"><button type="button" class="cp">複製全文</button></div>'
                      f'<textarea hidden>{esc(plain)}</textarea><template>{rich}</template>'
                      f'<pre>{esc(plain)}</pre></details>')
