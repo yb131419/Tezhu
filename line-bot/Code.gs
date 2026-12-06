@@ -571,6 +571,13 @@ function doPost(e) {
     return json_(cardApi_(String(body.ask || '')));
   }
 
+  // 小乖主頁「今天」下方的自動模擬持倉卡片（AutoTrade.gs）：只讀，不下單
+  if (body.action === 'autoPos') {
+    if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
+    try { return json_(typeof tradeAutoPosApi_ === 'function' ? tradeAutoPosApi_() : { ok: false, error: '還沒有自動模擬功能' }); }
+    catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
+  }
+
   // 見證庫網頁（Cases.html）：列案例、⭐ 常用、取分享連結
   if (['cases', 'caseStar', 'caseLink', 'caseDel'].indexOf(body.action) >= 0) {
     if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
@@ -8156,4 +8163,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '13ae91b'; }
+function gasStampCode_() { return '2932723'; }
