@@ -201,6 +201,29 @@ def quote(text):
     t = text.strip()
     return t if t.startswith("「") else f"「{t}」"
 
+
+# 四、YouTube 播放清單與發布設定（照 line-bot/YtUpload.gs 的「真誠同行」實際上傳設定寫）
+def yt_settings(ep):
+    main_title = STORY[ep][0]
+    return [
+        ("播放清單", "真誠同行｜經營理念分享（公開播放清單；上傳時自動加入，沒有這個清單就自動建立）"),
+        ("上傳方式", f"影片放進雲端硬碟「YT自動上傳／真誠同行」，檔名要有集數（例：{ep}.mp4），每 15 分鐘自動上傳"),
+        ("公開時間", "每天中午 12:00（台北時間）公開一支，依集數順序；先以私人上傳，再排程公開"),
+        ("標題、說明、標記", "自動讀 recruit/plans.json（與本頁三、YouTube 發布內容相同）"),
+        ("影片類別", "人物與網誌"),
+        ("觀眾", "不是為兒童打造"),
+        ("變造或合成內容（AI 標記）", "是"),
+        ("置頂留言", "發布後由頻道手動留言並置頂（內容見三、YouTube 發布內容）"),
+        ("短片封面大字", f"{main_title}（唯一文字，放上方約 15%，由後製加上）"),
+    ]
+
+NOTES = [
+    "本集沒有提到收入、療效或成效保證，也沒有催促或施壓。",
+    "台詞不提制度、成本，只講風險；不用「女兒」「兒子」，改說「小孩」。",
+    "台詞依各段秒數控制，每秒約 3 字以內，語速放慢。",
+    "畫面不出現任何文字。",
+]
+
 def full_script(ep, title, segs):
     """整集純文字與格式文字（複製全文用）：標題、全部台詞、基本資料、複製貼上提示詞、YT 發布內容。"""
     setting = SETTING[ep]
@@ -247,6 +270,12 @@ def full_script(ep, title, segs):
     L.append(("h3", "影片說明")); L.append(("code", desc))
     L.append(("h3", "置頂留言")); L.append(("code", PIN[ep]))
     L.append(("h3", "標籤")); L.append(("code", TAGS))
+    L.append(("h2", "四、YouTube 播放清單與發布設定"))
+    for k, v in yt_settings(ep):
+        L.append(("p", f"{k}：{v}"))
+    L.append(("h2", "五、備註"))
+    for x in NOTES:
+        L.append(("p", "・" + x))
     L.append(("p", "本系列為經營理念分享，非收益承諾。"))
     # 2026-12-06 使用者回報貼到備忘錄「字變很大、又無法縮小」：照 PR #573 的結論，
     # 純文字段落之間留空行；格式文字的標題用一般大小的粗體（不用 h1–h3，備忘錄會放大字），
@@ -330,6 +359,10 @@ def ep_page(ep, title, segs):
                  f'<div class="line"><b>影片說明</b></div><pre class="prompt">{esc(desc)}</pre>'
                  f'<div class="line"><b>置頂留言</b></div><pre class="prompt">{esc(PIN[ep])}</pre>'
                  f'<div class="line"><b>標籤</b></div><pre class="prompt">{esc(TAGS)}</pre></div>')
+    parts.append('<div class="sec">四、YouTube 播放清單與發布設定</div><div class="card">' +
+                 "".join(f'<div class="line"><b>{esc(k)}：</b>{esc(v)}</div>' for k, v in yt_settings(ep)) + '</div>')
+    parts.append('<div class="sec">五、備註</div><div class="card">' +
+                 "".join(f'<div class="line">・{esc(x)}</div>' for x in NOTES) + '</div>')
     parts.append('<div class="note">本系列為經營理念分享，非收益承諾。</div></div>')
     parts.append(COPY_JS)
     return page(f"真誠同行｜{ep_no} {main_title}", "\n".join(parts))
