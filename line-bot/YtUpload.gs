@@ -70,6 +70,7 @@ function ytUploadNow() {
     const started = Date.now();
     const folder = ytFolder_();
     ytEnsureCatFolders_(folder);
+    try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); }
     const out = [];
     for (let i = 0; i < 50; i++) {          // 50 只是保險上限，正常用不到
       const r = ytStep_(folder, started);
@@ -205,6 +206,39 @@ function ytPlaylistId_(catName, title) {
   setProp_(cacheKey, id);
   return id;
 }
+// 每天檢查一次：每個分類的播放清單都要存在（不存在就自動建立、公開），並寫到試算表「YT播放清單」分頁
+function ytEnsurePlaylists_(force) {
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  if (!force && prop_('YT_PL_CHECKED') === today) return;
+  const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間']];
+  Object.keys(YT_UP_CATS_).forEach(cat => {
+    const title = YT_UP_CATS_[cat].playlist;
+    let id = ytPlaylistId_(cat, title);
+    let info = ytPlaylistInfo_(id);
+    if (!info) {                      // 快取的 ID 已不存在（例如被刪掉）：清掉重找／重建
+      PropertiesService.getScriptProperties().deleteProperty('YT_PL_' + cat);
+      id = ytPlaylistId_(cat, title);
+      info = ytPlaylistInfo_(id);
+    }
+    rows.push([cat, info ? info.title : title, id, 'https://youtube.com/playlist?list=' + id,
+      info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm')]);
+  });
+  const ss = ss_();
+  const sh = ss.getSheetByName('YT播放清單') || ss.insertSheet('YT播放清單');
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  setProp_('YT_PL_CHECKED', today);
+}
+function ytPlaylistInfo_(id) {
+  if (!id) return null;
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status&id=' + encodeURIComponent(id),
+    { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (res.getResponseCode() !== 200) throw new Error('查詢播放清單失敗：' + ytUpErr_(res));
+  const it = (JSON.parse(res.getContentText() || '{}').items || [])[0];
+  return it ? { title: it.snippet.title, privacy: (it.status || {}).privacyStatus || '' } : null;
+}
+// 手動執行用（下拉選單看得到）：立刻檢查並建立播放清單
+function ytSetupPlaylists() { ytEnsurePlaylists_(true); return '播放清單已檢查完成，結果在試算表「YT播放清單」分頁。'; }
 function ytAddToPlaylist_(plId, videoId) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
     method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
