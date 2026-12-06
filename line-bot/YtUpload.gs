@@ -16,7 +16,8 @@ const YT_UP_STATE_KEY_ = 'YT_UP_STATE';
 const YT_UP_NOTED_KEY_ = 'YT_UP_NOTED';
 // 子資料夾分類：資料夾名稱 → 要加入的播放清單、是否標註 AI 創作。沒列在這裡的子資料夾會略過並通知一次。
 const YT_UP_CATS_ = {
-  '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true },
+  '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true, plans: 'shen' },
+  '真誠同行': { playlist: '真誠同行｜經營理念分享', ai: true, plans: 'zhenchen' },
 };
 
 // 一次性：在編輯器選「ytUploadSetup」按「執行」一次。會找（或建立）雲端硬碟根目錄的「YT自動上傳」資料夾。
@@ -143,7 +144,7 @@ function ytPickNext_(folder) {
   for (const c of ytCandidates_(folder)) {
     const name = c.file.getName();
     const key = ytEpKey_(name);
-    const meta = key ? ytMetaFor_(key) : null;
+    const meta = key ? ytMetaFor_(key, c.cat) : null;
     if (!meta) {
       if (noted.indexOf(name) < 0) {
         ytNotify_('⚠️ ' + name + '：' + (key ? key + ' 還沒有標題或說明資料' : '檔名看不出集數') + '，所以沒有上傳（資料補上後會自動上傳）。');
@@ -186,7 +187,17 @@ function ytPlaylistId_(catName, title) {
     pageToken = j.nextPageToken || '';
     if (!pageToken) break;
   }
-  return '';
+  // 沒有這個播放清單：自動建立（公開），之後就用這個 ID
+  const cr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', {
+    method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ snippet: { title: title }, status: { privacyStatus: 'public' } }),
+  });
+  if (cr.getResponseCode() !== 200) throw new Error('建立播放清單失敗：' + ytUpErr_(cr));
+  const id = JSON.parse(cr.getContentText() || '{}').id || '';
+  if (!id) throw new Error('建立播放清單後沒有拿到 ID');
+  setProp_(cacheKey, id);
+  return id;
 }
 function ytAddToPlaylist_(plId, videoId) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
@@ -348,7 +359,12 @@ function ytOnError_(folder, st, e) {
 }
 
 // 這一集的標題、說明、標記：先看清單，沒有再讀劇本檔；都沒有回傳 null（不上傳）
-function ytMetaFor_(key) {
+function ytMetaFor_(key, cat) {
+  if (cat && cat.plans === 'zhenchen') {
+    const z = ytZhenchenPlan_(key);
+    if (!z) return null;
+    return ytFitMeta_(z.title, z.desc, z.tags);
+  }
   const plans = titlePlans_();
   let title = plans.ep && plans.ep[key];
   let desc = plans.desc && plans.desc[key];
@@ -358,10 +374,24 @@ function ytMetaFor_(key) {
     if (s) { title = s.title; desc = s.desc; tags = s.tags; }
   }
   if (!title || !desc) return null;
+  return ytFitMeta_(title, desc, tags);
+}
+function ytFitMeta_(title, desc, tags) {
   const kept = [];
   let len = 0;
-  tags.forEach(t => { if (len + t.length + 1 <= 450) { kept.push(t); len += t.length + 1; } });
+  (tags || []).forEach(t => { if (len + t.length + 1 <= 450) { kept.push(t); len += t.length + 1; } });
   return { title: String(title).slice(0, 100), desc: String(desc).slice(0, 4800), tags: kept };
+}
+// 真誠同行：讀 GitHub 上 recruit/plans.json（每集的標題、說明、標記，由網頁頁面整理而來）
+function ytZhenchenPlan_(key) {
+  try {
+    const sha = gitMainSha_();
+    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/recruit/plans.json', { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return null;
+    const j = JSON.parse(res.getContentText('UTF-8') || '{}');
+    const e = j[key];
+    return e && e.title && e.desc ? e : null;
+  } catch (e) { console.error('讀取真誠同行清單失敗：' + e); return null; }
 }
 
 // 從 GitHub 上的劇本檔（shen/9x16/EpNN 劇本.md）讀出標題、影片說明與標記；讀不到回傳 null
