@@ -2,8 +2,8 @@
    這個檔案要跟 Code.gs、Trade.gs 放在同一個 Apps Script 專案（新增一個分頁叫 AutoTrade）。
 
    策略（2026-12-07 起：防止停損被掃，「碰到支撐先別進，等它掃完，走出 123」）：
-   - 方向：4 小時收盤在 EMA200 之上只做多、之下只做空（沿用 Trade.gs 的 4 小時 EMA）。
-   - 支撐／壓力：4 小時線最近約 5 天（扣掉最新 3 根）的最低點／最高點，區域寬度是區間的 15%。
+   - 方向：1 小時收盤在 EMA200 之上只做多、之下只做空（2026-12-08 使用者選擇由 4 小時改 1 小時）。
+   - 支撐／壓力：1 小時線最近 48 根（約 2 天，扣掉最新 3 根）的最低點／最高點，區域寬度是區間的 15%。
    - 第 1 格「碰到支撐區」：報價進到支撐區（做空是壓力區）先不進場，只記下來等待（最多 24 小時）。
    - 第 2 格「切小級別」：改看 15 分鐘已收盤 K 線，要先看到價格刺穿支撐（線下面的停損被掃）。
    - 第 3 格「走出 123」：1＝收盤突破掃之前最後一個空頭反彈高點；2＝之後回檔的低點，不能再破掃的低點；
@@ -25,7 +25,7 @@
 
 const AUTO_MAX_DAILY = 3;     // 每天自動下單上限（筆）
 const AUTO_STOP_DD = 0.2;     // 淨值回撤超過 20% 自動關閉
-const AUTO_ZONE = 0.15;       // 支撐／壓力區寬度＝4 小時區間 × 15%
+const AUTO_ZONE = 0.15;       // 支撐／壓力區寬度＝1 小時區間 × 15%
 const AUTO_WAIT_H = 24;       // 碰到支撐後最多等幾小時走出 123（2026-12-08 使用者指示由 12 改 24）
 const AUTO_SL_MAX = 1.5;      // 結構停損最多是商品預設停損的幾倍
 const AUTO_SL_MIN = 0.5;      // 結構停損最少是商品預設停損的幾倍
@@ -142,21 +142,24 @@ function autoBars_(prices) {
 }
 function autoQuota_(err) { if (tradeIsQuota_(err)) { tradeMarkQuota_(); return true; } return false; }
 
-// 4 小時支撐／壓力區：最近 31 根已收盤 K 線扣掉最新 3 根，取最低／最高點。每根 4 小時 K 線只向 IG 要一次
-function tradeAutoZone_(it) {
+// 1 小時已收盤 K 線（EMA200 與支撐壓力共用）：第一次抓 211 根，之後每小時只補最新 3 根，省 IG 歷史資料額度
+function tradeAuto1h_(it) {
   const cache = CacheService.getScriptCache();
-  const key = 'AZ4_' + it.epic + '_' + Math.floor(Date.now() / 14400000);
-  const hit = cache.get(key);
-  if (hit) return JSON.parse(hit);
-  if (cache.get('K15_QUOTA')) return null;
+  const key = 'AH1_' + it.epic;
+  let v = null;
+  try { v = JSON.parse(cache.get(key) || 'null'); } catch (e) { v = null; }
+  const hour = Math.floor(Date.now() / 3600000);
+  if (v && v.hour === hour) return v.bars;
+  if (cache.get('K15_QUOTA')) return null;   // 額度用完時不用舊資料找新機會
+  const full = !v || hour - v.hour > 2;
   let data;
-  try { data = tradeFetch_('get', '/prices/' + it.epic + '/HOUR_4/35', 2); } catch (e) { if (autoQuota_(e)) return null; throw e; }
-  const win = autoBars_((data && data.prices || []).slice(0, -1)).slice(-31, -3);
-  if (win.length < 10) return null;
-  const sup = Math.min(...win.map(b => b.l)), res = Math.max(...win.map(b => b.h));
-  const out = { sup: sup, res: res, zone: (res - sup) * AUTO_ZONE };
-  cache.put(key, JSON.stringify(out), 21600);
-  return out;
+  try { data = tradeFetch_('get', '/prices/' + it.epic + '/HOUR/' + (full ? 211 : 4), 2); } catch (e) { if (autoQuota_(e)) return null; throw e; }
+  const fresh = autoBars_((data && data.prices || []).slice(0, -1));   // 丟掉還沒收盤的最後一根
+  const map = {};
+  (full ? [] : v.bars).concat(fresh).forEach(b => { map[b.t] = b; });
+  const bars = Object.keys(map).sort().map(t => map[t]).slice(-215);
+  cache.put(key, JSON.stringify({ hour: hour, bars: bars }), 21600);
+  return bars;
 }
 
 // 15 分鐘已收盤 K 線：第一次抓 40 根（約 10 小時），之後每 15 分鐘只補最新 3 根，省 IG 歷史資料額度
@@ -215,12 +218,15 @@ function tradeAutoSetup_(name, it, setup) {
   const now = Date.now();
   if (setup && now - setup.at > AUTO_WAIT_H * 3600000) setup = null;   // 等太久，放棄
   if (!setup) {
-    const r = tradeClosesH4_(it);
-    if (r.stale || r.closes.length < 200) return { setup: null };
-    const e200 = tradeEma_(r.closes, 200);
-    const last = r.closes[r.closes.length - 1], ema = e200[e200.length - 1];
-    const z = tradeAutoZone_(it);
-    if (!z || !(z.zone > 0)) return { setup: null };
+    const h1 = tradeAuto1h_(it);
+    if (!h1 || h1.length < 200) return { setup: null };
+    const closes = h1.map(b => b.c);
+    const e200 = tradeEma_(closes, 200);
+    const last = closes[closes.length - 1], ema = e200[e200.length - 1];
+    const win = h1.slice(-51, -3);
+    const z = { sup: Math.min(...win.map(b => b.l)), res: Math.max(...win.map(b => b.h)) };
+    z.zone = (z.res - z.sup) * AUTO_ZONE;
+    if (!(z.zone > 0)) return { setup: null };
     const q = tradeQuote_(it);
     if (last > ema && q <= z.sup + z.zone && q >= z.sup - 2 * z.zone) setup = { side: 'buy', level: z.sup, zone: z.zone, at: now };
     else if (last < ema && q >= z.res - z.zone && q <= z.res + 2 * z.zone) setup = { side: 'sell', level: z.res, zone: z.zone, at: now };
@@ -285,7 +291,7 @@ function tradeAutoStatus_(note) {
     a.start > 0 ? '起始淨值：' + Number(a.start).toFixed(2) : '',
     isFinite(eq) ? '目前淨值：' + eq.toFixed(2) : '',
     isFinite(ret) ? '報酬率：' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%' : '',
-    '規則：順著 4 小時 EMA200 方向；碰到支撐先別進，等 15 分鐘掃完停損、走出 123 才進場；停損放在第 2 點外，停利是停損的 2 倍；每天最多 ' + AUTO_MAX_DAILY + ' 筆；淨值少 ' + (AUTO_STOP_DD * 100) + '% 自動停止。',
+    '規則：順著 1 小時 EMA200 方向；支撐壓力看 1 小時線近 2 天；碰到支撐先別進，等 15 分鐘掃完停損、走出 123 才進場；停損放在第 2 點外，停利是停損的 2 倍；每天最多 ' + AUTO_MAX_DAILY + ' 筆；淨值少 ' + (AUTO_STOP_DD * 100) + '% 自動停止。',
     why ? '⚠️ ' + why : '',
   ].filter(Boolean);
   lines.push('', '最近自動單：');
