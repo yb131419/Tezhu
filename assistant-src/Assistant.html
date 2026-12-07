@@ -522,6 +522,37 @@
   .pos-chk.bad{background:rgba(180,81,58,.08);color:var(--dn);}
   .pos-foot{margin-top:10px;font-size:11px;letter-spacing:1px;color:var(--ink-faint);text-align:right;}
 
+  /* ---------- 交易訊號卡（自動模擬單每個商品一張）：方向、條件完成幾格、觸發價、停損、目標價 ---------- */
+  .sig-card{position:relative;overflow:hidden;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px 18px 14px;margin-bottom:14px;}
+  .sig-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.55;}
+  .sig-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+  .sig-name{font-family:var(--serif);font-size:16px;font-weight:700;color:var(--ink);}
+  .sig-time{font-family:var(--num);font-size:12px;font-weight:400;color:var(--ink-faint);margin-left:6px;font-variant-numeric:lining-nums tabular-nums;}
+  .sig-big{margin-top:6px;font-family:var(--num);font-size:36px;font-weight:600;line-height:1;color:var(--ink);font-variant-numeric:lining-nums tabular-nums;}
+  .sig-big small{font-size:18px;color:var(--ink-faint);margin-left:2px;}
+  .sig-cap{font-size:12.5px;font-weight:400;color:var(--ink-soft);margin-left:8px;letter-spacing:1px;}
+  .sig-badge{flex:none;min-width:84px;padding:10px 14px;border-radius:16px;text-align:center;font-family:var(--serif);font-size:15px;font-weight:700;letter-spacing:2px;border:1px solid currentColor;}
+  .sig-badge i{display:block;font-style:normal;font-size:20px;line-height:1.1;margin-bottom:2px;letter-spacing:0;}
+  .sig-badge.up{background:color-mix(in srgb,var(--up) 10%,transparent);}
+  .sig-badge.dn{background:color-mix(in srgb,var(--dn) 10%,transparent);}
+  .sig-badge.mid{color:var(--gold-deep);background:var(--gold-wash);}
+  .sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
+  .sig-box{border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0;}
+  .sig-box b{display:block;font-size:12px;font-weight:400;letter-spacing:1px;color:var(--ink-faint);}
+  .sig-box span{display:block;margin-top:3px;font-family:var(--num);font-size:19px;font-weight:600;color:var(--ink);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sig-box em{font-style:normal;font-size:12.5px;font-weight:500;margin-left:4px;}
+  .sig-steps{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:12.5px;color:var(--ink-faint);}
+  .sig-steps .on{color:var(--ink);} .sig-steps .on::before{content:"✓ ";color:var(--up);font-weight:700;}
+  .sig-steps .off::before{content:"○ ";}
+  .sig-more{margin-top:12px;border-radius:14px;background:var(--gold-wash);padding:10px 12px;}
+  .sig-more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);list-style:none;display:flex;justify-content:space-between;}
+  .sig-more summary::-webkit-details-marker{display:none;}
+  .sig-more summary::after{content:"⌃";transform:rotate(180deg);transition:transform .2s;color:var(--ink-faint);}
+  .sig-more[open] summary::after{transform:none;}
+  .sig-more p{margin:8px 0 0;font-size:12.5px;line-height:1.75;color:var(--ink-soft);font-variant-numeric:lining-nums tabular-nums;}
+  .sig-foot{margin-top:8px;font-size:11px;color:var(--ink-faint);}
+
   /* ================= 黑色系列（右上 ☾／☀ 切換，記在這支手機） ================= */
   html[data-theme=dark]{color-scheme:dark;
     --paper:#0F0D0B; --paper-2:#1A1713; --ink:#F3EEE5; --ink-soft:rgba(243,238,229,.72); --ink-faint:rgba(243,238,229,.45);
@@ -1267,6 +1298,10 @@ html[data-theme=dark] #view-chat.active{--bg:#0F0D0B;--card:#1A1713;--ink:#F3EEE
       <div class="section-label">自動模擬持倉</div>
       <div class="pos-card" id="posBox" role="button" onclick="xtrOpen();xtrRun('🤖 自動模擬','🤖 自動模擬單')"></div>
     </div>
+    <div id="sigWrap" hidden>
+      <div class="section-label">交易訊號</div>
+      <div id="sigBox"></div>
+    </div>
 
     <div class="section-label">小乖幫你管</div>
     <div id="entryList"></div>
@@ -1880,6 +1915,38 @@ function posRender(d){
   h+= w.length ? `<div class="pos-chk bad">${w.map(t=>"⚠️ "+esc(t)).join("<br>")}</div>` : `<div class="pos-chk">✅ 異常檢查：一切正常</div>`;
   h+=`<div class="pos-foot">更新於 ${esc(d.at||"")}　·　點一下看完整回報</div>`;
   box.innerHTML=h;
+  sigRender(d);
+}
+/* 交易訊號卡：每個商品一張，方向、條件完成幾格（碰到支撐區、15 分 K 掃停損、走出 123）、觸發價、停損、目標價 */
+function sigRender(d){
+  const wrap=document.getElementById("sigWrap"), box=document.getElementById("sigBox");
+  if(!wrap||!box) return;
+  const list=(d&&d.signals)||[];
+  if(!list.length){wrap.hidden=true;return;}
+  wrap.hidden=false;
+  box.innerHTML=list.map(x=>{
+    const f=v=>v==null?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:x.prec||0,maximumFractionDigits:x.prec||0});
+    const pct=v=>(v==null||!x.price)?"":(()=>{const r=(v/x.price-1)*100;return `<em class="${r>=0?"up":"dn"}">${r>=0?"+":""}${r.toFixed(2)}%</em>`;})();
+    const up=x.side==="buy";
+    const badge=x.hold?`<div class="sig-badge mid"><i>◉</i>持倉中</div>`
+      :x.side?`<div class="sig-badge ${up?"up":"dn"}"><i>${up?"↗":"↘"}</i>${up?"看漲":"看跌"}</div>`:`<div class="sig-badge mid"><i>…</i>觀望</div>`;
+    const step=x.hold?3:(x.step||0);
+    let grid="";
+    if(!x.hold){
+      grid= x.trig!=null
+        ? `<div class="sig-box"><b>觸發價</b><span>${f(x.trig)}${pct(x.trig)}</span></div><div class="sig-box"><b>停損價</b><span>${f(x.stop)}${pct(x.stop)}</span></div>`+
+          `<div class="sig-box"><b>目標價 1</b><span>${f(x.tp1)}${pct(x.tp1)}</span></div><div class="sig-box"><b>目標價 2</b><span>${f(x.tp2)}${pct(x.tp2)}</span></div>`
+        : `<div class="sig-box"><b>現價</b><span>${f(x.price)}</span></div><div class="sig-box"><b>${up?"支撐":"壓力"}</b><span>${f(x.level!=null?x.level:(up?x.sup:x.res))}${pct(x.level!=null?x.level:(up?x.sup:x.res))}</span></div>`+
+          `<div class="sig-box"><b>近 2 天低點</b><span>${f(x.sup)}</span></div><div class="sig-box"><b>近 2 天高點</b><span>${f(x.res)}</span></div>`;
+      grid=`<div class="sig-grid">${grid}</div>`;
+    }
+    const st=["碰到"+(up?"支撐":"壓力")+"區","15 分 K 掃停損","走出 123"].map((t,i)=>`<span class="${step>i?"on":"off"}">${t}</span>`).join("");
+    return `<div class="sig-card"><div class="sig-top"><div><div class="sig-name">${esc(x.label)}<span class="sig-time">${esc(x.upd||"")}</span></div>`+
+      `<div class="sig-big">${step}<small>/3</small><span class="sig-cap">進場條件</span></div></div>${badge}</div>`+
+      grid+`<div class="sig-steps">${st}</div>`+
+      `<details class="sig-more"><summary>查看詳情</summary><p>${esc(x.note||"")}</p></details>`+
+      `<div class="sig-foot">只在 IG 模擬帳戶自動下單；數字是依目前 K 線推算，不保證獲利。</div></div>`;
+  }).join("");
 }
 function renderHome(){
   try{const c=JSON.parse(localStorage.getItem("xg_autopos")||"null");if(c)posRender(c);}catch(e){} posLoad(false);
