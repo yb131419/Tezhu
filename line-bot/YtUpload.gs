@@ -14,6 +14,9 @@ const YT_UP_BUDGET_MS_ = 4 * 60 * 1000;   // 每次執行最多用 4 分鐘（Ap
 const YT_UP_MAX_FAILS_ = 3;
 const YT_UP_STATE_KEY_ = 'YT_UP_STATE';
 const YT_UP_NOTED_KEY_ = 'YT_UP_NOTED';
+// 頻道說明（2026-12-07 使用者指示：直接換成這段）。每次檢查時確認一次，不一樣就寫入並讀回確認。
+const YT_CH_ID_ = 'UCE4E-lnj5eEvFy2l-Ut-NHQ';
+const YT_CH_DESC_ = '每天一分鐘，陪你把心放輕一點。想太多、睡不著、訊息沒人回、被罵了還在氣的時候，換個角度看看自己；想讓日子換一種過法的時候，聽彥彬和若熙在咖啡廳聊工作、家人和生活，聊聊為什麼想改變。累的時候，來聽一段。';
 // 子資料夾分類：資料夾名稱 → 要加入的播放清單、是否標註 AI 創作。沒列在這裡的子資料夾會略過並通知一次。
 const YT_UP_CATS_ = {
   '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true, plans: 'shen', hour: 21 },
@@ -58,6 +61,52 @@ function ytFolder_() {
   setProp_('YT_UPLOAD_FOLDER_ID', f.getId());
   return f;
 }
+// 頻道說明：不一樣就寫入，寫完從 YouTube 讀回確認；成功只通知一次，失敗也只通知一次（避免每 15 分鐘重複洗版）
+function ytChannelDescCheck_() {
+  try {
+    const r = ytChannelDescSync_();
+    if (r === 'updated') {
+      ytNotify_('✅ YouTube 頻道說明已換成新版，並已從 YouTube 讀回確認。');
+    }
+  } catch (e) {
+    const msg = String((e && e.message) || e).slice(0, 200);
+    console.error('頻道說明更新失敗：' + msg);
+    const noted = ytNotedLoad_();
+    const k = 'chdesc-error:' + msg.slice(0, 60);
+    if (noted.indexOf(k) < 0) {
+      ytNotify_('⚠️ YouTube 頻道說明沒有更新成功：' + msg);
+      noted.push(k); ytNotedSave_(noted);
+    }
+  }
+}
+function ytChannelDescSync_() {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const url = 'https://www.googleapis.com/youtube/v3/channels?part=brandingSettings&mine=true';
+  const get = () => {
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
+    if (res.getResponseCode() !== 200) throw new Error('讀取頻道失敗：' + ytUpErr_(res));
+    const item = (JSON.parse(res.getContentText() || '{}').items || [])[0];
+    if (!item) throw new Error('找不到這個 Google 帳號的頻道');
+    return item;
+  };
+  const item = get();
+  if (item.id !== YT_CH_ID_) throw new Error('目前登入的頻道不是指定的頻道（' + item.id + '），沒有更改');
+  const bs = item.brandingSettings || {};
+  bs.channel = bs.channel || {};
+  if (bs.channel.description === YT_CH_DESC_) return 'same';
+  bs.channel.description = YT_CH_DESC_;
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/channels?part=brandingSettings', {
+    method: 'put', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true, headers: auth,
+    payload: JSON.stringify({ id: YT_CH_ID_, brandingSettings: bs }),
+  });
+  if (res.getResponseCode() !== 200) throw new Error('寫入頻道說明失敗：' + ytUpErr_(res));
+  const back = get();
+  if (!back.brandingSettings || !back.brandingSettings.channel || back.brandingSettings.channel.description !== YT_CH_DESC_) {
+    throw new Error('寫入後讀回不一致，請再檢查頻道說明');
+  }
+  return 'updated';
+}
+
 // 每次檢查時確認每個分類子資料夾（神對話、真誠同行…）都存在，不存在就自動建立
 function ytEnsureCatFolders_(folder) {
   Object.keys(YT_UP_CATS_).forEach(name => ytSubFolder_(folder, name));
@@ -79,6 +128,7 @@ function ytUploadNow() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
+    ytChannelDescCheck_();
     const started = Date.now();
     const folder = ytFolder_();
     ytEnsureCatFolders_(folder);
