@@ -123,8 +123,22 @@ function ytEpKey_(name) {
   return m ? 'EP' + ('0' + m[1]).slice(-2) : '';
 }
 
+// 2026-12-07 彥彬指示「舊的劇本全部先幫我更改」：網頁按「更改全部」沒有反應（預覽太慢，網頁等不到），
+// 改由 15 分鐘排程在背景套用一次，完成後通知。換了這個標記才會再跑一次；之後每日更新照常。
+const YT_ONCE_TAG_ = 'shen-desc-rewrite-2026-12-07';
+function ytApplyOnceCheck_() {
+  if (prop_('YT_ONCE_DONE') === YT_ONCE_TAG_) return;
+  setProp_('YT_ONCE_DONE', YT_ONCE_TAG_);   // 先記下，只試一次，失敗也只通知一次
+  try {
+    const r = titleAutoApply_();
+    ytNotify_('✅ 舊集數的影片說明已依新寫法更新到 YouTube。\n' + r.text);
+  } catch (e) {
+    ytNotify_('⚠️ 舊集數的影片說明沒有更新成功：' + String((e && e.message) || e).slice(0, 200));
+  }
+}
 // 入口：每小時的排程與手動執行都用這個。LockService 避免手動與排程同時跑。
 function ytUploadNow() {
+  ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
