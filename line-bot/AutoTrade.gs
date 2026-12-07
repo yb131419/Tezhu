@@ -1,14 +1,20 @@
 /* ============ 自動模擬單（只在 IG 模擬帳戶跑）============
    這個檔案要跟 Code.gs、Trade.gs 放在同一個 Apps Script 專案（新增一個分頁叫 AutoTrade）。
 
-   策略（沿用 Trade.gs 同一套 4 小時規則，不另外發明）：
-   - 進場：4 小時已收盤 K 線，EMA6 上穿 EMA21 且收盤在 EMA200 之上 → 做多；反過來 → 做空。
-   - 出場：下單時就帶停損與停利（Trade.gs 的 TRADE_ITEMS：停利是停損的 2 倍），由 IG 自動平倉。
+   策略（2026-12-07 起：防止停損被掃，「碰到支撐先別進，等它掃完，走出 123」）：
+   - 方向：4 小時收盤在 EMA200 之上只做多、之下只做空（沿用 Trade.gs 的 4 小時 EMA）。
+   - 支撐／壓力：4 小時線最近約 5 天（扣掉最新 3 根）的最低點／最高點，區域寬度是區間的 15%。
+   - 第 1 格「碰到支撐區」：報價進到支撐區（做空是壓力區）先不進場，只記下來等待（最多 12 小時）。
+   - 第 2 格「切小級別」：改看 15 分鐘已收盤 K 線，要先看到價格刺穿支撐（線下面的停損被掃）。
+   - 第 3 格「走出 123」：1＝收盤突破掃之前最後一個空頭反彈高點；2＝之後回檔的低點，不能再破掃的低點；
+     3＝收盤突破 1 的高點 → 進場。三格都打勾才下單。
+   - 停損放在 2 的下面（不是支撐線下面那一整排停損的位置）；停利是停損的 2 倍。
+     停損太遠（超過商品預設停損 1.5 倍）就放棄這次；太近就用預設停損的一半。
    - 數量：用各商品的預設數量（納指用「納指單位」設定），不加碼。
 
    安全規則（任何一條不符合就不下單）：
    1. 只在 TRADE_CFG 的 mode = practice、env 不是 live 時執行。真實帳戶永遠不會自動下單。
-   2. 同一根 4 小時 K 線、同一個商品只進場一次；同一個商品已經有持倉就不再進場。
+   2. 同一個等待中的機會只進場一次；同一個商品已經有持倉就不再進場。
    3. 每天自動下單最多 AUTO_MAX_DAILY 筆，並且仍受 Trade.gs 的每日上限與同時持倉上限限制。
    4. 模擬帳戶淨值比開啟時少 AUTO_STOP_DD（20%）就自動關閉，並發通知。
    5. 已有待確認的手動提案時，這一輪不動作，避免搶掉你的提案。
@@ -19,6 +25,10 @@
 
 const AUTO_MAX_DAILY = 3;     // 每天自動下單上限（筆）
 const AUTO_STOP_DD = 0.2;     // 淨值回撤超過 20% 自動關閉
+const AUTO_ZONE = 0.15;       // 支撐／壓力區寬度＝4 小時區間 × 15%
+const AUTO_WAIT_H = 12;       // 碰到支撐後最多等幾小時走出 123
+const AUTO_SL_MAX = 1.5;      // 結構停損最多是商品預設停損的幾倍
+const AUTO_SL_MIN = 0.5;      // 結構停損最少是商品預設停損的幾倍
 
 function tradeAutoOn() { console.log(tradeAutoSwitch_(true)); }
 function tradeAutoOff() { console.log(tradeAutoSwitch_(false)); }
@@ -86,19 +96,19 @@ function tradeAutoTick() {
     const open = tradeOpenPositions_();
     tradeReconcile_(open);   // 順便比對停損停利，會發停損／停利通知
     if (open.length >= TRADE_MAX_OPEN) return;
-    const seen = a.seen || {};
+    const setups = a.setups || {};
+    let place = null;
     for (const name of Object.keys(TRADE_ITEMS)) {
       const it = TRADE_ITEMS[name];
-      if (it.off) continue;
-      if (open.some(x => x.epic === it.epic)) continue;   // 同商品已有持倉
-      let h;
-      try { h = tradeH4Look_(it); } catch (e) { continue; }
-      if (!h.sig || !h.bar || h.stale || seen[name] === h.bar) continue;
-      seen[name] = h.bar;
-      tradeAutoSave_({ seen: seen });
-      tradeAutoPlace_(name, h.sig, today, n);
-      return;   // 一輪只下一筆
+      if (it.off) { delete setups[name]; continue; }
+      if (open.some(x => x.epic === it.epic)) { delete setups[name]; continue; }   // 同商品已有持倉
+      let r = null;
+      try { r = tradeAutoSetup_(name, it, setups[name]); } catch (e) { console.error(e); continue; }
+      if (r.setup) setups[name] = r.setup; else delete setups[name];
+      if (r.go && !place) { place = { name: name, side: r.side, opts: r.opts, why: r.why }; delete setups[name]; }
     }
+    tradeAutoSave_({ setups: setups });
+    if (place) tradeAutoPlace_(place.name, place.side, today, n, place.opts, place.why);   // 一輪只下一筆
   } catch (err) {
     console.error(err);
     const msg = String(err && err.message || err).slice(0, 120);
@@ -109,8 +119,8 @@ function tradeAutoTick() {
 }
 
 // 自動下單：用 Trade.gs 同一套提案與確認流程（同樣的停損停利、報價跳動檢查、每日與持倉上限）
-function tradeAutoPlace_(name, side, today, n) {
-  tradePropose_(name, side, '', '🤖 自動模擬單');
+function tradeAutoPlace_(name, side, today, n, opts, why) {
+  tradePropose_(name, side, '', '🤖 自動模擬單' + (why ? '\n' + why : ''), opts);
   const p = tradePending_();
   if (!p) return;
   const res = tradeConfirm_(p.id);
@@ -120,7 +130,119 @@ function tradeAutoPlace_(name, side, today, n) {
   const log = (a.log || []).concat([{ at: Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm'), name: name, side: side, ok: ok, note: ok ? '' : text.split('\n')[0].slice(0, 60) }]).slice(-20);
   tradeAutoSave_({ day: today, n: ok ? n + 1 : n, log: log });
   if (!ok) { tradeNotify_('🤖 自動模擬單沒有成交：' + tradeLabelOf_(name) + ' ' + (side === 'buy' ? '買進' : '賣出') + '\n【異常檢查】⚠️ ' + text.split('\n')[0]); return; }
-  tradeNotify_(tradeAutoOpenReport_(name, side, p));
+  tradeNotify_(tradeAutoOpenReport_(name, side, p) + (why ? '\n【進場理由】' + why : ''));
+}
+
+/* ---------- 防止停損被掃：支撐區 → 15 分鐘掃停損 → 走出 123 ---------- */
+
+const autoMid_ = o => o && o.bid != null && o.ask != null ? (Number(o.bid) + Number(o.ask)) / 2 : NaN;
+function autoBars_(prices) {
+  return (prices || []).map(c => ({ t: c.snapshotTimeUTC || c.snapshotTime || '', h: autoMid_(c.highPrice), l: autoMid_(c.lowPrice), c: autoMid_(c.closePrice) }))
+    .filter(b => b.t && isFinite(b.h) && isFinite(b.l) && isFinite(b.c));
+}
+function autoQuota_(err) { if (tradeIsQuota_(err)) { tradeMarkQuota_(); return true; } return false; }
+
+// 4 小時支撐／壓力區：最近 31 根已收盤 K 線扣掉最新 3 根，取最低／最高點。每根 4 小時 K 線只向 IG 要一次
+function tradeAutoZone_(it) {
+  const cache = CacheService.getScriptCache();
+  const key = 'AZ4_' + it.epic + '_' + Math.floor(Date.now() / 14400000);
+  const hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  if (cache.get('K15_QUOTA')) return null;
+  let data;
+  try { data = tradeFetch_('get', '/prices/' + it.epic + '/HOUR_4/35', 2); } catch (e) { if (autoQuota_(e)) return null; throw e; }
+  const win = autoBars_((data && data.prices || []).slice(0, -1)).slice(-31, -3);
+  if (win.length < 10) return null;
+  const sup = Math.min(...win.map(b => b.l)), res = Math.max(...win.map(b => b.h));
+  const out = { sup: sup, res: res, zone: (res - sup) * AUTO_ZONE };
+  cache.put(key, JSON.stringify(out), 21600);
+  return out;
+}
+
+// 15 分鐘已收盤 K 線：第一次抓 40 根（約 10 小時），之後每 15 分鐘只補最新 3 根，省 IG 歷史資料額度
+function tradeAuto15m_(it) {
+  const cache = CacheService.getScriptCache();
+  const key = 'AM15_' + it.epic;
+  let v = null;
+  try { v = JSON.parse(cache.get(key) || 'null'); } catch (e) { v = null; }
+  const age = v ? Date.now() - v.at : Infinity;
+  if (v && age < 14 * 60000) return v.bars;
+  if (cache.get('K15_QUOTA')) return v ? v.bars : null;
+  const full = !v || age > 40 * 60000;
+  let data;
+  try { data = tradeFetch_('get', '/prices/' + it.epic + '/MINUTE_15/' + (full ? 41 : 3), 2); } catch (e) { if (autoQuota_(e)) return v ? v.bars : null; throw e; }
+  const fresh = autoBars_((data && data.prices || []).slice(0, -1));   // 丟掉還沒收盤的最後一根
+  const map = {};
+  (full ? [] : v.bars).concat(fresh).forEach(b => { map[b.t] = b; });
+  const bars = Object.keys(map).sort().map(t => map[t]).slice(-60);
+  cache.put(key, JSON.stringify({ at: Date.now(), bars: bars }), 21600);
+  return bars;
+}
+
+// 在 15 分鐘 K 線上找「掃停損 → 123」。只處理做多；做空時先把價格上下翻轉再丟進來
+// 回傳 { st: 狀態文字, go: 是否進場, p2: 第 2 點, low: 掃的最低點 }
+function tradeAuto123_(bars, level, fromMs) {
+  const idx = bars.map((b, i) => i).filter(i => Date.parse(bars[i].t.replace(/Z?$/, 'Z').replace(/\//g, '-')) >= fromMs - 30 * 60000);
+  if (!idx.length) return { st: '等 15 分鐘 K 線' };
+  let s = idx[0];
+  idx.forEach(i => { if (bars[i].l < bars[s].l) s = i; });
+  const low = bars[s].l;
+  if (!(low < level)) return { st: '碰到支撐區，先別進，等它掃停損' };
+  // 掃之前最後一個空頭反彈高點（左右兩根都比它低）
+  let bear = NaN;
+  for (let j = s - 1; j >= 1; j--) if (bars[j].h >= bars[j - 1].h && bars[j].h >= bars[j + 1].h) { bear = bars[j].h; break; }
+  if (!isFinite(bear)) bear = Math.max(...bars.slice(Math.max(0, s - 8), s + 1).map(b => b.h));
+  let k1 = -1;
+  for (let k = s + 1; k < bars.length; k++) if (bars[k].c > bear) { k1 = k; break; }
+  if (k1 < 0) return { st: '已掃停損，等收盤突破空頭高點（第 1 點）', low: low };
+  const last = bars.length - 1;
+  for (let k = k1 + 1; k <= last; k++) {
+    let pk = k1;
+    for (let j = k1; j < k; j++) if (bars[j].h > bars[pk].h) pk = j;
+    if (pk >= k - 1) continue;   // 還沒有回檔
+    const p2 = Math.min(...bars.slice(pk + 1, k).map(b => b.l));
+    if (!(p2 > low)) return { st: '回檔又破掃的低點，重新等', low: low };
+    if (bars[k].c > bars[pk].h) {
+      if (k < last - 1) return { st: '123 已走完但已過時，不追', low: low, done: true };
+      return { st: '走出 123', go: true, p2: p2, p1: bars[pk].h, low: low };
+    }
+  }
+  return { st: '已突破第 1 點，等回檔（第 2 點）再突破（第 3 點）', low: low };
+}
+
+// 一個商品的等待與進場判斷。回傳 { setup: 要保留的等待紀錄或 null, go, side, opts, why }
+function tradeAutoSetup_(name, it, setup) {
+  const now = Date.now();
+  if (setup && now - setup.at > AUTO_WAIT_H * 3600000) setup = null;   // 等太久，放棄
+  if (!setup) {
+    const r = tradeClosesH4_(it);
+    if (r.stale || r.closes.length < 200) return { setup: null };
+    const e200 = tradeEma_(r.closes, 200);
+    const last = r.closes[r.closes.length - 1], ema = e200[e200.length - 1];
+    const z = tradeAutoZone_(it);
+    if (!z || !(z.zone > 0)) return { setup: null };
+    const q = tradeQuote_(it);
+    if (last > ema && q <= z.sup + z.zone && q >= z.sup - 2 * z.zone) setup = { side: 'buy', level: z.sup, zone: z.zone, at: now };
+    else if (last < ema && q >= z.res - z.zone && q <= z.res + 2 * z.zone) setup = { side: 'sell', level: z.res, zone: z.zone, at: now };
+    else return { setup: null };
+    setup.since = Utilities.formatDate(new Date(now), 'Asia/Taipei', 'MM/dd HH:mm');
+  }
+  const bars = tradeAuto15m_(it);
+  if (!bars || !bars.length) { setup.st = '等 15 分鐘 K 線（IG 額度或資料暫時取不到）'; return { setup: setup }; }
+  const f = setup.side === 'buy' ? 1 : -1;   // 做空：價格乘 -1，高低互換，就能用同一套做多的判斷
+  const fb = bars.map(b => f > 0 ? b : { t: b.t, h: -b.l, l: -b.h, c: -b.c });
+  const r = tradeAuto123_(fb, f * setup.level, setup.at);
+  setup.st = r.st;
+  if (!r.go) return { setup: r.done ? null : setup };
+  const q = f * tradeQuote_(it);
+  const stop = r.p2 - setup.zone * 0.1;   // 停損放在第 2 點下面一點
+  let pts = Math.ceil((q - stop) / it.pip);
+  if (!(pts > 0) || pts > it.sl * AUTO_SL_MAX) { setup.st = '走出 123，但停損要 ' + pts + ' 點，太遠，放棄'; return { setup: null }; }
+  pts = Math.max(pts, Math.ceil(it.sl * AUTO_SL_MIN));
+  const p = it.prec;
+  const why = (setup.side === 'buy' ? '碰到支撐 ' : '碰到壓力 ') + setup.level.toFixed(p) + '，15 分鐘先刺穿到 ' + (f * r.low).toFixed(p) +
+    '（掃停損），再走出 123（第 2 點 ' + (f * r.p2).toFixed(p) + '、突破第 1 點 ' + (f * r.p1).toFixed(p) + '）；停損 ' + pts + ' 點，放在第 2 點外';
+  return { setup: null, go: true, side: setup.side, opts: { sl: pts, tp: pts * 2 }, why: why };
 }
 
 // 每一筆自動開倉的回報：持倉、持續時間（剛開倉）、異常檢查（有沒有帶停損停利、數量對不對）
@@ -163,7 +285,7 @@ function tradeAutoStatus_(note) {
     a.start > 0 ? '起始淨值：' + Number(a.start).toFixed(2) : '',
     isFinite(eq) ? '目前淨值：' + eq.toFixed(2) : '',
     isFinite(ret) ? '報酬率：' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%' : '',
-    '規則：4 小時 EMA6 穿越 EMA21，順著 EMA200 方向進場；停利是停損的 2 倍；每天最多 ' + AUTO_MAX_DAILY + ' 筆；淨值少 ' + (AUTO_STOP_DD * 100) + '% 自動停止。',
+    '規則：順著 4 小時 EMA200 方向；碰到支撐先別進，等 15 分鐘掃完停損、走出 123 才進場；停損放在第 2 點外，停利是停損的 2 倍；每天最多 ' + AUTO_MAX_DAILY + ' 筆；淨值少 ' + (AUTO_STOP_DD * 100) + '% 自動停止。',
     why ? '⚠️ ' + why : '',
   ].filter(Boolean);
   lines.push('', '最近自動單：');
@@ -246,6 +368,8 @@ function tradeAutoData_() {
       sl: x.sl == null ? null : Number(x.sl), tp: x.tp == null ? null : Number(x.tp),
       since: born > 0 ? Utilities.formatDate(new Date(born), 'Asia/Taipei', 'MM/dd HH:mm') : '', dur: tradeAutoDur_(now - born), warn: w });
   });
+  d.setups = Object.keys(a.setups || {}).map(nm => { const x = a.setups[nm]; const pr = (TRADE_ITEMS[nm] || { prec: 2 }).prec;
+    return { label: tradeLabelOf_(nm), side: x.side, level: Number(x.level).toFixed(pr), since: x.since || '', st: x.st || '' }; });
   d.log = (a.log || []).slice(-5).reverse().map(x => ({ at: x.at, label: tradeLabelOf_(x.name), side: x.side, ok: !!x.ok }));
   if (d.log.length && !d.log[0].ok) warn.push('最近一筆自動單沒有成交');
   if (!a.on) warn.push('自動模擬單是關閉的');
@@ -280,6 +404,8 @@ function tradeAutoReport_() {
     out.push('  未實現損益 ' + (x.upl !== null ? sg(x.upl) : '—') + '，持續 ' + x.dur);
     out.push('  停損 ' + (x.sl === null ? '未設定' : x.sl) + '，停利 ' + (x.tp === null ? '未設定' : x.tp));
   });
+  out.push('', '【等待進場】');
+  out.push(d.setups.length ? d.setups.map(x => '・' + x.label + (x.side === 'buy' ? ' 做多，支撐 ' : ' 做空，壓力 ') + x.level + '（' + x.since + ' 起）：' + x.st).join('\n') : '・目前沒有碰到支撐或壓力的商品');
   out.push('', '【最近自動單】');
   out.push(d.log.length ? d.log.map(x => '・' + x.at + ' ' + x.label + ' ' + (x.side === 'buy' ? '買進' : '賣出') + (x.ok ? ' 已成交' : ' 未成交')).join('\n') : '・還沒有');
   out.push('', '【異常檢查】');
