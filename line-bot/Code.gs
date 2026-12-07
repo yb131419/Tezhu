@@ -1620,7 +1620,11 @@ function chanLog_(d) {
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
   const rows = d.videos.map(v => [now, v.id, v.title, v.at, v.views, v.likes, v.comments,
     v.avgSec == null ? '' : Math.round(v.avgSec), v.avgPct == null ? '' : Math.round(v.avgPct * 10) / 10, d.subs == null ? '' : d.subs, d.views]);
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  if (!rows.length) return;
+  // 2026-12-07：分頁列數用完（1001 列）時 getRange 會超出範圍、整批寫不進去；先補足列數再寫
+  const need = sh.getLastRow() + rows.length - sh.getMaxRows();
+  if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 200);
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
 }
 // 金鑰狀態：只回報金鑰有沒有設定、實際呼叫一次能不能用，失敗時說可能的原因；金鑰內容一律不顯示
 function chanKeyStatus_() {
@@ -8163,4 +8167,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '2932723'; }
+function gasStampCode_() { return '8810bc4'; }
