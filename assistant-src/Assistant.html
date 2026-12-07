@@ -1293,10 +1293,9 @@ html[data-theme=dark] #view-chat.active{--bg:#0F0D0B;--card:#1A1713;--ink:#F3EEE
       <textarea id="heroInput" placeholder="跟小乖說說話，例如：明天下午三點提醒我打電話給媽媽"></textarea>
       <button class="hero-run" onclick="heroSend()">💬 交給小乖</button>
       <div class="quick-row">
-        <button class="quick" onclick="quickAsk('幫我整理今天的待辦和行程，排個先後順序')">📋 今天怎麼安排</button>
-        <button class="quick" onclick="quickAsk('這週有哪些行程和提醒？幫我做個重點摘要')">🗓️ 本週摘要</button>
-        <button class="quick" onclick="quickAsk('幫我看看有哪些待辦拖太久，給我建議')">⏳ 拖延檢查</button>
         <button class="quick" onclick="xtrOpen()">📈 交易</button>
+        <button class="quick" onclick="openView('reminders')">🔔 提醒</button>
+        <button class="quick" onclick="location.href='ShenScripts.html'">📜 劇本</button>
       </div>
     </div>
 
