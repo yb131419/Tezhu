@@ -300,6 +300,16 @@ def full_script(ep, title, segs):
     for x in NOTES:
         L.append(("p", "・" + x))
     L.append(("p", "本系列為經營理念分享，不做任何承諾。"))
+    # 六、各平台貼文（2026-12-07）：純文字版（劇本頁的複製用）也要有，與 ep_page 的同一段內容
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import social_posts as _sp
+    _ig, _fb, _th, _thr = _sp.build(STORY[ep][2], STORY[ep][3], STORY[ep][4], "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    L.append(("h2", "六、各平台貼文"))
+    L.append(("p", "Instagram"));  L.append(("code", _ig))
+    L.append(("p", "Facebook"));   L.append(("code", _fb))
+    L.append(("p", "Threads（主串）"));  L.append(("code", _th))
+    L.append(("p", "Threads（第一則回覆）")); L.append(("code", _thr))
     # 2026-12-06 使用者回報貼到備忘錄「字變很大、又無法縮小」：照 PR #573 的結論，
     # 純文字段落之間留空行；格式文字的標題用一般大小的粗體（不用 h1–h3，備忘錄會放大字），
     # 提示詞是灰色區塊；要收合時在備忘錄手動設「子標題」。
