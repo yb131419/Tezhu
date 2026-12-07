@@ -7430,17 +7430,18 @@ const SOC_STYLE_ = [
   '【IG】第一行用一句情緒或畫面留住人（20 字內，單獨一行）；短句分行，一行一個意思；段落分開，每段 1 到 3 行；不放網址；結尾一句就好。',
   '【FB】把情境說清楚：這段時間發生什麼、遇到什麼困擾、後來怎麼改變，讓人有共鳴；但不要寫成報告、不要條列；段落之間空一行；可以放網址。',
   '【Threads】主串只留一句最戳心、最想聊的話（40 字內，單獨一行）；網址、補充說明放到 thr（回覆）。',
+  '【TikTok】口語、短：開頭一句鉤子，接一兩句重點，最後 3 到 5 個熱門標籤（#與神對話 之類）；不放網址、不叫人私訊。',
 ].join('\n');
 function socCaps_(job) {
   const base = String(job.cap || '').trim();
-  const out = { ig: base, fb: base, th: base, thr: '' };
+  const out = { ig: base, fb: base, th: base, thr: '', tk: base };
   if (!base || !prop_('OPENAI_API_KEY')) return out;
   try {
     const sys = [
       '你是彥彬的社群小編。下面是同一篇貼文的原文。核心訊息不變，但要依平台改寫成不同說法：是重新選重點，不是單純縮短。',
       SOC_STYLE_,
       '【不可以】新增原文沒有的數字、收入、療效或成效保證；不提佛；不改動原文的網址與產品名；繁體台灣用語。',
-      '只輸出 JSON：{"ig":"IG 文案","fb":"FB 文案","th":"Threads 主串一句話","thr":"Threads 回覆（補充與網址，可為空字串）"}',
+      '只輸出 JSON：{"ig":"IG 文案","fb":"FB 文案","th":"Threads 主串一句話","thr":"Threads 回覆（補充與網址，可為空字串）","tk":"TikTok 短文案（含標籤）"}',
     ].join('\n');
     const raw = String(callOpenAI_(sys, [{ role: 'user', content: '原文：\n' + base.slice(0, 3000) }], true));
     const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
@@ -7449,6 +7450,7 @@ function socCaps_(job) {
     out.fb = pick(j.fb, base);
     out.th = pick(j.th, base);
     out.thr = String(j.thr || '').replace(/\r/g, '').trim();
+    out.tk = pick(j.tk, base);
   } catch (err) { console.error('社群分平台文案失敗，沿用原文：' + err.message); }
   return out;
 }
@@ -7796,7 +7798,7 @@ function tkPhoto_(job) {
   const imgs = job.media.filter(x => x.t !== 'video').slice(0, 35);
   if (!imgs.length) throw new Error('沒有圖片');
   if (!prop_('TK_IMG')) throw new Error('TikTok 圖卡還沒設定（打「TK圖卡」）');
-  const cap = String(job.cap || '').trim(), title = (cap.split('\n')[0] || '').slice(0, 90);
+  const cap = String(socCap_(job, 'tk')).trim(), title = (cap.split('\n')[0] || '').slice(0, 90);
   const res = UrlFetchApp.fetch(TK_API + 'post/publish/content/init/', { method: 'post', muteHttpExceptions: true,
     contentType: 'application/json; charset=UTF-8', headers: { Authorization: 'Bearer ' + tkToken_() },
     payload: JSON.stringify({ post_info: { title: title, description: cap.slice(0, 4000) }, post_mode: 'MEDIA_UPLOAD', media_type: 'PHOTO',
@@ -8216,4 +8218,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'b12edb8'; }
+function gasStampCode_() { return '3f42c51'; }
