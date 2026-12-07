@@ -7421,6 +7421,43 @@ function igWhat_(items) {
 function igNotReady_() {
   return { text: '📤 IG／Threads／FB 都還沒設定好。\n\n要先在 Meta 開發者網站建應用程式、產生權杖，再傳給小乖：\n・「設定 IG金鑰 權杖」\n・「設定 Threads金鑰 權杖」\n・「設定 FB金鑰 權杖」\n\n詳細步驟在 README 的「📤 發社群」，或直接問系統大師。', buttons: QUICK };
 }
+/* ---- 2026-12-07 使用者圖卡：同一核心、各平台不同說法（核心訊息不變，重新選重點，不是縮短） ----
+ * IG：先用一句情緒或畫面留住人，短句分行，段落分開
+ * FB：把情境說清楚（前因後果、感受），但不寫成報告
+ * Threads：主串只留一句最戳心的話，網址與補充放回覆
+ * 發文時才改寫（只做一次，結果存在 job.caps）；失敗就沿用原文，不影響發文 */
+const SOC_STYLE_ = [
+  '【IG】第一行用一句情緒或畫面留住人（20 字內，單獨一行）；短句分行，一行一個意思；段落分開，每段 1 到 3 行；不放網址；結尾一句就好。',
+  '【FB】把情境說清楚：這段時間發生什麼、遇到什麼困擾、後來怎麼改變，讓人有共鳴；但不要寫成報告、不要條列；段落之間空一行；可以放網址。',
+  '【Threads】主串只留一句最戳心、最想聊的話（40 字內，單獨一行）；網址、補充說明放到 thr（回覆）。',
+].join('\n');
+function socCaps_(job) {
+  const base = String(job.cap || '').trim();
+  const out = { ig: base, fb: base, th: base, thr: '' };
+  if (!base || !prop_('OPENAI_API_KEY')) return out;
+  try {
+    const sys = [
+      '你是彥彬的社群小編。下面是同一篇貼文的原文。核心訊息不變，但要依平台改寫成不同說法：是重新選重點，不是單純縮短。',
+      SOC_STYLE_,
+      '【不可以】新增原文沒有的數字、收入、療效或成效保證；不提佛；不改動原文的網址與產品名；繁體台灣用語。',
+      '只輸出 JSON：{"ig":"IG 文案","fb":"FB 文案","th":"Threads 主串一句話","thr":"Threads 回覆（補充與網址，可為空字串）"}',
+    ].join('\n');
+    const raw = String(callOpenAI_(sys, [{ role: 'user', content: '原文：\n' + base.slice(0, 3000) }], true));
+    const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+    const pick = (v, d) => { const s = String(v || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim(); return s || d; };
+    out.ig = pick(j.ig, base);
+    out.fb = pick(j.fb, base);
+    out.th = pick(j.th, base);
+    out.thr = String(j.thr || '').replace(/\r/g, '').trim();
+  } catch (err) { console.error('社群分平台文案失敗，沿用原文：' + err.message); }
+  return out;
+}
+// 這個平台要用的文案（沒有改寫版就用原文）
+function socCap_(job, t) {
+  const c = job.caps || {};
+  return c[t] || job.cap || '';
+}
+
 // Threads 一則 500 字：太長就從最後一行往前砍
 function thText_(cap) {
   cap = String(cap || '').trim();
@@ -7552,6 +7589,7 @@ function igJob() {
   job.res = job.res || {};
   try {
     if (!job.media) { job.media = socMedia_(job); save(); }
+    if (!job.caps) { job.caps = socCaps_(job); save(); }   // 2026-12-07：依平台改寫文案（只做一次，重試沿用）
   } catch (err) {
     console.error('發文準備失敗：' + err.message);
     setProp_('IG_JOB', '');
@@ -7578,7 +7616,7 @@ function igJob() {
         return igSchedule_(60 * 1000);
       }
       if (st !== 'FINISHED') throw new Error(st);
-      r.link = t === 'ig' ? igPublish_(r.c) : thPublish_(r.c);
+      r.link = t === 'ig' ? igPublish_(r.c) : thPublish_(r.c, job.caps && job.caps.thr);
       save();
     } catch (err) {
       console.error(t + ' 發文失敗：' + err.message);
@@ -7635,7 +7673,7 @@ function igStatusErr_(s) {
 
 // IG：影片走 Reels 直接上傳檔案；圖片給網址（單張或輪播）
 function igCreate_(job) {
-  const ig = prop_('IG_USER'), cap = String(job.cap || '').slice(0, 2200), md = job.media;
+  const ig = prop_('IG_USER'), cap = String(socCap_(job, 'ig')).slice(0, 2200), md = job.media;
   if (md[0].t === 'video') {
     const c = igCall_('post', ig + '/media', { media_type: 'REELS', upload_type: 'resumable', caption: cap, share_to_feed: 'true' });
     const bytes = DriveApp.getFileById(md[0].id).getBlob().getBytes();
@@ -7659,16 +7697,27 @@ function igPublish_(c) {
 }
 // Threads：圖片、影片都給網址；最多 500 字
 function thCreate_(job) {
-  const th = prop_('TH_USER'), text = thText_(job.cap), md = job.media;
+  const th = prop_('TH_USER'), text = thText_(socCap_(job, 'th')), md = job.media;
   const one = (m, extra) => socTry_(alt => thCall_('post', th + '/threads', Object.assign(m.t === 'video'
     ? { media_type: 'VIDEO', video_url: socUrl_(m, alt) } : { media_type: 'IMAGE', image_url: socUrl_(m, alt) }, extra)).id);
   if (md.length === 1) return one(md[0], text ? { text: text } : {});
   const kids = md.map(m => one(m, { is_carousel_item: 'true' }));
   return thCall_('post', th + '/threads', Object.assign({ media_type: 'CAROUSEL', children: kids.join(',') }, text ? { text: text } : {})).id;
 }
-function thPublish_(c) {
-  const pub = thCall_('post', prop_('TH_USER') + '/threads_publish', { creation_id: c });
-  try { return thCall_('get', pub.id, { fields: 'permalink' }).permalink || ''; } catch (e) { console.error(e); return ''; }
+// reply 有值：主串發好後，把網址和補充另外放在第一則的回覆（失敗只記錄，不影響主串）
+function thPublish_(c, reply) {
+  const th = prop_('TH_USER');
+  const pub = thCall_('post', th + '/threads_publish', { creation_id: c });
+  let link = '';
+  try { link = thCall_('get', pub.id, { fields: 'permalink' }).permalink || ''; } catch (e) { console.error(e); }
+  const rp = String(reply || '').trim();
+  if (rp) {
+    try {
+      const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: pub.id });
+      thCall_('post', th + '/threads_publish', { creation_id: rc.id });
+    } catch (e) { console.error('Threads 回覆失敗：' + e.message); }
+  }
+  return link;
 }
 // FB 粉專：檔案直接上傳（不用網址）；多張照片先上傳不發布，再合成一則貼文
 /* ---- TikTok：影片送到草稿匣（Content Posting API，video.upload；不用審核，只能發自己的帳號） ---- */
@@ -7784,7 +7833,7 @@ function tkPost_(job) {
   return j.data.publish_id;
 }
 function fbPost_(job) {
-  const pg = prop_('FB_PAGE'), cap = String(job.cap || ''), md = job.media;
+  const pg = prop_('FB_PAGE'), cap = String(socCap_(job, 'fb')), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
   if (md[0].t === 'video') {
     const v = fbCall_('post', pg + '/videos', { source: blob(md[0]), description: cap }, true);
