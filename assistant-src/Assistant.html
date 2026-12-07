@@ -1922,8 +1922,6 @@ function renderHome(){
       sub: nextEv? `下一個：${dateLabel(nextEv.date)} ${nextEv.time||""} ${nextEv.title}` : "依日期排好，一眼看完"},
     {v:"reminders",ic:IC.remind,c:"var(--c-remind)",bg:"rgba(224,97,59,.14)",name:"提醒",n:upRm,
       sub: nextRm? `下一個：${dtLabel(nextRm.at)} ${nextRm.text}` : "時間到了小乖會叫你"},
-    {v:"notes",ic:IC.note,c:"var(--c-note)",bg:"rgba(199,144,43,.14)",name:"筆記",n:state.notes.length,
-      sub: state.notes.length? `最近：${state.notes[0].title||"（無標題）"}` : "靈感、清單、隨手記"},
     {v:"chat",ic:IC.chat,c:"var(--c-chat)",bg:"rgba(107,78,158,.14)",name:"和"+state.title+"聊聊",n:null,
       sub: lastChat? (lastChat.content||"").replace(/\s+/g," ").slice(0,40) : "問問題、排計畫、口述記事都可以"}
   ];
@@ -2846,7 +2844,7 @@ function optSave(){$('real').disabled=!$('spk').checked;try{localStorage.setItem
 $('pwshow').onclick=()=>{$('pw').type=$('pw').type==='password'?'text':'password';};
 if(!KEY||!TURL)login();const log=$('log'),hint=$('hint');
 let busy=false,trec=null,photo=null;const Q=[];setInterval(()=>{if(!busy&&Q.length){const a=Q.shift();send(a[0],a[1],a[2]);}},300);
-const QCATS=[['常用',['💎 選單','📋 試算','🛒 下單','🪶 智囊軍師','⏰ 今天行程','✅ 我的待辦','📝 我的筆記']],['交易',['📈 交易','📊 查看持倉','📉 平倉','📜 下單紀錄','🔔 交易提醒']],['影片與案例',['🎬 剪 Reels','🎞️ 剪大片','📕 7張＋PDF','🗂️ 案例分類','💬 見證案例','🔍 查詢案例']],['找東西',['📁 本機找','🌐 上網找']],['行程',['➕ 新增行程','🗑️ 刪除行程']],['設定與其他',['👤 設定主角','💬 自動留言','🎤 換聲音','⚙️ 圖卡設定','🎙️ 語音快捷指令','❓ 說明']]];
+const QCATS=[['常用',['💎 選單','📋 試算','🛒 下單','🪶 智囊軍師','⏰ 今天行程','✅ 我的待辦']],['交易',['📈 交易','📊 查看持倉','📉 平倉','📜 下單紀錄','🔔 交易提醒']],['影片與案例',['🎬 剪 Reels','🎞️ 剪大片','📕 7張＋PDF','🗂️ 案例分類','💬 見證案例','🔍 查詢案例']],['找東西',['📁 本機找','🌐 上網找']],['行程',['➕ 新增行程','🗑️ 刪除行程']],['設定與其他',['👤 設定主角','💬 自動留言','🎤 換聲音','⚙️ 圖卡設定','🎙️ 語音快捷指令','❓ 說明']]];
 const MENU=[].concat(...QCATS.map(c=>c[1]));
 // 「⚡ 最新一張」：網頁讀不到相簿，改叫 iPhone 捷徑「試算報表」自動抓最新照片
 const LATEST='⚡ 最新一張';
