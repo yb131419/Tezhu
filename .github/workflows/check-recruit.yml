@@ -29,7 +29,7 @@ jobs:
             COPY_OK=$(echo "$EP" | grep -c 'id="copyall"' || true)
             SEARCH_OK=$(echo "$INDEX" | grep -c 'id="collapse"' || true)
             TITLE_OK=$(echo "$EP" | grep -c '每天都累到喘不過氣' || true)
-            VOICE_OK=$(echo "$EP" | grep -c '最讓你睡不好的' || true)
+            VOICE_OK=$(echo "$EP" | grep -c '最讓你難過的' || true)
             RISK_OK=$(echo "$INDEX" | grep -c '把風險講清楚' || true)
             PL_OK=$(echo "$EP" | grep -c '四、YouTube 播放清單與發布設定' || true)
             LINK_OK=$(echo "$EP" | grep -c 'PLTTW3qwHiQm8' || true)
