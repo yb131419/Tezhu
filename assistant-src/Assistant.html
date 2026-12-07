@@ -526,7 +526,15 @@
   .sig-card{position:relative;overflow:hidden;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:var(--shadow);padding:18px 18px 14px;margin-bottom:14px;}
   .sig-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.55;}
-  .sig-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+  .sig-top{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent;}
+  .sig-top::-webkit-details-marker{display:none;}
+  .sig-top::marker{content:"";}
+  .sig-arw{flex:none;width:22px;text-align:center;color:var(--ink-faint);transition:transform .25s var(--spring);}
+  .sig-card[open] .sig-arw{transform:rotate(180deg);}
+  .sig-body{animation:sigIn .25s ease;}
+  @keyframes sigIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
+  .sig-hint{font-size:11.5px;color:var(--ink-faint);margin-top:4px;}
+  .sig-card[open] .sig-hint{display:none;}
   .sig-name{font-family:var(--serif);font-size:16px;font-weight:700;color:var(--ink);}
   .sig-time{font-family:var(--num);font-size:12px;font-weight:400;color:var(--ink-faint);margin-left:6px;font-variant-numeric:lining-nums tabular-nums;}
   .sig-big{margin-top:6px;font-family:var(--num);font-size:36px;font-weight:600;line-height:1;color:var(--ink);font-variant-numeric:lining-nums tabular-nums;}
@@ -546,6 +554,7 @@
   .sig-steps .on{color:var(--ink);} .sig-steps .on::before{content:"✓ ";color:var(--up);font-weight:700;}
   .sig-steps .off::before{content:"○ ";}
   .sig-more{margin-top:12px;border-radius:14px;background:var(--gold-wash);padding:10px 12px;}
+  .sig-note{margin-top:12px;border-radius:14px;background:var(--gold-wash);padding:10px 12px;font-size:12.5px;line-height:1.75;color:var(--ink-soft);font-variant-numeric:lining-nums tabular-nums;}
   .sig-more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);list-style:none;display:flex;justify-content:space-between;}
   .sig-more summary::-webkit-details-marker{display:none;}
   .sig-more summary::after{content:"⌃";transform:rotate(180deg);transition:transform .2s;color:var(--ink-faint);}
@@ -1941,13 +1950,19 @@ function sigRender(d){
       grid=`<div class="sig-grid">${grid}</div>`;
     }
     const st=["碰到"+(up?"支撐":"壓力")+"區","15 分 K 掃停損","走出 123"].map((t,i)=>`<span class="${step>i?"on":"off"}">${t}</span>`).join("");
-    return `<div class="sig-card"><div class="sig-top"><div><div class="sig-name">${esc(x.label)}<span class="sig-time">${esc(x.upd||"")}</span></div>`+
-      `<div class="sig-big">${step}<small>/3</small><span class="sig-cap">進場條件</span></div></div>${badge}</div>`+
-      grid+`<div class="sig-steps">${st}</div>`+
-      `<details class="sig-more"><summary>查看詳情</summary><p>${esc(x.note||"")}</p></details>`+
-      `<div class="sig-foot">只在 IG 模擬帳戶自動下單；數字是依目前 K 線推算，不保證獲利。</div></div>`;
+    const key=String(x.name||x.label);
+    return `<details class="sig-card" data-k="${esc(key)}"${SIG_OPEN[key]?" open":""}><summary class="sig-top"><div><div class="sig-name">${esc(x.label)}<span class="sig-time">${esc(x.upd||"")}</span></div>`+
+      `<div class="sig-big">${step}<small>/3</small><span class="sig-cap">進場條件</span></div><div class="sig-hint">點一下展開</div></div>${badge}<span class="sig-arw">⌄</span></summary>`+
+      `<div class="sig-body">`+grid+`<div class="sig-steps">${st}</div>`+
+      `<div class="sig-note">${esc(x.note||"")}</div>`+
+      `<div class="sig-foot">只在 IG 模擬帳戶自動下單；數字是依目前 K 線推算，不保證獲利。</div></div></details>`;
   }).join("");
+  box.querySelectorAll(".sig-card").forEach(el=>el.addEventListener("toggle",()=>{
+    SIG_OPEN[el.dataset.k]=el.open; try{localStorage.setItem("xg_sigopen",JSON.stringify(SIG_OPEN));}catch(e){}
+  }));
 }
+/* 交易訊號卡預設收合，點開才顯示；記住這支手機上哪幾張是打開的 */
+let SIG_OPEN={}; try{SIG_OPEN=JSON.parse(localStorage.getItem("xg_sigopen")||"{}")||{};}catch(e){SIG_OPEN={};}
 function renderHome(){
   try{const c=JSON.parse(localStorage.getItem("xg_autopos")||"null");if(c)posRender(c);}catch(e){} posLoad(false);
   renderHeader();
