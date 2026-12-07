@@ -4,7 +4,7 @@
    策略（2026-12-07 起：防止停損被掃，「碰到支撐先別進，等它掃完，走出 123」）：
    - 方向：4 小時收盤在 EMA200 之上只做多、之下只做空（沿用 Trade.gs 的 4 小時 EMA）。
    - 支撐／壓力：4 小時線最近約 5 天（扣掉最新 3 根）的最低點／最高點，區域寬度是區間的 15%。
-   - 第 1 格「碰到支撐區」：報價進到支撐區（做空是壓力區）先不進場，只記下來等待（最多 12 小時）。
+   - 第 1 格「碰到支撐區」：報價進到支撐區（做空是壓力區）先不進場，只記下來等待（最多 24 小時）。
    - 第 2 格「切小級別」：改看 15 分鐘已收盤 K 線，要先看到價格刺穿支撐（線下面的停損被掃）。
    - 第 3 格「走出 123」：1＝收盤突破掃之前最後一個空頭反彈高點；2＝之後回檔的低點，不能再破掃的低點；
      3＝收盤突破 1 的高點 → 進場。三格都打勾才下單。
@@ -26,7 +26,7 @@
 const AUTO_MAX_DAILY = 3;     // 每天自動下單上限（筆）
 const AUTO_STOP_DD = 0.2;     // 淨值回撤超過 20% 自動關閉
 const AUTO_ZONE = 0.15;       // 支撐／壓力區寬度＝4 小時區間 × 15%
-const AUTO_WAIT_H = 12;       // 碰到支撐後最多等幾小時走出 123
+const AUTO_WAIT_H = 24;       // 碰到支撐後最多等幾小時走出 123（2026-12-08 使用者指示由 12 改 24）
 const AUTO_SL_MAX = 1.5;      // 結構停損最多是商品預設停損的幾倍
 const AUTO_SL_MIN = 0.5;      // 結構停損最少是商品預設停損的幾倍
 
@@ -174,7 +174,7 @@ function tradeAuto15m_(it) {
   const fresh = autoBars_((data && data.prices || []).slice(0, -1));   // 丟掉還沒收盤的最後一根
   const map = {};
   (full ? [] : v.bars).concat(fresh).forEach(b => { map[b.t] = b; });
-  const bars = Object.keys(map).sort().map(t => map[t]).slice(-60);
+  const bars = Object.keys(map).sort().map(t => map[t]).slice(-110);   // 約 27 小時，涵蓋 24 小時等待
   cache.put(key, JSON.stringify({ at: Date.now(), bars: bars }), 21600);
   return bars;
 }
