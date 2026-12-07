@@ -145,7 +145,7 @@ function tradeMinDeal_(it) {
 }
 
 // 產生提案：只存在 TRADE_STATE 裡，不會下單
-function tradePropose_(name, side, sizeText, notice) {
+function tradePropose_(name, side, sizeText, notice, opts) {
   const it = TRADE_ITEMS[name];
   // 數量以 min 為單位（納指 0.2，其他 1）：要在 min 到 TRADE_MAX_SIZE 之間，而且是 min 的整數倍
   if (it.off) return it.off + '，沒有產生提案。';
@@ -160,10 +160,13 @@ function tradePropose_(name, side, sizeText, notice) {
   // 趨勢只是提案的參考資訊：K 線取不到（例如額度用完）不影響提案本身
   const sig = tradeDirOf_(it);   // 同一套 4 小時 EMA 方向（見 tradeDirOf_）
   const dir = side === 'buy' ? 1 : -1;
+  // opts.sl／opts.tp：自動模擬單依結構算出的停損停利點數（沒有就用 TRADE_ITEMS 的固定點數）
+  const slPts = opts && opts.sl > 0 ? opts.sl : it.sl, tpPts = opts && opts.tp > 0 ? opts.tp : it.tp;
   const p = {
     id: tradeToken_(), name: name, side: side, size: size, price: price,
-    sl: tradeRound_(price - dir * it.sl * it.pip, it.prec),
-    tp: tradeRound_(price + dir * it.tp * it.pip, it.prec),
+    sl: tradeRound_(price - dir * slPts * it.pip, it.prec),
+    tp: tradeRound_(price + dir * tpPts * it.pip, it.prec),
+    slPts: slPts, tpPts: tpPts,
     expires: Date.now() + TRADE_TTL_MS, at: Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm'), sig: sig.text,
     against: !!sig.dir && sig.dir !== side,
   };
@@ -178,8 +181,8 @@ function tradeProposalText_(p) {
   return (p.at ? '提案時間：' + p.at + '\n' : '') + '商品：' + tradeLabelOf_(p.name) + '（' + it.epic + '）\n' +
     '方向：' + (p.side === 'buy' ? '買進' : '賣出') + ' ' + p.size + ' 單位\n' +
     '參考價：' + p.price.toFixed(it.prec) + '\n' +
-    '停損：' + p.sl.toFixed(it.prec) + '（' + it.sl + ' 點）\n' +
-    '停利：' + p.tp.toFixed(it.prec) + '（' + it.tp + ' 點）\n' +
+    '停損：' + p.sl.toFixed(it.prec) + '（' + (p.slPts || it.sl) + ' 點）\n' +
+    '停利：' + p.tp.toFixed(it.prec) + '（' + (p.tpPts || it.tp) + ' 點）\n' +
     p.sig + (p.against ? '\n⚠️ 這根 K 線的 EMA 方向跟你選的相反' : '') +
     '\n提案代碼：' + p.id;
 }
@@ -206,7 +209,7 @@ function tradeConfirm_(token) {
       // 報價在提案後跳動超過允許範圍：不下單，改用最新報價重新出提案，仍要再按一次確認
       const moved = Math.abs(now - p.price).toFixed(it.prec);
       const notice = '報價在你按確認前變動了 ' + moved + '（提案 ' + p.price.toFixed(it.prec) + '，現在 ' + now.toFixed(it.prec) + '），超過允許的 ' + allow.toFixed(it.prec) + '，所以沒有下單。\n已依最新報價重新出提案，請確認後再按一次。';
-      return tradePropose_(p.name, p.side, String(p.size), notice);
+      return tradePropose_(p.name, p.side, String(p.size), notice, { sl: p.slPts, tp: p.tpPts });
     }
     const day = tradeDay_();
     const cap = tradeMaxDaily_();
@@ -226,7 +229,7 @@ function tradeConfirm_(token) {
     const placed = tradeFetch_('post', '/positions/otc', 2, {
       epic: it.epic, expiry: '-', direction: p.side === 'buy' ? 'BUY' : 'SELL', size: p.size, orderType: 'MARKET',
       currencyCode: 'USD', forceOpen: true, guaranteedStop: false,
-      stopDistance: it.sl, limitDistance: it.tp,
+      stopDistance: p.slPts || it.sl, limitDistance: p.tpPts || it.tp,
     });
     const ref = placed.dealReference || '';
     tradeBump_(day);
@@ -1374,4 +1377,4 @@ function tradeBackfill_(days, write) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampTrade_() { return 'b9c57d1'; }
+function gasStampTrade_() { return '6ef6380'; }
