@@ -387,6 +387,16 @@ def ep_page(ep, title, segs):
                  "".join(f'<div class="line"><b>{esc(k)}：</b>{esc(v)}</div>' for k, v in yt_settings(ep)) + '</div>')
     parts.append('<div class="sec">五、備註</div><div class="card">' +
                  "".join(f'<div class="line">・{esc(x)}</div>' for x in NOTES) + '</div>')
+    # 六、各平台貼文（2026-12-07 使用者指示）：IG／FB／Threads 各自的寫法，從同一集的開場、重點與主題產生
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import social_posts as _sp
+    _ig, _fb, _th, _thr = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    parts.append('<div class="sec">六、各平台貼文</div><div class="card">'
+                 f'<div class="line"><b>Instagram</b></div><pre class="prompt">{esc(_ig)}</pre>'
+                 f'<div class="line"><b>Facebook</b></div><pre class="prompt">{esc(_fb)}</pre>'
+                 f'<div class="line"><b>Threads（主串）</b></div><pre class="prompt">{esc(_th)}</pre>'
+                 f'<div class="line"><b>Threads（第一則回覆）</b></div><pre class="prompt">{esc(_thr)}</pre></div>')
     parts.append('<div class="note">本系列為經營理念分享，不做任何承諾。</div></div>')
     parts.append(COPY_JS)
     return page(f"真誠同行｜{ep_no} {main_title}", "\n".join(parts))
