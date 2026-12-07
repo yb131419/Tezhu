@@ -304,12 +304,13 @@ def full_script(ep, title, segs):
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     import social_posts as _sp
-    _ig, _fb, _th, _thr = _sp.build(STORY[ep][2], STORY[ep][3], STORY[ep][4], "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    _ig, _fb, _th, _thr, _tk = _sp.build(STORY[ep][2], STORY[ep][3], STORY[ep][4], "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
     L.append(("h2", "六、各平台貼文"))
     L.append(("p", "Instagram"));  L.append(("code", _ig))
     L.append(("p", "Facebook"));   L.append(("code", _fb))
     L.append(("p", "Threads（主串）"));  L.append(("code", _th))
     L.append(("p", "Threads（第一則回覆）")); L.append(("code", _thr))
+    L.append(("p", "TikTok")); L.append(("code", _tk))
     # 2026-12-06 使用者回報貼到備忘錄「字變很大、又無法縮小」：照 PR #573 的結論，
     # 純文字段落之間留空行；格式文字的標題用一般大小的粗體（不用 h1–h3，備忘錄會放大字），
     # 提示詞是灰色區塊；要收合時在備忘錄手動設「子標題」。
@@ -401,12 +402,13 @@ def ep_page(ep, title, segs):
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     import social_posts as _sp
-    _ig, _fb, _th, _thr = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    _ig, _fb, _th, _thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
     parts.append('<div class="sec">六、各平台貼文</div><div class="card">'
                  f'<div class="line"><b>Instagram</b></div><pre class="prompt">{esc(_ig)}</pre>'
                  f'<div class="line"><b>Facebook</b></div><pre class="prompt">{esc(_fb)}</pre>'
                  f'<div class="line"><b>Threads（主串）</b></div><pre class="prompt">{esc(_th)}</pre>'
-                 f'<div class="line"><b>Threads（第一則回覆）</b></div><pre class="prompt">{esc(_thr)}</pre></div>')
+                 f'<div class="line"><b>Threads（第一則回覆）</b></div><pre class="prompt">{esc(_thr)}</pre>'
+                 f'<div class="line"><b>TikTok</b></div><pre class="prompt">{esc(_tk)}</pre></div>')
     parts.append('<div class="note">本系列為經營理念分享，不做任何承諾。</div></div>')
     parts.append(COPY_JS)
     return page(f"真誠同行｜{ep_no} {main_title}", "\n".join(parts))

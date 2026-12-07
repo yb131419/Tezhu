@@ -30,17 +30,20 @@ def build(hook, theme, bullets, closing, tags, playlist_line):
     fb = '\n'.join(fb_lines + [tag_line])
     th = hook
     thr = '\n'.join(['這段對話想告訴你：' + theme, '', playlist_line])
-    for name, t in (('IG', ig), ('FB', fb), ('Threads', th), ('Threads 回覆', thr)):
+    first = re.split(r'[；。]', theme)[0].strip()
+    tk = '\n'.join([hook, first, '', ' '.join(tags[:4])])
+    for name, t in (('IG', ig), ('FB', fb), ('Threads', th), ('Threads 回覆', thr), ('TikTok', tk)):
         assert not BAD.search(t), name
-    return ig, fb, th, thr
+    return ig, fb, th, thr, tk
 
 
-def section(ig, fb, th, thr):
-    return '\n'.join([MARK, '', '每一集都有三個平台各自的寫法，發文時直接複製。', '',
+def section(ig, fb, th, thr, tk):
+    return '\n'.join([MARK, '', '每一集都有四個平台各自的寫法，發文時直接複製。', '',
         '### Instagram', '```', ig, '```', '',
         '### Facebook', '```', fb, '```', '',
         '### Threads（主串）', '```', th, '```', '',
-        '### Threads（第一則回覆）', '```', thr, '```', ''])
+        '### Threads（第一則回覆）', '```', thr, '```', '',
+        '### TikTok', '```', tk, '```', ''])
 
 
 def parse_desc(text):
@@ -67,8 +70,8 @@ def main():
         text = open(f, encoding='utf-8').read()
         head = text.split(MARK)[0].rstrip() + '\n'
         hook, theme, bullets, closing, tags, pl_line = parse_desc(head)
-        ig, fb, th, thr = build(hook, theme, bullets, closing, tags, pl_line)
-        open(f, 'w', encoding='utf-8').write(head + '\n---\n\n' + section(ig, fb, th, thr))
+        ig, fb, th, thr, tk = build(hook, theme, bullets, closing, tags, pl_line)
+        open(f, 'w', encoding='utf-8').write(head + '\n---\n\n' + section(ig, fb, th, thr, tk))
         n += 1
     print('神對話各平台貼文：', n, '集')
 
