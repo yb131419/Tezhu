@@ -1035,6 +1035,13 @@ function titleMergeTags_(orig, title) {
 function titleSameTags_(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
 // 算出這次要改的影片（預覽與套用共用；套用時會重新算一次，跟預覽時一樣才改）
 // mode：both＝標題＋說明；title＝只改標題；desc＝只改說明；tags＝只改標記；all＝標題＋說明＋標記
+// 2026-12-07 使用者指示「只改新集數」：已上架影片的說明不改寫。自動更新時只允許「播放清單網址」那幾行不同（PR #553 的換網址）。
+function titleKeepOldDesc_(oldDesc, newDesc) {
+  const old = String(oldDesc || '');
+  if (!old.trim()) return newDesc;                       // 還沒有說明（新集數）：照規劃寫
+  const strip = t => String(t || '').split('\n').filter(l => !/playlist\?list=|心經播放清單/.test(l)).join('\n');
+  return titleNormDesc_(strip(old)) === titleNormDesc_(strip(newDesc)) ? newDesc : old;
+}
 function titleBuildItems_(mode) {
   mode = mode || 'both';
   // auto：每日自動更新，跟 all 一樣改標題、說明、標記，但只動有劇本規劃的集數（EP 與一念之間），其他影片不碰
@@ -1055,10 +1062,11 @@ function titleBuildItems_(mode) {
       const z = Z[zm[1]];
       if (!z || !z.title || !z.desc) return;
       const zt = String(z.title).slice(0, 100), zd = String(z.desc).slice(0, 4800), zg = titleFitTags_(z.tags || []);
-      const tc = zt !== s.title, dc = titleNormDesc_(zd) !== titleNormDesc_(s.description || ''), gc = !titleSameTags_(zg, s.tags);
+      const zdesc = titleKeepOldDesc_(s.description, zd);   // 2026-12-07：已上架的說明不改寫，只允許播放清單網址行更新
+      const tc = zt !== s.title, dc = titleNormDesc_(zdesc) !== titleNormDesc_(s.description || ''), gc = !titleSameTags_(zg, s.tags);
       if (!tc && !dc && !gc) return;
       const zs = { t: titleHash_(s.title || ''), d: titleHash_(titleNormDesc_(s.description || '')), g: titleHash_(JSON.stringify(s.tags || [])) };
-      items.push({ id: vid, key: '真誠同行 ' + zm[1], from: s.title, to: zt, toDesc: zd, toTags: zg, fromTags: s.tags || [], titleChg: tc, descChg: dc, tagsChg: gc, snap: zs });
+      items.push({ id: vid, key: '真誠同行 ' + zm[1], from: s.title, to: zt, toDesc: zdesc, toTags: zg, fromTags: s.tags || [], titleChg: tc, descChg: dc, tagsChg: gc, snap: zs });
       return;
     }
     const key = titleKey_(vid, s.title);
@@ -1069,6 +1077,7 @@ function titleBuildItems_(mode) {
     else if (key && P.ep[key]) to = P.ep[key];
     if (TITLE_KEEP_.indexOf(vid) >= 0) to = s.title;
     let toDesc = key && P.desc[key] != null ? P.desc[key] : (s.description || '');
+    if (auto) toDesc = titleKeepOldDesc_(s.description, toDesc);   // 2026-12-07 使用者指示「只改新集數」：每日自動更新不改寫已上架的說明
     let toTags = s.tags || [];
     if (mode === 'title') toDesc = s.description || '';                       // 只改標題
     if (mode === 'desc') to = s.title;                                        // 只改說明
