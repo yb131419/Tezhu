@@ -691,6 +691,75 @@ function ytCoverBytes_(seriesDir, key) {
   if (res.getResponseCode() !== 200) throw new Error('找不到封面圖 ' + seriesDir + '/' + key + '.jpg');
   return res.getContent();
 }
+// 一次性：用雲端硬碟為每支影片產生的預覽畫面，替頻道上舊的神對話、真誠同行影片換封面（只改封面，不改影片）。
+// 在編輯器選「ytBackfillDriveThumbs」按「執行」一次，結果傳到 LINE／Telegram。沒做完就再執行一次。
+function ytBackfillDriveThumbs() {
+  const started = Date.now();
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const cats = { '神對話': 'shen', '真誠同行': 'zhenchen' };
+  const files = {};
+  const walk = (folder, seriesKey) => {
+    const fit = folder.getFiles();
+    while (fit.hasNext()) {
+      const f = fit.next();
+      const m = f.getName().match(/EP\s*(\d{1,2})/i);
+      if (!m) continue;
+      const k = seriesKey + ':EP' + ('0' + m[1]).slice(-2);
+      if (!files[k]) files[k] = f.getId();
+    }
+    const sit = folder.getFolders();
+    while (sit.hasNext()) walk(sit.next(), seriesKey);
+  };
+  const root = ytFolder_();
+  const rit = root.getFolders();
+  while (rit.hasNext()) {
+    const sub = rit.next();
+    const sk = cats[sub.getName()];
+    if (sk) walk(sub, sk);
+  }
+  const ids = [];
+  let token = '';
+  for (let i = 0; i < 4; i++) {
+    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
+    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
+    if (sr.getResponseCode() !== 200) throw new Error('查詢影片失敗：' + ytUpErr_(sr));
+    const j = JSON.parse(sr.getContentText() || '{}');
+    (j.items || []).forEach(x => { if (x.id && x.id.videoId) ids.push(x.id.videoId); });
+    token = j.nextPageToken || '';
+    if (!token) break;
+  }
+  const lines = [];
+  let ok = 0, fail = 0, left = 0;
+  for (let i = 0; i < ids.length; i += 50) {
+    const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + ids.slice(i, i + 50).join(','), { muteHttpExceptions: true, headers: auth });
+    if (vr.getResponseCode() !== 200) throw new Error('查詢影片標題失敗：' + ytUpErr_(vr));
+    const items = JSON.parse(vr.getContentText() || '{}').items || [];
+    for (const v of items) {
+      const title = String((v.snippet && v.snippet.title) || '');
+      const m = title.match(/EP\s*(\d{1,2})/i);
+      const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
+      if (!m || !series) continue;
+      const key = 'EP' + ('0' + m[1]).slice(-2);
+      if (Date.now() - started > 4.5 * 60 * 1000) { left++; continue; }
+      const fileId = files[series + ':' + key];
+      if (!fileId) { fail++; lines.push('❌ ' + key + '（' + series + '）：雲端硬碟找不到影片檔'); continue; }
+      try {
+        const meta = Drive.Files.get(fileId, { fields: 'thumbnailLink' });
+        if (!meta.thumbnailLink) throw new Error('雲端硬碟還沒產生預覽畫面，稍後再執行一次');
+        const link = meta.thumbnailLink.replace(/=s\d+$/, '') + '=s1280';
+        const r = UrlFetchApp.fetch(link, { muteHttpExceptions: true, headers: auth });
+        if (r.getResponseCode() !== 200) throw new Error('下載預覽畫面失敗 HTTP ' + r.getResponseCode());
+        ytSetThumb_(v.id, r.getBlob().getBytes());
+        ok++;
+      } catch (e) {
+        fail++; lines.push('❌ ' + key + '（' + series + '）：' + String((e && e.message) || e).slice(0, 120));
+      }
+    }
+  }
+  const text = '🖼️ 用影片預覽畫面換封面：成功 ' + ok + ' 支、失敗 ' + fail + ' 支' + (left ? '、未處理 ' + left + ' 支（再執行一次會接著做）' : '') + (lines.length ? '\n' + lines.join('\n') : '');
+  ytNotify_(text);
+  return text;
+}
 function ytSetThumb_(videoId, bytes) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
     method: 'post', contentType: 'image/jpeg', muteHttpExceptions: true,
