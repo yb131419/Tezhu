@@ -172,6 +172,12 @@ function ytStep_(folder, started) {
     }
     st.videoId = r.videoId;
     ytSaveState_(st);
+    // 封面：用 covers/<系列>/EPnn.jpg（由 tools/build_covers.py 依劇本封面大字產生）。失敗不影響上傳，只通知一次。
+    if (!st.thumbDone && st.coverDir && st.epKey && st.epKey !== 'LONG') {
+      try { ytSetThumb_(st.videoId, ytCoverBytes_(st.coverDir, st.epKey)); }
+      catch (e) { ytNotify_('⚠️ ' + st.name + ' 封面沒有設定成功（影片已上傳）：' + String((e && e.message) || e).slice(0, 200)); }
+      st.thumbDone = true; ytSaveState_(st);
+    }
     if (!st.plDone) { ytAddToPlaylist_(st.plId, st.videoId); st.plDone = true; ytSaveState_(st); }
     ytFinish_(folder, st);
     return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人）：https://youtu.be/' + st.videoId };
@@ -359,6 +365,7 @@ function ytStart_(folder) {
   const f = pick.file, m = pick.meta;
   const st = {
     fileId: f.getId(), name: f.getName(), parentId: pick.parentId, catName: pick.catName,
+    coverDir: pick.cat.plans || '', epKey: ytEpKey_(f.getName()), thumbDone: false,
     title: m.title, desc: m.desc, tags: m.tags,
     mime: /\.mov$/i.test(f.getName()) ? 'video/quicktime' : 'video/mp4',
     size: f.getSize(), offset: 0, sessionUri: '', fails: 0, videoId: '',
@@ -677,6 +684,55 @@ function ytScheduleExisting() {
   }
   let text = '📅 排定已上傳的神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
   if (skipped.length) text += '\n\n略過（還在處理中，等處理完再執行一次）：' + skipped.join('、');
+  ytNotify_(text);
+  return text;
+}
+
+// 封面圖：從 GitHub（固定最新 commit）讀取 covers/<系列>/EPnn.jpg，再上傳到影片的縮圖
+function ytCoverBytes_(seriesDir, key) {
+  const sha = gitMainSha_();
+  const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/covers/' + seriesDir + '/' + key + '.jpg', { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('找不到封面圖 ' + seriesDir + '/' + key + '.jpg');
+  return res.getContent();
+}
+function ytSetThumb_(videoId, bytes) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
+    method: 'post', contentType: 'image/jpeg', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: bytes,
+  });
+  if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
+}
+
+// 一次性：替頻道上已經上傳的神對話、真誠同行影片補上封面（只改封面）。在編輯器選「ytSetCoversExisting」按「執行」一次，結果傳到 LINE／Telegram。
+function ytSetCoversExisting() {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const ids = [];
+  let token = '';
+  for (let i = 0; i < 4; i++) {
+    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
+    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
+    if (sr.getResponseCode() !== 200) throw new Error('查詢影片失敗：' + ytUpErr_(sr));
+    const j = JSON.parse(sr.getContentText() || '{}');
+    (j.items || []).forEach(x => { if (x.id && x.id.videoId) ids.push(x.id.videoId); });
+    token = j.nextPageToken || '';
+    if (!token) break;
+  }
+  const lines = [];
+  let ok = 0, fail = 0;
+  for (let i = 0; i < ids.length; i += 50) {
+    const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + ids.slice(i, i + 50).join(','), { muteHttpExceptions: true, headers: auth });
+    if (vr.getResponseCode() !== 200) throw new Error('查詢影片標題失敗：' + ytUpErr_(vr));
+    (JSON.parse(vr.getContentText() || '{}').items || []).forEach(v => {
+      const title = String((v.snippet && v.snippet.title) || '');
+      const m = title.match(/EP\s*(\d{1,2})/i);
+      const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
+      if (!m || !series) return;
+      const key = 'EP' + ('0' + m[1]).slice(-2);
+      try { ytSetThumb_(v.id, ytCoverBytes_(series, key)); ok++; }
+      catch (e) { fail++; lines.push('❌ ' + key + '（' + series + '）：' + String((e && e.message) || e).slice(0, 120)); }
+    });
+  }
+  const text = '🖼️ 補上影片封面：成功 ' + ok + ' 支、失敗 ' + fail + ' 支' + (lines.length ? '\n' + lines.join('\n') : '');
   ytNotify_(text);
   return text;
 }
