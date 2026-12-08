@@ -213,6 +213,12 @@ PIN = {
 }
 
 
+PCP_JS = ("<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;"
+  "var t=b.hasAttribute('data-text')?b.getAttribute('data-text'):((document.getElementById(b.getAttribute('data-copy'))||{}).textContent||'');if(!t)return;var old=b.textContent;"
+  "function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}"
+  "if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},function(){fb();});}else{fb();}"
+  "function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}"
+  "});})();</script>")
 COPY_JS = "<script>\n(function(){\n  // 複製全文：純文字照舊，另附格式文字（標題、灰色區塊），貼到 Mac 備忘錄可用。\n  var b = document.getElementById('copyall'); if (!b) return;\n  b.addEventListener('click', function(e){\n    e.preventDefault();\n    var txt = document.getElementById('fulltxt').value;\n    var rich = document.getElementById('fullrich').innerHTML;\n    var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };\n    var set = false;\n    var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };\n    document.addEventListener('copy', onCopy);\n    var ta = document.createElement('textarea');\n    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';\n    document.body.appendChild(ta); ta.select();\n    try { document.execCommand('copy'); } catch (err) {}\n    document.removeEventListener('copy', onCopy); document.body.removeChild(ta);\n    if (set) return done();\n    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ b.textContent = '請手動長按複製'; });\n    else b.textContent = '請手動長按複製';\n  });\n})();\n</script>\n"
 
 def quote(text):
@@ -261,6 +267,7 @@ def full_script(ep, title, segs):
     ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列為經營理念分享，不做任何承諾。", "", TAGS])
     L = []  # (kind, text): h1 / h2 / p / code
     L.append(("h1", f"真誠同行 {ep}｜{main_title}"))
+    L.append(("h2", "置頂留言")); L.append(("code", PIN[ep]))
     L.append(("h2", "全部台詞"))
     for sec, kind, spk, text in segs:
         if kind == "line":
@@ -290,7 +297,6 @@ def full_script(ep, title, segs):
     L.append(("h2", "三、YouTube 發布內容"))
     L.append(("h3", "影片標題")); L.append(("code", yt_title))
     L.append(("h3", "影片說明")); L.append(("code", desc))
-    L.append(("h3", "置頂留言")); L.append(("code", PIN[ep]))
     L.append(("h3", "標籤")); L.append(("code", TAGS))
     L.append(("h3", "YouTube 標記")); L.append(("code", "、".join(ep_tags(ep))))
     L.append(("h2", "四、YouTube 播放清單與發布設定"))
@@ -324,7 +330,7 @@ def full_script(ep, title, segs):
         if k in ("h1", "h2", "h3"):
             gap(); plain_lines.append(t); rich.append(f"<div><b>{esc_(t)}</b></div>")
         elif k == "code":
-            plain_lines.append(t); rich.append(f"<pre>{esc_(t)}</pre>"); gap()
+            plain_lines.append(t); rich.append(f"<pre>{esc_(t)}</pre><div><button type=\"button\" class=\"cp pcp\" data-text=\"{html.escape(t, quote=True)}\">複製這段</button></div>"); gap()
         else:
             for part in t.split("\n"):
                 if part.strip():
@@ -361,6 +367,8 @@ def ep_page(ep, title, segs):
     for sec, kind, spk, text in segs:
         if kind == "line":
             items.append(f'<li><b>{esc(spk)}：</b>{esc(text)}</li>')
+    parts.append('<div class="sec">置頂留言</div><div class="card"><pre class="prompt">' + esc(PIN[ep]) + '</pre>'
+                 '<div class="bar"><button type="button" class="cp pcp" data-text="' + html.escape(PIN[ep], quote=True) + '">複製置頂留言</button></div></div>')
     parts.append('<div class="sec">全部台詞</div><div class="card"><ol class="dlg">' + "".join(items) + '</ol></div>')
     # 一、基本資料
     parts.append('<div class="sec">一、基本資料</div><div class="card">'
@@ -391,7 +399,6 @@ def ep_page(ep, title, segs):
     parts.append('<div class="sec">三、YouTube 發布內容</div><div class="card">'
                  f'<div class="line"><b>影片標題</b></div><pre class="prompt">{esc(yt_title)}</pre>'
                  f'<div class="line"><b>影片說明</b></div><pre class="prompt">{esc(desc)}</pre>'
-                 f'<div class="line"><b>置頂留言</b></div><pre class="prompt">{esc(PIN[ep])}</pre>'
                  f'<div class="line"><b>標籤</b></div><pre class="prompt">{esc(TAGS)}</pre>'
                  f'<div class="line"><b>YouTube 標記</b></div><pre class="prompt">{esc("、".join(ep_tags(ep)))}</pre></div>')
     parts.append('<div class="sec">四、YouTube 播放清單與發布設定</div><div class="card">' +
@@ -403,14 +410,15 @@ def ep_page(ep, title, segs):
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     import social_posts as _sp
     _ig, _fb, _th, _thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    def _pb(label, key, text):
+        return (f'<div class="line"><b>{label}</b></div><pre class="prompt">{esc(text)}</pre>'
+                f'<div class="bar"><button type="button" class="cp pcp" data-text="{html.escape(text, quote=True)}">複製{label}</button></div>')
     parts.append('<div class="sec">六、各平台貼文</div><div class="card">'
-                 f'<div class="line"><b>Instagram</b></div><pre class="prompt">{esc(_ig)}</pre>'
-                 f'<div class="line"><b>Facebook</b></div><pre class="prompt">{esc(_fb)}</pre>'
-                 f'<div class="line"><b>Threads（主串）</b></div><pre class="prompt">{esc(_th)}</pre>'
-                 f'<div class="line"><b>Threads（第一則回覆）</b></div><pre class="prompt">{esc(_thr)}</pre>'
-                 f'<div class="line"><b>TikTok</b></div><pre class="prompt">{esc(_tk)}</pre></div>')
+                 + _pb('Instagram', 'ig', _ig) + _pb('Facebook', 'fb', _fb) + _pb('Threads（主串）', 'th', _th)
+                 + _pb('Threads（第一則回覆）', 'thr', _thr) + _pb('TikTok', 'tk', _tk) + '</div>')
     parts.append('<div class="note">本系列為經營理念分享，不做任何承諾。</div></div>')
     parts.append(COPY_JS)
+    parts.append(PCP_JS)
     return page(f"真誠同行｜{ep_no} {main_title}", "\n".join(parts))
 
 INDEX_JS = """<script>
@@ -477,6 +485,7 @@ def index_page(entries):
                      f'<pre>{esc(plain)}</pre></details>')
     parts.append('  <div class="note">本系列為經營理念分享，不做任何承諾。</div></div>')
     parts.append(INDEX_JS)
+    parts.append(PCP_JS)
     return page("真誠同行｜系列總頁", "\n".join(parts))
 
 for ep, (title, segs) in EPS.items():
