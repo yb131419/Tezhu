@@ -3,6 +3,7 @@
 # 產出的頁面有快速導覽：上方是集數按鈕（點了展開該集並跳過去）、搜尋（檔名與劇本內文）、全部收合。
 # 各集預設收合，只顯示標題；每次產生都會同時更新 shen-latest.json。
 import datetime
+import html as _html
 import json
 import os
 import re
@@ -62,16 +63,36 @@ def style_heads(pre):
     return HEAD_RE.sub(lambda m: '<span class="h%d"><span class="hm">%s </span>%s</span>' % (len(m.group(1)), m.group(1), m.group(2)), pre)
 
 
+def split_platform(pre):
+    """「六、各平台貼文」拆成一張一張的卡片，每張一鍵複製（2026-12-08 使用者指示「神對話劇本頁也要一鍵複製」）。
+    pre 是已經 html 跳脫的文字；回傳（前面的文字, 卡片 HTML）。"""
+    k = pre.find('六、各平台貼文')
+    if k < 0:
+        return pre, ''
+    start = pre.rfind('\n', 0, k) + 1
+    head, tail = pre[:start], pre[start:]
+    raw = _html.unescape(tail)
+    cards = []
+    for m in re.finditer(r'### (.+?)\n```\n(.*?)\n```', raw, re.S):
+        label, body = m.group(1), m.group(2)
+        cards.append('<div class="pl"><div class="plh">%s</div><pre class="plpre">%s</pre>'
+                     '<button type="button" class="cp pcp" data-text="%s">複製%s</button></div>'
+                     % (_html.escape(label, quote=False), _html.escape(body, quote=False),
+                        _html.escape(body, quote=True), _html.escape(label, quote=False)))
+    return head, '<div class="plwrap"><div class="plh0">六、各平台貼文</div>' + ''.join(cards) + '</div>' if cards else (pre, '')
+
+
 def group_html(sec):
     parts = ['<section class="grp">']
     if sec['title']:
         parts.append('<h2 class="sec">%s</h2>' % sec['title'])
     for it in sec['items']:
         # 顯示名稱不帶 .md（只改顯示，檔名與來源不變）
+        body, plat = split_platform(it['pre'])
         parts.append('<details class="item" id="%s"><summary>%s</summary>'
                      '<div class="bar"><button type="button" class="cp">複製全文</button>'
                      '<button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div>'
-                     '<pre>%s</pre></details>' % (it['id'], it['summary'].replace('.md', ''), style_heads(it['pre'])))
+                     '<pre>%s</pre>%s</details>' % (it['id'], it['summary'].replace('.md', ''), style_heads(body), plat))
     parts.append('</section>')
     return ''.join(parts)
 
@@ -136,6 +157,11 @@ TEMPLATE = r'''<!doctype html>
   pre .h3{padding-top:8px;border-top:1px dashed var(--line);}
   pre .hm{color:var(--ink-faint);font-weight:400;}
   .cp:focus-visible,summary:focus-visible,.back:focus-visible,.chip:focus-visible,#collapse:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+.pl{margin:12px 0 4px;}
+  .plwrap{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;}
+  .plh0{font-family:var(--serif);font-weight:700;margin:0 0 6px;}
+  .plh{font-weight:600;color:var(--gold-deep);margin:10px 0 4px;}
+  .plpre{white-space:pre-wrap;word-break:break-word;background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 6px;}
 </style>
 </head>
 <body>
@@ -260,6 +286,12 @@ TEMPLATE = r'''<!doctype html>
   apply();
 })();
 </script>
+<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;
+  var t=b.getAttribute('data-text')||'';var old=b.textContent;
+  function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}
+  function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}
+});})();</script>
 </body>
 </html>
 '''
