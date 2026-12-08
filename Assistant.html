@@ -25,18 +25,20 @@ button.go:disabled{opacity:.5;cursor:default}
 <div class="box">
   <p class="mark">彥彬｜特助小乖</p>
   <p class="sub" id="intro">請輸入同步密碼，才能進入小乖主頁。</p>
+  <p class="sub hide" id="loading">小乖載入中，請稍等…</p>
   <form id="gate" autocomplete="off">
     <input class="field hide" id="url" type="url" placeholder="小乖網址（…/exec）">
     <input class="field" id="pw" type="password" placeholder="同步密碼" autocomplete="current-password">
     <button class="go" id="go" type="submit">進入</button>
   </form>
+  <button class="go hide" id="retry" type="button">重新連線</button>
   <div class="msg" id="msg"></div>
 </div>
 <div id="ver" style="position:fixed;left:0;right:0;bottom:6px;text-align:center;font-size:11px;letter-spacing:.5px;color:var(--soft);opacity:.55;pointer-events:none"></div>
 <script>
 (function(){
   var STORE_KEY = "xiaoguai_v1";      // 小乖主頁原本的設定（網址、同步密碼）
-  var GATE_KEY  = "xg_gate_v1";       // 當天解鎖記錄：日期＋主頁內容
+  var LAST_KEY  = "xg_last_html_v1";  // 最後一次成功打開的主頁內容（連線失敗時備用）
   var TIMEOUT_MS = 25000;             // 超過這個時間沒回應就停止等待
   var STAMP = "v b73a5bf · 2026/12/08 07:02";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
   var $ = function(id){ return document.getElementById(id); };
@@ -44,23 +46,15 @@ button.go:disabled{opacity:.5;cursor:default}
   function today(){ var d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
   function readStore(){ try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch(e){ return {}; } }
   function writeStore(a){ try { localStorage.setItem(STORE_KEY, JSON.stringify(a)); } catch(e){} }
-  function readGate(){
-    try {
-      var g = JSON.parse(localStorage.getItem(GATE_KEY) || "null");
-      // 快取只用 1 分鐘：超過就重新向小乖取得最新主頁，合併後很快就會看到新版
-      return (g && g.day === today() && g.html && (Date.now() - (g.at || 0)) < 60*1000) ? g.html : null;
-    } catch(e){ return null; }
-  }
-  // 登錄成功：記下網址與密碼（給小乖主頁用），並記下今天的主頁內容
+  function readLast(){ try { return localStorage.getItem(LAST_KEY) || null; } catch(e){ return null; } }
+  function saveLast(html){ try { localStorage.setItem(LAST_KEY, html); } catch(e){} }
+  // 登錄成功：記下網址與密碼，之後開啟就不再要求輸入；並記下主頁內容備用
   function saveUnlock(url, key, html){
     var a = readStore(); a.syncUrl = url; a.syncKey = key; writeStore(a);
-    try { localStorage.setItem(GATE_KEY, JSON.stringify({ day: today(), at: Date.now(), html: html })); } catch(e){}
+    saveLast(html);
   }
-  // 密碼錯誤：清掉密碼與當天記錄，要重新輸入
-  function clearUnlock(){
-    try { localStorage.removeItem(GATE_KEY); } catch(e){}
-    var a = readStore(); a.syncKey = ""; writeStore(a);
-  }
+  // 只有密碼真的不對時才清掉密碼
+  function clearKey(){ var a = readStore(); a.syncKey = ""; writeStore(a); }
   try { document.getElementById("ver").textContent = STAMP; } catch(e){}
   function showMsg(t){ $("msg").textContent = t || ""; }
   function busy(on){ $("go").disabled = on; $("go").textContent = on ? "開啟中…" : "進入"; }
@@ -87,9 +81,32 @@ button.go:disabled{opacity:.5;cursor:default}
     document.open(); document.write(out); document.close();
   }
 
-  function openApp(url, key){
-    busy(true); showMsg("");
+  // 畫面切換：已登錄時不顯示密碼輸入框，只顯示載入中
+  function showForm(){
+    $("gate").classList.remove("hide"); $("intro").classList.remove("hide");
+    $("loading").classList.add("hide"); $("retry").classList.add("hide");
+  }
+  function showLoading(){
+    $("gate").classList.add("hide"); $("intro").classList.add("hide");
+    $("loading").classList.remove("hide"); $("retry").classList.add("hide");
+  }
+  function showRetry(t){
+    $("gate").classList.add("hide"); $("intro").classList.add("hide");
+    $("loading").classList.add("hide"); $("retry").classList.remove("hide");
+    showMsg(t);
+  }
+  // 連線失敗（不是密碼錯誤）：保留密碼，有上次的主頁就直接用；沒有才顯示「重新連線」
+  function fail(t, base, key){
+    var last = readLast();
+    if (last) { show(last); return; }
+    showRetry(t);
+    $("retry").onclick = function(){ showMsg(""); openApp(base, key, true); };
+  }
+
+  function openApp(url, key, auto){
     var base = url.replace(/\?.*$/, "");
+    if (auto) showLoading(); else busy(true);
+    showMsg("");
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var timer = setTimeout(function(){ if (ctrl) ctrl.abort(); }, TIMEOUT_MS);
     fetch(base, {
@@ -100,18 +117,20 @@ button.go:disabled{opacity:.5;cursor:default}
     }).then(function(r){ return r.text(); }).then(function(html){
       clearTimeout(timer);
       if (html.indexOf("<html") < 0) {
-        clearUnlock();
-        busy(false);
-        showMsg(html.indexOf("同步密碼不對") >= 0 ? "同步密碼不對，請重新輸入" : (html.slice(0, 120) || "小乖主頁暫時打不開，請稍後再試"));
-        $("pw").value = ""; $("pw").focus();
+        if (html.indexOf("同步密碼不對") >= 0) {
+          clearKey(); busy(false); showForm();
+          showMsg("同步密碼不對，請重新輸入");
+          $("pw").value = ""; $("pw").focus();
+          return;
+        }
+        fail(html.slice(0, 120) || "小乖主頁暫時打不開，請稍後再試", base, key);
         return;
       }
       saveUnlock(base, key, html);
       show(html);
     }).catch(function(e){
       clearTimeout(timer);
-      busy(false);
-      showMsg(e && e.name === "AbortError" ? "連線太久沒有回應，請再按一次「進入」" : "連線有問題，請再試一次");
+      fail(e && e.name === "AbortError" ? "連線太久沒有回應，請再試一次" : "連線有問題，請再試一次", base, key);
     });
   }
 
@@ -122,21 +141,16 @@ button.go:disabled{opacity:.5;cursor:default}
     var key = $("pw").value.trim();
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { showMsg("請先填入小乖網址（https://script.google.com/… 結尾是 /exec）"); $("url").classList.remove("hide"); return; }
     if (!key) { showMsg("請輸入同步密碼"); return; }
-    openApp(url, key);
+    openApp(url, key, false);
   });
 
-  // 今天已經登錄過：直接開啟，不用再輸入
+  // 已登錄過：直接開啟，不再要求輸入密碼；清掉舊版的當天快取
+  try { localStorage.removeItem("xg_gate_v1"); } catch(e){}
   var a = readStore();
   if (a.syncUrl && a.syncKey) {
-    var cached = readGate();
-    // 要等頁面解析完才能整頁替換（解析中呼叫會留下登錄頁的版面，主頁會被置中而超出螢幕寬度）
-    if (cached) {
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function(){ show(cached); });
-      else show(cached);
-      return;
-    }
-    openApp(a.syncUrl, a.syncKey);
+    openApp(a.syncUrl, a.syncKey, true);
   } else {
+    showForm();
     $("url").classList.remove("hide");
     $("url").value = a.syncUrl || "";
     $("pw").focus();
