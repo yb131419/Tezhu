@@ -1950,7 +1950,7 @@ function sigRender(d){
     }
     const st=["碰到"+(up?"支撐":"壓力")+"區","15 分 K 掃停損","走出 123"].map((t,i)=>`<span class="${step>i?"on":"off"}">${t}</span>`).join("");
     const key=String(x.name||x.label);
-    return `<details class="sig-card" data-k="${esc(key)}"${SIG_OPEN[key]?" open":""}><summary class="sig-top"><div><div class="sig-name">${esc(x.label)}<span class="sig-time">${esc(x.upd||"")}</span></div>`+
+    return `<details class="sig-card" data-k="${esc(key)}"${SIG_OPEN[key]?" open":""}><summary class="sig-top"><div><div class="sig-name">${esc(x.label)}<span class="sig-time">${esc(x.upd||"")}${sigNext(x.at)}</span></div>`+
       `<div class="sig-big">${step}<small>/3</small><span class="sig-cap">進場條件</span></div><div class="sig-hint">點一下展開</div></div>${badge}<span class="sig-arw">⌄</span></summary>`+
       `<div class="sig-body">`+grid+`<div class="sig-steps">${st}</div>`+
       `<div class="sig-note">${esc(x.note||"")}</div>`+
@@ -1959,6 +1959,12 @@ function sigRender(d){
   box.querySelectorAll(".sig-card").forEach(el=>el.addEventListener("toggle",()=>{
     SIG_OPEN[el.dataset.k]=el.open; try{localStorage.setItem("xg_sigopen",JSON.stringify(SIG_OPEN));}catch(e){}
   }));
+}
+/* 訊號每 15 分鐘由小乖重算一次：顯示下次大約幾點；超過 30 分鐘沒更新就提醒 */
+function sigNext(at){
+  const t=Number(at); if(!(t>0)) return "";
+  const nx=new Date(t+15*60000), hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  return Date.now()-t>30*60000 ? "　⚠️ 超過 30 分鐘沒更新" : "　下次約 "+hm(nx);
 }
 /* 交易訊號卡預設收合，點開才顯示；記住這支手機上哪幾張是打開的 */
 let SIG_OPEN={}; try{SIG_OPEN=JSON.parse(localStorage.getItem("xg_sigopen")||"{}")||{};}catch(e){SIG_OPEN={};}
