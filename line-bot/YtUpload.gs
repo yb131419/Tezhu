@@ -172,12 +172,8 @@ function ytStep_(folder, started) {
     }
     st.videoId = r.videoId;
     ytSaveState_(st);
-    // 封面：用 covers/<系列>/EPnn.jpg（由 tools/build_covers.py 依劇本封面大字產生）。失敗不影響上傳，只通知一次。
-    if (!st.thumbDone && st.coverDir && st.epKey && st.epKey !== 'LONG') {
-      try { ytSetThumb_(st.videoId, ytCoverBytes_(st.coverDir, st.epKey)); }
-      catch (e) { ytNotify_('⚠️ ' + st.name + ' 封面沒有設定成功（影片已上傳）：' + String((e && e.message) || e).slice(0, 200)); }
-      st.thumbDone = true; ytSaveState_(st);
-    }
+    // 封面：不再設定文字封面，沿用 YouTube 自動選的影片畫面（2026-12-08 使用者指示）。
+    if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); }
     if (!st.plDone) { ytAddToPlaylist_(st.plId, st.videoId); st.plDone = true; ytSaveState_(st); }
     ytFinish_(folder, st);
     return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人）：https://youtu.be/' + st.videoId };
