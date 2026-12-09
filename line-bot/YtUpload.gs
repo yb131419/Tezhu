@@ -143,6 +143,7 @@ function ytUploadNow() {
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
     ytChannelDescCheck_();
+    try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
@@ -807,6 +808,23 @@ function threadsFixReply() {
   thCall_('post', th + '/threads_publish', { creation_id: rc.id });
   ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
   return '已補上';
+}
+// 一次性自動補發 EP41 的 IG（2026-12-09）：改用網址讓 Meta 抓影片後，下一次檢查自動排進 IG，不用手動執行。
+const YT_IG_REDO_TAG_ = 'ig-url-2026-12-09';
+function ytIgRedoOnce_() {
+  if (prop_('IG_REDO_DONE') === YT_IG_REDO_TAG_) return;
+  setProp_('IG_REDO_DONE', YT_IG_REDO_TAG_);   // 先記下，只試一次
+  const EP = 'EP41', files = [];
+  const it = DriveApp.searchFiles('title contains "' + EP + '" and trashed = false');
+  while (it.hasNext()) { const f = it.next(); if (/^video\//.test(f.getMimeType()) && ytEpKey_(f.getName()) === EP) files.push(f); }
+  if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片，IG 沒有自動補發。'); return; }
+  const f = files[0];
+  let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
+  for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+  if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，IG 沒有自動補發。'); return; }
+  const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
+    publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
+  ytIgQueue_(st, 'ig');
 }
 // 排程發文失敗：重新排進佇列（下一次檢查再發），最多 2 次
 function ytIgRequeueFailed_(job) {
