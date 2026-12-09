@@ -668,18 +668,35 @@ function ytSocCaps_(st) {
   if (!out.th) out.th = st.title || fallback;
   return out;
 }
-function ytIgQueue_(st) {
+function ytIgQueue_(st, only) {
   if (!st.publishAt) return;   // 沒有排定時間（不是神對話／真誠同行）就不發
   const caps = ytSocCaps_(st);
   const at = Date.parse(st.publishAt);
   const plats = [];
-  if (SOC.ig.ok()) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: st.name });
-  if (SOC.th.ok()) plats.push({ p: 'th', id: st.fileId, cap: caps.th, thr: caps.thr, at: at, name: st.name });
+  if (SOC.ig.ok() && (!only || only === 'ig')) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: st.name });
+  if (SOC.th.ok() && (!only || only === 'th')) plats.push({ p: 'th', id: st.fileId, cap: caps.th, thr: caps.thr, at: at, name: st.name });
   if (!plats.length) { ytNotify_('ℹ️ IG、Threads 都還沒設定好，' + st.name + ' 這支先不發社群（YouTube 正常上傳）。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   plats.forEach(x => q.push(x));
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + plats.map(x => x.p === 'ig' ? 'IG Reels' : 'Threads').join('、') + '。');
+}
+// 只重發 EP41 的 IG Reels（2026-12-09）：在編輯器執行「ytIgRetryEp41」一次。
+// 發文失敗的原因會直接用 LINE／Telegram 通知（例如「這次都沒發出去：IG：…」）。
+function ytIgRetryEp41() {
+  const EP = 'EP41';
+  const files = [];
+  const it = DriveApp.searchFiles('title contains "' + EP + '" and trashed = false');
+  while (it.hasNext()) { const f = it.next(); if (/^video\//.test(f.getMimeType()) && ytEpKey_(f.getName()) === EP) files.push(f); }
+  if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片檔，IG 沒有重發。'); return '找不到影片'; }
+  const f = files[0];
+  let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
+  for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+  if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，IG 沒有重發。'); return '分類不對'; }
+  const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
+    publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
+  ytIgQueue_(st, 'ig');
+  return '已排入 IG 重發';
 }
 // 一次性補發（2026-12-09）：影片在 IG 同步功能上線前就傳到 YouTube 的，不會自動排進 IG／Threads。
 // 在 Apps Script 編輯器選「ytIgBackfill」按「執行」一次，會找出 EP41 的影片，排進 IG／Threads 佇列；
