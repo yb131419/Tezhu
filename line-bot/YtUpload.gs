@@ -144,6 +144,7 @@ function ytUploadNow() {
   try {
     ytChannelDescCheck_();
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
+    try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
     const folder = ytFolder_();
@@ -179,6 +180,7 @@ function ytStep_(folder, started) {
     if (!st.plDone) { ytAddToPlaylist_(st.plId, st.videoId); st.plDone = true; ytSaveState_(st); }
     ytTikTokQueue_(st, started);   // 同一支影片也送 TikTok 草稿匣（失敗不影響 YouTube 結果）
     try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); }   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
+    try { ytPinQueue_(st); } catch (e) { console.error('置頂留言排程失敗：' + e); }   // 公開時間到了，頻道自動留言（置頂由彥彬手動按）
     ytFinish_(folder, st);
     return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人）：https://youtu.be/' + st.videoId };
   } catch (e) {
@@ -585,8 +587,9 @@ function ytPlanFromScript_(key) {
     const fb = md.match(/### Facebook\n```\n([\s\S]*?)\n```/);   // FB 貼文
     const th = md.match(/### Threads（主串）\n```\n([\s\S]*?)\n```/);   // Threads 主串
     const thr = md.match(/### Threads（第一則回覆）\n```\n([\s\S]*?)\n```/);   // Threads 第一則回覆（放網址與補充）
+    const pin = md.match(/\*\*置頂留言\*\*：([^\n]+)/);   // 置頂留言（一行，發布後由頻道留言，彥彬再手動置頂）
     return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '', ig: ig ? ig[1].trim() : '',
-      th: th ? th[1].trim() : '', thr: thr ? thr[1].trim() : '', fb: fb ? fb[1].trim() : '' };
+      th: th ? th[1].trim() : '', thr: thr ? thr[1].trim() : '', fb: fb ? fb[1].trim() : '', pin: pin ? pin[1].trim() : '' };
   } catch (e) { console.error('讀取劇本檔失敗：' + e); return null; }
 }
 
@@ -611,6 +614,46 @@ function ytUpErr_(res) {
 function ytNotify_(text) {
   try { const uid = prop_('OWNER_USER_ID'); if (uid) push_(uid, text); } catch (e) { console.error('LINE 通知失敗：' + e); }
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
+}
+
+/* ---- 置頂留言（2026-12-09）：神對話影片在 YouTube 公開的時間到了，頻道自動發一則劇本的「置頂留言」。
+   YouTube API 沒有置頂功能，所以只留言，置頂由彥彬在 YouTube App 手動按。
+   佇列存在 YT_PIN_QUEUE，每次 ytUploadNow（每 15 分鐘）檢查；失敗重試 2 次，都失敗就通知。 */
+const YT_PIN_QUEUE_KEY_ = 'YT_PIN_QUEUE';
+function ytPinQueue_(st) {
+  if (!st.publishAt || !st.videoId || !st.epKey || st.coverDir !== 'shen') return;
+  const s = ytPlanFromScript_(st.epKey) || {};
+  if (!s.pin) { ytNotify_('ℹ️ ' + st.name + ' 劇本裡沒有「置頂留言」，這支不自動留言。'); return; }
+  let q = []; try { q = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  q.push({ vid: st.videoId, at: Date.parse(st.publishAt), text: s.pin, name: st.name, n: 0 });
+  setProp_(YT_PIN_QUEUE_KEY_, JSON.stringify(q));
+}
+function ytPinPost_(videoId, text) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet', {
+    method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ snippet: { videoId: videoId, topLevelComment: { snippet: { textOriginal: text } } } }),
+  });
+  if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
+}
+function ytPinRunQueue_() {
+  let q = []; try { q = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  if (!q.length) return;
+  const now = Date.now();
+  const keep = [];
+  q.forEach(item => {
+    if (item.at > now) { keep.push(item); return; }
+    try {
+      ytPinPost_(item.vid, item.text);
+      ytNotify_('💬 ' + item.name + ' 的置頂留言已由頻道留言：\n' + item.text +
+        '\n請到 YouTube App 按一下置頂：打開這則留言 → 右上角三個點 → 選「釘選」（或「置頂」）。');
+    } catch (e) {
+      item.n = (item.n || 0) + 1;
+      if (item.n >= 3) ytNotify_('⚠️ ' + item.name + ' 的置頂留言留言失敗 3 次，請手動留言：\n' + item.text + '\n原因：' + String((e && e.message) || e).slice(0, 200));
+      else keep.push(item);
+    }
+  });
+  setProp_(YT_PIN_QUEUE_KEY_, JSON.stringify(keep));
 }
 
 /* ---- TikTok 同步（2026-12-09）：YouTube 上傳成功的影片，同一支送到 TikTok 草稿匣（video.upload，不需審核，發到自己的帳號）。
