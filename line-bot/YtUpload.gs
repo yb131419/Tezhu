@@ -751,7 +751,12 @@ function ytCoverBytes_(seriesDir, key) {
 const YT_BACKFILL_ONLY_ = ['shen:EP41', 'zhenchen:EP03'];
 // 一次性：用雲端硬碟為每支影片產生的預覽畫面，替頻道上舊的神對話、真誠同行影片換封面（只改封面，不改影片）。
 // 在編輯器選「ytBackfillDriveThumbs」按「執行」一次，結果傳到 LINE／Telegram。沒做完就再執行一次。
-function ytBackfillDriveThumbs() {
+function ytBackfillDriveThumbs(e) {
+  // 舊的每小時重試觸發：收到就直接刪掉自己，不再重跑、不再通知。
+  if (e && e.triggerUid) {
+    ScriptApp.getProjectTriggers().forEach(t => { if (t.getUniqueId() === e.triggerUid) ScriptApp.deleteTrigger(t); });
+    return '已停止重試';
+  }
   const started = Date.now();
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
   const cats = { '神對話': 'shen', '真誠同行': 'zhenchen' };
@@ -817,15 +822,10 @@ function ytBackfillDriveThumbs() {
       }
     }
   }
-  // 有影片還沒公開時，60 分鐘後自動再跑一次；全部公開且設定成功後就停止。
-  ytBackfillRetrySchedule_(pending > 0 || left > 0);
-  const text = '🖼️ 用影片預覽畫面換封面：成功 ' + ok + ' 支、失敗 ' + fail + ' 支' + (pending ? '、' + pending + ' 支尚未公開，60 分鐘後自動再換' : '') + (left ? '、未處理 ' + left + ' 支（會接著做）' : '') + (lines.length ? '\n' + lines.join('\n') : '');
+  // 只設一次，不再排程重試。
+  const text = '🖼️ 用影片預覽畫面換封面：成功 ' + ok + ' 支、失敗 ' + fail + ' 支' + (pending ? '、' + pending + ' 支尚未公開（封面已先設定）' : '') + (left ? '、未處理 ' + left + ' 支' : '') + (lines.length ? '\n' + lines.join('\n') : '');
   ytNotify_(text);
   return text;
-}
-function ytBackfillRetrySchedule_(need) {
-  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytBackfillDriveThumbs') ScriptApp.deleteTrigger(t); });
-  if (need) ScriptApp.newTrigger('ytBackfillDriveThumbs').timeBased().after(60 * 60 * 1000).create();
 }
 // 新影片封面佇列：存在指令碼屬性 YT_THUMB_PENDING，由 ytRetryThumbs 處理（約 2 分鐘後第一次、之後每 5 分鐘，最多 15 次）。
 function ytThumbPendingLoad_() {
