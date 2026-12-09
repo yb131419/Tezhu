@@ -1275,6 +1275,11 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 #ytm #ytmGo{background:linear-gradient(135deg,#EBD29D,#C9A56A);color:#1B1814;border:0;border-radius:14px;padding:0 20px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px -8px rgba(201,165,106,.7)}
 #ytm #ytmGo:disabled{opacity:.5;cursor:default}
 #ytm .ytm-st{min-height:20px;margin:10px 2px 0;font-size:13px;color:#D9B878;letter-spacing:.02em}
+#ytm [hidden]{display:none!important}
+#ytm .ytm-bar{position:relative;display:flex;align-items:center;gap:12px;margin:8px 2px 4px}
+#ytm .ytm-bar::before{content:"";flex:1;height:6px;border-radius:999px;background:rgba(220,195,148,.18);box-shadow:inset 0 1px 2px rgba(0,0,0,.15)}
+#ytm .ytm-bar i{position:absolute;left:0;top:50%;transform:translateY(-50%);height:6px;width:0;max-width:calc(100% - 56px);border-radius:999px;background:linear-gradient(90deg,#C9A56A,#EBD29D);box-shadow:0 0 10px rgba(235,210,157,.55);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+#ytm .ytm-bar span{min-width:44px;text-align:right;font-size:13px;font-weight:700;color:#D9B878;font-variant-numeric:tabular-nums lining-nums}
 #ytm .ytm-out{flex:1;min-height:0;overflow:auto;margin-top:6px;padding:14px 4px 6px 2px;white-space:pre-wrap;line-height:1.9;font-size:15px;user-select:text;-webkit-user-select:text;border-top:1px solid rgba(220,195,148,.14)}
 #ytm .ytm-acts{padding-top:10px;display:flex;justify-content:flex-end}
 #ytm .ytm-cp{background:transparent;color:#E9CF98;border:1px solid rgba(220,195,148,.45);border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer}
@@ -3649,7 +3654,7 @@ function ytmClose(){document.getElementById('ytm').classList.remove('open');}
 async function ytmRun(){
  const u=document.getElementById('ytmUrl').value.trim(), st=document.getElementById('ytmSt'), out=document.getElementById('ytmOut'), go=document.getElementById('ytmGo'), acts=document.getElementById('ytmActs');
  if(!/youtu/i.test(u)){st.textContent='請貼上 YouTube 連結（需為公開影片）';return;}
- go.disabled=true; st.textContent='已收到，開始整理…'; out.textContent=''; acts.hidden=true; ytmText='';
+ go.disabled=true; st.textContent='已收到，開始整理…'; ytmBarSet(0); document.getElementById('ytmBar').hidden=false; out.textContent=''; acts.hidden=true; ytmText='';
  try{
   const s=await P({action:'ytsumStart',key:KEY,url:u},30000);
   if(!s.id) throw new Error(s.text||'沒有開始，請再試一次');
@@ -3658,16 +3663,19 @@ async function ytmRun(){
    await new Promise(r=>setTimeout(r,4000));
    try{const g=await P({action:'ytsumGet',key:KEY,id:s.id},20000);
     if(g.done) fin=g;
-    else if(g.text){out.textContent=g.text; out.scrollTop=out.scrollHeight;}
-    if(!g.done) st.textContent='邊整理邊顯示，已整理到第 '+(g.mins||0)+' 分鐘…';
+    else if(g.text){out.textContent=ytmClean(g.text); out.scrollTop=out.scrollHeight;}
+    if(!g.done){ytmBarSet(g.pct||0);
+     st.textContent=g.phase==='sum'?'逐字稿完成，正在整理 5 點重點…':g.durMin?'邊整理邊顯示：第 '+(g.mins||0)+'／'+g.durMin+' 分鐘':'邊整理邊顯示，已整理到第 '+(g.mins||0)+' 分鐘…';}
    }catch(e){}
   }
   if(!fin) throw new Error('等太久了，請稍後再按一次「整理」');
-  ytmText=fin.text||'整理失敗，請再試一次。';
+  ytmText=ytmClean(fin.text||'整理失敗，請再試一次。'); ytmBarSet(100);
   out.textContent=ytmText; acts.hidden=false; st.textContent='完成，可以直接複製';
  }catch(e){st.textContent='出錯了：'+e.message;}
  finally{go.disabled=false;}
 }
+function ytmBarSet(p){p=Math.max(0,Math.min(100,Math.round(p)));document.getElementById('ytmFill').style.width='calc((100% - 56px) * '+(p/100)+')';document.getElementById('ytmPct').textContent=p+'%';}
+function ytmClean(t){return String(t||'').replace(/^#{1,6}\s*/gm,'').replace(/\*\*(.+?)\*\*/g,'$1');}
 function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
 </script>
 <div id="ytm" onclick="if(event.target.id==='ytm')ytmClose()">
@@ -3676,6 +3684,7 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
   <p class="ytm-tip">貼上公開的 YouTube 連結，小乖會整理成繁體中文逐字稿（去贅字、分段），最後附 5 點重點。</p>
   <div class="ytm-row"><input id="ytmUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://youtu.be/…"><button type="button" id="ytmGo" onclick="ytmRun()">整理</button></div>
   <div class="ytm-st" id="ytmSt"></div>
+  <div class="ytm-bar" id="ytmBar" hidden><i id="ytmFill"></i><span id="ytmPct">0%</span></div>
   <div class="ytm-out" id="ytmOut"></div>
   <div class="ytm-acts" id="ytmActs" hidden><button type="button" class="ytm-cp" onclick="ytmCopy(this)">📋 複製全文</button></div>
  </div>
