@@ -7864,7 +7864,8 @@ function tkPost_(job) {
   const m = job.media.filter(x => x.t === 'video')[0];
   if (!m) return tkPhoto_(job);
   const n = DriveApp.getFileById(m.id).getSize(), CH = 8 * 1024 * 1024;   // 分段上傳，避免整支影片讀進記憶體
-  const chunks = Math.max(1, Math.ceil(n / CH)), chunkSize = chunks === 1 ? n : CH;
+  // TikTok 規定：total_chunk_count = 檔案大小 ÷ chunk_size（無條件捨去），最後一段把剩下的位元組都包進來
+  const chunks = Math.max(1, Math.floor(n / CH)), chunkSize = chunks === 1 ? n : CH;
   const title = (String(job.cap || '').trim() || '小乖影片').slice(0, 2200);   // TikTok 的 title 就是貼文文案（含標籤，最多 2200 字），用劇本的 TikTok 文案
   const src = { source: 'FILE_UPLOAD', video_size: n, chunk_size: chunkSize, total_chunk_count: chunks };
   const call = (path, body) => {
@@ -7884,7 +7885,7 @@ function tkPost_(job) {
   const j = r.j, up = j.data && j.data.upload_url;
   if (!up) throw new Error((j.error && [j.error.code, j.error.message].filter(Boolean).join('：')) || ('TikTok 回應 ' + r.code));
   for (let i = 0; i < chunks; i++) {
-    const start = i * CH, end = Math.min(n, start + chunkSize) - 1;
+    const start = i * CH, end = (i === chunks - 1 ? n : start + chunkSize) - 1;
     const bytes = ytDownloadRange_(m.id, start, end);
     const put = UrlFetchApp.fetch(up, { method: 'put', muteHttpExceptions: true, contentType: 'video/mp4',
       headers: { 'Content-Range': 'bytes ' + start + '-' + end + '/' + n }, payload: bytes });
@@ -8277,4 +8278,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '6ae8e5c'; }
+function gasStampCode_() { return '5184d5c'; }
