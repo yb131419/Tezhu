@@ -582,7 +582,10 @@ function ytPlanFromScript_(key) {
     const tags = last.split(/\s+/).filter(x => /^#/.test(x)).map(x => x.slice(1));
     const k = md.match(/### TikTok\n```\n([\s\S]*?)\n```/);   // 該集的 TikTok 貼文文案（給使用者貼到 TikTok 用）
     const ig = md.match(/### Instagram\n```\n([\s\S]*?)\n```/);   // 該集的 IG 貼文文案（IG Reels 用）
-    return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '', ig: ig ? ig[1].trim() : '' };
+    const th = md.match(/### Threads（主串）\n```\n([\s\S]*?)\n```/);   // Threads 主串
+    const thr = md.match(/### Threads（第一則回覆）\n```\n([\s\S]*?)\n```/);   // Threads 第一則回覆（放網址與補充）
+    return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '', ig: ig ? ig[1].trim() : '',
+      th: th ? th[1].trim() : '', thr: thr ? thr[1].trim() : '' };
   } catch (e) { console.error('讀取劇本檔失敗：' + e); return null; }
 }
 
@@ -653,36 +656,43 @@ function ytTikTokRunQueue_() {
    時間跟 YouTube 的 publishAt 一樣（每 15 分鐘檢查一次，最晚會慢 15 分鐘）；文案用劇本的 ### Instagram 區塊。
    排隊存在 IG_YT_QUEUE，發文本身交給 Code.gs 的 IG_JOB（igJob）處理。 */
 const YT_IG_QUEUE_KEY_ = 'IG_YT_QUEUE';
-function ytIgCaption_(st) {
-  let cap = '';
+// 這一集、這個平台要發的文案（IG 用 ### Instagram；Threads 主串用 ### Threads（主串），回覆用 ### Threads（第一則回覆））
+function ytSocCaps_(st) {
+  const out = { ig: '', th: '', thr: '' };
   try {
-    if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.ig || ''; }
-    if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey); cap = z && z.ig || ''; }   // 真誠同行：recruit/plans.json 的 ig 欄位（同一集的 IG 貼文）
-  } catch (e) { cap = ''; }
-  if (!cap) cap = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
-  return cap;
+    if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; }
+    if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; }
+  } catch (e) { console.error('讀取社群文案失敗：' + e); }
+  const fallback = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
+  if (!out.ig) out.ig = fallback;
+  if (!out.th) out.th = st.title || fallback;
+  return out;
 }
 function ytIgQueue_(st) {
-  if (!st.publishAt) return;   // 沒有排定時間（不是神對話／真誠同行）就不發 IG
-  if (!SOC.ig.ok()) { ytNotify_('ℹ️ IG 還沒設定好，' + st.name + ' 這支先不發到 IG（YouTube 正常上傳）。'); return; }
-  const item = { id: st.fileId, name: st.name, cap: ytIgCaption_(st), at: Date.parse(st.publishAt) };
+  if (!st.publishAt) return;   // 沒有排定時間（不是神對話／真誠同行）就不發
+  const caps = ytSocCaps_(st);
+  const at = Date.parse(st.publishAt);
+  const plats = [];
+  if (SOC.ig.ok()) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: st.name });
+  if (SOC.th.ok()) plats.push({ p: 'th', id: st.fileId, cap: caps.th, thr: caps.thr, at: at, name: st.name });
+  if (!plats.length) { ytNotify_('ℹ️ IG、Threads 都還沒設定好，' + st.name + ' 這支先不發社群（YouTube 正常上傳）。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  q.push(item); setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
-  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 IG Reels。');
+  plats.forEach(x => q.push(x));
+  setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + plats.map(x => x.p === 'ig' ? 'IG Reels' : 'Threads').join('、') + '。');
 }
-// 每次檢查時：時間到了的那一支交給 Code.gs 的發文流程（一次一支，前一支還在發就等下一次）
+// 每次檢查時：時間到了的那一筆交給 Code.gs 的發文流程（一次一個平台，前一則還在發就等下一次）
 function ytIgRunQueue_() {
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const now = Date.now();
-  const idx = q.findIndex(x => x.at <= now);
+  const idx = q.findIndex(x => x.at <= now && SOC[x.p] && SOC[x.p].ok());
   if (idx < 0) return;
   if (igState_('IG_JOB')) return;   // 上一則還在發
-  if (!SOC.ig.ok()) return;          // IG 權杖不見了：留在佇列，設定好再發
   const item = q.splice(idx, 1)[0];
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
-  const job = Object.assign({ tries: 0, res: {}, targets: ['ig'], items: [{ t: 'video', drive: item.id }],
-    cap: item.cap, caps: { ig: item.cap }, at: now }, to);
+  const job = Object.assign({ tries: 0, res: {}, targets: [item.p], items: [{ t: 'video', drive: item.id }],
+    cap: item.cap, caps: { ig: item.cap, th: item.cap, thr: item.thr || '' }, at: now }, to);
   setProp_('IG_JOB', JSON.stringify(job));
   igSchedule_(1000);
 }
