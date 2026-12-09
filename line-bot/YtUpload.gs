@@ -144,6 +144,7 @@ function ytUploadNow() {
   try {
     ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
+    try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
@@ -765,6 +766,20 @@ function ytRetryEp41_(only) {
   return '已排入 ' + only + ' 重發';
 }
 // 只補送 EP41 的 TikTok（2026-12-09）：在編輯器執行「ytTikTokRetryEp41」一次（不會重發 IG，避免重複）。
+// 2026-12-10 彥彬要 EP41 再補送一次 TikTok：排進 TikTok 佇列一次（只做一次）
+function ytTkRedoOnce_() {
+  const tag = 'tk-ep41-2026-12-10';
+  if (prop_('TK_REDO_ONCE') === tag) return;
+  setProp_('TK_REDO_ONCE', tag);
+  const it = DriveApp.searchFiles('title contains "EP41" and trashed = false');
+  let f = null;
+  while (it.hasNext() && !f) { const x = it.next(); if (/^video\//.test(x.getMimeType()) && ytEpKey_(x.getName()) === 'EP41') f = x; }
+  if (!f) { ytNotify_('⚠️ 找不到 EP41 的影片檔，TikTok 沒有補送。'); return; }
+  const st = { fileId: f.getId(), name: f.getName(), epKey: 'EP41', coverDir: 'shen', title: '', tags: [] };
+  let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  q.push({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });
+  setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
+}
 function ytTikTokRetryEp41() {
   const EP = 'EP41';
   const files = [];
