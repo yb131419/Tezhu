@@ -125,5 +125,49 @@ function ytsumWeb_(url) {
   catch (err) { return ytsumFail_(err); }
 }
 
+/* ===== 網頁版：非同步處理（網頁連線等久會斷，所以先排進佇列，由一次性排程在背景跑，網頁再來取結果）===== */
+const YTSUM_CHUNK_ = 20000;   // CacheService 每筆上限，分段存
+
+function ytsumApiStart_(url) {
+  const yu = ytsumUrl_(url);
+  if (!yu) return { text: '這不是 YouTube 連結，請貼上 youtube.com 或 youtu.be 的網址。' };
+  const cache = CacheService.getScriptCache();
+  const id = Utilities.getUuid().replace(/-/g, '');
+  const q = JSON.parse(cache.get('ytsum_q') || '[]');
+  q.push({ id: id, url: yu });
+  cache.put('ytsum_q', JSON.stringify(q), 3600);
+  ScriptApp.newTrigger('ytsumRunJob').timeBased().after(30 * 1000).create();
+  return { id: id, queued: true };
+}
+
+function ytsumApiGet_(id) {
+  if (!/^[0-9a-f]{32}$/.test(id)) return { done: true, text: '找不到這個工作，請重新整理。' };
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get('ytsum_r_' + id + '_n'));
+  if (!n) return { done: false };
+  let text = '';
+  for (let i = 0; i < n; i++) text += cache.get('ytsum_r_' + id + '_' + i) || '';
+  return { done: true, text: text };
+}
+
+// 排程執行：把佇列裡的工作一個個做完，結果存進快取
+function ytsumRunJob() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytsumRunJob') ScriptApp.deleteTrigger(t); });
+  const cache = CacheService.getScriptCache();
+  let q = JSON.parse(cache.get('ytsum_q') || '[]');
+  while (q.length) {
+    const job = q.shift();
+    cache.put('ytsum_q', JSON.stringify(q), 3600);
+    let text;
+    try { text = ytsumCall_(job.url); } catch (err) { text = ytsumFail_(err); }
+    const parts = [];
+    for (let i = 0; i < text.length; i += YTSUM_CHUNK_) parts.push(text.slice(i, i + YTSUM_CHUNK_));
+    parts.forEach((p, i) => cache.put('ytsum_r_' + job.id + '_' + i, p, 3600));
+    cache.put('ytsum_r_' + job.id + '_n', String(parts.length || 1), 3600);
+    if (!parts.length) cache.put('ytsum_r_' + job.id + '_0', '', 3600);
+    q = JSON.parse(cache.get('ytsum_q') || '[]');
+  }
+}
+
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampYtSummary_() { return '5f98b0a'; }
+function gasStampYtSummary_() { return 'c8a3c80'; }
