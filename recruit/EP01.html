@@ -59,7 +59,7 @@
 </head>
 <body>
 <main>
-<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/09 09:26</span></div>
+<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/09 09:40</span></div>
 <header><p class="kicker">真誠同行</p>
 <h1>真誠同行 EP01｜每天都累到喘不過氣</h1>
 <p class="sub">約 57 秒｜9:16｜固定角色：彥彬、若熙｜場景：咖啡廳窗邊</p></header>
@@ -445,7 +445,7 @@ TikTok
   b.addEventListener('click', function(e){
     e.preventDefault();
     var txt = document.getElementById('fulltxt').value;
-    var rich = document.getElementById('fullrich').innerHTML;
+    var rich = document.getElementById('fullrich').innerHTML.replace(/<div><button[^>]*pcp[^>]*>[^<]*<\/button><\/div>/g, '');  // 備忘錄裡不要出現「複製這段」
     var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };
     var set = false;
     var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };
