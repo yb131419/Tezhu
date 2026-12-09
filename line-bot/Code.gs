@@ -4237,6 +4237,7 @@ function storeCase_(type, text, fid, imgFn, src, force) {
     return now.getTime();
   });
   setProp_('CASE_LAST_TIME', String(row));
+  if (type === 'video') setProp_('TK_LAST_VIDEO', JSON.stringify({ fid: fid, at: Date.now() }));   // 「TK影片」用：最近一支影片
   const NAME = { photo: '圖片', video: '影片', animation: '動圖', document: '檔案', text: '文字' };
   const tags = [join(info.products), join(info.people)].filter(Boolean).join('｜');
   if (type === 'text') return {   // 純文字固定放【文字】，不給改分類按鈕
@@ -7511,6 +7512,7 @@ function igAsk_(t, raw) {
   const ti = r.match(/^\s*設定\s*(?:TK|TikTok|抖音)\s*圖卡\s*(\S+)\s*$/i);
   if (ti) return tkImgSet_(ti[1]);
   if (/^(TK|TikTok)圖卡(設定)?$/i.test(k)) return tkImgHelp_();
+  if (/^(TK|TikTok)影片$/i.test(k)) return tkSendLast_();
   const ik = r.match(/^\s*📸 IG：@(\S+)\s*$/);
   if (ik) { const x = igPickPage_(ik[1]); if (x) return x; }
   const pk = r.match(/^\s*📘 粉專：(.+?)\s*$/);
@@ -7832,6 +7834,23 @@ function tkPhoto_(job) {
     if (v && v !== 'PROCESSING_DOWNLOAD' && v !== 'PROCESSING_UPLOAD') return id;
   }
   return id;
+}
+// 「TK影片」（2026-12-09 使用者同意）：把最近傳給小乖的那支影片，只送到 TikTok 草稿匣（不發 IG、Threads、FB）
+function tkSendLast_() {
+  const last = igState_('TK_LAST_VIDEO');
+  if (!last || Date.now() - (last.at || 0) > 6 * 3600 * 1000) return '🎵 最近 6 小時內沒有影片。請先傳一支影片給小乖，再打「TK影片」。';
+  if (!prop_('TK_REFRESH')) return '🎵 TikTok 還沒連好，請打「TK設定」看狀態。';
+  let id = '', tmp = null;
+  try {
+    if (/^drive:/.test(last.fid)) id = last.fid.slice(6);
+    else { tmp = DriveApp.createFile(igTgBlob_(last.fid, '影片').setName('TK_' + Date.now() + '.mp4')); id = tmp.getId(); }
+    tkPost_({ media: [{ t: 'video', id: id }] });
+    return '🎵 已送到 TikTok 草稿匣。打開 TikTok 的通知，加音樂、貼文案再發佈。';
+  } catch (e) {
+    return '⚠️ 沒送到 TikTok：' + String(e && e.message || e).slice(0, 200);
+  } finally {
+    if (tmp) { try { tmp.setTrashed(true); } catch (e) { console.error(e); } }
+  }
 }
 function tkPost_(job) {
   const m = job.media.filter(x => x.t === 'video')[0];
@@ -8232,4 +8251,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '1a2df55'; }
+function gasStampCode_() { return '1f482f3'; }
