@@ -364,7 +364,7 @@ function ytStart_(folder) {
     coverDir: pick.cat.plans || '', epKey: ytEpKey_(f.getName()), thumbDone: false,
     title: m.title, desc: m.desc, tags: m.tags,
     mime: /\.mov$/i.test(f.getName()) ? 'video/quicktime' : 'video/mp4',
-    size: f.getSize(), offset: 0, sessionUri: '', fails: 0, videoId: '',
+    size: f.getSize(), offset: 0, sessionUri: '', fails: 0, videoId: '', createdMs: f.getDateCreated().getTime(),
     plId: pick.plId, plDone: !pick.plId, ai: !!pick.cat.ai, hour: pick.cat.hour || 21,
   };
   ytSaveState_(st);
@@ -375,7 +375,7 @@ function ytStart_(folder) {
 function ytTransfer_(st, started) {
   if (st.videoId) return { finished: true, videoId: st.videoId };
   if (!st.sessionUri) {
-    if (!st.publishAt) st.publishAt = ytNextSlot_(st.hour || 21);   // 第一次建立連線時排定公開時間，之後重試沿用同一個時間
+    if (!st.publishAt) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);   // 第一次建立連線時排定公開時間（截止以放進雲端硬碟的時間算），之後重試沿用同一個時間
     st.sessionUri = ytInit_(st);
     st.offset = 0;
     ytSaveState_(st);
@@ -405,24 +405,26 @@ function ytTransfer_(st, started) {
 }
 
 // 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間），每天每個時段只排一支。
-// 截止時間（2026-12-09 使用者指示）：時段後 30 分鐘內投進來（中午最晚 12:30、晚上最晚 21:30）仍算當天；
-// 當天時段已過但還在截止前，就排在 15 分鐘後盡快公開。過了截止、或當天已有影片，才往後找第一個空的日子。
+// 截止時間（2026-12-09 使用者指示）：影片放進雲端硬碟的時間（refMs，Drive 建立時間）在時段後 30 分鐘內
+// （中午最晚 12:30、晚上最晚 21:30）仍算當天；當天時段已過但還在截止前，就排在最快 15 分鐘後公開。
+// 過了截止、或當天已有影片，才往後找第一個空的日子。refMs 沒有時用現在時間。
 const YT_SLOT_CUTOFF_MIN_ = 30;
-function ytNextSlot_(hour, extraDays) {
+function ytNextSlot_(hour, extraDays, refMs) {
   const tz = 'Asia/Taipei';
   const hh = ('0' + hour).slice(-2);
   const taken = ytScheduledSlots_().filter(x => x.hour === hour).map(x => x.day).concat(extraDays || []);
-  const now = Date.now();
-  const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後
+  const nowMs = Date.now();
+  const ref = refMs || nowMs;
+  const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後（以現在時間計）
   for (let i = 0; i < 60; i++) {
-    const day = Utilities.formatDate(new Date(now + i * 864e5), tz, 'yyyy-MM-dd');
+    const day = Utilities.formatDate(new Date(ref + i * 864e5), tz, 'yyyy-MM-dd');
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
     const cutoffMs = slotMs + YT_SLOT_CUTOFF_MIN_ * 60 * 1000;
     if (taken.indexOf(day) >= 0) continue;
     if (i === 0) {
-      if (now > cutoffMs) continue;                       // 今天的截止已過，排下一個時段
-      // 還沒到時段，或在時段後、截止前：排在時段，或最快 15 分鐘後（取較晚者，並進位到整分）
-      const ms = Math.max(slotMs, Math.ceil((now + minLead) / 60000) * 60000);
+      if (ref > cutoffMs) continue;                       // 放進去時今天的截止已過，排下一個時段
+      // 時段還沒到，或在時段後、截止前：排在時段，或最快 15 分鐘後（取較晚者，並進位到整分）
+      const ms = Math.max(slotMs, Math.ceil((nowMs + minLead) / 60000) * 60000);
       return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd'T'HH:mm':00+08:00'");
     }
     return day + 'T' + hh + ':00:00+08:00';
