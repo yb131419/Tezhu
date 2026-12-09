@@ -7892,13 +7892,29 @@ function tkPost_(job) {
   return j.data.publish_id;
 }
 const tkModeText_ = () => TK_LAST_MODE_ === 'draft' ? '已送到 TikTok 草稿匣（應用程式還沒通過審核，先不能直接發佈；打開 TikTok 通知貼文案再發）' : '已發佈到 TikTok（目前僅自己可見）';
+// FB 影片分段上傳（start → transfer 逐段 → finish），每段 8MB，避免整支影片讀進記憶體
+function fbPostVideo_(pg, cap, fileId) {
+  const size = DriveApp.getFileById(fileId).getSize(), tok = prop_('FB_TOKEN');
+  const host = 'https://graph-video.facebook.com/' + IG_VER + '/';
+  const st = metaCall_(host, 'post', pg + '/videos', { upload_phase: 'start', file_size: String(size) }, tok);
+  const sid = st.upload_session_id;
+  let so = Number(st.start_offset), eo = Number(st.end_offset);
+  let guard = 0;
+  while (so < size) {
+    if (++guard > 500) throw new Error('FB 影片上傳段數太多，停止');
+    const bytes = ytDownloadRange_(fileId, so, Math.min(eo, size) - 1);
+    const r = metaCall_(host, 'post', pg + '/videos', { upload_phase: 'transfer', upload_session_id: sid, start_offset: String(so),
+      video_file_chunk: Utilities.newBlob(bytes, 'application/octet-stream', 'chunk.mp4') }, tok);
+    if (Number(r.start_offset) === so && Number(r.end_offset) === eo) throw new Error('FB 影片上傳沒有前進（' + so + '）');
+    so = Number(r.start_offset); eo = Number(r.end_offset);
+  }
+  metaCall_(host, 'post', pg + '/videos', { upload_phase: 'finish', upload_session_id: sid, description: cap }, tok);
+  return st.video_id || sid;
+}
 function fbPost_(job) {
   const pg = prop_('FB_PAGE'), cap = String(socCap_(job, 'fb')), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
-  if (md[0].t === 'video') {
-    const v = fbCall_('post', pg + '/videos', { source: blob(md[0]), description: cap }, true);
-    return 'https://www.facebook.com/' + v.id;
-  }
+  if (md[0].t === 'video') return 'https://www.facebook.com/' + fbPostVideo_(pg, cap, md[0].id);
   if (md.length === 1) {
     const p = fbCall_('post', pg + '/photos', { source: blob(md[0]), message: cap });
     return 'https://www.facebook.com/' + (p.post_id || p.id);
@@ -8276,4 +8292,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '535ea6f'; }
+function gasStampCode_() { return 'c6b2352'; }

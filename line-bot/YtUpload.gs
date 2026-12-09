@@ -582,10 +582,11 @@ function ytPlanFromScript_(key) {
     const tags = last.split(/\s+/).filter(x => /^#/.test(x)).map(x => x.slice(1));
     const k = md.match(/### TikTok\n```\n([\s\S]*?)\n```/);   // 該集的 TikTok 貼文文案（給使用者貼到 TikTok 用）
     const ig = md.match(/### Instagram\n```\n([\s\S]*?)\n```/);   // 該集的 IG 貼文文案（IG Reels 用）
+    const fb = md.match(/### Facebook\n```\n([\s\S]*?)\n```/);   // FB 貼文
     const th = md.match(/### Threads（主串）\n```\n([\s\S]*?)\n```/);   // Threads 主串
     const thr = md.match(/### Threads（第一則回覆）\n```\n([\s\S]*?)\n```/);   // Threads 第一則回覆（放網址與補充）
     return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '', ig: ig ? ig[1].trim() : '',
-      th: th ? th[1].trim() : '', thr: thr ? thr[1].trim() : '' };
+      th: th ? th[1].trim() : '', thr: thr ? thr[1].trim() : '', fb: fb ? fb[1].trim() : '' };
   } catch (e) { console.error('讀取劇本檔失敗：' + e); return null; }
 }
 
@@ -658,10 +659,10 @@ function ytTikTokRunQueue_() {
 const YT_IG_QUEUE_KEY_ = 'IG_YT_QUEUE';
 // 這一集、這個平台要發的文案（IG 用 ### Instagram；Threads 主串用 ### Threads（主串），回覆用 ### Threads（第一則回覆））
 function ytSocCaps_(st) {
-  const out = { ig: '', th: '', thr: '' };
+  const out = { ig: '', th: '', thr: '', fb: '' };
   try {
-    if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; }
-    if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; }
+    if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; out.fb = s.fb || ''; }
+    if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; out.fb = z.fb || ''; }
   } catch (e) { console.error('讀取社群文案失敗：' + e); }
   const fallback = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
   if (!out.ig) out.ig = fallback;
@@ -675,15 +676,18 @@ function ytIgQueue_(st, only) {
   const plats = [];
   if (SOC.ig.ok() && (!only || only === 'ig')) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: st.name });
   if (SOC.th.ok() && (!only || only === 'th')) plats.push({ p: 'th', id: st.fileId, cap: caps.th, thr: caps.thr, at: at, name: st.name });
-  if (!plats.length) { ytNotify_('ℹ️ IG、Threads 都還沒設定好，' + st.name + ' 這支先不發社群（YouTube 正常上傳）。'); return; }
+  if (SOC.fb.ok() && (!only || only === 'fb')) plats.push({ p: 'fb', id: st.fileId, cap: caps.fb || caps.ig, at: at, name: st.name });
+  if (!plats.length) { ytNotify_('ℹ️ IG、Threads、FB 都還沒設定好，' + st.name + ' 這支先不發社群（YouTube 正常上傳）。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   plats.forEach(x => q.push(x));
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
-  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + plats.map(x => x.p === 'ig' ? 'IG Reels' : 'Threads').join('、') + '。');
+  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + plats.map(x => ({ ig: 'IG Reels', th: 'Threads', fb: 'FB 粉專' })[x.p]).join('、') + '。');
 }
 // 只重發 EP41 的 IG Reels 與 TikTok（2026-12-09）：在編輯器執行「ytIgRetryEp41」一次。
 // 發文失敗的原因會直接用 LINE／Telegram 通知（例如「這次都沒發出去：IG：…」）。
-function ytIgRetryEp41() {
+function ytIgRetryEp41() { return ytRetryEp41_('ig'); }
+function ytFbRetryEp41() { return ytRetryEp41_('fb'); }
+function ytRetryEp41_(only) {
   const EP = 'EP41';
   const files = [];
   const it = DriveApp.searchFiles('title contains "' + EP + '" and trashed = false');
@@ -695,9 +699,9 @@ function ytIgRetryEp41() {
   if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，IG 沒有重發。'); return '分類不對'; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
     publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
-  ytIgQueue_(st, 'ig');
-  ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
-  return '已排入 IG 重發，TikTok 已送出';
+  ytIgQueue_(st, only);
+  if (only === 'ig') ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
+  return '已排入 ' + only + ' 重發';
 }
 // 只補送 EP41 的 TikTok（2026-12-09）：在編輯器執行「ytTikTokRetryEp41」一次（不會重發 IG，避免重複）。
 function ytTikTokRetryEp41() {
@@ -803,7 +807,7 @@ function ytIgRunQueue_() {
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
   const job = Object.assign({ tries: 0, res: {}, targets: [item.p], items: [{ t: 'video', drive: item.id }],
-    cap: item.cap, caps: { ig: item.cap, th: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0 }, to);
+    cap: item.cap, caps: { ig: item.cap, th: item.cap, fb: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0 }, to);
   setProp_('IG_JOB', JSON.stringify(job));
   igSchedule_(1000);
 }

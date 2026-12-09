@@ -518,8 +518,8 @@ def plans_entry(ep):
                       f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
                      ["真誠同行播放清單：" + PL_URL, "本系列為經營理念分享，不做任何承諾。", TAGS])
     import social_posts as _sp
-    ig, _fb, th, thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
-    return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr}
+    ig, fb, th, thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
+    return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb}
 
 import json
 (OUT / "plans.json").write_text(json.dumps({ep: plans_entry(ep) for ep in sorted(EPS)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
