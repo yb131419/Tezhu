@@ -1,5 +1,5 @@
-name: 排程 PR 自動合併
-# 只處理每日排程產生的分支（claude/daily-shen-page-*），不影響其他 PR。
+name: 自動合併 claude PR
+# 處理所有 claude/ 開頭分支的 PR（檢查通過即由 GitHub 自動 squash 合併）。
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
@@ -8,7 +8,7 @@ permissions:
   pull-requests: write
 jobs:
   auto-merge:
-    if: startsWith(github.head_ref, 'claude/daily-shen-page-')
+    if: startsWith(github.head_ref, 'claude/')
     runs-on: ubuntu-latest
     steps:
       - name: 開啟自動 squash 合併（檢查通過即合併）
