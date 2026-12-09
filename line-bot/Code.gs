@@ -7657,7 +7657,12 @@ function socMedia_(job) {
   const stamp = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd_HHmmss');
   job.temp = [];
   return job.items.map((x, i) => {
-    if (x.drive && x.t === 'video') return { t: 'video', id: x.drive };   // 影片直接用原檔、分段讀取（整支讀進記憶體會記憶體不足）
+    if (x.drive && x.t === 'video') {   // 影片：在雲端硬碟複製一份（伺服器端複製，不讀進記憶體），設成知道連結的人能看，給平台抓網址
+      const c = DriveApp.getFileById(x.drive).makeCopy('發文_' + stamp + '.mp4');
+      c.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      job.temp.push(c.getId());
+      return { t: 'video', id: c.getId() };
+    }
     const src = x.drive ? DriveApp.getFileById(x.drive).getBlob() : igTgBlob_(x.tg, x.t === 'video' ? '影片' : '圖片');
     const blob = x.t === 'video' ? src.setName('發文_' + stamp + '.mp4') : src.getAs('image/jpeg').setName('發文_' + stamp + '_' + (i + 1) + '.jpg');
     const f = dir.createFile(blob);
@@ -7695,17 +7700,8 @@ function igStatusErr_(s) {
 function igCreate_(job) {
   const ig = prop_('IG_USER'), cap = String(socCap_(job, 'ig')).slice(0, 2200), md = job.media;
   if (md[0].t === 'video') {
-    const c = igCall_('post', ig + '/media', { media_type: 'REELS', upload_type: 'resumable', caption: cap, share_to_feed: 'true' });
-    // IG 的 Reels 上傳要一次送完整支檔案（分段會回 Partial request 錯誤），所以這裡整支讀進來上傳
-    const f = DriveApp.getFileById(md[0].id), bytes = f.getBlob().getBytes();
-    const res = UrlFetchApp.fetch('https://rupload.facebook.com/ig-api-upload/' + IG_VER + '/' + c.id, {
-      method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', payload: bytes,
-      headers: { Authorization: 'OAuth ' + prop_('IG_TOKEN'), offset: '0', file_size: String(bytes.length) } });
-    if (res.getResponseCode() !== 200) {
-      let e = {}; try { e = JSON.parse(res.getContentText()); } catch (x) { e = {}; }
-      throw new Error('影片上傳失敗：' + (e.debug_info ? e.debug_info.message : e.error ? igErr_(e.error) : res.getContentText().slice(0, 160)));
-    }
-    return c.id;
+    // Reels 給網址，由 Meta 自己去抓影片（不經過 Apps Script，不會記憶體不足）
+    return igCall_('post', ig + '/media', { media_type: 'REELS', video_url: socUrl_(md[0], false), caption: cap, share_to_feed: 'true' }).id;
   }
   const one = (m, extra) => socTry_(alt => igCall_('post', ig + '/media', Object.assign({ image_url: socUrl_(m, alt) }, extra)).id);
   if (md.length === 1) return one(md[0], { caption: cap });
@@ -8292,4 +8288,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'c6b2352'; }
+function gasStampCode_() { return '98990f9'; }
