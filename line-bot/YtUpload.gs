@@ -699,6 +699,18 @@ function ytIgRetryEp41() {
   ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
   return '已排入 IG 重發，TikTok 已送出';
 }
+// 只補送 EP41 的 TikTok（2026-12-09）：在編輯器執行「ytTikTokRetryEp41」一次（不會重發 IG，避免重複）。
+function ytTikTokRetryEp41() {
+  const EP = 'EP41';
+  const files = [];
+  const it = DriveApp.searchFiles('title contains "' + EP + '" and trashed = false');
+  while (it.hasNext()) { const f = it.next(); if (/^video\//.test(f.getMimeType()) && ytEpKey_(f.getName()) === EP) files.push(f); }
+  if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片檔，TikTok 沒有補送。'); return '找不到影片'; }
+  const f = files[0];
+  const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: 'shen', title: '', tags: [] };
+  ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });
+  return 'TikTok 已送出';
+}
 // 一次性補發（2026-12-09）：影片在 IG 同步功能上線前就傳到 YouTube 的，不會自動排進 IG／Threads。
 // 在 Apps Script 編輯器選「ytIgBackfill」按「執行」一次，會找出 EP41 的影片，排進 IG／Threads 佇列；
 // 之後 15 分鐘內會發出（或手動執行 ytUploadNow 立刻發）。已經發過的平台不會重複發（只看佇列）。
