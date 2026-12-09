@@ -761,6 +761,15 @@ function threadsFixReply() {
   ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
   return '已補上';
 }
+// 排程發文失敗：重新排進佇列（下一次檢查再發），最多 2 次
+function ytIgRequeueFailed_(job) {
+  try {
+    let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+    const p = job.targets[0], c = job.caps || {};
+    q.push({ p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: 'EP41', n: (job.n || 0) + 1 });
+    setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  } catch (e) { console.error('重排失敗：' + e); }
+}
 // 卡住的發文（例如上次執行記憶體不足而中斷，IG_JOB 沒有清掉）：清掉，並重新排進佇列（最多重排 2 次）
 function ytIgRequeueStuck_(busy, q) {
   const p = (busy.targets || [])[0];
@@ -794,7 +803,7 @@ function ytIgRunQueue_() {
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
   const job = Object.assign({ tries: 0, res: {}, targets: [item.p], items: [{ t: 'video', drive: item.id }],
-    cap: item.cap, caps: { ig: item.cap, th: item.cap, thr: item.thr || '' }, at: now }, to);
+    cap: item.cap, caps: { ig: item.cap, th: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0 }, to);
   setProp_('IG_JOB', JSON.stringify(job));
   igSchedule_(1000);
 }
