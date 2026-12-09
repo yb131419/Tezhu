@@ -7656,6 +7656,7 @@ function socMedia_(job) {
   const stamp = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd_HHmmss');
   job.temp = [];
   return job.items.map((x, i) => {
+    if (x.drive && x.t === 'video') return { t: 'video', id: x.drive };   // 影片直接用原檔、分段讀取（整支讀進記憶體會記憶體不足）
     const src = x.drive ? DriveApp.getFileById(x.drive).getBlob() : igTgBlob_(x.tg, x.t === 'video' ? '影片' : '圖片');
     const blob = x.t === 'video' ? src.setName('發文_' + stamp + '.mp4') : src.getAs('image/jpeg').setName('發文_' + stamp + '_' + (i + 1) + '.jpg');
     const f = dir.createFile(blob);
@@ -7694,13 +7695,17 @@ function igCreate_(job) {
   const ig = prop_('IG_USER'), cap = String(socCap_(job, 'ig')).slice(0, 2200), md = job.media;
   if (md[0].t === 'video') {
     const c = igCall_('post', ig + '/media', { media_type: 'REELS', upload_type: 'resumable', caption: cap, share_to_feed: 'true' });
-    const bytes = DriveApp.getFileById(md[0].id).getBlob().getBytes();
-    const res = UrlFetchApp.fetch('https://rupload.facebook.com/ig-api-upload/' + IG_VER + '/' + c.id, {
-      method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', payload: bytes,
-      headers: { Authorization: 'OAuth ' + prop_('IG_TOKEN'), offset: '0', file_size: String(bytes.length) } });
-    if (res.getResponseCode() !== 200) {
-      let e = {}; try { e = JSON.parse(res.getContentText()); } catch (x) { e = {}; }
-      throw new Error('影片上傳失敗：' + (e.debug_info ? e.debug_info.message : e.error ? igErr_(e.error) : res.getContentText().slice(0, 160)));
+    const size = DriveApp.getFileById(md[0].id).getSize(), CH = 8 * 1024 * 1024;
+    for (let off = 0; off < size; off += CH) {   // 分段上傳（每段 8MB），避免整支影片讀進記憶體
+      const end = Math.min(size, off + CH) - 1;
+      const bytes = ytDownloadRange_(md[0].id, off, end);
+      const res = UrlFetchApp.fetch('https://rupload.facebook.com/ig-api-upload/' + IG_VER + '/' + c.id, {
+        method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', payload: bytes,
+        headers: { Authorization: 'OAuth ' + prop_('IG_TOKEN'), offset: String(off), file_size: String(size) } });
+      if (res.getResponseCode() !== 200) {
+        let e = {}; try { e = JSON.parse(res.getContentText()); } catch (x) { e = {}; }
+        throw new Error('影片上傳失敗（第 ' + (off / CH + 1) + ' 段）：' + (e.debug_info ? e.debug_info.message : e.error ? igErr_(e.error) : res.getContentText().slice(0, 160)));
+      }
     }
     return c.id;
   }
@@ -7858,9 +7863,10 @@ let TK_LAST_MODE_ = '';   // 'publish'＝直接發佈（僅自己可見）、'dr
 function tkPost_(job) {
   const m = job.media.filter(x => x.t === 'video')[0];
   if (!m) return tkPhoto_(job);
-  const bytes = DriveApp.getFileById(m.id).getBlob().getBytes(), n = bytes.length;
+  const n = DriveApp.getFileById(m.id).getSize(), CH = 8 * 1024 * 1024;   // 分段上傳，避免整支影片讀進記憶體
+  const chunks = Math.max(1, Math.ceil(n / CH)), chunkSize = chunks === 1 ? n : CH;
   const title = (String(job.cap || '').trim() || '小乖影片').slice(0, 2200);   // TikTok 的 title 就是貼文文案（含標籤，最多 2200 字），用劇本的 TikTok 文案
-  const src = { source: 'FILE_UPLOAD', video_size: n, chunk_size: n, total_chunk_count: 1 };
+  const src = { source: 'FILE_UPLOAD', video_size: n, chunk_size: chunkSize, total_chunk_count: chunks };
   const call = (path, body) => {
     const r = UrlFetchApp.fetch(TK_API + path, { method: 'post', muteHttpExceptions: true,
       contentType: 'application/json; charset=UTF-8', headers: { Authorization: 'Bearer ' + tkToken_() }, payload: JSON.stringify(body) });
@@ -7877,9 +7883,13 @@ function tkPost_(job) {
   }
   const j = r.j, up = j.data && j.data.upload_url;
   if (!up) throw new Error((j.error && [j.error.code, j.error.message].filter(Boolean).join('：')) || ('TikTok 回應 ' + r.code));
-  const put = UrlFetchApp.fetch(up, { method: 'put', muteHttpExceptions: true, contentType: 'video/mp4',
-    headers: { 'Content-Range': 'bytes 0-' + (n - 1) + '/' + n }, payload: bytes });
-  if (put.getResponseCode() >= 300) throw new Error('影片上傳失敗（' + put.getResponseCode() + '）');
+  for (let i = 0; i < chunks; i++) {
+    const start = i * CH, end = Math.min(n, start + chunkSize) - 1;
+    const bytes = ytDownloadRange_(m.id, start, end);
+    const put = UrlFetchApp.fetch(up, { method: 'put', muteHttpExceptions: true, contentType: 'video/mp4',
+      headers: { 'Content-Range': 'bytes ' + start + '-' + end + '/' + n }, payload: bytes });
+    if (put.getResponseCode() >= 300 && put.getResponseCode() !== 206) throw new Error('影片上傳失敗（第 ' + (i + 1) + ' 段，' + put.getResponseCode() + '）');
+  }
   return j.data.publish_id;
 }
 const tkModeText_ = () => TK_LAST_MODE_ === 'draft' ? '已送到 TikTok 草稿匣（應用程式還沒通過審核，先不能直接發佈；打開 TikTok 通知貼文案再發）' : '已發佈到 TikTok（目前僅自己可見）';
@@ -8267,4 +8277,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '5072e2e'; }
+function gasStampCode_() { return '6ae8e5c'; }
