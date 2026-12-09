@@ -42,8 +42,8 @@ function setGeminiApiKey() {
   Logger.log('Gemini 金鑰已儲存');
 }
 
-// 呼叫 Gemini，直接吃 YouTube 網址，回傳整理好的文字
-function ytsumCall_(url) {
+// 呼叫 Gemini（會依序試幾個型號），parts 可以是 YouTube 網址、影片片段或純文字
+function ytsumGemini_(parts) {
   const key = prop_('GEMINI_API_KEY');
   if (!key) throw new Error('還沒設定 Gemini 金鑰（請彥彬在編輯器執行一次 setGeminiApiKey）。');
   let lastErr = '';
@@ -52,15 +52,15 @@ function ytsumCall_(url) {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { 'x-goog-api-key': key },
       payload: JSON.stringify({
-        contents: [{ parts: [{ fileData: { fileUri: url } }, { text: YTSUM_PROMPT_ }] }],
+        contents: [{ parts: parts }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 16384 },
       }),
     });
     const code = res.getResponseCode(), body = res.getContentText();
     if (code === 200) {
       const j = JSON.parse(body);
-      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
-      const out = parts.map(p => p.text || '').join('').trim();
+      const ps = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      const out = ps.map(p => p.text || '').join('').trim();
       if (out) return out;
       lastErr = model + ' 沒有回傳內容';
       continue;
@@ -70,6 +70,11 @@ function ytsumCall_(url) {
     break;                        // 金鑰、配額、影片問題換型號也沒用，直接停
   }
   throw new Error(lastErr);
+}
+
+// 呼叫 Gemini，直接吃 YouTube 網址，回傳整理好的文字（LINE、Telegram 用）
+function ytsumCall_(url) {
+  return ytsumGemini_([{ fileData: { fileUri: url } }, { text: YTSUM_PROMPT_ }]);
 }
 
 // 依換行切成不超過 max 字的段落
@@ -125,16 +130,21 @@ function ytsumWeb_(url) {
   catch (err) { return ytsumFail_(err); }
 }
 
-/* ===== 網頁版：非同步處理（網頁連線等久會斷，所以先排進佇列，由一次性排程在背景跑，網頁再來取結果）===== */
-const YTSUM_CHUNK_ = 20000;   // CacheService 每筆上限，分段存
+/* ===== 網頁版：邊整理邊顯示 =====
+   每 10 分鐘為一段，每段呼叫一次 Gemini，完成就存進快取；網頁每幾秒來取一次，看到目前整理到哪。
+   全部段落完成後，再用逐字稿文字產生重點摘要。每一段是獨立的排程執行，避免超過 6 分鐘上限。 */
+const YTSUM_SEG_SEC_ = 600;    // 每段 10 分鐘
+const YTSUM_SEG_MAX_ = 12;     // 最多 12 段（約 2 小時），再長就只整理到這裡
+const YTSUM_SUM_PROMPT_ = '以下是一支影片的繁體中文逐字稿。請依內容寫出「重點摘要」：5 點，每點一句話，依影片順序排列。只輸出這 5 點，不要前言。';
 
 function ytsumApiStart_(url) {
   const yu = ytsumUrl_(url);
   if (!yu) return { text: '這不是 YouTube 連結，請貼上 youtube.com 或 youtu.be 的網址。' };
   const cache = CacheService.getScriptCache();
   const id = Utilities.getUuid().replace(/-/g, '');
+  cache.put('ytsum_st_' + id, JSON.stringify({ url: yu, seg: 0, k: 0, phase: 'seg' }), 3600);
   const q = JSON.parse(cache.get('ytsum_q') || '[]');
-  q.push({ id: id, url: yu });
+  q.push(id);
   cache.put('ytsum_q', JSON.stringify(q), 3600);
   ScriptApp.newTrigger('ytsumRunJob').timeBased().after(30 * 1000).create();
   return { id: id, queued: true };
@@ -143,31 +153,73 @@ function ytsumApiStart_(url) {
 function ytsumApiGet_(id) {
   if (!/^[0-9a-f]{32}$/.test(id)) return { done: true, text: '找不到這個工作，請重新整理。' };
   const cache = CacheService.getScriptCache();
-  const n = Number(cache.get('ytsum_r_' + id + '_n'));
-  if (!n) return { done: false };
+  const st = JSON.parse(cache.get('ytsum_st_' + id) || 'null');
+  if (!st) return { done: true, text: '這個工作已經過期（超過 1 小時），請重新整理。' };
   let text = '';
-  for (let i = 0; i < n; i++) text += cache.get('ytsum_r_' + id + '_' + i) || '';
-  return { done: true, text: text };
+  for (let i = 0; i < st.k; i++) text += (cache.get('ytsum_r_' + id + '_' + i) || '') + '\n\n';
+  if (st.phase === 'end') {
+    const sum = cache.get('ytsum_sum_' + id) || '';
+    return { done: true, text: text.trim() + (sum ? '\n\n━━ 重點摘要 ━━\n' + sum : '') };
+  }
+  return { done: false, text: text.trim(), mins: st.seg * 10 };
 }
 
-// 排程執行：把佇列裡的工作一個個做完，結果存進快取
+// 排程執行：每次只做一段（或做摘要），做完排下一次
 function ytsumRunJob() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytsumRunJob') ScriptApp.deleteTrigger(t); });
   const cache = CacheService.getScriptCache();
   let q = JSON.parse(cache.get('ytsum_q') || '[]');
-  while (q.length) {
-    const job = q.shift();
-    cache.put('ytsum_q', JSON.stringify(q), 3600);
-    let text;
-    try { text = ytsumCall_(job.url); } catch (err) { text = ytsumFail_(err); }
-    const parts = [];
-    for (let i = 0; i < text.length; i += YTSUM_CHUNK_) parts.push(text.slice(i, i + YTSUM_CHUNK_));
-    parts.forEach((p, i) => cache.put('ytsum_r_' + job.id + '_' + i, p, 3600));
-    cache.put('ytsum_r_' + job.id + '_n', String(parts.length || 1), 3600);
-    if (!parts.length) cache.put('ytsum_r_' + job.id + '_0', '', 3600);
-    q = JSON.parse(cache.get('ytsum_q') || '[]');
+  if (!q.length) return;
+  const id = q[0];
+  const st = JSON.parse(cache.get('ytsum_st_' + id) || 'null');
+  const finish = (sumText) => {
+    cache.put('ytsum_sum_' + id, sumText, 3600);
+    st.phase = 'end';
+    cache.put('ytsum_st_' + id, JSON.stringify(st), 3600);
+    q.shift(); cache.put('ytsum_q', JSON.stringify(q), 3600);
+  };
+  if (!st) { q.shift(); cache.put('ytsum_q', JSON.stringify(q), 3600); return; }
+
+  if (st.phase === 'seg') {
+    const a = st.seg * YTSUM_SEG_SEC_, b = a + YTSUM_SEG_SEC_;
+    let piece;
+    try { piece = ytsumSegment_(st.url, a, b); }
+    catch (err) {
+      console.error(err);
+      if (st.seg === 0) { cache.put('ytsum_r_' + id + '_0', ytsumFail_(err), 3600); st.k = 1; finish(''); return; }
+      piece = 'END';   // 超出影片長度時會出錯，視為已經到結尾
+    }
+    if (piece === 'END' || !piece) {
+      st.phase = 'sum';
+    } else {
+      cache.put('ytsum_r_' + id + '_' + st.k, piece, 3600);
+      st.k++; st.seg++;
+      if (st.seg >= YTSUM_SEG_MAX_) st.phase = 'sum';
+    }
+    cache.put('ytsum_st_' + id, JSON.stringify(st), 3600);
+    if (st.phase === 'seg') { ScriptApp.newTrigger('ytsumRunJob').timeBased().after(30 * 1000).create(); return; }
   }
+
+  if (st.phase === 'sum') {
+    let all = '';
+    for (let i = 0; i < st.k; i++) all += (cache.get('ytsum_r_' + id + '_' + i) || '') + '\n\n';
+    let sum;
+    try { sum = ytsumGemini_([{ text: YTSUM_SUM_PROMPT_ + '\n\n' + all }]); }
+    catch (err) { sum = '（重點摘要產生失敗：' + err.message + '）'; }
+    finish(sum);
+  }
+  if (q.length) ScriptApp.newTrigger('ytsumRunJob').timeBased().after(30 * 1000).create();
+}
+
+// 影片第 a 到 b 秒的逐字稿；影片已結束時回傳 END
+function ytsumSegment_(url, a, b) {
+  const prompt = '這是這支影片第 ' + Math.floor(a / 60) + ' 到 ' + Math.floor(b / 60) + ' 分鐘的內容。請把這段的口說內容整理成繁體中文（台灣用語）逐字稿：去除贅字與重複，依話題分段，每段開頭可加小標題。只輸出逐字稿本身，不要前言或結語。如果這段已經沒有口說內容（影片已結束），只回覆 END。';
+  const out = ytsumGemini_([
+    { fileData: { fileUri: url }, videoMetadata: { startOffset: a + 's', endOffset: b + 's' } },
+    { text: prompt }
+  ]);
+  return /^END\b/.test(out) ? 'END' : out.trim();
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampYtSummary_() { return 'c8a3c80'; }
+function gasStampYtSummary_() { return 'bb03068'; }
