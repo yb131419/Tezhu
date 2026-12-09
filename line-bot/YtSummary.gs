@@ -142,7 +142,7 @@ function ytsumApiStart_(url) {
   if (!yu) return { text: '這不是 YouTube 連結，請貼上 youtube.com 或 youtu.be 的網址。' };
   const cache = CacheService.getScriptCache();
   const id = Utilities.getUuid().replace(/-/g, '');
-  cache.put('ytsum_st_' + id, JSON.stringify({ url: yu, seg: 0, k: 0, phase: 'seg' }), 3600);
+  cache.put('ytsum_st_' + id, JSON.stringify({ url: yu, seg: 0, k: 0, phase: 'seg', dur: ytsumDuration_(yu) }), 3600);
   const q = JSON.parse(cache.get('ytsum_q') || '[]');
   q.push(id);
   cache.put('ytsum_q', JSON.stringify(q), 3600);
@@ -159,9 +159,11 @@ function ytsumApiGet_(id) {
   for (let i = 0; i < st.k; i++) text += (cache.get('ytsum_r_' + id + '_' + i) || '') + '\n\n';
   if (st.phase === 'end') {
     const sum = cache.get('ytsum_sum_' + id) || '';
-    return { done: true, text: text.trim() + (sum ? '\n\n━━ 重點摘要 ━━\n' + sum : '') };
+    return { done: true, pct: 100, text: text.trim() + (sum ? '\n\n━━ 重點摘要 ━━\n' + sum : '') };
   }
-  return { done: false, text: text.trim(), mins: st.seg * 10 };
+  const durMin = st.dur ? Math.ceil(st.dur / 60) : 0;
+  const pct = st.phase === 'sum' ? 95 : st.dur ? Math.min(95, Math.round(st.seg * YTSUM_SEG_SEC_ / st.dur * 95)) : 0;
+  return { done: false, text: text.trim(), mins: Math.min(st.seg * 10, durMin || st.seg * 10), durMin: durMin, pct: pct, phase: st.phase };
 }
 
 // 排程執行：每次只做一段（或做摘要），做完排下一次
@@ -194,7 +196,7 @@ function ytsumRunJob() {
     } else {
       cache.put('ytsum_r_' + id + '_' + st.k, piece, 3600);
       st.k++; st.seg++;
-      if (st.seg >= YTSUM_SEG_MAX_) st.phase = 'sum';
+      if (st.seg >= YTSUM_SEG_MAX_ || (st.dur && st.seg * YTSUM_SEG_SEC_ >= st.dur)) st.phase = 'sum';
     }
     cache.put('ytsum_st_' + id, JSON.stringify(st), 3600);
     if (st.phase === 'seg') { ScriptApp.newTrigger('ytsumRunJob').timeBased().after(30 * 1000).create(); return; }
@@ -211,6 +213,18 @@ function ytsumRunJob() {
   if (q.length) ScriptApp.newTrigger('ytsumRunJob').timeBased().after(30 * 1000).create();
 }
 
+// 影片長度（秒）：用 YouTube Data API 查，查不到回傳 0（進度就只顯示分鐘數）
+function ytsumDuration_(url) {
+  const id = (/[?&]v=([A-Za-z0-9_-]+)/.exec(url) || [])[1];
+  if (!id) return 0;
+  try {
+    const d = chanGet_('videos', { part: 'contentDetails', id: id });
+    const iso = d.items && d.items[0] && d.items[0].contentDetails.duration || '';
+    const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso) || [];
+    return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0);
+  } catch (err) { console.error(err); return 0; }
+}
+
 // 影片第 a 到 b 秒的逐字稿；影片已結束時回傳 END
 function ytsumSegment_(url, a, b) {
   const prompt = '這是這支影片第 ' + Math.floor(a / 60) + ' 到 ' + Math.floor(b / 60) + ' 分鐘的內容。請把這段的口說內容整理成繁體中文（台灣用語）逐字稿：去除贅字與重複，依話題分段，每段開頭可加小標題。只輸出逐字稿本身，不要前言或結語。如果這段已經沒有口說內容（影片已結束），只回覆 END。';
@@ -222,4 +236,4 @@ function ytsumSegment_(url, a, b) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampYtSummary_() { return 'bb03068'; }
+function gasStampYtSummary_() { return '42a9658'; }
