@@ -143,6 +143,7 @@ function ytUploadNow() {
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
     ytChannelDescCheck_();
+    try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     const started = Date.now();
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
     const folder = ytFolder_();
@@ -177,6 +178,7 @@ function ytStep_(folder, started) {
     if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); ytQueueThumb_(st.fileId, st.videoId); }
     if (!st.plDone) { ytAddToPlaylist_(st.plId, st.videoId); st.plDone = true; ytSaveState_(st); }
     ytTikTokQueue_(st, started);   // 同一支影片也送 TikTok 草稿匣（失敗不影響 YouTube 結果）
+    try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); }   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
     ytFinish_(folder, st);
     return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人）：https://youtu.be/' + st.videoId };
   } catch (e) {
@@ -579,7 +581,8 @@ function ytPlanFromScript_(key) {
     const last = desc.split('\n').pop() || '';
     const tags = last.split(/\s+/).filter(x => /^#/.test(x)).map(x => x.slice(1));
     const k = md.match(/### TikTok\n```\n([\s\S]*?)\n```/);   // 該集的 TikTok 貼文文案（給使用者貼到 TikTok 用）
-    return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '' };
+    const ig = md.match(/### Instagram\n```\n([\s\S]*?)\n```/);   // 該集的 IG 貼文文案（IG Reels 用）
+    return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '', ig: ig ? ig[1].trim() : '' };
   } catch (e) { console.error('讀取劇本檔失敗：' + e); return null; }
 }
 
@@ -644,6 +647,41 @@ function ytTikTokRunQueue_() {
   if (!prop_('TK_REFRESH')) { ytNotify_('⚠️ TikTok 還沒連結，排隊的 ' + q.length + ' 支先沒送。打「TK設定」連結後再說。'); return; }
   q.slice(0, 3).forEach(ytTikTokSendOne_);
   if (q.length > 3) setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q.slice(3)));
+}
+
+/* ---- IG Reels 同步（2026-12-09）：影片在 YouTube 排定的公開時間到了，同一支影片也發到 IG Reels。
+   時間跟 YouTube 的 publishAt 一樣（每 15 分鐘檢查一次，最晚會慢 15 分鐘）；文案用劇本的 ### Instagram 區塊。
+   排隊存在 IG_YT_QUEUE，發文本身交給 Code.gs 的 IG_JOB（igJob）處理。 */
+const YT_IG_QUEUE_KEY_ = 'IG_YT_QUEUE';
+function ytIgCaption_(st) {
+  let cap = '';
+  try { if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.ig || ''; } } catch (e) { cap = ''; }
+  if (!cap) cap = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
+  return cap;
+}
+function ytIgQueue_(st) {
+  if (!st.publishAt) return;   // 沒有排定時間（不是神對話／真誠同行）就不發 IG
+  if (!SOC.ig.ok()) { ytNotify_('ℹ️ IG 還沒設定好，' + st.name + ' 這支先不發到 IG（YouTube 正常上傳）。'); return; }
+  const item = { id: st.fileId, name: st.name, cap: ytIgCaption_(st), at: Date.parse(st.publishAt) };
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  q.push(item); setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 IG Reels。');
+}
+// 每次檢查時：時間到了的那一支交給 Code.gs 的發文流程（一次一支，前一支還在發就等下一次）
+function ytIgRunQueue_() {
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const now = Date.now();
+  const idx = q.findIndex(x => x.at <= now);
+  if (idx < 0) return;
+  if (igState_('IG_JOB')) return;   // 上一則還在發
+  if (!SOC.ig.ok()) return;          // IG 權杖不見了：留在佇列，設定好再發
+  const item = q.splice(idx, 1)[0];
+  setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
+  const job = Object.assign({ tries: 0, res: {}, targets: ['ig'], items: [{ t: 'video', drive: item.id }],
+    cap: item.cap, caps: { ig: item.cap }, at: now }, to);
+  setProp_('IG_JOB', JSON.stringify(job));
+  igSchedule_(1000);
 }
 
 // 檢查用：列出排程數量、進行中的進度、資料夾內容，以及頻道最近 20 支影片的處理狀態；結果傳到 LINE／Telegram
