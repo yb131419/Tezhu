@@ -630,7 +630,7 @@ function ytTikTokSendOne_(item) {
   let msg;
   try {
     tkPost_({ media: [{ t: 'video', id: item.id }], cap: item.cap });
-    msg = '🎵 已送到 TikTok（目前僅自己可見）：' + item.name + '\n文案：\n\n' + item.cap;
+    msg = '🎵 ' + tkModeText_() + '：' + item.name + '\n文案：\n\n' + item.cap;
   } catch (e) {
     msg = '⚠️ 這支沒送到 TikTok（' + item.name + '）：' + String(e && e.message || e).slice(0, 200) + '\n（YouTube 已正常上傳）';
   }
