@@ -7842,8 +7842,9 @@ function tkSendLast_() {
   if (!prop_('TK_REFRESH')) return '🎵 TikTok 還沒連好，請打「TK設定」看狀態。';
   let id = '', tmp = null;
   try {
-    if (/^drive:/.test(last.fid)) id = last.fid.slice(6);
-    else { tmp = DriveApp.createFile(igTgBlob_(last.fid, '影片').setName('TK_' + Date.now() + '.mp4')); id = tmp.getId(); }
+    const raw = String(last.fid || '');
+    if (/^drive:/.test(raw) || raw.indexOf('|') >= 0) id = raw.replace(/^drive:/, '').split('|')[0].trim();   // LINE 存的是雲端硬碟編號（可能帶「|」後面的附加資料，只取前半）
+    else { tmp = DriveApp.createFile(igTgBlob_(raw, '影片').setName('TK_' + Date.now() + '.mp4')); id = tmp.getId(); }
     tkPost_({ media: [{ t: 'video', id: id }] });
     return '🎵 已送到 TikTok 草稿匣。打開 TikTok 的通知，加音樂、貼文案再發佈。';
   } catch (e) {
@@ -8251,4 +8252,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '1f482f3'; }
+function gasStampCode_() { return '24c0fea'; }
