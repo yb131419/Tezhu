@@ -539,6 +539,14 @@ function doPost(e) {
     catch (err) { console.error(err); return text_('版本 ' + ASSISTANT_CODE_VERSION + '｜小乖主頁讀取失敗：' + errText_(err)); }
   }
 
+  // 小乖主頁「🎬 轉成文字稿」：貼 YouTube 連結 → 逐字稿＋重點（YtSummary.gs）
+  if (body.action === 'ytsum') {
+    if (!prop_('SYNC_KEY') || String(body.key || '') !== prop_('SYNC_KEY')) return json_({ text: '同步密碼不對' });
+    const yu = ytsumUrl_(String(body.url || ''));
+    if (!yu) return json_({ text: '這不是 YouTube 連結，請貼上 youtube.com 或 youtu.be 的網址。' });
+    return json_({ text: ytsumWeb_(yu) });
+  }
+
   // 對話頁兩步語音：先只轉文字（馬上顯示你說的話），再用 action:'talk' 送出去執行
   // 對話頁真人語音：文字先出來，語音另外合成（不擋住回答）
   if (body.action === 'tts') {
@@ -8225,4 +8233,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '154df99'; }
+function gasStampCode_() { return 'dd20d8c'; }
