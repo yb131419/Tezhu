@@ -7619,7 +7619,7 @@ function igJob() {
     if (r.link !== undefined || r.err) continue;
     try {
       if (t === 'fb') { r.link = fbPost_(job); save(); continue; }
-      if (t === 'tk') { tkPost_(job); r.link = '已送到草稿匣，打開 TikTok 的通知，加音樂、貼文案再發佈'; save(); continue; }
+      if (t === 'tk') { tkPost_(job); r.link = '已送到 TikTok（目前僅自己可見）'; save(); continue; }
       if (!r.c) { r.c = t === 'ig' ? igCreate_(job) : thCreate_(job); save(); }
       let st = '';
       while (Date.now() - start < 4 * 60 * 1000) {
@@ -7753,7 +7753,7 @@ function tkLink_() {
   const state = Utilities.getUuid().replace(/-/g, '');
   setProp_('TK_STATE', state + '|' + Date.now());
   const url = 'https://www.tiktok.com/v2/auth/authorize/?client_key=' + encodeURIComponent(prop_('TK_KEY'))
-    + '&scope=' + encodeURIComponent('user.info.basic,video.upload') + '&response_type=code'
+    + '&scope=' + encodeURIComponent('user.info.basic,video.upload,video.publish') + '&response_type=code'
     + '&redirect_uri=' + encodeURIComponent(tkRedirect_()) + '&state=' + state;
   return '🎵 TikTok 金鑰收到了。\n\n① 先確認應用程式的 Redirect URI 填的是：\n' + tkRedirect_()
     + '\n\n② 再打開這個連結，用你的 TikTok 帳號按「允許」（10 分鐘內有效）：\n' + url;
@@ -7845,21 +7845,24 @@ function tkSendLast_() {
     const raw = String(last.fid || '');
     if (/^drive:/.test(raw) || raw.indexOf('|') >= 0) id = raw.replace(/^drive:/, '').split('|')[0].trim();   // LINE 存的是雲端硬碟編號（可能帶「|」後面的附加資料，只取前半）
     else { tmp = DriveApp.createFile(igTgBlob_(raw, '影片').setName('TK_' + Date.now() + '.mp4')); id = tmp.getId(); }
-    tkPost_({ media: [{ t: 'video', id: id }] });
-    return '🎵 已送到 TikTok 草稿匣。打開 TikTok 的通知，加音樂、貼文案再發佈。';
+    tkPost_({ media: [{ t: 'video', id: id }], cap: '' });
+    return '🎵 已送到 TikTok（目前僅自己可見，審核通過後才會公開）。';
   } catch (e) {
     return '⚠️ 沒送到 TikTok：' + String(e && e.message || e).slice(0, 200);
   } finally {
     if (tmp) { try { tmp.setTrashed(true); } catch (e) { console.error(e); } }
   }
 }
+// 影片直接發佈（2026-12-09 使用者選「直接發佈（先私人）」）：權限 video.publish，未審核的應用程式只能發成僅自己可見（SELF_ONLY）
 function tkPost_(job) {
   const m = job.media.filter(x => x.t === 'video')[0];
   if (!m) return tkPhoto_(job);
   const bytes = DriveApp.getFileById(m.id).getBlob().getBytes(), n = bytes.length;
-  const init = UrlFetchApp.fetch(TK_API + 'post/publish/inbox/video/init/', { method: 'post', muteHttpExceptions: true,
+  const title = (String(job.cap || '').trim().split('\n')[0] || '小乖影片').slice(0, 90);
+  const init = UrlFetchApp.fetch(TK_API + 'post/publish/video/init/', { method: 'post', muteHttpExceptions: true,
     contentType: 'application/json; charset=UTF-8', headers: { Authorization: 'Bearer ' + tkToken_() },
-    payload: JSON.stringify({ source_info: { source: 'FILE_UPLOAD', video_size: n, chunk_size: n, total_chunk_count: 1 } }) });
+    payload: JSON.stringify({ post_info: { title: title, privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: true, disable_stitch: true },
+      source_info: { source: 'FILE_UPLOAD', video_size: n, chunk_size: n, total_chunk_count: 1 } }) });
   let j = {}; try { j = JSON.parse(init.getContentText()); } catch (e) { j = {}; }
   const up = j.data && j.data.upload_url;
   if (!up) throw new Error((j.error && (j.error.message || j.error.code)) || ('TikTok 回應 ' + init.getResponseCode()));
@@ -8252,4 +8255,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '24c0fea'; }
+function gasStampCode_() { return '3fa5ae4'; }
