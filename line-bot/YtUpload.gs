@@ -761,13 +761,35 @@ function threadsFixReply() {
   ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
   return '已補上';
 }
+// 卡住的發文（例如上次執行記憶體不足而中斷，IG_JOB 沒有清掉）：清掉，並重新排進佇列（最多重排 2 次）
+function ytIgRequeueStuck_(busy, q) {
+  const p = (busy.targets || [])[0];
+  const n = (busy.n || 0) + 1;
+  setProp_('IG_JOB', '');
+  if (!p || !busy.items || !busy.items[0] || n > 2) { ytNotify_('⚠️ 上一則 ' + (p || '') + ' 發文一直卡住，已停止重試，請告訴我。'); return false; }
+  const c = busy.caps || {};
+  q.push({ p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: 'EP41', n: n });
+  ytNotify_('⚠️ 上一則 ' + p + ' 發文卡住（可能是記憶體不足），已清掉並重排（第 ' + n + ' 次）。');
+  return true;
+}
+// 手動清除卡住的發文：在編輯器執行「ytIgClearStuck」一次，會回報狀態並重排
+function ytIgClearStuck() {
+  const busy = igState_('IG_JOB');
+  if (!busy) { ytNotify_('ℹ️ 目前沒有卡住的發文（IG_JOB 是空的）。'); return '沒有卡住的發文'; }
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const ok = ytIgRequeueStuck_(busy, q);
+  setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  return ok ? '已清除並重排' : '已清除，未重排';
+}
 // 每次檢查時：時間到了的那一筆交給 Code.gs 的發文流程（一次一個平台，前一則還在發就等下一次）
 function ytIgRunQueue_() {
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const now = Date.now();
   const idx = q.findIndex(x => x.at <= now && SOC[x.p] && SOC[x.p].ok());
   if (idx < 0) return;
-  if (igState_('IG_JOB')) return;   // 上一則還在發
+  const busy = igState_('IG_JOB');
+  if (busy && now - (busy.at || 0) < 30 * 60 * 1000) return;   // 上一則還在發
+  if (busy) ytIgRequeueStuck_(busy, q);   // 卡住：清掉並重排到佇列最後
   const item = q.splice(idx, 1)[0];
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
