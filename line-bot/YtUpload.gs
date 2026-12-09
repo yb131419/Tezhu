@@ -827,9 +827,27 @@ function threadsFixReply() {
   return '已補上';
 }
 // 一次性自動補發 EP41 的 IG（2026-12-09）：改用網址讓 Meta 抓影片後，下一次檢查自動排進 IG，不用手動執行。
-const YT_IG_REDO_LIST_ = [{ ep: 'EP41', tag: 'ig-url-2026-12-09' }, { ep: 'EP42', tag: 'ig-url-ep42-2026-12-09' }];
-function ytIgRedoOnce_() { YT_IG_REDO_LIST_.forEach(x => { try { ytIgRedoEp_(x.ep, x.tag); } catch (e) { console.error('IG 補發失敗：' + e); } }); }
-function ytIgRedoEp_(EP, tag) {
+// 2026-12-10：一次性補發的時間誤用「現在」，EP42 提早發到 IG，彥彬已刪掉。
+// 改成：EP41 記成已發（不再發）；EP42 的 IG 照 YouTube 公開時間（今晚）重新發一次。
+const YT_IG_FIX_TAG_ = 'ig-fix-2026-12-10';
+function ytIgRedoOnce_() {
+  if (prop_('IG_POSTED_FIX') === YT_IG_FIX_TAG_) return;
+  setProp_('IG_POSTED_FIX', YT_IG_FIX_TAG_);
+  const find = EP => { const out = []; const it = DriveApp.searchFiles('title contains "' + EP + '" and trashed = false');
+    while (it.hasNext()) { const f = it.next(); if (/^video\//.test(f.getMimeType()) && ytEpKey_(f.getName()) === EP) out.push(f.getId()); } return out; };
+  const ep41 = find('EP41'), ep42 = find('EP42');
+  ep41.forEach(id => ytIgMarkDone_('ig', id));
+  let d = ytIgDone_(); d = d.filter(k => !ep42.some(id => k === ytIgKey_('ig', id))); setProp_(YT_IG_DONE_KEY_, JSON.stringify(d));
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const now = Date.now();
+  let at = 0;   // EP42 原本排好的公開時間（佇列裡還有就沿用）
+  q.forEach(x => { if (x.p === 'ig' && ep42.indexOf(x.id) >= 0 && x.at > now) at = Math.max(at, x.at); });
+  q = q.filter(x => !(x.p === 'ig' && (ep41.indexOf(x.id) >= 0 || ep42.indexOf(x.id) >= 0)));
+  setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  if (!at) at = Date.parse('2026-12-10T21:00:00+08:00');
+  ytIgRedoEp_('EP42', YT_IG_FIX_TAG_, Utilities.formatDate(new Date(at), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"));
+}
+function ytIgRedoEp_(EP, tag, publishAt) {
   if (prop_('IG_REDO_DONE_' + EP) === tag) return;
   setProp_('IG_REDO_DONE_' + EP, tag);   // 先記下，只試一次
   const files = [];
@@ -841,7 +859,7 @@ function ytIgRedoEp_(EP, tag) {
   for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
   if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，IG 沒有自動補發。'); return; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
-    publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
+    publishAt: publishAt || Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
   ytIgQueue_(st, 'ig');
 }
 // 排程發文失敗：重新排進佇列（下一次檢查再發），最多 2 次
