@@ -7619,7 +7619,7 @@ function igJob() {
     if (r.link !== undefined || r.err) continue;
     try {
       if (t === 'fb') { r.link = fbPost_(job); save(); continue; }
-      if (t === 'tk') { tkPost_(job); r.link = '已送到 TikTok（目前僅自己可見）'; save(); continue; }
+      if (t === 'tk') { tkPost_(job); r.link = tkModeText_(); save(); continue; }
       if (!r.c) { r.c = t === 'ig' ? igCreate_(job) : thCreate_(job); save(); }
       let st = '';
       while (Date.now() - start < 4 * 60 * 1000) {
@@ -7846,7 +7846,7 @@ function tkSendLast_() {
     if (/^drive:/.test(raw) || raw.indexOf('|') >= 0) id = raw.replace(/^drive:/, '').split('|')[0].trim();   // LINE 存的是雲端硬碟編號（可能帶「|」後面的附加資料，只取前半）
     else { tmp = DriveApp.createFile(igTgBlob_(raw, '影片').setName('TK_' + Date.now() + '.mp4')); id = tmp.getId(); }
     tkPost_({ media: [{ t: 'video', id: id }], cap: '' });
-    return '🎵 已送到 TikTok（目前僅自己可見，審核通過後才會公開）。';
+    return '🎵 ' + tkModeText_() + '。';
   } catch (e) {
     return '⚠️ 沒送到 TikTok：' + String(e && e.message || e).slice(0, 200);
   } finally {
@@ -7854,23 +7854,35 @@ function tkSendLast_() {
   }
 }
 // 影片直接發佈（2026-12-09 使用者選「直接發佈（先私人）」）：權限 video.publish，未審核的應用程式只能發成僅自己可見（SELF_ONLY）
+let TK_LAST_MODE_ = '';   // 'publish'＝直接發佈（僅自己可見）、'draft'＝退回草稿匣
 function tkPost_(job) {
   const m = job.media.filter(x => x.t === 'video')[0];
   if (!m) return tkPhoto_(job);
   const bytes = DriveApp.getFileById(m.id).getBlob().getBytes(), n = bytes.length;
   const title = (String(job.cap || '').trim() || '小乖影片').slice(0, 2200);   // TikTok 的 title 就是貼文文案（含標籤，最多 2200 字），用劇本的 TikTok 文案
-  const init = UrlFetchApp.fetch(TK_API + 'post/publish/video/init/', { method: 'post', muteHttpExceptions: true,
-    contentType: 'application/json; charset=UTF-8', headers: { Authorization: 'Bearer ' + tkToken_() },
-    payload: JSON.stringify({ post_info: { title: title, privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: true, disable_stitch: true },
-      source_info: { source: 'FILE_UPLOAD', video_size: n, chunk_size: n, total_chunk_count: 1 } }) });
-  let j = {}; try { j = JSON.parse(init.getContentText()); } catch (e) { j = {}; }
-  const up = j.data && j.data.upload_url;
-  if (!up) throw new Error((j.error && (j.error.message || j.error.code)) || ('TikTok 回應 ' + init.getResponseCode()));
+  const src = { source: 'FILE_UPLOAD', video_size: n, chunk_size: n, total_chunk_count: 1 };
+  const call = (path, body) => {
+    const r = UrlFetchApp.fetch(TK_API + path, { method: 'post', muteHttpExceptions: true,
+      contentType: 'application/json; charset=UTF-8', headers: { Authorization: 'Bearer ' + tkToken_() }, payload: JSON.stringify(body) });
+    let j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) { j = {}; }
+    return { j: j, code: r.getResponseCode() };
+  };
+  // 先試直接發佈；TikTok 應用程式未審核時，公開帳號會被擋（unaudited_client_can_only_post_to_private_accounts 等），就自動退回草稿匣
+  let r = call('post/publish/video/init/', { post_info: { title: title, privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: true, disable_stitch: true }, source_info: src });
+  TK_LAST_MODE_ = 'publish';
+  if (!(r.j.data && r.j.data.upload_url)) {
+    console.log('TikTok 直接發佈不行，改送草稿匣：' + JSON.stringify(r.j.error || r.code));
+    r = call('post/publish/inbox/video/init/', { source_info: src });
+    TK_LAST_MODE_ = 'draft';
+  }
+  const j = r.j, up = j.data && j.data.upload_url;
+  if (!up) throw new Error((j.error && [j.error.code, j.error.message].filter(Boolean).join('：')) || ('TikTok 回應 ' + r.code));
   const put = UrlFetchApp.fetch(up, { method: 'put', muteHttpExceptions: true, contentType: 'video/mp4',
     headers: { 'Content-Range': 'bytes 0-' + (n - 1) + '/' + n }, payload: bytes });
   if (put.getResponseCode() >= 300) throw new Error('影片上傳失敗（' + put.getResponseCode() + '）');
   return j.data.publish_id;
 }
+const tkModeText_ = () => TK_LAST_MODE_ === 'draft' ? '已送到 TikTok 草稿匣（應用程式還沒通過審核，先不能直接發佈；打開 TikTok 通知貼文案再發）' : '已發佈到 TikTok（目前僅自己可見）';
 function fbPost_(job) {
   const pg = prop_('FB_PAGE'), cap = String(socCap_(job, 'fb')), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
@@ -8255,4 +8267,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '5086215'; }
+function gasStampCode_() { return 'c85cad5'; }
