@@ -542,7 +542,8 @@ function doPost(e) {
   // 小乖主頁「🎬 轉成文字稿」：先排進佇列（ytsumStart），再用 ytsumGet 取結果（YtSummary.gs）
   if (body.action === 'ytsumStart' || body.action === 'ytsumGet') {
     if (!prop_('SYNC_KEY') || String(body.key || '') !== prop_('SYNC_KEY')) return json_({ text: '同步密碼不對' });
-    return json_(body.action === 'ytsumStart' ? ytsumApiStart_(String(body.url || '')) : ytsumApiGet_(String(body.id || '')));
+    try { return json_(body.action === 'ytsumStart' ? ytsumApiStart_(String(body.url || '')) : ytsumApiGet_(String(body.id || ''))); }
+    catch (err) { console.error(err); return json_({ done: true, text: '小乖這邊出錯：' + errText_(err) }); }   // 出錯也回 JSON，網頁才看得到原因（不會變成 Load failed）
   }
 
   // 對話頁兩步語音：先只轉文字（馬上顯示你說的話），再用 action:'talk' 送出去執行
@@ -8231,4 +8232,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '0bd0432'; }
+function gasStampCode_() { return '1a2df55'; }
