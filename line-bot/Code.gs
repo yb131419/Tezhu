@@ -7645,6 +7645,7 @@ function igJob() {
   setProp_('IG_JOB', '');
   igCleanup_(job);
   const ok = job.targets.filter(t => !job.res[t].err), bad = job.targets.filter(t => job.res[t].err);
+  if (job.auto && bad.length && (job.n || 0) < 2) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次）
   igTell_(job, (ok.length ? '🎉 發好了！\n' + ok.map(t => '・' + SOC[t].name + (job.res[t].link ? '：' + job.res[t].link : '') ).join('\n') : '📤 這次都沒發出去。')
     + (bad.length ? '\n\n沒發出去：\n' + bad.map(t => '・' + SOC[t].name + '：' + job.res[t].err).join('\n') + '\n要重發就再按一次「' + IG_BTN + '」選「只發 …」。' : ''));
 }
@@ -7695,17 +7696,14 @@ function igCreate_(job) {
   const ig = prop_('IG_USER'), cap = String(socCap_(job, 'ig')).slice(0, 2200), md = job.media;
   if (md[0].t === 'video') {
     const c = igCall_('post', ig + '/media', { media_type: 'REELS', upload_type: 'resumable', caption: cap, share_to_feed: 'true' });
-    const size = DriveApp.getFileById(md[0].id).getSize(), CH = 8 * 1024 * 1024;
-    for (let off = 0; off < size; off += CH) {   // 分段上傳（每段 8MB），避免整支影片讀進記憶體
-      const end = Math.min(size, off + CH) - 1;
-      const bytes = ytDownloadRange_(md[0].id, off, end);
-      const res = UrlFetchApp.fetch('https://rupload.facebook.com/ig-api-upload/' + IG_VER + '/' + c.id, {
-        method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', payload: bytes,
-        headers: { Authorization: 'OAuth ' + prop_('IG_TOKEN'), offset: String(off), file_size: String(size) } });
-      if (res.getResponseCode() !== 200) {
-        let e = {}; try { e = JSON.parse(res.getContentText()); } catch (x) { e = {}; }
-        throw new Error('影片上傳失敗（第 ' + (off / CH + 1) + ' 段）：' + (e.debug_info ? e.debug_info.message : e.error ? igErr_(e.error) : res.getContentText().slice(0, 160)));
-      }
+    // IG 的 Reels 上傳要一次送完整支檔案（分段會回 Partial request 錯誤），所以這裡整支讀進來上傳
+    const f = DriveApp.getFileById(md[0].id), bytes = f.getBlob().getBytes();
+    const res = UrlFetchApp.fetch('https://rupload.facebook.com/ig-api-upload/' + IG_VER + '/' + c.id, {
+      method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', payload: bytes,
+      headers: { Authorization: 'OAuth ' + prop_('IG_TOKEN'), offset: '0', file_size: String(bytes.length) } });
+    if (res.getResponseCode() !== 200) {
+      let e = {}; try { e = JSON.parse(res.getContentText()); } catch (x) { e = {}; }
+      throw new Error('影片上傳失敗：' + (e.debug_info ? e.debug_info.message : e.error ? igErr_(e.error) : res.getContentText().slice(0, 160)));
     }
     return c.id;
   }
@@ -8278,4 +8276,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '5184d5c'; }
+function gasStampCode_() { return '535ea6f'; }
