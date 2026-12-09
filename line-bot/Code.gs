@@ -7630,7 +7630,7 @@ function igJob() {
       if (st === 'IN_PROGRESS') {
         job.tries = (job.tries || 0) + 1;
         if (job.tries > 3) {   // 把平台回報的處理狀態一起告訴你，方便查原因
-          let raw = ''; try { raw = JSON.stringify(igCall_('get', r.c, { fields: 'status_code,status' })); } catch (e2) { raw = String(e2.message || e2).slice(0, 120); }
+          let raw = ''; try { raw = JSON.stringify(t === 'ig' ? igCall_('get', r.c, { fields: 'status_code,status' }) : thCall_('get', r.c, { fields: 'status,error_message' })); } catch (e2) { raw = String(e2.message || e2).slice(0, 120); }
           throw new Error(t.toUpperCase() + ' 平台一直在處理中（約 15 分鐘）：' + raw.slice(0, 200));
         }
         save();
@@ -7648,9 +7648,12 @@ function igJob() {
   setProp_('IG_JOB', '');
   igCleanup_(job);
   const ok = job.targets.filter(t => !job.res[t].err), bad = job.targets.filter(t => job.res[t].err);
-  if (job.auto && bad.length && (job.n || 0) < 2) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次）
-  igTell_(job, (ok.length ? '🎉 發好了！\n' + ok.map(t => '・' + SOC[t].name + (job.res[t].link ? '：' + job.res[t].link : '') ).join('\n') : '📤 這次都沒發出去。')
-    + (bad.length ? '\n\n沒發出去：\n' + bad.map(t => '・' + SOC[t].name + '：' + job.res[t].err).join('\n') + '\n要重發就再按一次「' + IG_BTN + '」選「只發 …」。' : ''));
+  if (job.auto) ok.forEach(t => { try { ytIgMarkDone_(t, job.items[0].drive); } catch (e) { console.error(e); } });   // 記下已發，之後不重複
+  const retry = job.auto && bad.length && (job.n || 0) < 2;
+  if (retry) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次）
+  igTell_(job, (job.name ? job.name + '\n' : '') + (ok.length ? '🎉 發好了！\n' + ok.map(t => '・' + SOC[t].name + (job.res[t].link ? '：' + job.res[t].link : '') ).join('\n') : '📤 這次都沒發出去。')
+    + (bad.length ? '\n\n沒發出去：\n' + bad.map(t => '・' + SOC[t].name + '：' + job.res[t].err).join('\n')
+      + (retry ? '\n系統會在下一次檢查（15 分鐘內）自動再試。' : job.auto ? '\n已自動重試 2 次，先停下，請告訴我。' : '\n要重發就再按一次「' + IG_BTN + '」選「只發 …」。') : ''));
 }
 
 // 先把要發的檔案準備好：圖片轉 JPG（IG 只收 JPG）、影片原檔，暫存到雲端硬碟（知道連結的人都能看，平台才抓得到），發完就刪
@@ -7661,7 +7664,7 @@ function socMedia_(job) {
   job.temp = [];
   return job.items.map((x, i) => {
     if (x.drive && x.t === 'video') {   // 影片：在雲端硬碟複製一份（伺服器端複製，不讀進記憶體），設成知道連結的人能看，給平台抓網址
-      const c = DriveApp.getFileById(x.drive).makeCopy('發文_' + stamp + '.mp4');
+      const c = DriveApp.getFileById(x.drive).makeCopy('發文_' + stamp + '.mp4', dir);
       c.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       job.temp.push(c.getId());
       return { t: 'video', id: c.getId() };
@@ -8291,4 +8294,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '1bce9e8'; }
+function gasStampCode_() { return '37e2095'; }

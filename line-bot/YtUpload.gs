@@ -701,6 +701,22 @@ function ytTikTokRunQueue_() {
    時間跟 YouTube 的 publishAt 一樣（每 15 分鐘檢查一次，最晚會慢 15 分鐘）；文案用劇本的 ### Instagram 區塊。
    排隊存在 IG_YT_QUEUE，發文本身交給 Code.gs 的 IG_JOB（igJob）處理。 */
 const YT_IG_QUEUE_KEY_ = 'IG_YT_QUEUE';
+// 去重（2026-12-10）：同一支影片、同一個平台只發一次。已發成功的記在 IG_YT_DONE；佇列裡已經有的不重複排。
+const YT_IG_DONE_KEY_ = 'IG_YT_DONE';
+function ytIgKey_(p, id) { return p + ':' + id; }
+function ytIgDone_() { try { return JSON.parse(prop_(YT_IG_DONE_KEY_) || '[]'); } catch (e) { return []; } }
+function ytIgMarkDone_(p, id) {
+  const d = ytIgDone_(), k = ytIgKey_(p, id);
+  if (d.indexOf(k) < 0) { d.push(k); setProp_(YT_IG_DONE_KEY_, JSON.stringify(d.slice(-100))); }
+}
+// 放進佇列前檢查：已發過、或佇列裡已經有同一支同一平台，就不放
+function ytIgPush_(q, item) {
+  const k = ytIgKey_(item.p, item.id);
+  if (ytIgDone_().indexOf(k) >= 0) return false;
+  if (q.some(x => ytIgKey_(x.p, x.id) === k)) return false;
+  q.push(item);
+  return true;
+}
 // 這一集、這個平台要發的文案（IG 用 ### Instagram；Threads 主串用 ### Threads（主串），回覆用 ### Threads（第一則回覆））
 function ytSocCaps_(st) {
   const out = { ig: '', th: '', thr: '', fb: '' };
@@ -723,9 +739,10 @@ function ytIgQueue_(st, only) {
   if (SOC.fb.ok() && (!only || only === 'fb')) plats.push({ p: 'fb', id: st.fileId, cap: caps.fb || caps.ig, at: at, name: st.name });
   if (!plats.length) { ytNotify_('ℹ️ IG、Threads、FB 都還沒設定好，' + st.name + ' 這支先不發社群（YouTube 正常上傳）。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  plats.forEach(x => q.push(x));
+  const added = plats.filter(x => ytIgPush_(q, x));
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
-  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + plats.map(x => ({ ig: 'IG Reels', th: 'Threads', fb: 'FB 粉專' })[x.p]).join('、') + '。');
+  if (!added.length) return;   // 都已經發過或已在排隊，不重複
+  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + added.map(x => ({ ig: 'IG Reels', th: 'Threads', fb: 'FB 粉專' })[x.p]).join('、') + '。');
 }
 // 只重發 EP41 的 IG Reels 與 TikTok（2026-12-09）：在編輯器執行「ytIgRetryEp41」一次。
 // 發文失敗的原因會直接用 LINE／Telegram 通知（例如「這次都沒發出去：IG：…」）。
@@ -832,7 +849,7 @@ function ytIgRequeueFailed_(job) {
   try {
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     const p = job.targets[0], c = job.caps || {};
-    q.push({ p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: 'EP41', n: (job.n || 0) + 1 });
+    ytIgPush_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1 });
     setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   } catch (e) { console.error('重排失敗：' + e); }
 }
@@ -840,12 +857,14 @@ function ytIgRequeueFailed_(job) {
 function ytIgRequeueStuck_(busy, q) {
   const p = (busy.targets || [])[0];
   const n = (busy.n || 0) + 1;
+  const name = busy.name || '';
   setProp_('IG_JOB', '');
-  if (!p || !busy.items || !busy.items[0] || n > 2) { ytNotify_('⚠️ 上一則 ' + (p || '') + ' 發文一直卡住，已停止重試，請告訴我。'); return false; }
+  try { igCleanup_(busy); } catch (e) { console.error(e); }   // 公開的暫存複本要收回
+  if (!p || !busy.items || !busy.items[0] || n > 2) { ytNotify_('⚠️ ' + name + ' 的 ' + (p ? SOC[p].name : '') + ' 發文一直卡住，已停止重試，請告訴我。'); return false; }
   const c = busy.caps || {};
-  q.push({ p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: 'EP41', n: n });
-  ytNotify_('⚠️ 上一則 ' + p + ' 發文卡住（可能是記憶體不足），已清掉並重排（第 ' + n + ' 次）。');
-  return true;
+  const added = ytIgPush_(q, { p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: name, n: n });
+  if (added) ytNotify_('⚠️ ' + name + ' 的 ' + SOC[p].name + ' 發文卡住，已清掉並重排（第 ' + n + ' 次）。');
+  return added;
 }
 // 手動清除卡住的發文：在編輯器執行「ytIgClearStuck」一次，會回報狀態並重排
 function ytIgClearStuck() {
@@ -859,6 +878,10 @@ function ytIgClearStuck() {
 // 每次檢查時：時間到了的那一筆交給 Code.gs 的發文流程（一次一個平台，前一則還在發就等下一次）
 function ytIgRunQueue_() {
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const done = ytIgDone_();
+  const before = q.length;
+  q = q.filter(x => done.indexOf(ytIgKey_(x.p, x.id)) < 0);   // 已經發過的直接拿掉
+  if (q.length !== before) setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const now = Date.now();
   const idx = q.findIndex(x => x.at <= now && SOC[x.p] && SOC[x.p].ok());
   if (idx < 0) return;
@@ -869,9 +892,10 @@ function ytIgRunQueue_() {
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
   const job = Object.assign({ tries: 0, res: {}, targets: [item.p], items: [{ t: 'video', drive: item.id }],
-    cap: item.cap, caps: { ig: item.cap, th: item.cap, fb: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0 }, to);
+    cap: item.cap, caps: { ig: item.cap, th: item.cap, fb: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0, name: item.name || '' }, to);
   setProp_('IG_JOB', JSON.stringify(job));
   igSchedule_(1000);
+  ytNotify_('📤 開始發 ' + (item.name || '影片') + ' 到 ' + SOC[item.p].name + '（平台處理約 5～15 分鐘，好了會通知）。');
 }
 
 // 檢查用：列出排程數量、進行中的進度、資料夾內容，以及頻道最近 20 支影片的處理狀態；結果傳到 LINE／Telegram
