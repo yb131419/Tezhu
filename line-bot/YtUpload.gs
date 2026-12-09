@@ -682,7 +682,7 @@ function ytIgQueue_(st) {
   ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + plats.map(x => x.p === 'ig' ? 'IG Reels' : 'Threads').join('、') + '。');
 }
 // 一次性補發（2026-12-09）：影片在 IG 同步功能上線前就傳到 YouTube 的，不會自動排進 IG／Threads。
-// 在 Apps Script 編輯器選「ytIgBackfill」按「執行」一次，會找出 EP41 的影片，排進 IG／Threads 佇列；
+// 在 Apps Script 編輯器選「ytIgBackfill」按「執行」一次，會找出 EP41 的影片，TikTok 立刻送出，IG／Threads 排進佇列；
 // 之後 15 分鐘內會發出（或手動執行 ytUploadNow 立刻發）。已經發過的平台不會重複發（只看佇列）。
 function ytIgBackfill() {
   const EP = 'EP41';
@@ -707,9 +707,10 @@ function ytIgBackfill() {
   if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，沒有補發到 IG。'); return '分類不對'; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
     publishAt: new Date().toISOString() };
-  ytIgQueue_(st);
+  ytIgQueue_(st);   // IG／Threads 排進佇列，下一次檢查（15 分鐘內）發出
+  ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });   // TikTok 立刻送（結果會通知）
   const q = []; try { q.push(...JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]')); } catch (e) { /* 忽略 */ }
-  return '已排入補發：' + q.filter(x => x.id === st.fileId).map(x => x.p).join('、');
+  return '已排入補發：' + q.filter(x => x.id === st.fileId).map(x => x.p).join('、') + '；TikTok 已送出';
 }
 // 每次檢查時：時間到了的那一筆交給 Code.gs 的發文流程（一次一個平台，前一則還在發就等下一次）
 function ytIgRunQueue_() {
