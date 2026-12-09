@@ -744,9 +744,9 @@ function ytBackfillDriveThumbs() {
     if (!token) break;
   }
   const lines = [];
-  let ok = 0, fail = 0, left = 0;
+  let ok = 0, fail = 0, left = 0, pending = 0;
   for (let i = 0; i < ids.length; i += 50) {
-    const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + ids.slice(i, i + 50).join(','), { muteHttpExceptions: true, headers: auth });
+    const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=' + ids.slice(i, i + 50).join(','), { muteHttpExceptions: true, headers: auth });
     if (vr.getResponseCode() !== 200) throw new Error('查詢影片標題失敗：' + ytUpErr_(vr));
     const items = JSON.parse(vr.getContentText() || '{}').items || [];
     for (const v of items) {
@@ -759,6 +759,8 @@ function ytBackfillDriveThumbs() {
       if (Date.now() - started > 4.5 * 60 * 1000) { left++; continue; }
       const fileId = files[series + ':' + key];
       if (!fileId) { fail++; lines.push('❌ ' + key + '（' + series + '）：雲端硬碟找不到影片檔'); continue; }
+      // 還沒公開（已排定）的影片，封面先照設；公開後下一次自動執行會再設一次，確保生效。
+      if (!v.status || v.status.privacyStatus !== 'public') pending++;
       try {
         const meta = Drive.Files.get(fileId, { fields: 'thumbnailLink' });
         if (!meta.thumbnailLink) throw new Error('雲端硬碟還沒產生預覽畫面，稍後再執行一次');
@@ -772,9 +774,15 @@ function ytBackfillDriveThumbs() {
       }
     }
   }
-  const text = '🖼️ 用影片預覽畫面換封面：成功 ' + ok + ' 支、失敗 ' + fail + ' 支' + (left ? '、未處理 ' + left + ' 支（再執行一次會接著做）' : '') + (lines.length ? '\n' + lines.join('\n') : '');
+  // 有影片還沒公開時，60 分鐘後自動再跑一次；全部公開且設定成功後就停止。
+  ytBackfillRetrySchedule_(pending > 0 || left > 0);
+  const text = '🖼️ 用影片預覽畫面換封面：成功 ' + ok + ' 支、失敗 ' + fail + ' 支' + (pending ? '、' + pending + ' 支尚未公開，60 分鐘後自動再換' : '') + (left ? '、未處理 ' + left + ' 支（會接著做）' : '') + (lines.length ? '\n' + lines.join('\n') : '');
   ytNotify_(text);
   return text;
+}
+function ytBackfillRetrySchedule_(need) {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytBackfillDriveThumbs') ScriptApp.deleteTrigger(t); });
+  if (need) ScriptApp.newTrigger('ytBackfillDriveThumbs').timeBased().after(60 * 60 * 1000).create();
 }
 function ytSetThumb_(videoId, bytes) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
