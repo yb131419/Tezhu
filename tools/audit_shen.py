@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R = os.path.join(ROOT, "shen")
 PUN = set("，。？！、；：「」『』（）…—～·．,.?!;: 　")
 STD_Y = "彥彬，約35歲，短髮，圓框銀色眼鏡，白色長袍，淡金色披肩，左手腕戴紅棕木雕佛珠手串"
+STD_Y44 = "彥彬，約35歲，短髮，圓框銀色眼鏡，自然膚質有血色與細微毛孔紋路，白色長袍有真實織紋與自然皺褶，淡金色披肩，左手腕戴紅棕木雕佛珠手串"  # 2026-12-09 起 EP44 以後（PDF 公版寫法）
 ONE = "畫面中只有一位彥彬與一位佛祖，各只出現一次。"
 TAIL = "聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。"
 BAN_PROMPT = ["寶殿", "木桌", "燭光", "禪房", "木窗", "風鈴", "木造小殿", "手中一張", "卡片二字", "茶杯",
@@ -67,7 +68,7 @@ def main():
             pr = x["prompt"]
             if not pr.startswith("9:16 直式，"): bad(w, f"第 {x['k']} 段提示詞開頭不是 9:16 直式")
             if not pr.rstrip().endswith(TAIL): bad(w, f"第 {x['k']} 段提示詞結尾缺聲音指示")
-            if STD_Y not in pr: bad(w, f"第 {x['k']} 段彥彬外型不是標準版")
+            if STD_Y not in pr and (ep < 44 or STD_Y44 not in pr): bad(w, f"第 {x['k']} 段彥彬外型不是標準版")
             if ONE not in pr: bad(w, f"第 {x['k']} 段缺「{ONE}」")
             for b in BAN_PROMPT:
                 if b in pr: bad(w, f"第 {x['k']} 段提示詞含「{b}」")
