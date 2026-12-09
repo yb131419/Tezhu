@@ -7,7 +7,7 @@
 import glob, hashlib, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-FILES = ['Code.gs', 'ShenDaily.gs', 'Trade.gs', 'PriceSync.gs']   # 會貼進 Apps Script 專案的檔案（TradeSetup.gs 是一次性設定，不列入）
+FILES = ['Code.gs', 'ShenDaily.gs', 'Trade.gs', 'PriceSync.gs', 'YtSummary.gs']   # 會貼進 Apps Script 專案的檔案（TradeSetup.gs 是一次性設定，不列入）
 LINE = re.compile(r"function gasStamp(\w+)_\(\) \{ return '[0-9a-f]*'; \}")
 
 
