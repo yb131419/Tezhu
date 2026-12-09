@@ -768,8 +768,9 @@ function ytRetryEp41_(only) {
 // 只補送 EP41 的 TikTok（2026-12-09）：在編輯器執行「ytTikTokRetryEp41」一次（不會重發 IG，避免重複）。
 // 2026-12-10 彥彬要 EP41 再補送一次 TikTok：排進 TikTok 佇列一次（只做一次）
 function ytTkRedoOnce_() {
-  const tag = 'tk-ep41-2026-12-10';
+  const tag = 'tk-ep41-2026-12-11';   // 12-10 那次撞到 TikTok 24 小時上限，改成 12/11 05:00 後再送一次
   if (prop_('TK_REDO_ONCE') === tag) return;
+  if (Date.now() < Date.parse('2026-12-11T05:00:00+08:00')) return;
   setProp_('TK_REDO_ONCE', tag);
   const it = DriveApp.searchFiles('title contains "EP41" and trashed = false');
   let f = null;
