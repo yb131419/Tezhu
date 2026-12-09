@@ -405,17 +405,26 @@ function ytTransfer_(st, started) {
 }
 
 // 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間），每天每個時段只排一支。
-// 今天的時段還沒過、而且沒有排定影片就排今天，否則往後找第一個空的日子。
+// 截止時間（2026-12-09 使用者指示）：時段後 30 分鐘內投進來（中午最晚 12:30、晚上最晚 21:30）仍算當天；
+// 當天時段已過但還在截止前，就排在 15 分鐘後盡快公開。過了截止、或當天已有影片，才往後找第一個空的日子。
+const YT_SLOT_CUTOFF_MIN_ = 30;
 function ytNextSlot_(hour, extraDays) {
   const tz = 'Asia/Taipei';
   const hh = ('0' + hour).slice(-2);
   const taken = ytScheduledSlots_().filter(x => x.hour === hour).map(x => x.day).concat(extraDays || []);
   const now = Date.now();
+  const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後
   for (let i = 0; i < 60; i++) {
     const day = Utilities.formatDate(new Date(now + i * 864e5), tz, 'yyyy-MM-dd');
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
-    if (slotMs - now < 15 * 60 * 1000) continue;   // 已過或太近（YouTube 要求至少幾分鐘後）
+    const cutoffMs = slotMs + YT_SLOT_CUTOFF_MIN_ * 60 * 1000;
     if (taken.indexOf(day) >= 0) continue;
+    if (i === 0) {
+      if (now > cutoffMs) continue;                       // 今天的截止已過，排下一個時段
+      // 還沒到時段，或在時段後、截止前：排在時段，或最快 15 分鐘後（取較晚者，並進位到整分）
+      const ms = Math.max(slotMs, Math.ceil((now + minLead) / 60000) * 60000);
+      return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd'T'HH:mm':00+08:00'");
+    }
     return day + 'T' + hh + ':00:00+08:00';
   }
   throw new Error('找不到可排定的日期');
@@ -442,7 +451,9 @@ function ytScheduledSlots_() {
   return out;
 }
 
-function ytHourText_(h) { return (h < 12 ? '上午 ' : h === 12 ? '中午 ' : '晚上 ') + (h > 12 ? h - 12 : h) + ':00'; }
+function ytHourText_(h, mm) { return (h < 12 ? '上午 ' : h === 12 ? '中午 ' : '晚上 ') + (h > 12 ? h - 12 : h) + ':' + (mm || '00'); }
+// 從排定的 ISO 時間（台北時間）取出顯示文字，趕在截止前投進來的會是時段以外的時間
+function ytPubText_(iso) { return ytHourText_(parseInt(iso.slice(11, 13), 10), iso.slice(14, 16)); }
 
 // 建立上傳連線，回傳上傳網址（之後每段都送到這個網址）
 function ytInit_(st) {
@@ -490,7 +501,7 @@ function ytFinish_(folder, st) {
   ytNotify_('📤 已上傳到 YouTube（目前是私人）\n' + st.title + '\nhttps://youtu.be/' + st.videoId +
     (st.plId ? '\n已加入播放清單：' + st.catName : '') +
     (st.ai ? '\n已標註為 AI 創作（變造或合成內容）' : '') +
-    (st.publishAt ? '\n已排定 ' + st.publishAt.slice(0, 10).replace(/-/g, '/') + ' ' + ytHourText_(st.hour || 21) + '（台北時間）自動公開' : '') +
+    (st.publishAt ? '\n已排定 ' + st.publishAt.slice(0, 10).replace(/-/g, '/') + ' ' + ytPubText_(st.publishAt) + '（台北時間）自動公開' : '') +
     '\nYouTube Studio：https://studio.youtube.com/video/' + st.videoId + '/edit');
 }
 
@@ -676,7 +687,7 @@ function ytScheduleExisting() {
       payload: JSON.stringify({ id: t.id, status: status }),
     });
     if (ur.getResponseCode() !== 200) lines.push('❌ EP' + t.ep + '：' + ytUpErr_(ur));
-    else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' ' + ytHourText_(21));
+    else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' ' + ytPubText_(iso));
   }
   let text = '📅 排定已上傳的神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
   if (skipped.length) text += '\n\n略過（還在處理中，等處理完再執行一次）：' + skipped.join('、');
