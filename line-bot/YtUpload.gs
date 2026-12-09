@@ -681,7 +681,7 @@ function ytIgQueue_(st, only) {
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + plats.map(x => x.p === 'ig' ? 'IG Reels' : 'Threads').join('、') + '。');
 }
-// 只重發 EP41 的 IG Reels（2026-12-09）：在編輯器執行「ytIgRetryEp41」一次。
+// 只重發 EP41 的 IG Reels 與 TikTok（2026-12-09）：在編輯器執行「ytIgRetryEp41」一次。
 // 發文失敗的原因會直接用 LINE／Telegram 通知（例如「這次都沒發出去：IG：…」）。
 function ytIgRetryEp41() {
   const EP = 'EP41';
@@ -696,7 +696,8 @@ function ytIgRetryEp41() {
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
     publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
   ytIgQueue_(st, 'ig');
-  return '已排入 IG 重發';
+  ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
+  return '已排入 IG 重發，TikTok 已送出';
 }
 // 一次性補發（2026-12-09）：影片在 IG 同步功能上線前就傳到 YouTube 的，不會自動排進 IG／Threads。
 // 在 Apps Script 編輯器選「ytIgBackfill」按「執行」一次，會找出 EP41 的影片，排進 IG／Threads 佇列；
