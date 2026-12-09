@@ -704,6 +704,8 @@ function ytCoverBytes_(seriesDir, key) {
   if (res.getResponseCode() !== 200) throw new Error('找不到封面圖 ' + seriesDir + '/' + key + '.jpg');
   return res.getContent();
 }
+// 批次只會換這幾支（系列:集數）：2026-12-08 自動設成文字封面、還不是首幀的影片。其他集數已正確，不動。
+const YT_BACKFILL_ONLY_ = ['shen:EP41', 'zhenchen:EP03'];
 // 一次性：用雲端硬碟為每支影片產生的預覽畫面，替頻道上舊的神對話、真誠同行影片換封面（只改封面，不改影片）。
 // 在編輯器選「ytBackfillDriveThumbs」按「執行」一次，結果傳到 LINE／Telegram。沒做完就再執行一次。
 function ytBackfillDriveThumbs() {
@@ -753,6 +755,7 @@ function ytBackfillDriveThumbs() {
       const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
       if (!m || !series) continue;
       const key = 'EP' + ('0' + m[1]).slice(-2);
+      if (YT_BACKFILL_ONLY_.indexOf(series + ':' + key) < 0) continue;
       if (Date.now() - started > 4.5 * 60 * 1000) { left++; continue; }
       const fileId = files[series + ':' + key];
       if (!fileId) { fail++; lines.push('❌ ' + key + '（' + series + '）：雲端硬碟找不到影片檔'); continue; }
