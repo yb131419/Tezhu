@@ -810,11 +810,12 @@ function threadsFixReply() {
   return '已補上';
 }
 // 一次性自動補發 EP41 的 IG（2026-12-09）：改用網址讓 Meta 抓影片後，下一次檢查自動排進 IG，不用手動執行。
-const YT_IG_REDO_TAG_ = 'ig-url-2026-12-09';
-function ytIgRedoOnce_() {
-  if (prop_('IG_REDO_DONE') === YT_IG_REDO_TAG_) return;
-  setProp_('IG_REDO_DONE', YT_IG_REDO_TAG_);   // 先記下，只試一次
-  const EP = 'EP41', files = [];
+const YT_IG_REDO_LIST_ = [{ ep: 'EP41', tag: 'ig-url-2026-12-09' }, { ep: 'EP42', tag: 'ig-url-ep42-2026-12-09' }];
+function ytIgRedoOnce_() { YT_IG_REDO_LIST_.forEach(x => { try { ytIgRedoEp_(x.ep, x.tag); } catch (e) { console.error('IG 補發失敗：' + e); } }); }
+function ytIgRedoEp_(EP, tag) {
+  if (prop_('IG_REDO_DONE_' + EP) === tag) return;
+  setProp_('IG_REDO_DONE_' + EP, tag);   // 先記下，只試一次
+  const files = [];
   const it = DriveApp.searchFiles('title contains "' + EP + '" and trashed = false');
   while (it.hasNext()) { const f = it.next(); if (/^video\//.test(f.getMimeType()) && ytEpKey_(f.getName()) === EP) files.push(f); }
   if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片，IG 沒有自動補發。'); return; }
