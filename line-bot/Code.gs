@@ -759,6 +759,9 @@ function handleLine_(ev) {
   if (!owner) return;          // 還沒綁定時也不回提示：主人直接傳「綁定 同步密碼」即可
   if (uid !== owner) return;   // 只回主人，其他人不回應
 
+  const ytLine = ytsumUrl_(text);   // 貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
+  if (ytLine) return ytsumLine_(ev.replyToken, uid, ytLine);
+
   const ans = answer_(text);
   if (KIT_PENDING_) {   // 7張＋PDF：先回「製作中」，做好用推播送
     reply_(ev.replyToken, ans, null, true);
@@ -1967,6 +1970,7 @@ function 檢查YouTube金鑰() {
 // LINE 與 Telegram 共用：說明、清除對話，其餘交給 AI
 function answer_(text) {
   const raw = String(text || '').trim();   // 原文（「改標題」後打的新標題可能用表情符號開頭）
+  if (ytsumUrl_(raw)) return ytsumWeb_(ytsumUrl_(raw));   // 網頁貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
   text = String(text || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();   // 按鈕前面的圖示去掉
   if (text === '說明' || /^\/?(help|start)$/i.test(text)) return { text: HELP_TEXT, buttons: [MENU[0], MENU[1], ['📖 更多說明']] };
   if (/^語音快捷指令$/.test(text.replace(/\s+/g, ''))) return { text: '🎙️ 語音快捷指令\n到對話頁按「🎙️ 語音快捷指令」，照一步一步的說明做，就能一鍵複製網址。\n做好後到「設定 → 輔助使用 → 語音快捷指令」綁定「嘿 小乖」。', buttons: QUICK };
@@ -4946,6 +4950,9 @@ function handleTelegram_(update) {
   const fileId = msg.photo && msg.photo.length ? msg.photo[msg.photo.length - 1].file_id : doc && doc.file_id;
   const voice = msg.voice || msg.audio;
   CURRENT_TG_CHAT_ = chatId; LINE_MODE_ = false;
+
+  // 貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
+  if (owner && chatId === owner && ytsumUrl_(text)) return ytsumTg_(chatId, ytsumUrl_(text));
 
   // 發社群（IG／Threads／FB）：照片／影片說明寫「發社群」，或回覆小乖的影片、「📝 貼文文案參考」打「發社群」（要在剪 Reels 的「回覆改一版」之前判斷）
   if (owner && chatId === owner) {
@@ -8218,4 +8225,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '3f42c51'; }
+function gasStampCode_() { return '154df99'; }
