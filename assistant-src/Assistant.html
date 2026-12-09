@@ -3649,10 +3649,17 @@ function ytmClose(){document.getElementById('ytm').classList.remove('open');}
 async function ytmRun(){
  const u=document.getElementById('ytmUrl').value.trim(), st=document.getElementById('ytmSt'), out=document.getElementById('ytmOut'), go=document.getElementById('ytmGo'), acts=document.getElementById('ytmActs');
  if(!/youtu/i.test(u)){st.textContent='請貼上 YouTube 連結（需為公開影片）';return;}
- go.disabled=true; st.textContent='整理中，長影片可能要幾分鐘，請先別關閉…'; out.textContent=''; acts.hidden=true; ytmText='';
+ go.disabled=true; st.textContent='已收到，整理中（長影片約需幾分鐘，可以先離開頁面再回來）…'; out.textContent=''; acts.hidden=true; ytmText='';
  try{
-  const r=await P({action:'ytsum',key:KEY,url:u},330000);
-  ytmText=(r&&r.text)||'整理失敗，請再試一次。';
+  const s=await P({action:'ytsumStart',key:KEY,url:u},30000);
+  if(!s.id) throw new Error(s.text||'沒有開始，請再試一次');
+  let fin=null;
+  for(let i=0;i<150&&!fin;i++){
+   await new Promise(r=>setTimeout(r,4000));
+   try{const g=await P({action:'ytsumGet',key:KEY,id:s.id},20000); if(g.done) fin=g;}catch(e){}
+  }
+  if(!fin) throw new Error('等太久了，請稍後再按一次「整理」');
+  ytmText=fin.text||'整理失敗，請再試一次。';
   out.textContent=ytmText; acts.hidden=false; st.textContent='完成，可以直接複製';
  }catch(e){st.textContent='出錯了：'+e.message;}
  finally{go.disabled=false;}
