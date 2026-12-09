@@ -655,7 +655,10 @@ function ytTikTokRunQueue_() {
 const YT_IG_QUEUE_KEY_ = 'IG_YT_QUEUE';
 function ytIgCaption_(st) {
   let cap = '';
-  try { if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.ig || ''; } } catch (e) { cap = ''; }
+  try {
+    if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.ig || ''; }
+    if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey); cap = z && z.ig || ''; }   // 真誠同行：recruit/plans.json 的 ig 欄位（同一集的 IG 貼文）
+  } catch (e) { cap = ''; }
   if (!cap) cap = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
   return cap;
 }
