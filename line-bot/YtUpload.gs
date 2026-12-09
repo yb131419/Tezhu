@@ -711,6 +711,26 @@ function ytIgBackfill() {
   const q = []; try { q.push(...JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]')); } catch (e) { /* 忽略 */ }
   return '已排入補發：' + q.filter(x => x.id === st.fileId).map(x => x.p).join('、');
 }
+// 補發 Threads 第一則回覆（2026-12-09）：主串已經發出、第一則回覆沒有發出時，在編輯器執行一次。
+// 主串文字要跟劇本「Threads（主串）」一樣才會對上；已經有回覆就不重複發。
+function threadsFixReply() {
+  const EP = 'EP41';
+  const z = ytPlanFromScript_(EP) || {};
+  const main = String(z.th || '').trim(), rp = String(z.thr || '').trim();
+  if (!main || !rp) { ytNotify_('⚠️ 劇本裡找不到 ' + EP + ' 的 Threads 文案，沒有補回覆。'); return '沒有文案'; }
+  const th = prop_('TH_USER');
+  const list = thCall_('get', th + '/threads', { fields: 'id,text', limit: 25 });
+  const post = (list.data || []).filter(p => String(p.text || '').trim() === main)[0];
+  if (!post) { ytNotify_('⚠️ 找不到 ' + EP + ' 的 Threads 主串，沒有補回覆。'); return '找不到主串'; }
+  let rep;
+  try { rep = thCall_('get', post.id + '/replies', { fields: 'id,text' }); }
+  catch (e) { ytNotify_('⚠️ 無法確認 ' + EP + ' 的 Threads 是否已有回覆，為了不重複發，這次先不補：' + String(e.message).slice(0, 160)); return '無法確認'; }
+  if ((rep.data || []).length) { ytNotify_(EP + ' 的 Threads 第一則回覆已經有了，不用補。'); return '已有回覆'; }
+  const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: post.id });
+  thCall_('post', th + '/threads_publish', { creation_id: rc.id });
+  ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
+  return '已補上';
+}
 // 每次檢查時：時間到了的那一筆交給 Code.gs 的發文流程（一次一個平台，前一則還在發就等下一次）
 function ytIgRunQueue_() {
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
