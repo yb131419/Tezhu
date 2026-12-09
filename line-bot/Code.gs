@@ -7629,7 +7629,10 @@ function igJob() {
       }
       if (st === 'IN_PROGRESS') {
         job.tries = (job.tries || 0) + 1;
-        if (job.tries > 6) throw new Error('平台處理太久（超過 25 分鐘）還沒好');
+        if (job.tries > 3) {   // 把平台回報的處理狀態一起告訴你，方便查原因
+          let raw = ''; try { raw = JSON.stringify(igCall_('get', r.c, { fields: 'status_code,status' })); } catch (e2) { raw = String(e2.message || e2).slice(0, 120); }
+          throw new Error(t.toUpperCase() + ' 平台一直在處理中（約 15 分鐘）：' + raw.slice(0, 200));
+        }
         save();
         return igSchedule_(60 * 1000);
       }
@@ -8288,4 +8291,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '98990f9'; }
+function gasStampCode_() { return '1bce9e8'; }
