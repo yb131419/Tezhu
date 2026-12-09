@@ -706,7 +706,7 @@ function ytIgBackfill() {
   }
   if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，沒有補發到 IG。'); return '分類不對'; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
-    publishAt: new Date().toISOString() };
+    publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };   // 台北時間（ytPubText_ 用字串前 16 碼取時間，不能用 UTC）
   ytIgQueue_(st);
   const q = []; try { q.push(...JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]')); } catch (e) { /* 忽略 */ }
   return '已排入補發：' + q.filter(x => x.id === st.fileId).map(x => x.p).join('、');
