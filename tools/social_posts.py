@@ -17,18 +17,26 @@ def split_lines(s):
 
 
 def build(hook, theme, bullets, closing, tags, playlist_line):
-    """回傳 IG、FB、Threads 主串、Threads 回覆四段文字。"""
+    """回傳 IG、FB、Threads 主串、Threads 回覆、TikTok 五段文字。
+    2026-12-09 依各平台演算法（演算法 PDF）調整：
+    - IG：排名看「傳送（sends）」與觀看，結尾加一句「可以傳給誰」的問題，標籤最多 5 個。
+    - FB：連結貼文觸及與互動都低，貼文本文不放網址，播放清單改放在「第一則留言」；結尾問一個能留言的問題。
+    - Threads：回覆是主要訊號，主串結尾留一句能接話的問題，網址與補充放回覆。
+    - TikTok：前三秒要有鉤子（開頭一句），標籤 3 到 4 個，不放網址。
+    """
     tag_line = ' '.join(tags[:5])
+    ask = '這句話，你會想傳給誰？'
     ig_lines = [hook, ''] + split_lines(theme) + [''] + ['・' + b for b in bullets]
     if closing:
         ig_lines += ['', closing]
-    ig = '\n'.join(ig_lines + ['', tag_line])
+    ig = '\n'.join(ig_lines + ['', ask, '', tag_line])
     fb_lines = [hook, '', theme, '', '這一集我們聊到：'] + ['・' + b for b in bullets]
-    fb_lines += ['', playlist_line, '']
     if closing:
-        fb_lines += [closing, '']
+        fb_lines += ['', closing, '']
+    else:
+        fb_lines += ['', '你身邊有沒有這樣的人或時刻？留言說說看。', '']
     fb = '\n'.join(fb_lines + [tag_line])
-    th = hook
+    th = '\n'.join([hook, '', '你會怎麼回應？'])
     thr = '\n'.join(['這段對話想告訴你：' + theme, '', playlist_line])
     first = re.split(r'[；。]', theme)[0].strip()
     tk = '\n'.join([hook, first, '', ' '.join(tags[:4])])
@@ -37,10 +45,19 @@ def build(hook, theme, bullets, closing, tags, playlist_line):
     return ig, fb, th, thr, tk
 
 
+def fb_comment(playlist_line):
+    """FB 第一則留言（連結不放在貼文本文）。"""
+    return playlist_line
+
+
+PL_LINE = '心經播放清單：' + PL
+
+
 def section(ig, fb, th, thr, tk):
-    return '\n'.join([MARK, '', '每一集都有四個平台各自的寫法，發文時直接複製。', '',
+    return '\n'.join([MARK, '', '每一集都有各平台各自的寫法，發文時直接複製。', '',
         '### Instagram', '```', ig, '```', '',
         '### Facebook', '```', fb, '```', '',
+        '### Facebook（第一則留言，貼出後立刻留）', '```', fb_comment(PL_LINE), '```', '',
         '### Threads（主串）', '```', th, '```', '',
         '### Threads（第一則回覆）', '```', thr, '```', '',
         '### TikTok', '```', tk, '```', ''])
