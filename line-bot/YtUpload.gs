@@ -144,6 +144,7 @@ function ytUploadNow() {
   try {
     ytChannelDescCheck_();
     const started = Date.now();
+    try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
     const folder = ytFolder_();
     ytEnsureCatFolders_(folder);
     try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); }
@@ -175,6 +176,7 @@ function ytStep_(folder, started) {
     // 封面：用雲端硬碟為影片產生的預覽畫面（接近首幀），排入佇列設定；預覽還沒產生就稍後再試。
     if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); ytQueueThumb_(st.fileId, st.videoId); }
     if (!st.plDone) { ytAddToPlaylist_(st.plId, st.videoId); st.plDone = true; ytSaveState_(st); }
+    ytTikTokQueue_(st, started);   // 同一支影片也送 TikTok 草稿匣（失敗不影響 YouTube 結果）
     ytFinish_(folder, st);
     return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人）：https://youtu.be/' + st.videoId };
   } catch (e) {
@@ -576,7 +578,8 @@ function ytPlanFromScript_(key) {
     const desc = d[1].trim();
     const last = desc.split('\n').pop() || '';
     const tags = last.split(/\s+/).filter(x => /^#/.test(x)).map(x => x.slice(1));
-    return { title: t[1].trim(), desc: desc, tags: tags };
+    const k = md.match(/### TikTok\n```\n([\s\S]*?)\n```/);   // 該集的 TikTok 貼文文案（給使用者貼到 TikTok 用）
+    return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '' };
   } catch (e) { console.error('讀取劇本檔失敗：' + e); return null; }
 }
 
@@ -601,6 +604,46 @@ function ytUpErr_(res) {
 function ytNotify_(text) {
   try { const uid = prop_('OWNER_USER_ID'); if (uid) push_(uid, text); } catch (e) { console.error('LINE 通知失敗：' + e); }
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
+}
+
+/* ---- TikTok 同步（2026-12-09）：YouTube 上傳成功的影片，同一支送到 TikTok 草稿匣（video.upload，不需審核，發到自己的帳號）。
+   草稿匣 API 不能帶文案，所以文案（該集劇本的 ### TikTok 區塊）會在通知裡附上，請在 TikTok 貼上再發佈。
+   時間太緊（接近 Apps Script 6 分鐘上限）就先排進 TK_QUEUE，下一次 ytUploadNow 再送。 */
+const YT_TK_QUEUE_KEY_ = 'TK_QUEUE';
+function ytTikTokCaption_(st) {
+  let cap = '';
+  try { if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.tk || ''; } } catch (e) { cap = ''; }
+  if (!cap) cap = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n');
+  return cap;
+}
+function ytTikTokQueue_(st, started) {
+  if (!prop_('TK_REFRESH')) return;   // TikTok 還沒連結：不排隊，通知裡會提醒
+  const item = { id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) };
+  if (Date.now() - started > 2.5 * 60 * 1000) {   // 時間不夠：排進佇列，下一次再送
+    let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+    q.push(item); setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
+    return;
+  }
+  ytTikTokSendOne_(item);
+}
+function ytTikTokSendOne_(item) {
+  let msg;
+  try {
+    tkPost_({ media: [{ t: 'video', id: item.id }] });
+    msg = '🎵 已送到 TikTok 草稿匣：' + item.name + '\n打開 TikTok 的通知，貼上文案再發佈：\n\n' + item.cap;
+  } catch (e) {
+    msg = '⚠️ 這支沒送到 TikTok（' + item.name + '）：' + String(e && e.message || e).slice(0, 200) + '\n（YouTube 已正常上傳）';
+  }
+  ytNotify_(msg);
+}
+// 每次檢查時先把排隊中的 TikTok 送完（一次最多 3 支，避免超時）
+function ytTikTokRunQueue_() {
+  let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  if (!q.length) return;
+  setProp_(YT_TK_QUEUE_KEY_, '[]');
+  if (!prop_('TK_REFRESH')) { ytNotify_('⚠️ TikTok 還沒連結，排隊的 ' + q.length + ' 支先沒送。打「TK設定」連結後再說。'); return; }
+  q.slice(0, 3).forEach(ytTikTokSendOne_);
+  if (q.length > 3) setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q.slice(3)));
 }
 
 // 檢查用：列出排程數量、進行中的進度、資料夾內容，以及頻道最近 20 支影片的處理狀態；結果傳到 LINE／Telegram
