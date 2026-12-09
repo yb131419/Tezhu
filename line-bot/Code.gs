@@ -7733,7 +7733,7 @@ function thPublish_(c, reply) {
     try {
       const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: pub.id });
       thCall_('post', th + '/threads_publish', { creation_id: rc.id });
-    } catch (e) { console.error('Threads 回覆失敗：' + e.message); }
+    } catch (e) { console.error('Threads 回覆失敗：' + e.message); ytNotify_('⚠️ Threads 主串已發出，但第一則回覆沒有發出：' + String(e.message).slice(0, 200)); }
   }
   return link;
 }
@@ -8267,4 +8267,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'c85cad5'; }
+function gasStampCode_() { return '5072e2e'; }
