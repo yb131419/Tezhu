@@ -172,8 +172,8 @@ function ytStep_(folder, started) {
     }
     st.videoId = r.videoId;
     ytSaveState_(st);
-    // 封面：不再設定文字封面，沿用 YouTube 自動選的影片畫面（2026-12-08 使用者指示）。
-    if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); }
+    // 封面：用雲端硬碟為影片產生的預覽畫面（接近首幀），排入佇列設定；預覽還沒產生就稍後再試。
+    if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); ytQueueThumb_(st.fileId, st.videoId); }
     if (!st.plDone) { ytAddToPlaylist_(st.plId, st.videoId); st.plDone = true; ytSaveState_(st); }
     ytFinish_(folder, st);
     return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人）：https://youtu.be/' + st.videoId };
@@ -783,6 +783,48 @@ function ytBackfillDriveThumbs() {
 function ytBackfillRetrySchedule_(need) {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytBackfillDriveThumbs') ScriptApp.deleteTrigger(t); });
   if (need) ScriptApp.newTrigger('ytBackfillDriveThumbs').timeBased().after(60 * 60 * 1000).create();
+}
+// 新影片封面佇列：存在指令碼屬性 YT_THUMB_PENDING，由 ytRetryThumbs 處理（約 2 分鐘後第一次、之後每 5 分鐘，最多 15 次）。
+function ytThumbPendingLoad_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('YT_THUMB_PENDING') || '[]'); } catch (e) { return []; }
+}
+function ytThumbPendingSave_(list) {
+  PropertiesService.getScriptProperties().setProperty('YT_THUMB_PENDING', JSON.stringify(list));
+}
+function ytThumbTrigger_(minutes) {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytRetryThumbs') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('ytRetryThumbs').timeBased().after(minutes * 60 * 1000).create();
+}
+function ytQueueThumb_(fileId, videoId) {
+  const list = ytThumbPendingLoad_();
+  list.push({ fileId: fileId, videoId: videoId, tries: 0 });
+  ytThumbPendingSave_(list);
+  ytThumbTrigger_(2);
+}
+// 用雲端硬碟預覽畫面設成封面；預覽還沒產生回傳 false，其他錯誤會丟出。
+function ytTryPreviewThumb_(fileId, videoId) {
+  const meta = Drive.Files.get(fileId, { fields: 'thumbnailLink' });
+  if (!meta.thumbnailLink) return false;
+  const link = meta.thumbnailLink.replace(/=s\d+$/, '') + '=s1280';
+  const r = UrlFetchApp.fetch(link, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (r.getResponseCode() !== 200) throw new Error('下載預覽畫面失敗 HTTP ' + r.getResponseCode());
+  ytSetThumb_(videoId, r.getBlob().getBytes());
+  return true;
+}
+function ytRetryThumbs() {
+  const list = ytThumbPendingLoad_();
+  const rest = [];
+  list.forEach(item => {
+    let done = false, err = '';
+    try { done = ytTryPreviewThumb_(item.fileId, item.videoId); }
+    catch (e) { err = String((e && e.message) || e).slice(0, 150); }
+    if (done) return;
+    item.tries = (item.tries || 0) + 1;
+    if (item.tries >= 15) { ytNotify_('⚠️ 影片 ' + item.videoId + ' 封面沒有設定成功（影片已上傳）：' + (err || '雲端硬碟預覽一直沒有產生')); return; }
+    rest.push(item);
+  });
+  ytThumbPendingSave_(rest);
+  if (rest.length) ytThumbTrigger_(5);
 }
 function ytSetThumb_(videoId, bytes) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
