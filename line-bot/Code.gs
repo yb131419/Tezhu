@@ -7858,7 +7858,7 @@ function tkPost_(job) {
   const m = job.media.filter(x => x.t === 'video')[0];
   if (!m) return tkPhoto_(job);
   const bytes = DriveApp.getFileById(m.id).getBlob().getBytes(), n = bytes.length;
-  const title = (String(job.cap || '').trim().split('\n')[0] || '小乖影片').slice(0, 90);
+  const title = (String(job.cap || '').trim() || '小乖影片').slice(0, 2200);   // TikTok 的 title 就是貼文文案（含標籤，最多 2200 字），用劇本的 TikTok 文案
   const init = UrlFetchApp.fetch(TK_API + 'post/publish/video/init/', { method: 'post', muteHttpExceptions: true,
     contentType: 'application/json; charset=UTF-8', headers: { Authorization: 'Bearer ' + tkToken_() },
     payload: JSON.stringify({ post_info: { title: title, privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: true, disable_stitch: true },
@@ -8255,4 +8255,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '3fa5ae4'; }
+function gasStampCode_() { return '5086215'; }
