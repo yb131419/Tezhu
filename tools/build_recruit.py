@@ -195,7 +195,7 @@ def char_block():
     return '<div class="sec">角色設定</div>' + rows
 
 # 兩人同框的段落（集數, 段號）；沒列在這裡的段落只放說話者一人。目前沒有兩人同框的段落。
-# 兩人同框（2026-12-10 使用者指示「對話場景改成兩人同框」「從 ep04 開始改」）：EP04 起每段都是彥彬與若熙同框、中景
+# 兩人同框、面對面談話（2026-12-10 使用者指示「對話場景改成兩人同框」「改成面對面談話」，皆從 EP04 開始）：EP04 起每段都是彥彬與若熙面對面、中景
 TWO_SHOT_FROM = 4
 TWO_SHOT = {(ep, n) for ep in EPS if int(ep[2:]) >= TWO_SHOT_FROM for n in range(1, len(EPS[ep][1]) + 1)}
 
@@ -203,7 +203,8 @@ def seg_cast(ep, n, spk):
     """回傳（人物描述, 景別）。同框時兩人都寫進提示詞，景別固定中景。"""
     if (ep, n) in TWO_SHOT:
         other = "若熙" if spk == "彥彬" else "彥彬"
-        return ("兩人同框，" + "，".join(SEG_CHAR[k] for k in ("彥彬", "若熙")) + f"，{other}在旁看著{spk}、專心聽", "中景")
+        # 2026-12-10 使用者再指示「改成面對面談話 ep04 開始」：兩人隔桌面對面坐著談話，側面構圖
+        return ("兩人隔著桌子面對面坐著談話，側面構圖，" + "，".join(SEG_CHAR[k] for k in ("彥彬", "若熙")) + f"，{spk}看著{other}說話，{other}看著{spk}專心聽", "中景")
     return (SEG_CHAR.get(spk, spk), "中景" if n % 3 == 1 else ("近景" if n % 3 == 2 else "中景"))
 
 SEG_CHAR = {
