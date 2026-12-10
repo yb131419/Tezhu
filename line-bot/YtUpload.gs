@@ -145,6 +145,7 @@ function ytUploadNow() {
     ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
+    try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
@@ -658,7 +659,7 @@ function ytPinRunQueue_() {
   setProp_(YT_PIN_QUEUE_KEY_, JSON.stringify(keep));
 }
 
-/* ---- TikTok 同步（2026-12-09）：YouTube 上傳成功的影片，同一支送到 TikTok 草稿匣（video.upload，不需審核，發到自己的帳號）。
+/* ---- TikTok 同步（2026-12-09）：YouTube 上傳成功的影片，同一支送到 TikTok（先試直接發佈，不行就送草稿匣）。
    草稿匣 API 不能帶文案，所以文案（該集劇本的 ### TikTok 區塊）會在通知裡附上，請在 TikTok 貼上再發佈。
    時間太緊（接近 Apps Script 6 分鐘上限）就先排進 TK_QUEUE，下一次 ytUploadNow 再送。 */
 const YT_TK_QUEUE_KEY_ = 'TK_QUEUE';
@@ -678,24 +679,80 @@ function ytTikTokQueue_(st, started) {
   }
   ytTikTokSendOne_(item);
 }
+// 2026-12-10 彥彬問「TK 怎麼沒有到收件夾」：原本送失敗就丟掉、也沒有紀錄。
+// 改成：每次送都記在試算表「TikTok紀錄」分頁；失敗會排回佇列自動重試（TikTok 24 小時上限／草稿太多：6 小時後再試，最多 4 次；其他錯誤 30 分鐘後再試，最多 3 次）。
+// 送成功的記在 TK_DONE，同一支不會重複送（EP41 的一次性補送除外）。
+const YT_TK_DONE_KEY_ = 'TK_DONE';
+function ytTkDone_() { try { return JSON.parse(prop_(YT_TK_DONE_KEY_) || '[]'); } catch (e) { return []; } }
+function ytTkLog_(item, mode, result) {
+  try {
+    const ss = ss_(), sh = ss.getSheetByName('TikTok紀錄') || ss.insertSheet('TikTok紀錄');
+    if (sh.getLastRow() === 0) sh.appendRow(['時間（台北）', '影片', '第幾次', '方式', '結果']);
+    sh.appendRow([Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), item.name, (item.tries || 0) + 1,
+      mode === 'draft' ? '草稿匣' : mode === 'publish' ? '直接發佈（僅自己可見）' : '', result]);
+  } catch (e) { console.error('TikTok 紀錄寫入失敗：' + e); }
+}
 function ytTikTokSendOne_(item) {
-  let msg;
+  if (!item.redo && ytTkDone_().indexOf(item.id) >= 0) return;   // 已經送過，不重複
+  TK_LAST_MODE_ = '';
   try {
     tkPost_({ media: [{ t: 'video', id: item.id }], cap: item.cap });
-    msg = '🎵 ' + tkModeText_() + '：' + item.name + '\n文案：\n\n' + item.cap;
+    ytTkLog_(item, TK_LAST_MODE_, '成功');
+    const d = ytTkDone_(); if (d.indexOf(item.id) < 0) { d.push(item.id); setProp_(YT_TK_DONE_KEY_, JSON.stringify(d.slice(-100))); }
+    ytNotify_('🎵 ' + tkModeText_() + '：' + item.name + '\n文案：\n\n' + item.cap);
   } catch (e) {
-    msg = '⚠️ 這支沒送到 TikTok（' + item.name + '）：' + String(e && e.message || e).slice(0, 200) + '\n（YouTube 已正常上傳）';
+    const why = String(e && e.message || e).slice(0, 200);
+    ytTkLog_(item, TK_LAST_MODE_, '失敗：' + why);
+    const limit = /spam_risk|too_many|rate_limit|user_cap|上限/i.test(why);
+    const tries = (item.tries || 0) + 1, max = limit ? 4 : 3;
+    if (tries < max) {
+      const wait = (limit ? 6 * 60 : 30) * 60 * 1000;
+      let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (x) { q = []; }
+      q.push(Object.assign({}, item, { tries: tries, after: Date.now() + wait }));
+      setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
+      if (tries === 1) ytNotify_('⚠️ ' + item.name + ' 這次沒送到 TikTok：' + why +
+        (limit ? '\n（TikTok 24 小時內送太多或草稿匣待發太多。打開 TikTok 把收件匣裡的草稿發出或刪掉，會比較快恢復）' : '') +
+        '\n小乖會在 ' + Utilities.formatDate(new Date(Date.now() + wait), 'Asia/Taipei', 'MM/dd HH:mm') + ' 自動再送一次。（YouTube 已正常上傳）');
+    } else {
+      ytNotify_('⚠️ ' + item.name + ' 送 TikTok 試了 ' + tries + ' 次都沒成功：' + why + '\n可以傳影片給小乖，打「TK影片」手動送。（YouTube 已正常上傳）');
+    }
   }
-  ytNotify_(msg);
 }
-// 每次檢查時先把排隊中的 TikTok 送完（一次最多 3 支，避免超時）
+// 每次檢查時把排隊中、時間到了的 TikTok 送出（一次最多 3 支，避免超時）
 function ytTikTokRunQueue_() {
   let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   if (!q.length) return;
-  setProp_(YT_TK_QUEUE_KEY_, '[]');
-  if (!prop_('TK_REFRESH')) { ytNotify_('⚠️ TikTok 還沒連結，排隊的 ' + q.length + ' 支先沒送。打「TK設定」連結後再說。'); return; }
-  q.slice(0, 3).forEach(ytTikTokSendOne_);
-  if (q.length > 3) setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q.slice(3)));
+  if (!prop_('TK_REFRESH')) { setProp_(YT_TK_QUEUE_KEY_, '[]'); ytNotify_('⚠️ TikTok 還沒連結，排隊的 ' + q.length + ' 支先沒送。打「TK設定」連結後再說。'); return; }
+  const now = Date.now(), ready = [], wait = [];
+  q.forEach(x => ((!x.after || x.after <= now) && ready.length < 3 ? ready : wait).push(x));
+  if (!ready.length) return;
+  setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(wait));   // 先存「還沒到時間」的；送失敗的會由 ytTikTokSendOne_ 自己排回去
+  ready.forEach(ytTikTokSendOne_);
+}
+// 一次性補送（2026-12-10 彥彬問「TK 怎麼沒有到收件夾」）：12/9 晚上之後傳上 YouTube、但沒送到 TikTok 的影片，
+// 等 TikTok 24 小時上限過了（12/11 05:30 後）排進佇列補送。EP41 已有自己的補送，這裡跳過。
+function ytTkBackfillOnce_() {
+  const tag = 'tk-backfill-2026-12-11';
+  if (prop_('TK_BACKFILL_ONCE') === tag) return;
+  if (Date.now() < Date.parse('2026-12-11T05:30:00+08:00')) return;
+  setProp_('TK_BACKFILL_ONCE', tag);
+  const done = ytTkDone_(), found = [];
+  const it = DriveApp.searchFiles('createdDate > "2026-12-09T12:00:00" and mimeType contains "video/" and trashed = false');
+  while (it.hasNext()) {
+    const f = it.next(), ep = ytEpKey_(f.getName());
+    if (!ep || ep === 'EP41' || done.indexOf(f.getId()) >= 0) continue;
+    const ps = f.getParents(); if (!ps.hasNext()) continue;
+    const up = ps.next(); if (up.getName() !== YT_UP_DONE_NAME_) continue;
+    const cp = up.getParents(); if (!cp.hasNext()) continue;
+    const cat = cp.next().getName(); if (!YT_UP_CATS_[cat]) continue;
+    const st = { fileId: f.getId(), name: f.getName(), epKey: ep, coverDir: YT_UP_CATS_[cat].plans, title: f.getName().replace(/\.[^.]+$/, ''), tags: [] };
+    found.push({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });
+  }
+  if (!found.length) return;
+  let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  found.forEach(x => { if (!q.some(y => y.id === x.id)) q.push(x); });
+  setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
+  ytNotify_('🎵 TikTok 補送：' + found.map(x => x.name).join('、') + ' 已排進佇列，接下來會一支一支送。');
 }
 
 /* ---- IG Reels 同步（2026-12-09）：影片在 YouTube 排定的公開時間到了，同一支影片也發到 IG Reels。
@@ -762,7 +819,7 @@ function ytRetryEp41_(only) {
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
     publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
   ytIgQueue_(st, only);
-  if (only === 'ig') ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
+  if (only === 'ig') ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st), redo: true });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
   return '已排入 ' + only + ' 重發';
 }
 // 只補送 EP41 的 TikTok（2026-12-09）：在編輯器執行「ytTikTokRetryEp41」一次（不會重發 IG，避免重複）。
@@ -778,7 +835,7 @@ function ytTkRedoOnce_() {
   if (!f) { ytNotify_('⚠️ 找不到 EP41 的影片檔，TikTok 沒有補送。'); return; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: 'EP41', coverDir: 'shen', title: '', tags: [] };
   let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  q.push({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });
+  q.push({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st), redo: true });
   setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
 }
 function ytTikTokRetryEp41() {
@@ -789,7 +846,7 @@ function ytTikTokRetryEp41() {
   if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片檔，TikTok 沒有補送。'); return '找不到影片'; }
   const f = files[0];
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: 'shen', title: '', tags: [] };
-  ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });
+  ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st), redo: true });
   return 'TikTok 已送出';
 }
 // 一次性補發（2026-12-09）：影片在 IG 同步功能上線前就傳到 YouTube 的，不會自動排進 IG／Threads。
