@@ -123,7 +123,7 @@ function zhenchenStatus_() {
 
 // 2026-12-10 使用者指示「把這個（Threads 海巡資料庫）也納入我每日的回報進度」：讀「彥彬｜生活筆記 Threads 海巡資料庫」的
 // 「每日回報」分頁最後一列（A 回報日期、B 時間、C 涵蓋場次、D 搜尋次數、E 候選、F 草稿、G 已發布、H 限流、I 摘要、J 待確認、O 串文數據），
-// 整理成「Threads 海巡」分類。試算表用檔名在雲端硬碟找（ID 不寫進公開倉庫），找到後把 ID 暫存在指令碼屬性 THREADS_PATROL_ID。
+// 整理成「Threads 海巡／發文」分類（使用者說明這是每日 Threads 海巡與發文的管理紀錄）。試算表用檔名在雲端硬碟找（ID 不寫進公開倉庫），找到後把 ID 暫存在指令碼屬性 THREADS_PATROL_ID。
 // 海巡的每日回報約 9:30 才寫入，9:30 推送時若今天的還沒寫好，就先顯示最近一次，約 10:15 再補送今天的。
 const THREADS_PATROL_NAME = '彥彬｜生活筆記 Threads 海巡資料庫';
 const THREADS_PATROL_SHEET = '每日回報';
@@ -171,7 +171,7 @@ function threadsPatrolLate() {
   if (prop_('THREADS_PATROL_SENT') === today) return 'already_sent';
   const st = threadsPatrolStatus_();
   if (st.date !== today) { console.log('今天的 Threads 海巡回報還沒寫入，不補送。'); return 'not_ready'; }
-  const text = '🧵 Threads 海巡（補充今天的回報）\n' + st.items.map(x => '・' + x).join('\n');
+  const text = '🧵 Threads 海巡／發文（補充今天的回報）\n' + st.items.map(x => '・' + x).join('\n');
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   if (owner) { try { shenLinePush_(owner, [{ type: 'text', text: text }]); } catch (e) { console.error('LINE 補送海巡失敗：' + e); } }
   if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) { try { shenTgSend_(tgOwner, { text: text }); } catch (e) { console.error('Telegram 補送海巡失敗：' + e); } }
@@ -501,7 +501,7 @@ function shenDailyRun_(resend) {
   if (!pending.some(p => /【GAS/i.test(p.body))) parts.push('🛠 GAS 更新（最近 24 小時）\n' + (gasChanges === null ? '查不到 GitHub 的更動紀錄。'
     : gasChanges.length ? gasChanges.map(x => '・' + x).join('\n') : '沒有更動。'));
   if (!pending.some(p => /【真誠同行/.test(p.body)) && zcStatus.length) parts.push('🤝 真誠同行\n' + zcStatus.map(x => '・' + x).join('\n'));
-  if (!pending.some(p => /【Threads/.test(p.body)) && tpStatus.items.length) parts.push('🧵 Threads 海巡\n' + tpStatus.items.map(x => '・' + x).join('\n'));
+  if (!pending.some(p => /【Threads/.test(p.body)) && tpStatus.items.length) parts.push('🧵 Threads 海巡／發文\n' + tpStatus.items.map(x => '・' + x).join('\n'));
   if (gasNote) parts.push(gasNote);
   const msg = parts.join('\n\n━━━━━━━━\n\n') + '\n\n' + verTag_();
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
@@ -525,7 +525,7 @@ function shenDailyRun_(resend) {
         if (/建議/.test(x.label)) add('頻道改善建議', shenNumItems_(x.text));
         else if (/GAS/i.test(x.label)) add('GAS 更新', bullets(x.text));
         else if (/真誠同行/.test(x.label)) add('真誠同行', bullets(x.text));
-        else if (/Threads|海巡/.test(x.label)) add('Threads 海巡', bullets(x.text));
+        else if (/Threads|海巡/.test(x.label)) add('Threads 海巡／發文', bullets(x.text));
         else add(x.label, bullets(x.text));
       });
     });
@@ -542,11 +542,11 @@ function shenDailyRun_(resend) {
     // 真誠同行（2026-12-06）：摘要沒寫就用 zhenchenStatus_() 的上架狀態與數據
     if (!byLabel['真誠同行'] && zcStatus.length) add('真誠同行', zcStatus.map(x => ({ num: '・', text: x })));
     // Threads 海巡（2026-12-10）：摘要沒寫就讀海巡資料庫「每日回報」最後一列
-    if (!byLabel['Threads 海巡'] && tpStatus.items.length) add('Threads 海巡', tpStatus.items.map(x => ({ num: '・', text: x })));
-    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡', 'GAS 更新', '頻道改善建議'];
+    if (!byLabel['Threads 海巡／發文'] && tpStatus.items.length) add('Threads 海巡／發文', tpStatus.items.map(x => ({ num: '・', text: x })));
+    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', 'GAS 更新', '頻道改善建議'];
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
-    if (!labels.some(l => l !== 'GAS 更新' && l !== '真誠同行' && l !== 'Threads 海巡')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的神對話迭代建議。' }] });
+    if (!labels.some(l => l !== 'GAS 更新' && l !== '真誠同行' && l !== 'Threads 海巡／發文')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
     const pages = scPages_(chanSt, sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
@@ -652,4 +652,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '9e23e52'; }
+function gasStampShenDaily_() { return 'cf97851'; }
