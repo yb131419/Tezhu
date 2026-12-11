@@ -151,6 +151,7 @@ function ytUploadNow() {
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
+    try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v6-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v6-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
@@ -1435,10 +1436,13 @@ function socCardText_(rows, title) {
   }).join('\n');
 }
 // 由時間觸發器執行（每天 13:00、22:00）；也可在編輯器手動執行 socCardReport 立即看一次
-function socCardReport() {
+// 測試（2026-12-11 彥彬「先發一次測試的給我」）：照樣畫圖卡傳出，但不更新「上次回報時間」，不影響 13:00／22:00 正式回報
+function socCardTest() { return socCardReport(true); }
+function socCardReport(test) {
+  test = test === true;
   const now = Date.now();
   const wk = '日一二三四五六'.charAt(Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'u')) % 7);
-  const title = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + '（' + wk + '）' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'HH:mm') + '　上次回報後的結果';
+  const title = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + '（' + wk + '）' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'HH:mm') + (test ? '　測試' : '') + '　上次回報後的結果';
   const rows = socCardData_();
   const text = socCardText_(rows, title);
   let png = null;
@@ -1456,7 +1460,7 @@ function socCardReport() {
     try { if (!png) throw new Error('沒有圖卡'); shenTgSend_(tg, { png: png, text: '📊 全平台發佈回報' }); }
     catch (e) { console.error('Telegram 圖卡失敗：' + e); try { tgSend_(tg, text); } catch (e2) { console.error(e2); } }
   }
-  setProp_(SOC_CARD_LAST_KEY_, String(now));
+  if (!test) setProp_(SOC_CARD_LAST_KEY_, String(now));
   return text;
 }
 // 確保每天 13:00、22:00 的觸發器存在（ytUploadNow 每次順便檢查）
