@@ -151,7 +151,7 @@ function ytUploadNow() {
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
-    try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v6-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v6-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
+    try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
@@ -1397,8 +1397,14 @@ function socCardLayout_(rows, title) {
     d.rect(W / 2 - 200, 206, 170, 1.2, K.GOLD, null);
     d.rect(W / 2 + 30, 206, 170, 1.2, K.GOLD, null);
     d.dia(W / 2, 206, 14, K.GOLD);
-    d.text(30, 226, W - 60, 46, SOC_PLATS_.map(x => x[1]).join(' · '), { size: 28, color: K.WHITE });   // 2026-12-11 彥彬：純白、加大
-    d.text(40, 282, W - 80, 38, title, { size: 23, color: K.DATE });
+    // 2026-12-11 彥彬：標題下方改成平台標誌（不用文字），標誌放香檳色小方框，深色標誌也看得清楚
+    const TS = 64, TG = 30, tx0 = W / 2 - (SOC_PLATS_.length * TS + (SOC_PLATS_.length - 1) * TG) / 2;
+    SOC_PLATS_.forEach(([p], i) => {
+      const x = tx0 + i * (TS + TG);
+      d.rect(x, 226, TS, TS, K.CREAM, K.GOLD, 1.2);
+      d.img(x + 10, 236, 44, ICON(p));
+    });
+    d.text(40, 298, W - 80, 38, title, { size: 23, color: K.DATE });
     d.rect(P, 380, W - P * 2, 130, K.WHITE, K.FRAME, 1);
     const cw = (W - P * 2) / 3;
     [[nOk, '成功', K.INK], [nWait, '處理中', K.INK], [nFail, '失敗', nFail ? C.fail : K.INK]].forEach((c, i) => {
