@@ -1375,7 +1375,7 @@ function socCardLayout_(rows, title) {
   const K = { PAPER: '#FBF7EF', INK: '#211A13', GOLD: '#C9A56A', GOLDL: '#E2C996', CREAM: '#F7EFDF', DATE: '#CDBB98', SOFT: '#4A3D2E', FRAME: '#E0D0AE', HAIR: '#EADFC8', WHITE: '#FFFFFF' };
   // 2026-12-11 彥彬：「顏色有點花」→ 只用深棕＋金，失敗才用暗紅；平台名稱前加統一色調的標誌
   const C = { ok: '#211A13', fail: '#9C4A3A', wait: '#C9A56A', sched: '#C8B898', none: '#C8B898' };
-  const PILL = { ok: { fill: '#211A13', text: '#E2C996' }, fail: { fill: '#9C4A3A', text: '#FFFFFF' },
+  const PILL = { ok: { fill: '#EFDFB8', line: '#C9A56A', text: '#4A3418' },   // 2026-12-11 彥彬：成功不要黑色，看不清楚 fail: { fill: '#9C4A3A', text: '#FFFFFF' },
     wait: { fill: '#FFFFFF', line: '#C9A56A', text: '#8E6D3A' }, sched: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' }, none: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' } };
   const ICON = p => 'https://yb131419.github.io/Tezhu/assets/soc-icons/' + p + '.png';
   const word = { ok: '成功', fail: '失敗', wait: '處理中', sched: '已排程', none: '無新發佈' };
