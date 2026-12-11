@@ -101,7 +101,7 @@ function zhenchenStatus_() {
       const fit = it.next().getFiles();
       while (fit.hasNext()) { const f = fit.next(); if (/\.(mp4|mov)$/i.test(f.getName())) names.push(ytEpKey_(f.getName()) || f.getName()); }
       names.sort();
-      out.push(names.length ? '待上傳 ' + names.length + ' 支：' + names.join('、') + '（每天中午 12:00 公開一支）' : '雲端硬碟「YT自動上傳／真誠同行」目前沒有待上傳的影片。');
+      out.push(names.length ? '待上傳 ' + names.length + ' 支：' + names.join('、') : '雲端硬碟沒有待上傳的影片');
     }
   } catch (e) { console.error('讀取真誠同行待上傳資料夾失敗：' + e); }
   try {
@@ -111,11 +111,12 @@ function zhenchenStatus_() {
       const rows = sh.getRange(sh.getLastRow() - n + 1, 1, n, 9).getValues();
       const last = String(rows[rows.length - 1][0]).slice(0, 10);
       const zc = rows.filter(r => String(r[0]).slice(0, 10) === last && /真誠同行/.test(String(r[2])));
-      zc.forEach(r => {
-        const t = String(r[2]).split(/\s#/)[0];
-        out.push(t + '：觀看 ' + r[4] + (r[8] !== '' && r[8] !== null ? '、看了 ' + r[8] + '%' : '（分析數據還沒出來）'));
-      });
-      if (!zc.length) out.push('頻道數據裡還沒有已上架的真誠同行影片。');
+      // 2026-12-11 使用者指示「每日回報改成簡易重點式」：已上架集數併成一行
+      const eps = zc.map(r => {
+        const ep = (String(r[2]).match(/EP\d+/) || [''])[0];
+        return ep + ' ' + r[4] + ' 次' + (r[8] !== '' && r[8] !== null ? ' ' + Math.round(Number(r[8])) + '%' : '');
+      }).sort();
+      out.push(eps.length ? '已上架：' + eps.join('｜') : '還沒有已上架的影片');
     }
   } catch (e) { console.error('讀取真誠同行數據失敗：' + e); }
   return out;
@@ -147,9 +148,8 @@ function threadsPatrolStatus_() {
     const date = String(r[0]).slice(0, 10);
     const out = [];
     // 2026-12-11 使用者指示「海巡回報簡化給我」：只留幾行重點（則數、限流、互動、待處理），不放場次與逐則長描述
-    if (date !== today) out.push('今天的還沒寫入，以下是 ' + date + ' 的');
     const unapproved = (String(r[8] || '').match(/未批准\s*(\d+)\s*篇/) || [])[1];
-    out.push('搜尋 ' + (r[3] || 0) + '｜候選 ' + (r[4] || 0) + '｜草稿 ' + (r[5] || 0) + '｜已發布 ' + (r[6] || 0) + (unapproved ? '｜未批准 ' + unapproved : ''));
+    out.push((date !== today ? '（' + date.slice(5).replace('-', '/') + '）' : '') + '搜尋 ' + (r[3] || 0) + '｜候選 ' + (r[4] || 0) + '｜草稿 ' + (r[5] || 0) + '｜已發布 ' + (r[6] || 0) + (unapproved ? '｜未批准 ' + unapproved : ''));
     // 互動：加總「我的回覆」「原創串文」「自己的串文」的數字；Threads 沒回傳的（未提供）不計
     const lines = String(r[14] || '').split('\n').filter(l => /我的回覆|原創串文|自己的串文/.test(l) && /\d/.test(l.replace(/^D\d+/, '')));
     let inter = '';
@@ -159,9 +159,8 @@ function threadsPatrolStatus_() {
       const f = (x) => x === null ? '—' : x;
       inter = '｜瀏覽 ' + f(v) + '・愛心 ' + f(h) + '・回覆 ' + f(c);
     }
-    out.push('限流：' + (r[7] || '未記錄') + inter);
     const todo = String(r[9] || '').trim();
-    if (todo && !/^無$/.test(todo)) out.push('待處理：' + todo.replace(/\s+/g, ' ').slice(0, 40) + (unapproved ? '（未批准）' : ''));
+    out.push('限流：' + (r[7] || '未記錄') + inter + (todo && !/^無$/.test(todo) ? '｜待處理 ' + todo.replace(/\s+/g, ' ').slice(0, 30) : ''));
     return { date: date, items: out };
   } catch (e) {
     console.error('讀取 Threads 海巡回報失敗：' + e);
@@ -199,7 +198,7 @@ function shenSummarySections_(body) {
     if (!m) return;
     const label = m[1].trim(), text = m[2].replace(/\n+/g, ' ').trim();
     if (!text || /^不確定/.test(label)) return;   // 「不確定」不上圖卡（文字訊息仍保留）
-    out.push({ label: label, text: text });
+    out.push({ label: label, text: text, raw: m[2].trim() });
   });
   return out;
 }
@@ -519,13 +518,15 @@ function shenDailyRun_(resend) {
     // 把摘要拆成幾區：劇本、數據、熱門歸納（劇本關鍵字）、GAS 更新、頻道改善建議（①–⑨）；「不確定」的內容不上圖卡
     const byLabel = {};
     const add = (label, list) => { if (list && list.length) byLabel[label] = (byLabel[label] || []).concat(list); };
-    const bullets = text => scSentences_(text).map(x => ({ num: '・', text: x }));
+    // 2026-12-11 使用者指示「每日回報訊息太長，改成簡易回報重點式，細節不用」：每個分類最多 2 行、每行約 45 字
+    const clip = (t, n) => { const a = Array.from(String(t).replace(/\s+/g, ' ').trim()); n = n || 45; return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); };
+    const bullets = text => scSentences_(text).slice(0, 2).map(x => ({ num: '・', text: clip(x) }));
     const legacy = [];
     pending.forEach(p => {
       const ss = shenSummarySections_(p.body);
       if (!ss) { shenCardItems_(p.body).forEach(it => legacy.push(it)); return; }
       ss.forEach(x => {
-        if (/建議/.test(x.label)) add('頻道改善建議', shenNumItems_(x.text));
+        if (/建議/.test(x.label)) add('頻道改善建議', shenNumItems_(x.raw || x.text).filter(it => it.num).map(it => ({ num: it.num, text: clip(scSentences_(String(it.text).split('\n')[0])[0] || it.text) })));
         else if (/GAS/i.test(x.label)) add('GAS 更新', bullets(x.text));
         else if (/真誠同行/.test(x.label)) add('真誠同行', bullets(x.text));
         else if (/Threads|海巡/.test(x.label)) add('Threads 海巡／發文', bullets(x.text));
@@ -537,16 +538,17 @@ function shenDailyRun_(resend) {
     add('今日重點', leads.reduce((a, it) => a.concat(bullets(it.text)), []));
     add('頻道改善建議', legacy.filter(it => it.num).map(it => ({ num: it.num, text: it.text })));
     const kwText = kw.length ? String(kw[0].text) : kwLine;
-    if (kwText) add('熱門歸納', kwText.replace(/^劇本關鍵字[^：]*：/, '').split('、').map(x => x.trim()).filter(Boolean).map(x => ({ num: '・', text: x })));
+    if (kwText) add('熱門歸納', [{ num: '・', text: clip('搜尋字詞：' + kwText.replace(/^劇本關鍵字[^：]*：/, '').split('、').map(x => x.trim()).filter(Boolean).slice(0, 3).join('、')) }]);
     // GAS 更新：摘要沒寫就從 GitHub 查最近 24 小時 line-bot/ 的更動；有檔案要手動貼上時加一行提醒
     if (!byLabel['GAS 更新']) add('GAS 更新', gasChanges === null ? [{ num: '・', text: '查不到 GitHub 的更動紀錄。' }]
-      : gasChanges.length ? gasChanges.map(x => ({ num: '・', text: x })) : [{ num: '・', text: '昨天到今天沒有更動。' }]);
-    byLabel['GAS 更新'].push({ num: '・', text: gasNote ? '有 GS 檔需要貼到 Apps Script，連結在下方文字訊息。' : 'Apps Script 已是 GitHub 最新版。' });
+      : gasChanges.length ? gasChanges.map(x => ({ num: '・', text: clip(x.replace(/\s*\(#\d+\)$/, '')) })) : [{ num: '・', text: '沒有更動' }]);
+    if (gasNote) byLabel['GAS 更新'].unshift({ num: '・', text: '有 GS 檔要手動貼上，見下方文字訊息' });
     // 真誠同行（2026-12-06）：摘要沒寫就用 zhenchenStatus_() 的上架狀態與數據
-    if (!byLabel['真誠同行'] && zcStatus.length) add('真誠同行', zcStatus.map(x => ({ num: '・', text: x })));
+    if (!byLabel['真誠同行'] && zcStatus.length) add('真誠同行', zcStatus.map(x => ({ num: '・', text: clip(x, 60) })));
     // Threads 海巡（2026-12-10）：摘要沒寫就讀海巡資料庫「每日回報」最後一列
     if (!byLabel['Threads 海巡／發文'] && tpStatus.items.length) add('Threads 海巡／發文', tpStatus.items.map(x => ({ num: '・', text: x })));
     const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', 'GAS 更新', '頻道改善建議'];
+    Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
     if (!labels.some(l => l !== 'GAS 更新' && l !== '真誠同行' && l !== 'Threads 海巡／發文')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的神對話迭代建議。' }] });
@@ -655,4 +657,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'ce3e1ad'; }
+function gasStampShenDaily_() { return 'c7e383d'; }
