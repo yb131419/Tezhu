@@ -1,4 +1,4 @@
-/* ============ YouTube 自動上傳（一律私人）：雲端硬碟「YT自動上傳」資料夾裡的影片 → 上傳到頻道 ============
+/* ============ YouTube 自動上傳（一律私人）：雲端硬碟「全平台自動上傳」（原名 YT自動上傳）資料夾裡的影片 → 上傳到頻道 ============
    未通過審核的 API 專案，上傳的影片會被強制設為「私人」，所以這裡一律用私人上傳。
    檔名要含集數：例如 EP31.mov、EP32.mp4、一念之間.mp4。
    標題、說明、標記以劇本資料為準：先看 titlePlans_()（Code.gs），沒有的集數再讀 GitHub 上的劇本檔（shen/9x16/EpNN 劇本.md）。
@@ -6,7 +6,8 @@
    成功後移到「已上傳」；同一支連續失敗 3 次移到「失敗」。
    設定順序：ytUploadSetup（建立資料夾）→ 授權YT上傳 → ytUploadOn（每 15 分鐘自動檢查）。 */
 
-const YT_UP_FOLDER_NAME_ = 'YT自動上傳';
+const YT_UP_FOLDER_NAME_ = '全平台自動上傳';   // 2026-12-11 彥彬指示由「YT自動上傳」改名
+const YT_UP_FOLDER_OLD_NAME_ = 'YT自動上傳';
 const YT_UP_DONE_NAME_ = '已上傳';
 const YT_UP_FAIL_NAME_ = '失敗';
 const YT_UP_CHUNK_ = 8 * 1024 * 1024;     // 每段 8MB（必須是 256KB 的倍數）
@@ -35,7 +36,7 @@ const YT_UP_CATS_ = {
   ].join('\n') },
 };
 
-// 一次性：在編輯器選「ytUploadSetup」按「執行」一次。會找（或建立）雲端硬碟根目錄的「YT自動上傳」資料夾。
+// 一次性：在編輯器選「ytUploadSetup」按「執行」一次。會找（或建立）雲端硬碟根目錄的「全平台自動上傳」資料夾。
 function ytUploadSetup() {
   const f = ytFolder_();
   ytEnsureCatFolders_(f);
@@ -55,9 +56,12 @@ function ytUploadOff() {
 
 function ytFolder_() {
   const id = prop_('YT_UPLOAD_FOLDER_ID');
-  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { console.error('舊的資料夾 ID 讀不到，改用資料夾名稱找：' + e); } }
-  const it = DriveApp.getFoldersByName(YT_UP_FOLDER_NAME_);
-  const f = it.hasNext() ? it.next() : DriveApp.createFolder(YT_UP_FOLDER_NAME_);
+  // 同一個資料夾（用 ID 找）：名字還是舊的就直接改名，裡面的檔案、子資料夾、ID 都不變
+  const rename = f => { try { if (f.getName() !== YT_UP_FOLDER_NAME_) { f.setName(YT_UP_FOLDER_NAME_); console.log('資料夾已改名為「' + YT_UP_FOLDER_NAME_ + '」'); } } catch (e) { console.error('資料夾改名失敗：' + e); } return f; };
+  if (id) { try { return rename(DriveApp.getFolderById(id)); } catch (e) { console.error('舊的資料夾 ID 讀不到，改用資料夾名稱找：' + e); } }
+  let it = DriveApp.getFoldersByName(YT_UP_FOLDER_NAME_);
+  if (!it.hasNext()) it = DriveApp.getFoldersByName(YT_UP_FOLDER_OLD_NAME_);   // 還沒改名的舊資料夾
+  const f = it.hasNext() ? rename(it.next()) : DriveApp.createFolder(YT_UP_FOLDER_NAME_);
   setProp_('YT_UPLOAD_FOLDER_ID', f.getId());
   return f;
 }
@@ -202,7 +206,7 @@ function ytCandidates_(folder) {
     if (!/\.(mp4|mov)$/i.test(f.getName())) continue;
     const k = 'root:' + f.getName();
     if (noted.indexOf(k) < 0) {
-      ytNotify_('⚠️ ' + f.getName() + ' 放在根目錄，沒有上傳。請把它移到「YT自動上傳」裡的分類子資料夾（例如「神對話」）。');
+      ytNotify_('⚠️ ' + f.getName() + ' 放在根目錄，沒有上傳。請把它移到「' + YT_UP_FOLDER_NAME_ + '」裡的分類子資料夾（例如「神對話」）。');
       noted.push(k); ytNotedSave_(noted);
     }
   }
