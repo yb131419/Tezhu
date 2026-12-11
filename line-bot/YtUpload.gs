@@ -1318,43 +1318,80 @@ function socYtPub_(name, publishAt) {
     setProp_(SOC_YT_PUB_KEY_, JSON.stringify(a.slice(-30)));
   } catch (e) { console.error(e); }
 }
-// 圖卡版面（3:4，配色同每日回報）
+// 圖卡版面（3:4；2026-12-11 彥彬要「質感一點、字體加大加粗」：深色金字標題、實心狀態色塊）
+function socCardPage_(W, H, draw) {
+  const build = pg => {
+    const req = []; let k = 0;
+    const place = (x, y, w, h) => ({ pageObjectId: pg,
+      size: { width: { magnitude: w, unit: 'PT' }, height: { magnitude: h, unit: 'PT' } },
+      transform: { scaleX: 1, scaleY: 1, translateX: x, translateY: y, unit: 'PT' } });
+    const rect = (x, y, w, h, fill, outline, wt) => {
+      const id = 'soc_r_' + (k++);
+      req.push({ createShape: { objectId: id, shapeType: 'RECTANGLE', elementProperties: place(x, y, w, h) } });
+      req.push({ updateShapeProperties: { objectId: id, fields: 'shapeBackgroundFill,outline', shapeProperties: {
+        shapeBackgroundFill: fill ? { solidFill: { color: { rgbColor: rgb_(fill) } } } : { propertyState: 'NOT_RENDERED' },
+        outline: outline ? { outlineFill: { solidFill: { color: { rgbColor: rgb_(outline) } } }, weight: { magnitude: wt || 1, unit: 'PT' } }
+          : { propertyState: 'NOT_RENDERED' } } } });
+    };
+    const text = (x, y, w, h, txt, o) => {
+      const id = 'soc_t_' + (k++);
+      req.push({ createShape: { objectId: id, shapeType: 'TEXT_BOX', elementProperties: place(x, y, w, h) } });
+      req.push({ insertText: { objectId: id, text: String(txt), insertionIndex: 0 } });
+      req.push({ updateTextStyle: { objectId: id, textRange: { type: 'ALL' }, fields: 'fontFamily,fontSize,bold,foregroundColor', style: {
+        fontFamily: o.font || 'Noto Sans TC', fontSize: { magnitude: o.size, unit: 'PT' }, bold: o.bold !== false,
+        foregroundColor: { opaqueColor: { rgbColor: rgb_(o.color) } } } } });
+      req.push({ updateParagraphStyle: { objectId: id, textRange: { type: 'ALL' }, fields: 'alignment', style: { alignment: o.align || 'CENTER' } } });
+      req.push({ updateShapeProperties: { objectId: id, fields: 'contentAlignment', shapeProperties: { contentAlignment: 'MIDDLE' } } });
+    };
+    req.push({ updatePageProperties: { objectId: pg, pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_('#EFE7D8') } } } }, fields: 'pageBackgroundFill.solidFill.color' } });
+    draw({ rect: rect, text: text });
+    return req;
+  };
+  return { W: W, H: H, build: build };
+}
 function socCardLayout_(rows, title) {
-  const W = SC_PW, H = SC_PH;
-  const C = { ok: '#5E7A4E', fail: '#B5533C', wait: '#8A7A60', none: SC_.MUTE };
+  const W = SC_PW, H = SC_PH, P = 72;
+  const K = { PAPER: '#FBF7EF', INK: '#231C15', GOLD: '#C9A56A', GOLDL: '#E2C996', CREAM: '#F7EFDF', SOFT: '#4A3D2E', FRAME: '#E0D0AE', WHITE: '#FFFFFF' };
+  const C = { ok: '#4F6B40', fail: '#A8432F', wait: '#7D6C52', none: '#A89A82' };
   const word = { ok: '成功', fail: '失敗', wait: '處理中', none: '無新發布' };
   let nOk = 0, nWait = 0, nFail = 0;
   SOC_PLATS_.forEach(([p]) => { nOk += rows[p].ok; nWait += rows[p].wait; nFail += rows[p].fail; });
-  return shenCardPage_(W, H, d => {
-    d.text(40, 52, W - 80, 40, 'XIAOGUAI · 小乖社群發布回報', { font: 'Noto Sans TC', size: 24, bold: true, color: SC_.BRAND });
-    d.text(40, 96, W - 80, 100, '五平台發布', { font: 'Noto Serif TC', size: 68, bold: true, color: SC_.INK, middle: true });
-    d.text(40, 200, W - 80, 44, title, { font: 'Noto Sans TC', size: 26, color: SC_.SOFT });
-    d.rect(SC_PAD, 266, W - SC_PAD * 2, 1.5, SC_.GOLD, null);
+  // 每個平台要顯示的行數：先各 2 行，放不下就改 1 行（另 n 則）
+  const avail = H - 506 - 80;
+  let maxLines = 2;
+  const need = m => SOC_PLATS_.reduce((t, [p]) => t + 60 + Math.max(1, Math.min(m, rows[p].lines.length)) * 36 + 12, 0);
+  if (need(2) > avail) maxLines = 1;
+  return socCardPage_(W, H, d => {
+    d.rect(16, 16, W - 32, H - 32, K.PAPER, K.GOLD, 1.5);
+    d.rect(16, 16, W - 32, 290, K.INK, null);
+    d.rect(32, 32, W - 64, 258, null, K.GOLD, 1);
+    d.text(40, 66, W - 80, 40, 'X I A O G U A I　·　小乖', { size: 22, color: K.GOLD });
+    d.text(40, 120, W - 80, 96, '五平台發布回報', { font: 'Noto Serif TC', size: 64, color: K.CREAM });
+    d.text(40, 224, W - 80, 44, title, { size: 26, color: K.GOLDL });
     [[nOk, '成功', C.ok], [nWait, '處理中', C.wait], [nFail, '失敗', C.fail]].forEach((c, i) => {
-      const x = SC_PAD + i * 258;
-      d.rect(x, 292, 240, 150, SC_.BOX, SC_.FRAME);
-      d.text(x, 304, 240, 86, String(c[0]), { font: 'Noto Serif TC', size: 58, bold: true, color: c[2], middle: true });
-      d.text(x, 392, 240, 40, c[1], { font: 'Noto Sans TC', size: 24, color: SC_.SOFT });
+      const x = P + i * 258;
+      d.rect(x, 330, 240, 150, K.WHITE, K.FRAME, 1);
+      d.rect(x, 330, 240, 5, c[2], null);
+      d.text(x, 344, 240, 84, String(c[0]), { font: 'Noto Serif TC', size: 64, color: c[2] });
+      d.text(x, 428, 240, 40, c[1], { size: 26, color: K.SOFT });
     });
-    let y = 470;
-    const maxLines = 2;
+    let y = 506;
     SOC_PLATS_.forEach(([p, label]) => {
       const r = rows[p];
-      const lines = (r.lines.length ? r.lines : [{ s: 'none', text: '這段時間沒有新的發布' }]).slice(0, maxLines);
+      let lines = (r.lines.length ? r.lines : [{ s: 'none', text: '這段時間沒有新的發布' }]).slice(0, maxLines);
       const more = r.lines.length - lines.length;
-      if (more > 0) lines[lines.length - 1] = { s: lines[lines.length - 1].s, text: lines[lines.length - 1].text + '（另 ' + more + ' 則）' };
-      const h = 52 + lines.length * 28;
-      d.rect(SC_PAD, y, W - SC_PAD * 2, h, SC_.BOX, SC_.FRAME);
-      d.rect(SC_PAD, y, 6, h, C[r.st], null);
-      d.text(SC_PAD + 28, y + 8, 400, 40, label, { font: 'Noto Serif TC', size: 28, bold: true, color: SC_.INK, align: 'START' });
-      d.rect(W - SC_PAD - 24 - 128, y + 12, 128, 36, null, C[r.st]);
-      d.text(W - SC_PAD - 24 - 128, y + 12, 128, 36, word[r.st], { font: 'Noto Sans TC', size: 22, bold: true, color: C[r.st], middle: true });
-      lines.forEach((l, i) => d.text(SC_PAD + 28, y + 48 + i * 28, W - SC_PAD * 2 - 56, 28, l.text, { font: 'Noto Sans TC', size: 21, color: l.s === 'fail' ? C.fail : SC_.SOFT, align: 'START' }));
-      y += h + 10;
+      if (more > 0) { const l = lines[lines.length - 1]; lines[lines.length - 1] = { s: l.s, text: l.text + '（另 ' + more + ' 則）' }; }
+      const h = 60 + lines.length * 36;
+      d.rect(P, y, W - P * 2, h, K.WHITE, K.FRAME, 1);
+      d.rect(P, y, 8, h, C[r.st], null);
+      d.text(P + 30, y + 10, 420, 48, label, { font: 'Noto Serif TC', size: 32, color: K.INK, align: 'START' });
+      d.rect(W - P - 24 - 136, y + 14, 136, 44, C[r.st], null);
+      d.text(W - P - 24 - 136, y + 14, 136, 44, word[r.st], { size: 24, color: K.WHITE });
+      lines.forEach((l, i) => d.text(P + 30, y + 58 + i * 36, W - P * 2 - 60, 36, l.text, { size: 24, color: l.s === 'fail' ? C.fail : K.SOFT, align: 'START' }));
+      y += h + 12;
     });
-    d.rect(SC_PAD, y + 6, W - SC_PAD * 2, 1.5, SC_.GOLD, null);
-    d.text(40, y + 16, W - 80, 36, '失敗的會自動再試；兩次都沒成功，小乖會另外馬上通知你', { font: 'Noto Sans TC', size: 20, color: SC_.MUTE });
-    d.text(40, H - 84, W - 80, 36, '每天 13:00、22:00 各回報一次', { font: 'Noto Sans TC', size: 20, color: SC_.MUTE });
+    d.rect(P, y + 4, W - P * 2, 1.5, K.GOLD, null);
+    d.text(40, y + 16, W - 80, 40, '失敗會自動再試，兩次都沒成功才馬上通知你　·　每天 13:00、22:00', { size: 20, color: K.SOFT });
   });
 }
 // 文字版（圖卡畫失敗時用）
@@ -1369,7 +1406,7 @@ function socCardText_(rows, title) {
 function socCardReport() {
   const now = Date.now();
   const wk = '日一二三四五六'.charAt(Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'u')) % 7);
-  const title = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + '（' + wk + '）' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'HH:mm') + ' 回報　·　上次回報後的結果';
+  const title = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + '（' + wk + '）' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'HH:mm') + '　上次回報後的結果';
   const rows = socCardData_();
   const text = socCardText_(rows, title);
   let png = null;
