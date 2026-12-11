@@ -1377,7 +1377,7 @@ function socCardLayout_(rows, title) {
     d.rect(W / 2 - 200, 206, 170, 1.2, K.GOLD, null);
     d.rect(W / 2 + 30, 206, 170, 1.2, K.GOLD, null);
     d.dia(W / 2, 206, 14, K.GOLD);
-    d.text(40, 230, W - 80, 40, SOC_PLATS_.map(x => x[1]).join(' · '), { size: 24, color: K.GOLDL });
+    d.text(30, 226, W - 60, 46, SOC_PLATS_.map(x => x[1]).join(' · '), { size: 28, color: K.WHITE });   // 2026-12-11 彥彬：純白、加大
     d.text(40, 282, W - 80, 38, title, { size: 23, color: K.DATE });
     d.rect(P, 380, W - P * 2, 130, K.WHITE, K.FRAME, 1);
     const cw = (W - P * 2) / 3;
