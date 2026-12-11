@@ -1293,12 +1293,15 @@ function socCardData_() {
   let log = []; try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { log = []; }
   log = log.filter(x => x.t > since);
   const rows = {};
-  SOC_PLATS_.forEach(([p]) => rows[p] = { ok: 0, wait: 0, fail: 0, lines: [] });
+  SOC_PLATS_.forEach(([p]) => rows[p] = { ok: 0, wait: 0, fail: 0, sched: 0, lines: [] });
   log.forEach(x => { const r = rows[x.p]; if (!r) return; r[x.s === 'ok' ? 'ok' : 'fail']++; r.lines.push({ s: x.s, text: x.name + '　' + (x.info || (x.s === 'ok' ? '已發布' : '沒成功')) }); });
   // 處理中／排程中：IG／Threads／FB 佇列、正在發的、TikTok 佇列、YouTube 排定公開
   const now = Date.now();
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  q.forEach(x => { const r = rows[x.p]; if (!r) return; r.wait++; r.lines.push({ s: 'wait', text: socShortName_(x.name) + '　' + (x.at > now ? '排定 ' + socMd_(x.at) + ' 發' : (x.n ? '自動重試中' : '即將發布')) }); });
+  // 2026-12-11 修正：還沒到時間的（排定明天 12:00 發）是「已排程」，不算處理中，也不蓋過已成功的狀態
+  q.forEach(x => { const r = rows[x.p]; if (!r) return;
+    if (x.at > now) { r.sched++; r.lines.push({ s: 'sched', text: socShortName_(x.name) + '　排定 ' + socMd_(x.at) + ' 發' }); }
+    else { r.wait++; r.lines.push({ s: 'wait', text: socShortName_(x.name) + '　' + (x.n ? '自動重試中' : '即將發佈') }); } });
   const job = igState_('IG_JOB');
   if (job && job.auto && job.targets) job.targets.forEach(p => { const r = rows[p]; if (r) { r.wait++; r.lines.push({ s: 'wait', text: socShortName_(job.name) + '　平台處理中' }); } });
   let tq = []; try { tq = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { tq = []; }
@@ -1306,11 +1309,15 @@ function socCardData_() {
   let pub = []; try { pub = JSON.parse(prop_(SOC_YT_PUB_KEY_) || '[]'); } catch (e) { pub = []; }
   const keep = [];
   pub.forEach(x => {
-    if (x.at > now) { rows.yt.wait++; rows.yt.lines.push({ s: 'wait', text: x.name + '　排定 ' + socMd_(x.at) + ' 公開' }); keep.push(x); }
+    if (x.at > now) { rows.yt.sched++; rows.yt.lines.push({ s: 'sched', text: x.name + '　排定 ' + socMd_(x.at) + ' 公開' }); keep.push(x); }
     else if (x.at > since) { rows.yt.ok++; rows.yt.lines.push({ s: 'ok', text: x.name + '　' + socMd_(x.at) + ' 已公開' }); }
   });
   setProp_(SOC_YT_PUB_KEY_, JSON.stringify(keep.concat(pub.filter(x => x.at <= now && x.at > now - 2 * 86400000)).slice(-30)));
-  SOC_PLATS_.forEach(([p]) => { const r = rows[p]; r.st = r.fail ? 'fail' : r.wait ? 'wait' : r.ok ? 'ok' : 'none'; });
+  // 狀態以這段時間的結果為準：有失敗→失敗；有成功→成功；只有正在發→處理中；只有排定的→已排程
+  const order = { fail: 0, ok: 1, wait: 2, sched: 3 };
+  SOC_PLATS_.forEach(([p]) => { const r = rows[p];
+    r.lines.sort((a, b) => (order[a.s] || 0) - (order[b.s] || 0));
+    r.st = r.fail ? 'fail' : r.ok ? 'ok' : r.wait ? 'wait' : r.sched ? 'sched' : 'none'; });
   return rows;
 }
 // YouTube 上傳成功時記下排定公開的時間（卡片顯示「排定 21:00 公開」「12:00 已公開」）
@@ -1362,8 +1369,8 @@ function socCardPage_(W, H, draw) {
 function socCardLayout_(rows, title) {
   const W = SC_PW, H = SC_PH, P = 72;
   const K = { PAPER: '#FBF7EF', INK: '#211A13', GOLD: '#C9A56A', GOLDL: '#E2C996', CREAM: '#F7EFDF', DATE: '#CDBB98', SOFT: '#4A3D2E', FRAME: '#E0D0AE', HAIR: '#EADFC8', WHITE: '#FFFFFF' };
-  const C = { ok: '#4F6B40', fail: '#A8432F', wait: '#7D6C52', none: '#A89A82' };
-  const word = { ok: '成功', fail: '失敗', wait: '處理中', none: '無新發佈' };
+  const C = { ok: '#4F6B40', fail: '#A8432F', wait: '#7D6C52', sched: '#A8834A', none: '#A89A82' };
+  const word = { ok: '成功', fail: '失敗', wait: '處理中', sched: '已排程', none: '無新發佈' };
   let nOk = 0, nWait = 0, nFail = 0;
   SOC_PLATS_.forEach(([p]) => { nOk += rows[p].ok; nWait += rows[p].wait; nFail += rows[p].fail; });
   // 每個平台顯示的行數：先各 2 行，放不下就改 1 行（另 n 則）
@@ -1412,7 +1419,7 @@ function socCardLayout_(rows, title) {
 }
 // 文字版（圖卡畫失敗時用）
 function socCardText_(rows, title) {
-  const word = { ok: '✅', fail: '⚠️', wait: '⏳', none: '－' };
+  const word = { ok: '✅', fail: '⚠️', wait: '⏳', sched: '🗓️', none: '－' };
   return '📊 全平台發佈回報｜' + title + '\n\n' + SOC_PLATS_.map(([p, label]) => {
     const r = rows[p];
     return word[r.st] + ' ' + label + (r.lines.length ? '\n' + r.lines.slice(0, 3).map(l => '　' + l.text).join('\n') : '：沒有新的發佈');
