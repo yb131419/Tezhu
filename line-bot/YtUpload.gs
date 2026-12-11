@@ -20,7 +20,7 @@ const YT_CH_DESC_ = '每天一分鐘，陪你把心放輕一點。想太多、�
 // 子資料夾分類：資料夾名稱 → 要加入的播放清單、是否標註 AI 創作。沒列在這裡的子資料夾會略過並通知一次。
 const YT_UP_CATS_ = {
   '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true, plans: 'shen', hour: 21 },
-  '真誠同行': { playlist: '真誠同行｜經營理念分享', ai: true, plans: 'zhenchen', hour: 12, desc: [
+  '真誠同行': { playlist: '真誠同行｜一分鐘的陪伴對話', ai: true, plans: 'zhenchen', hour: 12, desc: [
     '每天中午 12 點，一分鐘的真誠對話。',
     '',
     '若熙在工作、家人和自己之間卡住的時候，彥彬坐下來陪她，一題一題慢慢聊。',
