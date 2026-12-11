@@ -146,19 +146,22 @@ function threadsPatrolStatus_() {
     const r = sh.getRange(sh.getLastRow(), 1, 1, 15).getDisplayValues()[0];
     const date = String(r[0]).slice(0, 10);
     const out = [];
-    if (date !== today) out.push('今天的海巡回報還沒寫入，以下是 ' + date + ' 的回報。');
-    out.push((r[2] ? '場次：' + r[2] : '回報日期：' + date) + (r[1] ? '（' + r[1] + '）' : ''));
-    out.push('搜尋 ' + (r[3] || 0) + ' 次、候選 ' + (r[4] || 0) + ' 筆、草稿 ' + (r[5] || 0) + ' 則、已發布 ' + (r[6] || 0) + ' 則；限流：' + (r[7] || '未記錄'));
-    if (r[8]) out.push(String(r[8]).trim());
-    if (r[9] && !/^無$/.test(String(r[9]).trim())) out.push('待你確認：' + String(r[9]).trim());
-    // 串文數據：只加總「我的回覆」與「原創串文」的數字；Threads 沒回傳的（未提供）不計
-    const lines = String(r[14] || '').split('\n').filter(l => /我的回覆|原創串文/.test(l));
+    // 2026-12-11 使用者指示「海巡回報簡化給我」：只留幾行重點（則數、限流、互動、待處理），不放場次與逐則長描述
+    if (date !== today) out.push('今天的還沒寫入，以下是 ' + date + ' 的');
+    const unapproved = (String(r[8] || '').match(/未批准\s*(\d+)\s*篇/) || [])[1];
+    out.push('搜尋 ' + (r[3] || 0) + '｜候選 ' + (r[4] || 0) + '｜草稿 ' + (r[5] || 0) + '｜已發布 ' + (r[6] || 0) + (unapproved ? '｜未批准 ' + unapproved : ''));
+    // 互動：加總「我的回覆」「原創串文」「自己的串文」的數字；Threads 沒回傳的（未提供）不計
+    const lines = String(r[14] || '').split('\n').filter(l => /我的回覆|原創串文|自己的串文/.test(l) && /\d/.test(l.replace(/^D\d+/, '')));
+    let inter = '';
     if (lines.length) {
       const sum = (re) => { let n = 0, c = 0; lines.forEach(l => { const m = l.match(re); if (m) { n += Number(m[1]); c++; } }); return c ? n : null; };
       const v = sum(/瀏覽\s*(\d+)/), h = sum(/愛心\s*(\d+)/), c = sum(/回覆\s*(\d+)\s*$/);
-      const t = (String(r[14]).match(/數據時間：([^\n]+)/) || [])[1];
-      out.push('我的 ' + lines.length + ' 則回覆／串文：瀏覽 ' + (v === null ? '未提供' : v) + '、愛心 ' + (h === null ? '未提供' : h) + '、回覆 ' + (c === null ? '未提供' : c) + (t ? '（數據時間 ' + t.trim() + '）' : ''));
+      const f = (x) => x === null ? '—' : x;
+      inter = '｜瀏覽 ' + f(v) + '・愛心 ' + f(h) + '・回覆 ' + f(c);
     }
+    out.push('限流：' + (r[7] || '未記錄') + inter);
+    const todo = String(r[9] || '').trim();
+    if (todo && !/^無$/.test(todo)) out.push('待處理：' + todo.replace(/\s+/g, ' ').slice(0, 40) + (unapproved ? '（未批准）' : ''));
     return { date: date, items: out };
   } catch (e) {
     console.error('讀取 Threads 海巡回報失敗：' + e);
@@ -652,4 +655,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'cf97851'; }
+function gasStampShenDaily_() { return 'ce3e1ad'; }
