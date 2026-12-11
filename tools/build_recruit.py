@@ -54,7 +54,7 @@ EPS = {
   (4,"line","若熙","「問笨問題也可以嗎？」"),
   (7,"line","彥彬","「沒有笨問題，只有沒問的問題。你最想先問哪一題？」"),
  ]),
- "EP05": ("家人擔心被騙", [
+ "EP05": ("媽媽一直替我擔心", [
   (4,"line","若熙","「我媽擔心我被騙，怎麼辦？」"),
   (6,"line","彥彬","「家人會擔心很正常，先別急著解釋。」"),
   (6,"line","若熙","「那我第一句要跟她說什麼？」"),
@@ -237,11 +237,11 @@ STORY = {
  "EP02": ("想答應又猶豫", "若熙想答應又猶豫，彥彬先認同她的擔心，問清楚她能給的時間，再約時間把風險講清楚，讓她自己判斷。", "想答應又怕後悔，你會先問清楚什麼？", "標準由自己定，選擇才踏實。", ["猶豫很正常，先說出擔心", "時間照自己的節奏排", "風險講清楚，再自己決定"]),
  "EP03": ("失敗三次還想做", "彥彬一天失敗三次，若熙問他會不會想放棄、記下來有什麼用、為什麼還想做；彥彬說他記下哪裡沒說好，下次說得更好，因為真心喜歡這份事業才做得久，也教她怎麼找到自己喜歡的事。", "失敗三次，你還會想做嗎？", "熱愛在過程裡，不在結果裡。", ["失敗了就記下哪裡沒說好", "記下來，下次說得更好", "真心喜歡，才做得久"]),
  "EP04": ("怕學不會好孤單", "若熙怕開始做以後學不會、卡住沒人問，也怕影響家人；她一題一題問，彥彬回答第一週誰都記不住、每天可以問一題、有人陪著一起練，並先守住時間、家人和自己。", "怕學不會的時候，你最想先問什麼？", "先守住時間、家人與自己。", ["會怕很正常，有問題每天問", "有人陪著一起練，不是一個人", "守不住的，就不做"]),
- "EP05": ("家人擔心被騙", "若熙的媽媽擔心她被騙，若熙問彥彬該怎麼跟媽媽談；彥彬陪她先別急著解釋，問出媽媽真正的擔心，謝謝她關心、答應不勉強自己，說出心裡在乎的事；家人還不放心，就先不做。", "家人擔心你被騙，你會先問什麼？", "先聽懂家人的擔心，不急著說服。", ["先別急著解釋，問出真正的擔心", "謝謝關心，答應不勉強自己", "家人還不放心，就先不做"]),
+ "EP05": ("媽媽一直替我擔心", "若熙的媽媽擔心她被騙，若熙問彥彬該怎麼跟媽媽談；彥彬陪她先別急著解釋，問出媽媽真正的擔心，謝謝她關心、答應不勉強自己，說出心裡在乎的事；家人還不放心，就先不做。", "家人擔心你被騙，你會先問什麼？", "先聽懂家人的擔心，不急著說服。", ["先別急著解釋，問出真正的擔心", "謝謝關心，答應不勉強自己", "家人還不放心，就先不做"]),
  "EP06": ("做到一半想放棄", "若熙學了三個月還卡住，想放棄，覺得一直沒進步；彥彬陪她先回頭看當初為什麼開始，不急著問做不做得到，先問自己還想不想，停一週好好休息，想清楚了不做也沒關係。", "做到一半想放棄，先好好休息。", "做到一半想停，先回頭看清楚為什麼開始", ["想放棄很正常，先別急著決定", "先問自己還想不想", "停一週休息，不做也沒關係"]),
  "EP07": ("忙到忘了照顧自己", "若熙最近忙到忘了吃飯，一題一題問彥彬怎麼顧好自己；彥彬說他每天先留半小時給自己，心穩了做事才不亂，排不進去就先少做一件，不用內疚，她也值得被照顧。", "忙到忘了自己，你今天留了多久給自己？", "先顧好自己，才顧得好家人和想做的事。", ["會擔心很正常，先承認自己也會累", "每天先留半小時給自己", "排不進去就少做一件，不用內疚"]),
 }
-TAGS = "#真誠同行 #經營理念 #找到為什麼 #溝通 #陪伴"
+TAGS = "#真誠同行 #陪伴 #溝通 #找到為什麼 #生活"
 # 每集的 YouTube 標記（2026-12-07 使用者指示「關鍵字也要納入每日迭代，兩套劇本都是」「關鍵字要符合我的劇本去引流」）：
 # 共用的 TAGS 之外，再加符合該集內容、觀眾會搜尋的生活說法。不提錢（見 MONEY_WORDS）、健康、產品，不用「制度」「成本」「女兒」「兒子」。
 EP_TAGS = {
@@ -287,7 +287,7 @@ PL_URL = "https://youtube.com/playlist?list=PLTTW3qwHiQm8"
 def yt_settings(ep):
     main_title = STORY[ep][0]
     return [
-        ("播放清單", "真誠同行｜經營理念分享（公開，已建立：" + PL_URL + "；上傳時自動加入）"),
+        ("播放清單", "真誠同行｜一分鐘的陪伴對話（公開，已建立：" + PL_URL + "；上傳時自動加入）"),
         ("上傳方式", f"影片放進雲端硬碟「YT自動上傳／真誠同行」，檔名要有集數（例：{ep}.mp4），每 15 分鐘自動上傳"),
         ("公開時間", "每天中午 12:00（台北時間）公開一支，依集數順序；先以私人上傳，再排程公開"),
         ("標題、說明、標記", "自動讀 recruit/plans.json（與本頁三、YouTube 發布內容相同）"),
@@ -319,7 +319,7 @@ def full_script(ep, title, segs):
         f"真誠同行 {ep}，這段對話想告訴你：{theme}",
         "",
         "本集重點：",
-    ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列為經營理念分享，不做任何承諾。", "", TAGS])
+    ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", "", TAGS])
     L = []  # (kind, text): h1 / h2 / p / code
     L.append(("h1", f"真誠同行 {ep}｜{main_title}"))
     L.append(("h2", "置頂留言")); L.append(("code", PIN[ep]))
@@ -359,7 +359,7 @@ def full_script(ep, title, segs):
     L.append(("h2", "五、備註"))
     for x in NOTES:
         L.append(("p", "・" + x))
-    L.append(("p", "本系列為經營理念分享，不做任何承諾。"))
+    L.append(("p", "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。"))
     # 六、各平台貼文（2026-12-07）：純文字版（劇本頁的複製用）也要有，與 ep_page 的同一段內容
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -409,7 +409,7 @@ def ep_page(ep, title, segs):
         f"真誠同行 {ep_no}，這段對話想告訴你：{theme}",
         "",
         "本集重點：",
-    ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列為經營理念分享，不做任何承諾。", "", TAGS])
+    ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", "", TAGS])
     plain_all, rich_all = full_script(ep, title, segs)
     parts = ['<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a></div>',
              '<header><p class="kicker">真誠同行</p>', f'<h1>真誠同行 {ep_no}｜{main_title}</h1>', f'<p class="sub">{SUB}</p></header>',
@@ -469,7 +469,7 @@ def ep_page(ep, title, segs):
     parts.append('<div class="sec">六、各平台貼文</div><div class="card">'
                  + _pb('Instagram', 'ig', _ig) + _pb('Facebook', 'fb', _fb) + _pb('Threads（主串）', 'th', _th)
                  + _pb('Threads（第一則回覆）', 'thr', _thr) + _pb('TikTok', 'tk', _tk) + '</div>')
-    parts.append('<div class="note">本系列為經營理念分享，不做任何承諾。</div></div>')
+    parts.append('<div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
     parts.append(COPY_JS)
     parts.append(PCP_JS)
     return page(f"真誠同行｜{ep_no} {main_title}", "\n".join(parts))
@@ -536,7 +536,7 @@ def index_page(entries):
                      f'<div class="bar"><button type="button" class="cp">複製全文</button></div>'
                      f'<textarea hidden>{esc(plain)}</textarea><template>{rich}</template>'
                      f'<pre>{esc(plain)}</pre></details>')
-    parts.append('  <div class="note">本系列為經營理念分享，不做任何承諾。</div></div>')
+    parts.append('  <div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
     parts.append(INDEX_JS)
     parts.append(PCP_JS)
     return page("真誠同行｜系列總頁", "\n".join(parts))
@@ -554,7 +554,7 @@ def plans_entry(ep):
     main_title, story, hook, theme, bullets = STORY[ep]
     desc = "\n".join(["關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。", hook,
                       f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
-                     ["真誠同行播放清單：" + PL_URL, "本系列為經營理念分享，不做任何承諾。", TAGS])
+                     ["真誠同行播放清單：" + PL_URL, "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", TAGS])
     import social_posts as _sp
     ig, fb, th, thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
     return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb}
