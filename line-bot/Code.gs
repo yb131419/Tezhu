@@ -7716,13 +7716,28 @@ function igCreate_(job) {
   const ig = prop_('IG_USER'), cap = String(socCap_(job, 'ig')).slice(0, 2200), md = job.media;
   if (md[0].t === 'video') {
     // Reels 給網址，由 Meta 自己去抓影片（不經過 Apps Script，不會記憶體不足）
-    return igCall_('post', ig + '/media', { media_type: 'REELS', video_url: socUrl_(md[0], false), caption: cap, share_to_feed: 'true' }).id;
+    const body = { media_type: 'REELS', video_url: socUrl_(md[0], false), caption: cap, share_to_feed: 'true' };
+    return socAiTry_(job, body, 'is_ai_generated', b => igCall_('post', ig + '/media', b).id);
   }
   const one = (m, extra) => socTry_(alt => igCall_('post', ig + '/media', Object.assign({ image_url: socUrl_(m, alt) }, extra)).id);
   if (md.length === 1) return one(md[0], { caption: cap });
   const kids = md.map(m => one(m, { is_carousel_item: 'true' }));
   return igCall_('post', ig + '/media', { media_type: 'CAROUSEL', children: kids.join(','), caption: cap }).id;
 }
+// AI 標示（2026-12-11 彥彬指示「全平台都要添加 AI 標籤」）：YT 同步的影片（神對話、真誠同行都是 AI 生成）
+// IG 用 is_ai_generated、Threads 用 is_made_with_ai；平台不認這個參數時，拿掉再試一次，不讓發文失敗
+function socAiTry_(job, body, key, send) {
+  if (!job.auto) return send(body);
+  try { return send(Object.assign({}, body, { [key]: 'true' })); }
+  catch (e) {
+    if (!new RegExp(key + '|Invalid parameter|Unsupported|param', 'i').test(String(e.message))) throw e;
+    console.log('AI 標示參數被拒，改不帶標示：' + e.message);
+    job.aiNote = (job.aiNote || []).concat(key);
+    return send(body);
+  }
+}
+// FB 粉專影片 API 沒有 AI 標示參數：在文案最後加一行註明
+const SOC_AI_NOTE_ = '（本影片使用 AI 生成）';
 function igPublish_(c) {
   const pub = igCall_('post', prop_('IG_USER') + '/media_publish', { creation_id: c });
   try { return igCall_('get', pub.id, { fields: 'permalink' }).permalink || ''; } catch (e) { console.error(e); return ''; }
@@ -7732,6 +7747,11 @@ function thCreate_(job) {
   const th = prop_('TH_USER'), text = thText_(socCap_(job, 'th')), md = job.media;
   const one = (m, extra) => socTry_(alt => thCall_('post', th + '/threads', Object.assign(m.t === 'video'
     ? { media_type: 'VIDEO', video_url: socUrl_(m, alt) } : { media_type: 'IMAGE', image_url: socUrl_(m, alt) }, extra)).id);
+  if (md.length === 1 && job.auto) {   // 自動同步的影片：加 AI 標示（is_made_with_ai）
+    const m = md[0];
+    return socTry_(alt => socAiTry_(job, Object.assign(m.t === 'video' ? { media_type: 'VIDEO', video_url: socUrl_(m, alt) } : { media_type: 'IMAGE', image_url: socUrl_(m, alt) },
+      text ? { text: text } : {}), 'is_made_with_ai', bd => thCall_('post', th + '/threads', bd).id));
+  }
   if (md.length === 1) return one(md[0], text ? { text: text } : {});
   const kids = md.map(m => one(m, { is_carousel_item: 'true' }));
   return thCall_('post', th + '/threads', Object.assign({ media_type: 'CAROUSEL', children: kids.join(',') }, text ? { text: text } : {})).id;
@@ -7884,7 +7904,7 @@ function tkPost_(job) {
     return { j: j, code: r.getResponseCode() };
   };
   // 先試直接發佈；TikTok 應用程式未審核時，公開帳號會被擋（unaudited_client_can_only_post_to_private_accounts 等），就自動退回草稿匣
-  let r = call('post/publish/video/init/', { post_info: { title: title, privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: true, disable_stitch: true }, source_info: src });
+  let r = call('post/publish/video/init/', { post_info: Object.assign({ title: title, privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: true, disable_stitch: true }, job.ai ? { is_aigc: true } : {}), source_info: src });
   TK_LAST_MODE_ = 'publish';
   if (!(r.j.data && r.j.data.upload_url)) {
     console.log('TikTok 直接發佈不行，改送草稿匣：' + JSON.stringify(r.j.error || r.code));
@@ -7925,7 +7945,7 @@ function fbPostVideo_(pg, cap, fileId) {
 function fbPost_(job) {
   const pg = prop_('FB_PAGE'), cap = String(socCap_(job, 'fb')), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
-  if (md[0].t === 'video') return 'https://www.facebook.com/' + fbPostVideo_(pg, cap, md[0].id);
+  if (md[0].t === 'video') return 'https://www.facebook.com/' + fbPostVideo_(pg, job.auto && cap.indexOf(SOC_AI_NOTE_) < 0 ? cap + '\n\n' + SOC_AI_NOTE_ : cap, md[0].id);
   if (md.length === 1) {
     const p = fbCall_('post', pg + '/photos', { source: blob(md[0]), message: cap });
     return 'https://www.facebook.com/' + (p.post_id || p.id);
@@ -8303,4 +8323,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'ca45c19'; }
+function gasStampCode_() { return '01ad48d'; }

@@ -693,7 +693,7 @@ function ytTikTokSendOne_(item) {
   if (!item.redo && ytTkDone_().indexOf(item.id) >= 0) return;   // 已經送過，不重複
   TK_LAST_MODE_ = '';
   try {
-    tkPost_({ media: [{ t: 'video', id: item.id }], cap: item.cap });
+    tkPost_({ media: [{ t: 'video', id: item.id }], cap: item.cap, ai: true });   // 神對話、真誠同行都是 AI 生成：直接發佈時標 is_aigc
     ytTkLog_(item, TK_LAST_MODE_, '成功');
     const d = ytTkDone_(); if (d.indexOf(item.id) < 0) { d.push(item.id); setProp_(YT_TK_DONE_KEY_, JSON.stringify(d.slice(-100))); }
     socLog_('tk', item.name, 'ok', TK_LAST_MODE_ === 'draft' ? '已送草稿匣' : tkModeText_());
