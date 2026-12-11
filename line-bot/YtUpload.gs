@@ -146,6 +146,7 @@ function ytUploadNow() {
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
+    try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
@@ -509,11 +510,7 @@ function ytMoveTo_(st, folder, targetName) {
 function ytFinish_(folder, st) {
   ytMoveTo_(st, folder, YT_UP_DONE_NAME_);
   ytStateClear_();
-  ytNotify_('📤 已上傳到 YouTube（目前是私人）\n' + st.title + '\nhttps://youtu.be/' + st.videoId +
-    (st.plId ? '\n已加入播放清單：' + st.catName : '') +
-    (st.ai ? '\n已標註為 AI 創作（變造或合成內容）' : '') +
-    (st.publishAt ? '\n已排定 ' + st.publishAt.slice(0, 10).replace(/-/g, '/') + ' ' + ytPubText_(st.publishAt) + '（台北時間）自動公開' : '') +
-    '\nYouTube Studio：https://studio.youtube.com/video/' + st.videoId + '/edit');
+  socYtPub_(socCatName_(st), st.publishAt);   // 2026-12-11：改成在 13:00／22:00 圖卡回報，不逐則通知
 }
 
 // 出錯：影片已上傳但移檔失敗，只重試移檔；其他錯誤累計次數，滿 3 次移到「失敗」資料夾
@@ -528,6 +525,7 @@ function ytOnError_(folder, st, e) {
   if (st.fails >= YT_UP_MAX_FAILS_) {
     ytMoveTo_(st, folder, YT_UP_FAIL_NAME_);
     ytStateClear_();
+    socLog_('yt', socCatName_(st), 'fail', '上傳失敗，已移到失敗資料夾');
     ytNotify_('⚠️ ' + st.name + ' 連續失敗 ' + st.fails + ' 次，已移到「失敗」資料夾。\n原因：' + why);
     return { keepGoing: false, msg: '⚠️ ' + st.name + ' 已移到「失敗」資料夾：' + why };
   }
@@ -628,7 +626,7 @@ function ytPinQueue_(st) {
   const s = ytPlanFromScript_(st.epKey) || {};
   if (!s.pin) { ytNotify_('ℹ️ ' + st.name + ' 劇本裡沒有「置頂留言」，這支不自動留言。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  q.push({ vid: st.videoId, at: Date.parse(st.publishAt), text: s.pin, name: st.name, n: 0 });
+  q.push({ vid: st.videoId, at: Date.parse(st.publishAt), text: s.pin, name: socCatName_(st), n: 0 });
   setProp_(YT_PIN_QUEUE_KEY_, JSON.stringify(q));
 }
 function ytPinPost_(videoId, text) {
@@ -648,8 +646,7 @@ function ytPinRunQueue_() {
     if (item.at > now) { keep.push(item); return; }
     try {
       ytPinPost_(item.vid, item.text);
-      ytNotify_('💬 ' + item.name + ' 的置頂留言已由頻道留言：\n' + item.text +
-        '\n請到 YouTube App 按一下置頂：打開這則留言 → 右上角三個點 → 選「釘選」（或「置頂」）。');
+      socLog_('yt', item.name, 'ok', '留言已發，記得手動置頂');
     } catch (e) {
       item.n = (item.n || 0) + 1;
       if (item.n >= 3) ytNotify_('⚠️ ' + item.name + ' 的置頂留言留言失敗 3 次，請手動留言：\n' + item.text + '\n原因：' + String((e && e.message) || e).slice(0, 200));
@@ -671,7 +668,7 @@ function ytTikTokCaption_(st) {
 }
 function ytTikTokQueue_(st, started) {
   if (!prop_('TK_REFRESH')) return;   // TikTok 還沒連結：不排隊，通知裡會提醒
-  const item = { id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) };
+  const item = { id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st) };
   if (Date.now() - started > 2.5 * 60 * 1000) {   // 時間不夠：排進佇列，下一次再送
     let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     q.push(item); setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
@@ -699,7 +696,7 @@ function ytTikTokSendOne_(item) {
     tkPost_({ media: [{ t: 'video', id: item.id }], cap: item.cap });
     ytTkLog_(item, TK_LAST_MODE_, '成功');
     const d = ytTkDone_(); if (d.indexOf(item.id) < 0) { d.push(item.id); setProp_(YT_TK_DONE_KEY_, JSON.stringify(d.slice(-100))); }
-    ytNotify_('🎵 ' + tkModeText_() + '：' + item.name + '\n文案：\n\n' + item.cap);
+    socLog_('tk', item.name, 'ok', TK_LAST_MODE_ === 'draft' ? '已送草稿匣' : tkModeText_());
   } catch (e) {
     const why = String(e && e.message || e).slice(0, 200);
     ytTkLog_(item, TK_LAST_MODE_, '失敗：' + why);
@@ -710,10 +707,8 @@ function ytTikTokSendOne_(item) {
       let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (x) { q = []; }
       q.push(Object.assign({}, item, { tries: tries, after: Date.now() + wait }));
       setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
-      if (tries === 1) ytNotify_('⚠️ ' + item.name + ' 這次沒送到 TikTok：' + why +
-        (limit ? '\n（TikTok 24 小時內送太多或草稿匣待發太多。打開 TikTok 把收件匣裡的草稿發出或刪掉，會比較快恢復）' : '') +
-        '\n小乖會在 ' + Utilities.formatDate(new Date(Date.now() + wait), 'Asia/Taipei', 'MM/dd HH:mm') + ' 自動再送一次。（YouTube 已正常上傳）');
     } else {
+      socLog_('tk', item.name, 'fail', '試了 ' + tries + ' 次沒成功');
       ytNotify_('⚠️ ' + item.name + ' 送 TikTok 試了 ' + tries + ' 次都沒成功：' + why + '\n可以傳影片給小乖，打「TK影片」手動送。（YouTube 已正常上傳）');
     }
   }
@@ -746,7 +741,7 @@ function ytTkBackfillOnce_() {
     const cp = up.getParents(); if (!cp.hasNext()) continue;
     const cat = cp.next().getName(); if (!YT_UP_CATS_[cat]) continue;
     const st = { fileId: f.getId(), name: f.getName(), epKey: ep, coverDir: YT_UP_CATS_[cat].plans, title: f.getName().replace(/\.[^.]+$/, ''), tags: [] };
-    found.push({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st) });
+    found.push({ id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st) });
   }
   if (!found.length) return;
   let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
@@ -792,15 +787,14 @@ function ytIgQueue_(st, only) {
   const caps = ytSocCaps_(st);
   const at = Date.parse(st.publishAt);
   const plats = [];
-  if (SOC.ig.ok() && (!only || only === 'ig')) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: st.name });
-  if (SOC.th.ok() && (!only || only === 'th')) plats.push({ p: 'th', id: st.fileId, cap: caps.th, thr: caps.thr, at: at, name: st.name });
-  if (SOC.fb.ok() && (!only || only === 'fb')) plats.push({ p: 'fb', id: st.fileId, cap: caps.fb || caps.ig, at: at, name: st.name });
+  if (SOC.ig.ok() && (!only || only === 'ig')) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: socCatName_(st) });
+  if (SOC.th.ok() && (!only || only === 'th')) plats.push({ p: 'th', id: st.fileId, cap: caps.th, thr: caps.thr, at: at, name: socCatName_(st) });
+  if (SOC.fb.ok() && (!only || only === 'fb')) plats.push({ p: 'fb', id: st.fileId, cap: caps.fb || caps.ig, at: at, name: socCatName_(st) });
   if (!plats.length) { ytNotify_('ℹ️ IG、Threads、FB 都還沒設定好，' + st.name + ' 這支先不發社群（YouTube 正常上傳）。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const added = plats.filter(x => ytIgPush_(q, x));
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   if (!added.length) return;   // 都已經發過或已在排隊，不重複
-  ytNotify_('📸 ' + st.name + ' 會在 YouTube 公開的時間（' + ytPubText_(st.publishAt) + '）同步發到 ' + added.map(x => ({ ig: 'IG Reels', th: 'Threads', fb: 'FB 粉專' })[x.p]).join('、') + '。');
 }
 // 只重發 EP41 的 IG Reels 與 TikTok（2026-12-09）：在編輯器執行「ytIgRetryEp41」一次。
 // 發文失敗的原因會直接用 LINE／Telegram 通知（例如「這次都沒發出去：IG：…」）。
@@ -819,7 +813,7 @@ function ytRetryEp41_(only) {
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
     publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
   ytIgQueue_(st, only);
-  if (only === 'ig') ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st), redo: true });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
+  if (only === 'ig') ytTikTokSendOne_({ id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st), redo: true });   // 上次 TikTok 因記憶體不足沒送出，這次一併補送
   return '已排入 ' + only + ' 重發';
 }
 // 只補送 EP41 的 TikTok（2026-12-09）：在編輯器執行「ytTikTokRetryEp41」一次（不會重發 IG，避免重複）。
@@ -835,7 +829,7 @@ function ytTkRedoOnce_() {
   if (!f) { ytNotify_('⚠️ 找不到 EP41 的影片檔，TikTok 沒有補送。'); return; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: 'EP41', coverDir: 'shen', title: '', tags: [] };
   let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  q.push({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st), redo: true });
+  q.push({ id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st), redo: true });
   setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
 }
 function ytTikTokRetryEp41() {
@@ -846,7 +840,7 @@ function ytTikTokRetryEp41() {
   if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片檔，TikTok 沒有補送。'); return '找不到影片'; }
   const f = files[0];
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: 'shen', title: '', tags: [] };
-  ytTikTokSendOne_({ id: st.fileId, name: st.name, cap: ytTikTokCaption_(st), redo: true });
+  ytTikTokSendOne_({ id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st), redo: true });
   return 'TikTok 已送出';
 }
 // 一次性補發（2026-12-09）：影片在 IG 同步功能上線前就傳到 YouTube 的，不會自動排進 IG／Threads。
@@ -951,10 +945,9 @@ function ytIgRequeueStuck_(busy, q) {
   const name = busy.name || '';
   setProp_('IG_JOB', '');
   try { igCleanup_(busy); } catch (e) { console.error(e); }   // 公開的暫存複本要收回
-  if (!p || !busy.items || !busy.items[0] || n > 2) { ytNotify_('⚠️ ' + name + ' 的 ' + (p ? SOC[p].name : '') + ' 發文一直卡住，已停止重試，請告訴我。'); return false; }
+  if (!p || !busy.items || !busy.items[0] || n > 2) { if (p) socLog_(p, name, 'fail', '一直卡住，已停止重試'); ytNotify_('⚠️ ' + name + ' 的 ' + (p ? SOC[p].name : '') + ' 發文一直卡住，已停止重試，請告訴我。'); return false; }
   const c = busy.caps || {};
   const added = ytIgPush_(q, { p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: name, n: n });
-  if (added) ytNotify_('⚠️ ' + name + ' 的 ' + SOC[p].name + ' 發文卡住，已清掉並重排（第 ' + n + ' 次）。');
   return added;
 }
 // 手動清除卡住的發文：在編輯器執行「ytIgClearStuck」一次，會回報狀態並重排
@@ -986,7 +979,6 @@ function ytIgRunQueue_() {
     cap: item.cap, caps: { ig: item.cap, th: item.cap, fb: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0, name: item.name || '' }, to);
   setProp_('IG_JOB', JSON.stringify(job));
   igSchedule_(1000);
-  ytNotify_('📤 開始發 ' + (item.name || '影片') + ' 到 ' + SOC[item.p].name + '（平台處理約 5～15 分鐘，好了會通知）。');
 }
 
 // 檢查用：列出排程數量、進行中的進度、資料夾內容，以及頻道最近 20 支影片的處理狀態；結果傳到 LINE／Telegram
@@ -1259,4 +1251,149 @@ function 授權YT上傳() {
   UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/channels?part=id&mine=true', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
   DriveApp.getRootFolder().getName();
   Logger.log('授權完成');
+}
+
+/* ---- 五平台發布回報圖卡（2026-12-11 彥彬指示）：YouTube、IG、Threads、FB、TikTok 的同步結果不再一則一則通知，
+   改成每天 13:00、22:00 各傳一張圖卡（LINE＋Telegram）。結果先記在 SOC_LOG，排隊／處理中的從佇列即時讀。
+   兩次都失敗、需要彥彬處理的，仍會另外馬上通知。 */
+const SOC_LOG_KEY_ = 'SOC_LOG';
+const SOC_CARD_LAST_KEY_ = 'SOC_CARD_LAST';
+const SOC_PLATS_ = [['yt', 'YouTube'], ['ig', 'Instagram'], ['th', 'Threads'], ['fb', 'Facebook'], ['tk', 'TikTok']];
+// 記一筆結果：s＝ok／fail；info＝短說明（例如「12:00 已公開」「Reels 已發布」）
+function socLog_(p, name, s, info) {
+  try {
+    let a = []; try { a = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { a = []; }
+    a.push({ t: Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) });
+    setProp_(SOC_LOG_KEY_, JSON.stringify(a.slice(-60)));
+  } catch (e) { console.error('發布紀錄寫入失敗：' + e); }
+}
+// 名稱前面補分類（神對話／真誠同行），兩個系列都有 EP04 時才分得出來
+function socCatName_(st) {
+  const n = String(st.name || '');
+  const c = st.coverDir === 'shen' || st.catName === '神對話' ? '神對話' : st.coverDir === 'zhenchen' || st.catName === '真誠同行' ? '真誠同行' : (st.catName || '');
+  return c && n.indexOf(c) < 0 ? c + ' ' + n : n;
+}
+// 「神對話 EP41.mov」→「神對話 EP41」：去掉副檔名
+function socShortName_(name) {
+  const n = String(name || '影片').replace(/\.[A-Za-z0-9]{2,4}$/, '');
+  return n.slice(0, 18);
+}
+function socHm_(ms) { return Utilities.formatDate(new Date(ms), 'Asia/Taipei', 'HH:mm'); }
+function socMd_(ms) {
+  const d = new Date(ms), today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd'), md = Utilities.formatDate(d, 'Asia/Taipei', 'MM/dd');
+  return (md === today ? '' : md + ' ') + socHm_(ms);
+}
+// 整理這一場的資料：每個平台 { st:'ok'|'wait'|'fail'|'none', lines:[] }
+function socCardData_() {
+  const since = Number(prop_(SOC_CARD_LAST_KEY_) || 0) || (Date.now() - 12 * 3600 * 1000);
+  let log = []; try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { log = []; }
+  log = log.filter(x => x.t > since);
+  const rows = {};
+  SOC_PLATS_.forEach(([p]) => rows[p] = { ok: 0, wait: 0, fail: 0, lines: [] });
+  log.forEach(x => { const r = rows[x.p]; if (!r) return; r[x.s === 'ok' ? 'ok' : 'fail']++; r.lines.push({ s: x.s, text: x.name + '　' + (x.info || (x.s === 'ok' ? '已發布' : '沒成功')) }); });
+  // 處理中／排程中：IG／Threads／FB 佇列、正在發的、TikTok 佇列、YouTube 排定公開
+  const now = Date.now();
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  q.forEach(x => { const r = rows[x.p]; if (!r) return; r.wait++; r.lines.push({ s: 'wait', text: socShortName_(x.name) + '　' + (x.at > now ? '排定 ' + socMd_(x.at) + ' 發' : (x.n ? '自動重試中' : '即將發布')) }); });
+  const job = igState_('IG_JOB');
+  if (job && job.auto && job.targets) job.targets.forEach(p => { const r = rows[p]; if (r) { r.wait++; r.lines.push({ s: 'wait', text: socShortName_(job.name) + '　平台處理中' }); } });
+  let tq = []; try { tq = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { tq = []; }
+  tq.forEach(x => { rows.tk.wait++; rows.tk.lines.push({ s: 'wait', text: socShortName_(x.name) + '　' + (x.after && x.after > now ? socMd_(x.after) + ' 自動再送' : '即將送出') }); });
+  let pub = []; try { pub = JSON.parse(prop_(SOC_YT_PUB_KEY_) || '[]'); } catch (e) { pub = []; }
+  const keep = [];
+  pub.forEach(x => {
+    if (x.at > now) { rows.yt.wait++; rows.yt.lines.push({ s: 'wait', text: x.name + '　排定 ' + socMd_(x.at) + ' 公開' }); keep.push(x); }
+    else if (x.at > since) { rows.yt.ok++; rows.yt.lines.push({ s: 'ok', text: x.name + '　' + socMd_(x.at) + ' 已公開' }); }
+  });
+  setProp_(SOC_YT_PUB_KEY_, JSON.stringify(keep.concat(pub.filter(x => x.at <= now && x.at > now - 2 * 86400000)).slice(-30)));
+  SOC_PLATS_.forEach(([p]) => { const r = rows[p]; r.st = r.fail ? 'fail' : r.wait ? 'wait' : r.ok ? 'ok' : 'none'; });
+  return rows;
+}
+// YouTube 上傳成功時記下排定公開的時間（卡片顯示「排定 21:00 公開」「12:00 已公開」）
+const SOC_YT_PUB_KEY_ = 'SOC_YT_PUB';
+function socYtPub_(name, publishAt) {
+  try {
+    let a = []; try { a = JSON.parse(prop_(SOC_YT_PUB_KEY_) || '[]'); } catch (e) { a = []; }
+    a.push({ name: socShortName_(name), at: publishAt ? Date.parse(publishAt) : Date.now() });
+    setProp_(SOC_YT_PUB_KEY_, JSON.stringify(a.slice(-30)));
+  } catch (e) { console.error(e); }
+}
+// 圖卡版面（3:4，配色同每日回報）
+function socCardLayout_(rows, title) {
+  const W = SC_PW, H = SC_PH;
+  const C = { ok: '#5E7A4E', fail: '#B5533C', wait: '#8A7A60', none: SC_.MUTE };
+  const word = { ok: '成功', fail: '失敗', wait: '處理中', none: '無新發布' };
+  let nOk = 0, nWait = 0, nFail = 0;
+  SOC_PLATS_.forEach(([p]) => { nOk += rows[p].ok; nWait += rows[p].wait; nFail += rows[p].fail; });
+  return shenCardPage_(W, H, d => {
+    d.text(40, 52, W - 80, 40, 'XIAOGUAI · 小乖社群發布回報', { font: 'Noto Sans TC', size: 24, bold: true, color: SC_.BRAND });
+    d.text(40, 96, W - 80, 100, '五平台發布', { font: 'Noto Serif TC', size: 68, bold: true, color: SC_.INK, middle: true });
+    d.text(40, 200, W - 80, 44, title, { font: 'Noto Sans TC', size: 26, color: SC_.SOFT });
+    d.rect(SC_PAD, 266, W - SC_PAD * 2, 1.5, SC_.GOLD, null);
+    [[nOk, '成功', C.ok], [nWait, '處理中', C.wait], [nFail, '失敗', C.fail]].forEach((c, i) => {
+      const x = SC_PAD + i * 258;
+      d.rect(x, 292, 240, 150, SC_.BOX, SC_.FRAME);
+      d.text(x, 304, 240, 86, String(c[0]), { font: 'Noto Serif TC', size: 58, bold: true, color: c[2], middle: true });
+      d.text(x, 392, 240, 40, c[1], { font: 'Noto Sans TC', size: 24, color: SC_.SOFT });
+    });
+    let y = 470;
+    const maxLines = 2;
+    SOC_PLATS_.forEach(([p, label]) => {
+      const r = rows[p];
+      const lines = (r.lines.length ? r.lines : [{ s: 'none', text: '這段時間沒有新的發布' }]).slice(0, maxLines);
+      const more = r.lines.length - lines.length;
+      if (more > 0) lines[lines.length - 1] = { s: lines[lines.length - 1].s, text: lines[lines.length - 1].text + '（另 ' + more + ' 則）' };
+      const h = 52 + lines.length * 28;
+      d.rect(SC_PAD, y, W - SC_PAD * 2, h, SC_.BOX, SC_.FRAME);
+      d.rect(SC_PAD, y, 6, h, C[r.st], null);
+      d.text(SC_PAD + 28, y + 8, 400, 40, label, { font: 'Noto Serif TC', size: 28, bold: true, color: SC_.INK, align: 'START' });
+      d.rect(W - SC_PAD - 24 - 128, y + 12, 128, 36, null, C[r.st]);
+      d.text(W - SC_PAD - 24 - 128, y + 12, 128, 36, word[r.st], { font: 'Noto Sans TC', size: 22, bold: true, color: C[r.st], middle: true });
+      lines.forEach((l, i) => d.text(SC_PAD + 28, y + 48 + i * 28, W - SC_PAD * 2 - 56, 28, l.text, { font: 'Noto Sans TC', size: 21, color: l.s === 'fail' ? C.fail : SC_.SOFT, align: 'START' }));
+      y += h + 10;
+    });
+    d.rect(SC_PAD, y + 6, W - SC_PAD * 2, 1.5, SC_.GOLD, null);
+    d.text(40, y + 16, W - 80, 36, '失敗的會自動再試；兩次都沒成功，小乖會另外馬上通知你', { font: 'Noto Sans TC', size: 20, color: SC_.MUTE });
+    d.text(40, H - 84, W - 80, 36, '每天 13:00、22:00 各回報一次', { font: 'Noto Sans TC', size: 20, color: SC_.MUTE });
+  });
+}
+// 文字版（圖卡畫失敗時用）
+function socCardText_(rows, title) {
+  const word = { ok: '✅', fail: '⚠️', wait: '⏳', none: '－' };
+  return '📊 五平台發布回報｜' + title + '\n\n' + SOC_PLATS_.map(([p, label]) => {
+    const r = rows[p];
+    return word[r.st] + ' ' + label + (r.lines.length ? '\n' + r.lines.slice(0, 3).map(l => '　' + l.text).join('\n') : '：沒有新的發布');
+  }).join('\n');
+}
+// 由時間觸發器執行（每天 13:00、22:00）；也可在編輯器手動執行 socCardReport 立即看一次
+function socCardReport() {
+  const now = Date.now();
+  const wk = '日一二三四五六'.charAt(Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'u')) % 7);
+  const title = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + '（' + wk + '）' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'HH:mm') + ' 回報　·　上次回報後的結果';
+  const rows = socCardData_();
+  const text = socCardText_(rows, title);
+  let png = null;
+  try { png = layoutPng_(socCardLayout_(rows, title), '社群發布回報_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd_HHmm') + '.png'); } catch (e) { console.error('圖卡失敗：' + e); }
+  const owner = prop_('OWNER_USER_ID'), tg = prop_('TG_OWNER_CHAT_ID');
+  if (owner) {
+    try {
+      if (!png) throw new Error('沒有圖卡');
+      const u = shenCardUrl_(png);
+      shenLinePush_(owner, [{ type: 'flex', altText: '五平台發布回報', contents: { type: 'bubble', size: 'giga',
+        hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } } }]);
+    } catch (e) { console.error('LINE 圖卡失敗：' + e); try { push_(owner, text); } catch (e2) { console.error(e2); } }
+  }
+  if (tg && prop_('TELEGRAM_BOT_TOKEN')) {
+    try { if (!png) throw new Error('沒有圖卡'); shenTgSend_(tg, { png: png, text: '📊 五平台發布回報' }); }
+    catch (e) { console.error('Telegram 圖卡失敗：' + e); try { tgSend_(tg, text); } catch (e2) { console.error(e2); } }
+  }
+  setProp_(SOC_CARD_LAST_KEY_, String(now));
+  return text;
+}
+// 確保每天 13:00、22:00 的觸發器存在（ytUploadNow 每次順便檢查）
+function socCardEnsure_() {
+  const have = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'socCardReport').length;
+  if (have >= 2) return;
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'socCardReport').forEach(t => ScriptApp.deleteTrigger(t));
+  [13, 22].forEach(h => ScriptApp.newTrigger('socCardReport').timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Taipei').create());
 }

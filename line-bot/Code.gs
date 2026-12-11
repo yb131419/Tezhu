@@ -7653,6 +7653,13 @@ function igJob() {
   if (job.auto) ok.forEach(t => { try { ytIgMarkDone_(t, job.items[0].drive); } catch (e) { console.error(e); } });   // 記下已發，之後不重複
   const retry = job.auto && bad.length && (job.n || 0) < 2;
   if (retry) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次）
+  if (job.auto) {   // 2026-12-11：自動同步的結果改在 13:00／22:00 圖卡回報；只有重試完還失敗才馬上通知
+    const info = { ig: 'Reels 已發布', th: '主串＋第一則回覆', fb: '影片已發布' };
+    ok.forEach(t => { try { socLog_(t, job.name, 'ok', info[t] || '已發布'); } catch (e) { console.error(e); } });
+    if (!retry) bad.forEach(t => { try { socLog_(t, job.name, 'fail', String(job.res[t].err || '').slice(0, 24)); } catch (e) { console.error(e); } });
+    if (!bad.length || retry) return;
+    return igTell_(job, '⚠️ ' + (job.name || '') + ' 沒發出去（已自動重試 2 次）：\n' + bad.map(t => '・' + SOC[t].name + '：' + job.res[t].err).join('\n') + '\n請告訴我。');
+  }
   igTell_(job, (job.name ? job.name + '\n' : '') + (ok.length ? '🎉 發好了！\n' + ok.map(t => '・' + SOC[t].name + (job.res[t].link ? '：' + job.res[t].link : '') ).join('\n') : '📤 這次都沒發出去。')
     + (bad.length ? '\n\n沒發出去：\n' + bad.map(t => '・' + SOC[t].name + '：' + job.res[t].err).join('\n')
       + (retry ? '\n系統會在下一次檢查（15 分鐘內）自動再試。' : job.auto ? '\n已自動重試 2 次，先停下，請告訴我。' : '\n要重發就再按一次「' + IG_BTN + '」選「只發 …」。') : ''));
@@ -8296,4 +8303,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'e13b9b2'; }
+function gasStampCode_() { return '17ece9f'; }
