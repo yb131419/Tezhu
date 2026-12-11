@@ -1344,6 +1344,10 @@ function socCardPage_(W, H, draw) {
         outline: outline ? { outlineFill: { solidFill: { color: { rgbColor: rgb_(outline) } } }, weight: { magnitude: wt || 1, unit: 'PT' } }
           : { propertyState: 'NOT_RENDERED' } } } });
     };
+    const img = (x, y, sz, url) => {
+      const id = 'soc_i_' + (k++);
+      req.push({ createImage: { objectId: id, url: url, elementProperties: place(x, y, sz, sz) } });
+    };
     const dia = (cx, cy, sz, fill) => {
       const id = 'soc_d_' + (k++);
       req.push({ createShape: { objectId: id, shapeType: 'DIAMOND', elementProperties: place(cx - sz / 2, cy - sz / 2, sz, sz) } });
@@ -1361,7 +1365,7 @@ function socCardPage_(W, H, draw) {
       req.push({ updateShapeProperties: { objectId: id, fields: 'contentAlignment', shapeProperties: { contentAlignment: 'MIDDLE' } } });
     };
     req.push({ updatePageProperties: { objectId: pg, pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_('#EFE7D8') } } } }, fields: 'pageBackgroundFill.solidFill.color' } });
-    draw({ rect: rect, text: text, dia: dia });
+    draw({ rect: rect, text: text, dia: dia, img: img });
     return req;
   };
   return { W: W, H: H, build: build };
@@ -1369,7 +1373,11 @@ function socCardPage_(W, H, draw) {
 function socCardLayout_(rows, title) {
   const W = SC_PW, H = SC_PH, P = 72;
   const K = { PAPER: '#FBF7EF', INK: '#211A13', GOLD: '#C9A56A', GOLDL: '#E2C996', CREAM: '#F7EFDF', DATE: '#CDBB98', SOFT: '#4A3D2E', FRAME: '#E0D0AE', HAIR: '#EADFC8', WHITE: '#FFFFFF' };
-  const C = { ok: '#4F6B40', fail: '#A8432F', wait: '#7D6C52', sched: '#A8834A', none: '#A89A82' };
+  // 2026-12-11 彥彬：「顏色有點花」→ 只用深棕＋金，失敗才用暗紅；平台名稱前加統一色調的標誌
+  const C = { ok: '#211A13', fail: '#9C4A3A', wait: '#C9A56A', sched: '#C8B898', none: '#C8B898' };
+  const PILL = { ok: { fill: '#211A13', text: '#E2C996' }, fail: { fill: '#9C4A3A', text: '#FFFFFF' },
+    wait: { fill: '#FFFFFF', line: '#C9A56A', text: '#8E6D3A' }, sched: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' }, none: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' } };
+  const ICON = p => 'https://yb131419.github.io/Tezhu/assets/soc-icons/' + p + '.png';
   const word = { ok: '成功', fail: '失敗', wait: '處理中', sched: '已排程', none: '無新發佈' };
   let nOk = 0, nWait = 0, nFail = 0;
   SOC_PLATS_.forEach(([p]) => { nOk += rows[p].ok; nWait += rows[p].wait; nFail += rows[p].fail; });
@@ -1392,11 +1400,11 @@ function socCardLayout_(rows, title) {
     d.text(40, 282, W - 80, 38, title, { size: 23, color: K.DATE });
     d.rect(P, 380, W - P * 2, 130, K.WHITE, K.FRAME, 1);
     const cw = (W - P * 2) / 3;
-    [[nOk, '成功', C.ok], [nWait, '處理中', C.wait], [nFail, '失敗', C.fail]].forEach((c, i) => {
+    [[nOk, '成功', K.INK], [nWait, '處理中', K.INK], [nFail, '失敗', nFail ? C.fail : K.INK]].forEach((c, i) => {
       const x = P + i * cw;
       if (i) d.rect(x, 400, 1, 90, K.HAIR, null);
       d.text(x, 390, cw, 76, String(c[0]), { font: 'Noto Serif TC', size: 60, color: c[2] });
-      d.text(x, 466, cw, 36, c[1], { size: 24, color: K.SOFT });
+      d.text(x, 466, cw, 36, c[1], { size: 24, color: '#8A7556' });
     });
     d.rect(P, top, W - P * 2, listH, K.WHITE, K.FRAME, 1);
     let y = top + 10;
@@ -1407,11 +1415,12 @@ function socCardLayout_(rows, title) {
       if (more > 0) { const l = lines[lines.length - 1]; lines[lines.length - 1] = { s: l.s, text: l.text + '（另 ' + more + ' 則）' }; }
       const h = 62 + lines.length * 34;
       if (idx) d.rect(P + 24, y, W - P * 2 - 48, 1, K.HAIR, null);
-      d.dia(P + 32, y + 34, 12, C[r.st]);
-      d.text(P + 52, y + 12, 420, 46, label, { font: 'Noto Serif TC', size: 30, color: K.INK, align: 'START' });
-      d.rect(W - P - 24 - 124, y + 16, 124, 40, C[r.st], null);
-      d.text(W - P - 24 - 124, y + 16, 124, 40, word[r.st], { size: 23, color: K.WHITE });
-      lines.forEach((l, i) => d.text(P + 52, y + 58 + i * 34, W - P * 2 - 80, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : K.SOFT, align: 'START' }));
+      d.img(P + 26, y + 14, 42, ICON(p));
+      d.text(P + 82, y + 12, 420, 46, label, { font: 'Noto Serif TC', size: 30, color: K.INK, align: 'START' });
+      const pl = PILL[r.st];
+      d.rect(W - P - 24 - 124, y + 16, 124, 40, pl.fill, pl.line || null, 1.5);
+      d.text(W - P - 24 - 124, y + 16, 124, 40, word[r.st], { size: 23, color: pl.text });
+      lines.forEach((l, i) => d.text(P + 82, y + 58 + i * 34, W - P * 2 - 110, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : l.s === 'sched' ? '#8A7A60' : K.SOFT, align: 'START' }));
       y += h;
     });
     d.text(40, top + listH + 22, W - 80, 40, '失敗會自動再試，兩次都沒成功才馬上通知你　·　每天 13:00、22:00', { size: 20, color: K.SOFT });
