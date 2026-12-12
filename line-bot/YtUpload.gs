@@ -1492,3 +1492,17 @@ function socCardEnsure_() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'socCardReport').forEach(t => ScriptApp.deleteTrigger(t));
   [13, 22].forEach(h => ScriptApp.newTrigger('socCardReport').timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Taipei').create());
 }
+
+// 一次性：刪除改名時程式誤建的空播放清單（PLIEorDOqBX-Q）。在編輯器選「ytDeleteStrayPlaylist」按「執行」一次。
+// 安全：不會刪除外星人版正式使用的清單（PLAglecyrZgYA）。
+function ytDeleteStrayPlaylist() {
+  const stray = 'PLIEorDOqBX-Q';
+  const keep = YT_UP_CATS_['外星人版'] && YT_UP_CATS_['外星人版'].id;
+  if (stray === keep) return '安全停止：這就是正式使用的清單，不刪除。';
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlists?id=' + encodeURIComponent(stray), {
+    method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+  });
+  const code = res.getResponseCode();
+  if (code === 204 || code === 200) return '已刪除空的播放清單 ' + stray;
+  return '刪除失敗（' + code + '）：' + ytUpErr_(res);
+}
