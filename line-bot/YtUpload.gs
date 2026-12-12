@@ -34,7 +34,7 @@ const YT_UP_CATS_ = {
     '',
     '#真誠同行 #陪伴 #溝通 #找到為什麼 #生活',
   ].join('\n') },
-  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, ai: true, plans: 'alien', hour: 12, desc: [
+  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, id: 'PLAglecyrZgYA', ai: true, plans: 'alien', hour: 12, desc: [
     '每天中午 12 點，一分鐘的外星人陪伴對話。',
     '外星人好奇地問地球人：為什麼都加班到半夜？為什麼還能笑著工作？',
     '彥彬用自己的生活一句一句回答，陪你想清楚為誰努力，累也有方向。',
@@ -283,6 +283,9 @@ function ytPickNext_(folder) {
 function ytNorm_(s) { return String(s).replace(/[\s|｜・･•·]/g, ''); }
 function ytPlaylistId_(catName, title) {
   const cacheKey = 'YT_PL_' + catName;
+  // 有指定 ID 的分類（外星人版）直接用這個 ID，不再用標題找或自動建立，避免改名後多建一個空清單
+  const pinned = YT_UP_CATS_[catName] && YT_UP_CATS_[catName].id;
+  if (pinned) { setProp_(cacheKey, pinned); return pinned; }
   const cached = prop_(cacheKey);
   if (cached) return cached;
   const want = ytNorm_(title);
@@ -334,7 +337,8 @@ function ytEnsurePlaylists_(force) {
       note = '已送出，YouTube 回傳說明 ' + saved.length + ' 字，回讀 ' + info.desc.length + ' 字';
       if (!info.desc && saved) info.desc = saved;
       if (info.desc.trim() !== want.trim()) allOk = false;      // 沒確認寫入：今天不打勾，下次排程再試
-    } else if (want) note = '已一致';
+    } else if (want && info) note = '已一致';
+    else if (want) note = '查不到播放清單，請確認 ID';
     rows.push([cat, info ? info.title : title, id, 'https://youtube.com/playlist?list=' + id,
       info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), info ? info.desc : '', note]);
    } catch (e) {
