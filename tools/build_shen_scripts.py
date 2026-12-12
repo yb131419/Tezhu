@@ -167,7 +167,7 @@ TEMPLATE = r'''<!doctype html>
 <body>
 <div class="wrap">
   <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">__STAMP__</span></div>
-  <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">神對話</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
+  <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">神對話</a><a class="cat" href="recruit/index.html">真誠同行</a><a class="cat" href="recruit-alien/index.html">外星人版</a></nav>
   <header>
     <p class="kicker">神對話</p>
     <h1>神對話劇本全集</h1>
