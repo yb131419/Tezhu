@@ -1,7 +1,14 @@
-import re, html, unicodedata
+import re, html, unicodedata, os
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "recruit"
+# 外星人版獨立系列（2026-12-12 使用者指示）：RECRUIT_SERIES=alien 時產出 recruit-alien/，EP01 起編號，
+# 內容取自原真誠同行 EP08；播放清單 ID 要先由上傳程式建立後，用 ALIEN_PLAYLIST_ID 傳入。預設（不設定）行為照舊。
+ALIEN_MODE = os.environ.get("RECRUIT_SERIES") == "alien"
+ALIEN_PLAYLIST_ID = os.environ.get("ALIEN_PLAYLIST_ID", "")
+if ALIEN_MODE and not ALIEN_PLAYLIST_ID:
+    raise SystemExit("外星人版：請先設定 ALIEN_PLAYLIST_ID（播放清單建立後的 ID）")
+OUT = Path(__file__).resolve().parent.parent / ("recruit-alien" if ALIEN_MODE else "recruit")
+OUT.mkdir(exist_ok=True)
 SUB = "約 57 秒｜9:16｜固定角色：彥彬、若熙｜場景：咖啡廳窗邊"
 
 # (seconds, kind, speaker, text)  kind: scene | line | caption
@@ -121,7 +128,7 @@ def money_check(name, text):
 # 若熙提問、彥彬回答（2026-12-09 使用者指示「真誠同行的劇本 是 若熙問 彥彬回答」「從 ep03開始」）
 ASK_FROM = 3
 # 外星人版試播（2026-12-11 使用者：「讚率很低，角色改成外星人與彥彬的對話」，選「先試一集」）：這些集數由外星人提問、彥彬回答，其他規則照舊
-ALIEN_EPS = {"EP08"}
+ALIEN_EPS = {"EP01"} if ALIEN_MODE else {"EP08"}
 
 # 光線：外星人版是夜晚頂樓（2026-12-11 使用者：「劇本要符合外星人的場景」）
 def light(ep):
@@ -566,12 +573,23 @@ def index_page(entries):
     parts.append(PCP_JS)
     return page("真誠同行｜系列總頁", "\n".join(parts))
 
+# 外星人版：把原 EP08 搬成 EP01，所有資料鍵一併改成 EP01；輸出文字的系列名與播放清單換成外星人版的
+if ALIEN_MODE:
+    EPS = {"EP01": EPS.pop("EP08")}
+    for d in (STORY, SETTING, EP_TAGS, PIN):
+        d["EP01"] = d["EP08"]
+
+def brand(s):
+    if not ALIEN_MODE:
+        return s
+    return s.replace("真誠同行", "外星人版").replace("PLTTW3qwHiQm8", ALIEN_PLAYLIST_ID)
+
 for ep, (title, segs) in EPS.items():
-    (OUT / f"{ep}.html").write_text(ep_page(ep, title, segs), encoding="utf-8")
+    (OUT / f"{ep}.html").write_text(brand(ep_page(ep, title, segs)), encoding="utf-8")
     print(ep, "ok")
 
 entries = [(ep, EPS[ep][0]) for ep in sorted(EPS, reverse=True)]
-(OUT / "index.html").write_text(index_page(entries), encoding="utf-8")
+(OUT / "index.html").write_text(brand(index_page(entries)), encoding="utf-8")
 print("index ok")
 
 # recruit/plans.json：YT 自動上傳讀這份（標題、說明、標記），由上面的劇本資料產生，跟頁面永遠一致
@@ -585,7 +603,7 @@ def plans_entry(ep):
     return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb}
 
 import json
-(OUT / "plans.json").write_text(json.dumps({ep: plans_entry(ep) for ep in sorted(EPS)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+(OUT / "plans.json").write_text(brand(json.dumps({ep: plans_entry(ep) for ep in sorted(EPS)}, ensure_ascii=False, indent=1)) + "\n", encoding="utf-8")
 print("plans ok")
 
 for f in sorted(OUT.glob("*.html")) + [OUT / "plans.json"]:
