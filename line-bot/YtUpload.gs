@@ -34,15 +34,15 @@ const YT_UP_CATS_ = {
     '',
     '#真誠同行 #陪伴 #溝通 #找到為什麼 #生活',
   ].join('\n') },
-  '外星人版': { playlist: '外星人版｜一分鐘的外星人對話', ai: true, plans: 'alien', hour: 12, desc: [
-    '每天中午 12 點，一分鐘的外星人對話。',
-    '',
-    '外星人好奇地問地球人為什麼累、為什麼還能笑著工作，彥彬一句一句用自己的生活回答。',
-    '不給標準答案，只陪你想清楚：為誰努力，累也有方向。',
+  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, ai: true, plans: 'alien', hour: 12, desc: [
+    '每天中午 12 點，一分鐘的外星人陪伴對話。',
+    '外星人好奇地問地球人：為什麼都加班到半夜？為什麼還能笑著工作？',
+    '彥彬用自己的生活一句一句回答，陪你想清楚為誰努力，累也有方向。',
+    '忙到忘了自己、想太多、累了想停下來，都可以慢慢聽。',
     '',
     '這個系列不賣產品，只分享陪伴與溝通的心得，不做任何承諾。',
     '',
-    '#外星人版 #陪伴 #溝通 #找到為什麼 #生活',
+    '#外星人版 #陪伴 #溝通 #為誰努力 #生活',
   ].join('\n') },
 };
 
@@ -329,7 +329,7 @@ function ytEnsurePlaylists_(force) {
     }
     const want = YT_UP_CATS_[cat].desc;
     if (info && want && info.desc.trim() !== want.trim()) {
-      const saved = ytPlaylistSetDesc_(id, info.title, want);   // 直接用 YouTube 回傳的內容確認
+      const saved = ytPlaylistSetDesc_(id, YT_UP_CATS_[cat].rename ? title : info.title, want);   // rename: true 的分類才改名   // 直接用 YouTube 回傳的內容確認
       info = ytPlaylistInfo_(id) || info;
       note = '已送出，YouTube 回傳說明 ' + saved.length + ' 字，回讀 ' + info.desc.length + ' 字';
       if (!info.desc && saved) info.desc = saved;
