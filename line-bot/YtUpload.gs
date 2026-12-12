@@ -1474,8 +1474,8 @@ function socCardReport(test) {
     try {
       if (!png) throw new Error('沒有圖卡');
       const u = shenCardUrl_(png);
-      shenLinePush_(owner, [{ type: 'flex', altText: '全平台發佈回報', contents: { type: 'bubble', size: 'giga',
-        hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } } }]);
+      shenLinePush_(owner, withQuick_([{ type: 'flex', altText: '全平台發佈回報', contents: { type: 'bubble', size: 'giga',
+        hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } } }]));   // 回報後也帶快速回覆（2026-12-13 使用者指示）
     } catch (e) { console.error('LINE 圖卡失敗：' + e); try { push_(owner, text); } catch (e2) { console.error(e2); } }
   }
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) {
