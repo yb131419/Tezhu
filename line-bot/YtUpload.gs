@@ -34,6 +34,16 @@ const YT_UP_CATS_ = {
     '',
     '#真誠同行 #陪伴 #溝通 #找到為什麼 #生活',
   ].join('\n') },
+  '外星人版': { playlist: '外星人版｜一分鐘的外星人對話', ai: true, plans: 'alien', hour: 12, desc: [
+    '每天中午 12 點，一分鐘的外星人對話。',
+    '',
+    '外星人好奇地問地球人為什麼累、為什麼還能笑著工作，彥彬一句一句用自己的生活回答。',
+    '不給標準答案，只陪你想清楚：為誰努力，累也有方向。',
+    '',
+    '這個系列不賣產品，只分享陪伴與溝通的心得，不做任何承諾。',
+    '',
+    '#外星人版 #陪伴 #溝通 #找到為什麼 #生活',
+  ].join('\n') },
 };
 
 // 一次性：在編輯器選「ytUploadSetup」按「執行」一次。會找（或建立）雲端硬碟根目錄的「全平台自動上傳」資料夾。
@@ -540,8 +550,8 @@ function ytOnError_(folder, st, e) {
 
 // 這一集的標題、說明、標記：先看清單，沒有再讀劇本檔；都沒有回傳 null（不上傳）
 function ytMetaFor_(key, cat) {
-  if (cat && cat.plans === 'zhenchen') {
-    const z = ytZhenchenPlan_(key);
+  if (cat && (cat.plans === 'zhenchen' || cat.plans === 'alien')) {
+    const z = ytSeriesPlan_(key, cat.plans === 'alien' ? 'recruit-alien/plans.json' : 'recruit/plans.json');
     if (!z) return null;
     return ytFitMeta_(z.title, z.desc, z.tags);
   }
@@ -562,11 +572,13 @@ function ytFitMeta_(title, desc, tags) {
   (tags || []).forEach(t => { if (len + t.length + 1 <= 450) { kept.push(t); len += t.length + 1; } });
   return { title: String(title).slice(0, 100), desc: String(desc).slice(0, 4800), tags: kept };
 }
-// 真誠同行：讀 GitHub 上 recruit/plans.json（每集的標題、說明、標記，由網頁頁面整理而來）
-function ytZhenchenPlan_(key) {
+// 真誠同行：讀 recruit/plans.json（社群文案也用這份）
+function ytZhenchenPlan_(key) { return ytSeriesPlan_(key, 'recruit/plans.json'); }
+// 真誠同行、外星人版：讀 GitHub 上各系列的 plans.json（每集的標題、說明、標記，由網頁頁面整理而來）
+function ytSeriesPlan_(key, planPath) {
   try {
     const sha = gitMainSha_();
-    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/recruit/plans.json', { muteHttpExceptions: true });
+    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/' + planPath, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return null;
     const j = JSON.parse(res.getContentText('UTF-8') || '{}');
     const e = j[key];
