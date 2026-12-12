@@ -5,8 +5,6 @@ from pathlib import Path
 # 內容取自原真誠同行 EP08；播放清單 ID 要先由上傳程式建立後，用 ALIEN_PLAYLIST_ID 傳入。預設（不設定）行為照舊。
 ALIEN_MODE = os.environ.get("RECRUIT_SERIES") == "alien"
 ALIEN_PLAYLIST_ID = os.environ.get("ALIEN_PLAYLIST_ID", "")
-if ALIEN_MODE and not ALIEN_PLAYLIST_ID:
-    raise SystemExit("外星人版：請先設定 ALIEN_PLAYLIST_ID（播放清單建立後的 ID）")
 OUT = Path(__file__).resolve().parent.parent / ("recruit-alien" if ALIEN_MODE else "recruit")
 OUT.mkdir(exist_ok=True)
 SUB = "約 57 秒｜9:16｜固定角色：彥彬、若熙｜場景：咖啡廳窗邊"
@@ -110,6 +108,63 @@ EPS = {
   (7,"line","彥彬","「可以。這就是你的理由。你最想把時間給誰？」"),
  ]),
 }
+
+# 外星人版獨立系列（2026-12-12 使用者指示）：一問一答，外星人提問、彥彬回答，天台面對面。
+# EP01 取自原真誠同行 EP08；EP02 起為新集，超前四集。角色與場景依使用者給的參考圖。
+ALIEN_DATA = {
+ "EP01": EPS["EP08"],
+ "EP02": ("外星人問我為什麼忙", [
+  (4,"line","外星人","「你今天有休息嗎？」"),
+  (6,"line","彥彬","「還沒。但我想先回家吃頓飯。」"),
+  (6,"line","外星人","「吃飯而已，為什麼要特地回去？」"),
+  (5,"line","彥彬","「因為家人在等我，我想陪他們。」"),
+  (6,"line","外星人","「那工作呢？工作不會等你嗎？」"),
+  (5,"line","彥彬","「工作會等，但小孩長大只有一次。」"),
+  (6,"line","外星人","「你怕沒有做完，會被說嗎？」"),
+  (8,"line","彥彬","「會怕，但我先排好時間，做完的才算數。」"),
+  (4,"line","外星人","「那你會後悔嗎？」"),
+  (7,"line","彥彬","「不會，因為我知道，我把時間給了誰。」"),
+ ]),
+ "EP03": ("外星人問我能不能慢", [
+  (4,"line","外星人","「你很累，為什麼不停？」"),
+  (6,"line","彥彬","「停下來，會怕落後別人。」"),
+  (6,"line","外星人","「落後了，會怎樣？」"),
+  (5,"line","彥彬","「會少陪家人，也少陪自己。」"),
+  (6,"line","外星人","「那你休息的時候，會做什麼？」"),
+  (5,"line","彥彬","「散散步，看看天台的燈火。」"),
+  (6,"line","外星人","「你覺得燈火好看，是因為什麼？」"),
+  (8,"line","彥彬","「因為我終於不趕，才看得見身邊的人與景。」"),
+  (4,"line","外星人","「那我也可以慢一點嗎？」"),
+  (7,"line","彥彬","「可以，慢一點也是往前走，節奏由你定。」"),
+ ]),
+ "EP04": ("外星人問我怕不怕錯", [
+  (4,"line","外星人","「做錯了，你會怕嗎？」"),
+  (6,"line","彥彬","「會怕，但我更怕忘了為什麼開始。」"),
+  (6,"line","外星人","「為什麼開始，很重要嗎？」"),
+  (5,"line","彥彬","「很重要，它會帶你走回來。」"),
+  (6,"line","外星人","「那回來以後，要做什麼？」"),
+  (5,"line","彥彬","「先把這次學到的，講給家人聽。」"),
+  (6,"line","外星人","「家人聽得懂嗎？」"),
+  (8,"line","彥彬","「聽不懂也沒關係，他們看見我認真，就會懂。」"),
+  (4,"line","外星人","「那我可以跟你學嗎？」"),
+  (7,"line","彥彬","「可以。你最想先為誰努力？」"),
+ ]),
+}
+ALIEN_META = {
+ "EP02": {"story": ("外星人問我為什麼忙", "外星人看見彥彬還在天台，好奇他為什麼不早點回家；彥彬說想先回家陪家人吃晚飯，工作會等，但小孩長大只有一次。", "如果時間能自己安排，你最想把時間給誰？", "先為家人留一點時間，工作才有意義。", ["工作會等，陪伴不會等", "做完才算數，不如先排好時間", "問自己最想把時間給誰"]),
+          "tags": ["外星人", "陪家人", "時間安排", "生活平衡", "生活"], "pin": "如果時間能自己安排，你最想把時間給誰？留言告訴我。"},
+ "EP03": {"story": ("外星人問我能不能慢", "外星人問彥彬為什麼不停下來休息；彥彬說停下來會怕落後，但不趕，才看得見身邊的人與景。", "停下來，不是落後，是看見身邊的人。", "慢一點也是往前走，節奏由自己定。", ["停下來不是落後", "不趕，才看得見身邊的人", "節奏由你自己定"]),
+          "tags": ["外星人", "休息", "慢下來", "生活平衡", "自己"], "pin": "你覺得，慢一點會不會更有方向？留言告訴我。"},
+ "EP04": {"story": ("外星人問我怕不怕錯", "外星人好奇彥彬做錯了會不會害怕；彥彬說會怕，但更怕忘了為什麼開始，失敗後把學到的講給家人聽。", "失敗也能回來，只要還記得為誰努力。", "記得為誰努力，失敗也能走回來。", ["會怕很正常", "記得為什麼開始，才走得回來", "把學到的講給家人聽"]),
+          "tags": ["外星人", "失敗", "為誰努力", "家人", "人生方向"], "pin": "做錯時，你最先想到的是誰？留言告訴我。"},
+}
+ALIEN_SETTING = "夜晚城市天台，玻璃欄杆外是城市燈火，一艘銀色蛋形飛船停在一旁、艙門微開，小圓桌上兩杯冒煙的熱飲，兩張椅子"
+ALIEN_CHAR = "外星人｜身高約 140 公分的可愛小外星人，淡藍色皮膚、光滑細緻，大大的棕色圓眼睛，尖耳內側粉紅，頭頂兩根發光的短觸角。服裝：米白色毛衣、灰色長褲、米白色鞋。色彩：淡藍、米白、灰、棕眼。表情好奇、友善。"
+
+# 外星人版獨立（2026-12-12 使用者選「獨立成新系列，EP08 移出」）：真誠同行不再產出 EP08
+if not ALIEN_MODE:
+    EPS.pop("EP08")
+
 EP01_TITLE = "先問再說"
 
 def count_chars(s):
@@ -128,7 +183,7 @@ def money_check(name, text):
 # 若熙提問、彥彬回答（2026-12-09 使用者指示「真誠同行的劇本 是 若熙問 彥彬回答」「從 ep03開始」）
 ASK_FROM = 3
 # 外星人版試播（2026-12-11 使用者：「讚率很低，角色改成外星人與彥彬的對話」，選「先試一集」）：這些集數由外星人提問、彥彬回答，其他規則照舊
-ALIEN_EPS = {"EP01"} if ALIEN_MODE else {"EP08"}
+ALIEN_EPS = set(ALIEN_DATA) if ALIEN_MODE else {"EP08"}
 
 # 光線：外星人版是夜晚頂樓（2026-12-11 使用者：「劇本要符合外星人的場景」）
 def light(ep):
@@ -551,7 +606,7 @@ INDEX_JS = """<script>
 def index_page(entries):
     nav = ('<div class="top"><a class="back" href="../Assistant.html">‹ 回小乖主頁</a></div>'
            '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">神對話</a>'
-           '<a class="cat on" href="index.html">真誠同行</a></nav>')
+           '<a class="cat on" href="index.html">真誠同行</a>' + ('' if ALIEN_MODE else '<a class="cat" href="../recruit-alien/index.html">外星人版</a>') + '</nav>')
     chips = "".join(f'<a class="chip" href="#{ep}" data-target="{ep}">{ep}</a>' for ep, _ in entries)
     jump = ('<nav class="jump" aria-label="快速導覽"><div class="jtools">'
             '<input id="q" type="search" placeholder="搜尋集數或內文，例如 EP03" autocomplete="off">'
@@ -575,14 +630,20 @@ def index_page(entries):
 
 # 外星人版：把原 EP08 搬成 EP01，所有資料鍵一併改成 EP01；輸出文字的系列名與播放清單換成外星人版的
 if ALIEN_MODE:
-    EPS = {"EP01": EPS.pop("EP08")}
-    for d in (STORY, SETTING, EP_TAGS, PIN):
-        d["EP01"] = d["EP08"]
+    ALIEN_META["EP01"] = {"story": STORY["EP08"], "tags": EP_TAGS["EP08"], "pin": PIN["EP08"]}
+    EPS = dict(ALIEN_DATA)
+    for k, m in ALIEN_META.items():
+        STORY[k] = m["story"]; EP_TAGS[k] = m["tags"]; PIN[k] = m["pin"]; SETTING[k] = ALIEN_SETTING
+    SEG_CHAR["外星人"] = ALIEN_CHAR
+    TWO_SHOT.clear(); TWO_SHOT.update({(ep, n) for ep in EPS for n in range(1, len(EPS[ep][1]) + 1)})
 
 def brand(s):
     if not ALIEN_MODE:
         return s
-    return s.replace("真誠同行", "外星人版").replace("PLTTW3qwHiQm8", ALIEN_PLAYLIST_ID)
+    s = s.replace("真誠同行", "外星人版")
+    if ALIEN_PLAYLIST_ID:
+        return s.replace("PLTTW3qwHiQm8", ALIEN_PLAYLIST_ID)
+    return s.replace("https://youtube.com/playlist?list=PLTTW3qwHiQm8", "（播放清單即將開放）")
 
 for ep, (title, segs) in EPS.items():
     (OUT / f"{ep}.html").write_text(brand(ep_page(ep, title, segs)), encoding="utf-8")
