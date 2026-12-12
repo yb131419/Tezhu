@@ -34,7 +34,7 @@ const YT_UP_CATS_ = {
     '',
     '#真誠同行 #陪伴 #溝通 #找到為什麼 #生活',
   ].join('\n') },
-  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, id: 'PLAglecyrZgYA', ai: true, plans: 'alien', hour: 12, desc: [
+  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, ai: true, plans: 'alien', hour: 12, desc: [
     '每天中午 12 點，一分鐘的外星人陪伴對話。',
     '外星人好奇地問地球人：為什麼都加班到半夜？為什麼還能笑著工作？',
     '彥彬用自己的生活一句一句回答，陪你想清楚為誰努力，累也有方向。',
@@ -1493,16 +1493,3 @@ function socCardEnsure_() {
   [13, 22].forEach(h => ScriptApp.newTrigger('socCardReport').timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Taipei').create());
 }
 
-// 一次性：刪除改名時程式誤建的空播放清單（PLIEorDOqBX-Q）。在編輯器選「ytDeleteStrayPlaylist」按「執行」一次。
-// 安全：不會刪除外星人版正式使用的清單（PLAglecyrZgYA）。
-function ytDeleteStrayPlaylist() {
-  const stray = 'PLIEorDOqBX-Q';
-  const keep = YT_UP_CATS_['外星人版'] && YT_UP_CATS_['外星人版'].id;
-  if (stray === keep) return '安全停止：這就是正式使用的清單，不刪除。';
-  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlists?id=' + encodeURIComponent(stray), {
-    method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-  });
-  const code = res.getResponseCode();
-  if (code === 204 || code === 200) return '已刪除空的播放清單 ' + stray;
-  return '刪除失敗（' + code + '）：' + ytUpErr_(res);
-}
