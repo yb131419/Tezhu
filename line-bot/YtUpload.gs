@@ -338,7 +338,15 @@ function ytEnsurePlaylists_(force) {
       if (!info.desc && saved) info.desc = saved;
       if (info.desc.trim() !== want.trim()) allOk = false;      // 沒確認寫入：今天不打勾，下次排程再試
     } else if (want && info) note = '已一致';
-    else if (want) note = '查不到播放清單，請確認 ID';
+    else if (want && id) {
+      // 讀取查不到（外星人版發生過，原因不明）時，仍直接依 ID 寫入；以 YouTube 寫入的回傳為準
+      try {
+        const saved = ytPlaylistSetDesc_(id, title, want);
+        note = '讀取查不到，已直接寫入，YouTube 回傳說明 ' + saved.length + ' 字';
+        info = { title: title, desc: saved, privacy: '（讀取查不到）' };
+        if (saved.trim() !== want.trim()) allOk = false;
+      } catch (e) { note = '查不到播放清單，直接寫入也失敗：' + String(e && e.message || e).slice(0, 120); allOk = false; }
+    }
     rows.push([cat, info ? info.title : title, id, 'https://youtube.com/playlist?list=' + id,
       info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), info ? info.desc : '', note]);
    } catch (e) {
