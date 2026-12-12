@@ -175,7 +175,7 @@ function threadsPatrolLate() {
   if (st.date !== today) { console.log('今天的 Threads 海巡回報還沒寫入，不補送。'); return 'not_ready'; }
   const text = '🧵 Threads 海巡／發文（補充今天的回報）\n' + st.items.map(x => '・' + x).join('\n');
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
-  if (owner) { try { shenLinePush_(owner, [{ type: 'text', text: text }]); } catch (e) { console.error('LINE 補送海巡失敗：' + e); } }
+  if (owner) { try { shenLinePush_(owner, withQuick_([{ type: 'text', text: text }])); } catch (e) { console.error('LINE 補送海巡失敗：' + e); } }
   if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) { try { shenTgSend_(tgOwner, { text: text }); } catch (e) { console.error('Telegram 補送海巡失敗：' + e); } }
   setProp_('THREADS_PATROL_SENT', today);
   return 'ok';
@@ -452,7 +452,7 @@ function ytShort_(t) {
 function ytAutoSend_(text) {
   console.log(text);
   const owner = prop_('OWNER_USER_ID'), tg = prop_('TG_OWNER_CHAT_ID');
-  if (owner) shenLinePush_(owner, [{ type: 'text', text: text }]);
+  if (owner) shenLinePush_(owner, withQuick_([{ type: 'text', text: text }]));
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) shenTgSend_(tg, { text: text });
   return text;
 }
@@ -657,4 +657,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'c7e383d'; }
+function gasStampShenDaily_() { return '68c4074'; }
