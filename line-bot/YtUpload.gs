@@ -206,7 +206,10 @@ function ytStep_(folder, started) {
           if (YT_UP_CATS_[st.catName]) {
             PropertiesService.getScriptProperties().deleteProperty('YT_PL_' + st.catName);
             st.plId = ytPlaylistId_(st.catName, YT_UP_CATS_[st.catName].playlist);
-            ytAddToPlaylist_(st.plId, st.videoId);
+            // 同一輪的播放清單檢查可能已經補加過這支，避免重複加
+            const k = 'YT_PL_SYNC_' + st.catName + '_' + st.plId;
+            let done = []; try { done = JSON.parse(prop_(k) || '[]'); } catch (e3) { done = []; }
+            if (done.indexOf(st.videoId) < 0) { ytAddToPlaylist_(st.plId, st.videoId); done.push(st.videoId); setProp_(k, JSON.stringify(done.slice(-200))); }
           }
         } catch (e2) { console.error('重試加入播放清單仍失敗，先略過：' + e2); }
       }
