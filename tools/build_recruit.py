@@ -618,7 +618,8 @@ INDEX_JS = """<script>
 def index_page(entries):
     nav = ('<div class="top"><a class="back" href="../Assistant.html">‹ 回小乖主頁</a></div>'
            '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">與神對話</a>'
-           '<a class="cat on" href="index.html">真誠同行</a>' + ('' if ALIEN_MODE else '<a class="cat" href="../recruit-alien/index.html">外星人版</a>') + '</nav>')
+           + ('<a class="cat" href="../recruit/index.html">\x01真誠同行\x01</a><a class="cat on" href="index.html">真誠同行</a>' if ALIEN_MODE else
+              '<a class="cat on" href="index.html">真誠同行</a><a class="cat" href="../recruit-alien/index.html">真誠同行｜外星人版</a>') + '</nav>')
     chips = "".join(f'<a class="chip" href="#{ep}" data-target="{ep}">{ep}</a>' for ep, _ in entries)
     jump = ('<nav class="jump" aria-label="快速導覽"><div class="jtools">'
             '<input id="q" type="search" placeholder="搜尋集數或內文，例如 EP03" autocomplete="off">'
@@ -651,7 +652,12 @@ if ALIEN_MODE:
 def brand(s):
     if not ALIEN_MODE:
         return s
-    s = s.replace("真誠同行", "外星人版")
+    # 2026-12-13 使用者選「改名『真誠同行｜外星人版』」：顯示名稱歸到真誠同行底下；hashtag 與標記拆成兩個（#真誠同行 #外星人版）
+    s = s.replace("#真誠同行", "\x00HT\x00").replace('"真誠同行"', "\x00TG\x00").replace("\x01真誠同行\x01", "\x00ZC\x00")
+    s = s.replace("真誠同行", "真誠同行｜外星人版")
+    s = s.replace("\x00HT\x00", "#真誠同行 #外星人版").replace("\x00TG\x00", '"真誠同行", "外星人版"').replace("\x00ZC\x00", "真誠同行")
+    s = s.replace("真誠同行｜外星人版｜一分鐘的陪伴對話", "真誠同行｜外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向")
+    s = s.replace("全平台自動上傳／真誠同行｜外星人版", "全平台自動上傳／外星人版")   # 雲端資料夾名稱不變（程式用它找影片）
     if ALIEN_PLAYLIST_ID:
         return s.replace("PLTTW3qwHiQm8", ALIEN_PLAYLIST_ID)
     return s.replace("https://youtube.com/playlist?list=PLTTW3qwHiQm8", "（播放清單即將開放）")
