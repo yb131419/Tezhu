@@ -199,11 +199,16 @@ function ytStep_(folder, started) {
     if (!st.plDone) {
       try { ytAddToPlaylist_(st.plId, st.videoId); }
       catch (e) {
-        // 播放清單被刪掉重建過：清掉舊 ID、重新找（或建立）後再加一次
-        if (!/notFound|404/i.test(String(e && e.message || e)) || !YT_UP_CATS_[st.catName]) throw e;
-        PropertiesService.getScriptProperties().deleteProperty('YT_PL_' + st.catName);
-        st.plId = ytPlaylistId_(st.catName, YT_UP_CATS_[st.catName].playlist);
-        ytAddToPlaylist_(st.plId, st.videoId);
+        // 播放清單被刪掉重建過（YouTube 回「cannot be found」）：清掉舊 ID、重新找（或建立）後再加一次。
+        // 還是失敗也不卡住整個上傳流程：照常移到「已上傳」，影片之後由每日播放清單檢查補加。
+        console.error('加入播放清單失敗，改用新清單重試：' + e);
+        try {
+          if (YT_UP_CATS_[st.catName]) {
+            PropertiesService.getScriptProperties().deleteProperty('YT_PL_' + st.catName);
+            st.plId = ytPlaylistId_(st.catName, YT_UP_CATS_[st.catName].playlist);
+            ytAddToPlaylist_(st.plId, st.videoId);
+          }
+        } catch (e2) { console.error('重試加入播放清單仍失敗，先略過：' + e2); }
       }
       st.plDone = true; ytSaveState_(st);
     }
