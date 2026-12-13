@@ -65,7 +65,7 @@ def section(ig, fb, th, thr, tk):
 
 def parse_desc(text):
     lines = text.split('\n')
-    i = next(k for k, l in enumerate(lines) if l.startswith('關注頻道，每天一則神對話。'))
+    i = next(k for k, l in enumerate(lines) if l.startswith('關注頻道，每天一則與神對話。'))
     j = next(k for k in range(i, len(lines)) if lines[k].startswith('#與神對話') or lines[k].startswith('#'))
     blk = lines[i:j + 1]
     hook = blk[2].strip()

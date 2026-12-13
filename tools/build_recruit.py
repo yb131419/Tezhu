@@ -617,7 +617,7 @@ INDEX_JS = """<script>
 
 def index_page(entries):
     nav = ('<div class="top"><a class="back" href="../Assistant.html">‹ 回小乖主頁</a></div>'
-           '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">神對話</a>'
+           '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">與神對話</a>'
            '<a class="cat on" href="index.html">真誠同行</a>' + ('' if ALIEN_MODE else '<a class="cat" href="../recruit-alien/index.html">外星人版</a>') + '</nav>')
     chips = "".join(f'<a class="chip" href="#{ep}" data-target="{ep}">{ep}</a>' for ep, _ in entries)
     jump = ('<nav class="jump" aria-label="快速導覽"><div class="jtools">'

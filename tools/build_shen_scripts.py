@@ -109,7 +109,7 @@ TEMPLATE = r'''<!doctype html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>神對話劇本全集</title>
+<title>與神對話劇本全集</title>
 <style>
   :root{--paper:#F5F0E3;--paper-2:#FFFCF6;--ink:#1E1A14;--ink-soft:#5C5343;--ink-faint:#A0937A;--line:rgba(30,25,18,.11);--gold:#A8782E;--gold-deep:#7E5A22;--gold-soft:#D9B873;--gold-wash:rgba(168,120,46,.12);--shadow:0 1px 2px rgba(30,25,18,.04),0 16px 36px rgba(30,25,18,.08);--serif:"Noto Serif TC","Songti TC","PMingLiU",serif;--sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#17140F;--paper-2:#1F1B15;--ink:#F1EADB;--ink-soft:#BDB39C;--ink-faint:#867D68;--line:rgba(255,245,225,.10);--gold:#D9B873;--gold-deep:#E8CB92;--gold-wash:rgba(217,184,115,.12);--shadow:0 16px 36px rgba(0,0,0,.35);}}
@@ -167,10 +167,10 @@ TEMPLATE = r'''<!doctype html>
 <body>
 <div class="wrap">
   <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">__STAMP__</span></div>
-  <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">神對話</a><a class="cat" href="recruit/index.html">真誠同行</a><a class="cat" href="recruit-alien/index.html">外星人版</a></nav>
+  <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">與神對話</a><a class="cat" href="recruit/index.html">真誠同行</a><a class="cat" href="recruit-alien/index.html">外星人版</a></nav>
   <header>
-    <p class="kicker">神對話</p>
-    <h1>神對話劇本全集</h1>
+    <p class="kicker">與神對話</p>
+    <h1>與神對話劇本全集</h1>
     <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。最新版排在最上面。</p>
   </header>
   __NAV__

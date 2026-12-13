@@ -497,7 +497,7 @@ function shenDailyRun_(resend) {
   const extraNote = [ytNote, gasNote].filter(Boolean).join('\n\n');
   const parts = [];
   if (chanText) parts.push(chanText);
-  pending.forEach(p => parts.push('🌿 神對話每日迭代（' + p.date + '）\n\n' + p.body + '\n\n📜 劇本網址：' + p.url));
+  pending.forEach(p => parts.push('🌿 與神對話每日迭代（' + p.date + '）\n\n' + p.body + '\n\n📜 劇本網址：' + p.url));
   if (kwLine) parts.push('🔎 ' + kwLine);
   if (ytNote) parts.push(ytNote);
   if (!pending.some(p => /【GAS/i.test(p.body))) parts.push('🛠 GAS 更新（最近 24 小時）\n' + (gasChanges === null ? '查不到 GitHub 的更動紀錄。'
@@ -551,7 +551,7 @@ function shenDailyRun_(resend) {
     Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
-    if (!labels.some(l => l !== 'GAS 更新' && l !== '真誠同行' && l !== 'Threads 海巡／發文')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的神對話迭代建議。' }] });
+    if (!labels.some(l => l !== 'GAS 更新' && l !== '真誠同行' && l !== 'Threads 海巡／發文')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
     const pages = scPages_(chanSt, sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
@@ -657,4 +657,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '68c4074'; }
+function gasStampShenDaily_() { return '9710493'; }
