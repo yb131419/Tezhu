@@ -7770,10 +7770,19 @@ function thPublish_(c, reply) {
   try { link = thCall_('get', pub.id, { fields: 'permalink' }).permalink || ''; } catch (e) { console.error(e); }
   const rp = String(reply || '').trim();
   if (rp) {
-    try {
-      const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: pub.id });
-      thCall_('post', th + '/threads_publish', { creation_id: rc.id });
-    } catch (e) { console.error('Threads 回覆失敗：' + e.message); ytNotify_('⚠️ Threads 主串已發出，但第一則回覆沒有發出：' + String(e.message).slice(0, 200)); }
+    // 影片主串剛發出時，Threads 常回「media cannot be found」（還在處理），等一下再試
+    const waits = [5000, 10000, 20000, 30000];
+    for (let i = 0; i <= waits.length; i++) {
+      try {
+        const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: pub.id });
+        thCall_('post', th + '/threads_publish', { creation_id: rc.id });
+        break;
+      } catch (e) {
+        console.error('Threads 回覆失敗（第 ' + (i + 1) + ' 次）：' + e.message);
+        if (i < waits.length) { Utilities.sleep(waits[i]); continue; }
+        ytNotify_('⚠️ Threads 主串已發出，但第一則回覆試了 ' + (i + 1) + ' 次都沒有發出：' + String(e.message).slice(0, 200));
+      }
+    }
   }
   return link;
 }
@@ -8329,4 +8338,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'e3ae9b8'; }
+function gasStampCode_() { return 'ef5b8cd'; }

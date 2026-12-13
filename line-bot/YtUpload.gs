@@ -158,6 +158,7 @@ function ytUploadNow() {
   try {
     ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
+    try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
@@ -984,6 +985,28 @@ function threadsFixReply() {
   thCall_('post', th + '/threads_publish', { creation_id: rc.id });
   ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
   return '已補上';
+}
+// 一次性自動補發（2026-12-13）：外星人版 EP01 的 Threads 主串已發、第一則回覆因「media cannot be found」沒發出。
+// 下一輪自動執行一次：找到主串、確認還沒有回覆才補，不重發主串。
+const YT_TH_FIX_TAG_ = 'th-reply-alien-ep01-2026-12-13';
+function ytThReplyFixOnce_() {
+  if (prop_('TH_REPLY_FIX') === YT_TH_FIX_TAG_) return;
+  setProp_('TH_REPLY_FIX', YT_TH_FIX_TAG_);
+  const EP = 'EP01', label = '外星人版 ' + EP;
+  const z = ytSeriesPlan_(EP, 'recruit-alien/plans.json') || {};
+  const head = String(z.th || '').trim().split('\n')[0], rp = String(z.thr || '').trim();
+  if (!head || !rp) { ytNotify_('⚠️ 找不到 ' + label + ' 的 Threads 文案，沒有補回覆。'); return; }
+  const th = prop_('TH_USER');
+  const list = thCall_('get', th + '/threads', { fields: 'id,text', limit: 25 });
+  const post = (list.data || []).filter(p => String(p.text || '').trim().indexOf(head) === 0)[0];
+  if (!post) { ytNotify_('⚠️ 找不到 ' + label + ' 的 Threads 主串，沒有補回覆。'); return; }
+  let rep;
+  try { rep = thCall_('get', post.id + '/replies', { fields: 'id,text' }); }
+  catch (e) { ytNotify_('⚠️ 無法確認 ' + label + ' 的 Threads 是否已有回覆，為了不重複發先不補：' + String(e.message).slice(0, 160)); return; }
+  if ((rep.data || []).length) return;
+  const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: post.id });
+  thCall_('post', th + '/threads_publish', { creation_id: rc.id });
+  ytNotify_('✅ ' + label + ' 的 Threads 第一則回覆已補上。');
 }
 // 一次性自動補發 EP41 的 IG（2026-12-09）：改用網址讓 Meta 抓影片後，下一次檢查自動排進 IG，不用手動執行。
 // 2026-12-10：一次性補發的時間誤用「現在」，EP42 提早發到 IG，彥彬已刪掉。
