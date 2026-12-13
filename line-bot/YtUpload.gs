@@ -34,7 +34,7 @@ const YT_UP_CATS_ = {
     '',
     '#真誠同行 #陪伴 #溝通 #找到為什麼 #生活',
   ].join('\n') },
-  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, ai: true, plans: 'alien', hour: 12, desc: [
+  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, sync: true, ai: true, plans: 'alien', hour: 12, desc: [
     '每天中午 12 點，一分鐘的外星人陪伴對話。',
     '外星人好奇地問地球人：為什麼都加班到半夜？為什麼還能笑著工作？',
     '彥彬用自己的生活一句一句回答，陪你想清楚為誰努力，累也有方向。',
@@ -196,7 +196,17 @@ function ytStep_(folder, started) {
     ytSaveState_(st);
     // 封面：用雲端硬碟為影片產生的預覽畫面（接近首幀），排入佇列設定；預覽還沒產生就稍後再試。
     if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); ytQueueThumb_(st.fileId, st.videoId); }
-    if (!st.plDone) { ytAddToPlaylist_(st.plId, st.videoId); st.plDone = true; ytSaveState_(st); }
+    if (!st.plDone) {
+      try { ytAddToPlaylist_(st.plId, st.videoId); }
+      catch (e) {
+        // 播放清單被刪掉重建過：清掉舊 ID、重新找（或建立）後再加一次
+        if (!/notFound|404/i.test(String(e && e.message || e)) || !YT_UP_CATS_[st.catName]) throw e;
+        PropertiesService.getScriptProperties().deleteProperty('YT_PL_' + st.catName);
+        st.plId = ytPlaylistId_(st.catName, YT_UP_CATS_[st.catName].playlist);
+        ytAddToPlaylist_(st.plId, st.videoId);
+      }
+      st.plDone = true; ytSaveState_(st);
+    }
     ytTikTokQueue_(st, started);   // 同一支影片也送 TikTok 草稿匣（失敗不影響 YouTube 結果）
     try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); }   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
     try { ytPinQueue_(st); } catch (e) { console.error('置頂留言排程失敗：' + e); }   // 公開時間到了，頻道自動留言（置頂由彥彬手動按）
@@ -315,7 +325,7 @@ function ytPlaylistId_(catName, title) {
 // 每天檢查一次：每個分類的播放清單都要存在（不存在就自動建立、公開），並寫到試算表「YT播放清單」分頁
 function ytEnsurePlaylists_(force) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
-  const mark = 'v4|' + today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
+  const mark = 'v5|' + today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
   if (!force && prop_('YT_PL_CHECKED') === mark) return;
   const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明', '說明寫入結果']];
   let allOk = true;
@@ -346,6 +356,11 @@ function ytEnsurePlaylists_(force) {
         info = { title: title, desc: saved, privacy: '（讀取查不到）' };
         if (saved.trim() !== want.trim()) allOk = false;
       } catch (e) { note = '查不到播放清單，直接寫入也失敗：' + String(e && e.message || e).slice(0, 120); allOk = false; }
+    }
+    // 已上傳的這個系列影片（標題「分類 EPxx」開頭）不在清單裡就補加（清單刪掉重建後，舊影片會掉出來）
+    if (id && YT_UP_CATS_[cat].sync) {
+      try { const add = ytSyncPlaylistVideos_(cat, id); if (add) note = (note ? note + '；' : '') + add; }
+      catch (e) { note = (note ? note + '；' : '') + '補加影片失敗：' + String(e && e.message || e).slice(0, 120); allOk = false; }
     }
     rows.push([cat, info ? info.title : title, id, 'https://youtube.com/playlist?list=' + id,
       info ? info.privacy : '查不到', Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), info ? info.desc : '', note]);
@@ -379,6 +394,44 @@ function ytPlaylistInfo_(id) {
   if (res.getResponseCode() !== 200) throw new Error('查詢播放清單失敗：' + ytUpErr_(res));
   const it = (JSON.parse(res.getContentText() || '{}').items || [])[0];
   return it ? { title: it.snippet.title, desc: it.snippet.description || '', privacy: (it.status || {}).privacyStatus || '' } : null;
+}
+// 頻道上已上傳、標題以「分類 EP」開頭的影片，不在播放清單裡就加進去；回傳簡短結果（沒有補加回傳空字串）
+function ytSyncPlaylistVideos_(cat, plId) {
+  const auth = { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  const get = (url) => {
+    const r = UrlFetchApp.fetch(url, auth);
+    if (r.getResponseCode() !== 200) throw new Error(ytUpErr_(r));
+    return JSON.parse(r.getContentText() || '{}');
+  };
+  const ch = get('https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true');
+  const up = (((ch.items || [])[0] || {}).contentDetails || {}).relatedPlaylists;
+  if (!up || !up.uploads) return '';
+  const listItems = (pl, pages) => {
+    const out = []; let tok = '';
+    for (let i = 0; i < pages; i++) {
+      const j = get('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=' + encodeURIComponent(pl) + (tok ? '&pageToken=' + tok : ''));
+      (j.items || []).forEach(it => out.push({ vid: ((it.snippet || {}).resourceId || {}).videoId, title: (it.snippet || {}).title || '' }));
+      tok = j.nextPageToken || '';
+      if (!tok) break;
+    }
+    return out;
+  };
+  const prefix = ytNorm_(cat + 'EP');
+  const mine = listItems(up.uploads, 4).filter(v => v.vid && ytNorm_(v.title).indexOf(prefix) === 0);
+  if (!mine.length) return '';
+  let have = null;
+  try { have = listItems(plId, 10).map(v => v.vid); } catch (e) { have = null; }   // 清單讀不到時改用自己的紀錄避免重複加
+  const key = 'YT_PL_SYNC_' + cat + '_' + plId;
+  let done = []; try { done = JSON.parse(prop_(key) || '[]'); } catch (e) { done = []; }
+  const added = [];
+  mine.forEach(v => {
+    if ((have ? have : done).indexOf(v.vid) >= 0) return;
+    ytAddToPlaylist_(plId, v.vid);
+    added.push(v.title.replace(/\s*#.*$/, ''));
+    done.push(v.vid);
+  });
+  if (added.length) setProp_(key, JSON.stringify(done.slice(-200)));
+  return added.length ? '已補加 ' + added.length + ' 支影片：' + added.join('、') : (have ? '影片都已在清單' : '');
 }
 // 手動執行用（下拉選單看得到）：立刻檢查並建立播放清單
 function ytSetupPlaylists() { ytEnsurePlaylists_(true); return '播放清單已檢查完成，結果在試算表「YT播放清單」分頁。'; }
