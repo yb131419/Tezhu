@@ -346,7 +346,7 @@ function ytPlaylistId_(catName, title) {
 // 每天檢查一次：每個分類的播放清單都要存在（不存在就自動建立、公開），並寫到試算表「YT播放清單」分頁
 function ytEnsurePlaylists_(force) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
-  const mark = 'v5|' + today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
+  const mark = 'v6|' + today + '|' + ytNorm_(JSON.stringify(Object.keys(YT_UP_CATS_).map(c => YT_UP_CATS_[c].desc || ''))).length;
   if (!force && prop_('YT_PL_CHECKED') === mark) return;
   const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明', '說明寫入結果']];
   let allOk = true;
@@ -378,6 +378,15 @@ function ytEnsurePlaylists_(force) {
         if (saved.trim() !== want.trim()) allOk = false;
       } catch (e) { note = '查不到播放清單，直接寫入也失敗：' + String(e && e.message || e).slice(0, 120); allOk = false; }
     }
+    // 2026-12-13 使用者指示「改成公開」：播放清單一律公開，不是公開就改回公開
+    if (info && info.privacy && info.privacy !== 'public') {
+      try {
+        ytPlaylistSetPublic_(id, info.title || title, YT_UP_CATS_[cat].desc || info.desc || '');
+        info = ytPlaylistInfo_(id) || info;
+        note = (note ? note + '；' : '') + '已改成公開（目前讀到：' + info.privacy + '）';
+        if (info.privacy !== 'public') allOk = false;
+      } catch (e) { note = (note ? note + '；' : '') + '改公開失敗：' + String(e && e.message || e).slice(0, 120); allOk = false; }
+    }
     // 已上傳的這個系列影片（標題「分類 EPxx」開頭）不在清單裡就補加（清單刪掉重建後，舊影片會掉出來）
     if (id && YT_UP_CATS_[cat].sync) {
       try { const add = ytSyncPlaylistVideos_(cat, id); if (add) note = (note ? note + '；' : '') + add; }
@@ -407,6 +416,14 @@ function ytPlaylistSetDesc_(id, title, desc) {
   const j = JSON.parse(res.getContentText() || '{}');
   console.log('播放清單說明已送出：' + id + '，回傳長度 ' + String((j.snippet || {}).description || '').length);
   return (j.snippet || {}).description || '';
+}
+function ytPlaylistSetPublic_(id, title, desc) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', {
+    method: 'put', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ id: id, snippet: { title: title, description: desc }, status: { privacyStatus: 'public' } }),
+  });
+  if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
 }
 function ytPlaylistInfo_(id) {
   if (!id) return null;
