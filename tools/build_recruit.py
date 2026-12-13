@@ -379,7 +379,7 @@ def quote(text):
     return t if t.startswith("「") else f"「{t}」"
 
 
-PL_URL = "https://youtube.com/playlist?list=PLTTW3qwHiQm8"
+PL_URL = "https://youtube.com/playlist?list=PLCsvu-VkBx9I"
 
 # 四、YouTube 播放清單與發布設定（照 line-bot/YtUpload.gs 的「真誠同行」實際上傳設定寫）
 def yt_settings(ep):
