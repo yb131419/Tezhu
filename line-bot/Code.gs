@@ -1062,6 +1062,8 @@ function titleBuildItems_(mode) {
     // 真誠同行（2026-12-07 使用者指示「關鍵字也要納入每日迭代，兩套劇本都是」）：每日自動更新時，
     // 已上架的真誠同行影片也依 recruit/plans.json 套用標題、說明、標記；沒有規劃的集數不碰
     const zm = auto && String(s.title || '').match(/^\s*真誠同行\s*(EP\d{2})\b/);
+    // 2026-12-13 起真誠同行改成外星人版內容：已上架的若熙版影片（標題沒有「外星人」）不再依 plans.json 改，保留原樣
+    if (zm && String(s.title || '').indexOf('外星人') < 0) return;
     if (zm) {
       const z = Z[zm[1]];
       if (!z || !z.title || !z.desc) return;
@@ -8338,4 +8340,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '8159a48'; }
+function gasStampCode_() { return 'a6a3c70'; }
