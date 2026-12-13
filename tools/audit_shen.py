@@ -95,6 +95,8 @@ def main():
         cm = re.search(r"\*\*封面大字\*\*：(.*)", t)
         if not cm or not 4 <= clen(cm[1]) <= 8: bad(w, f"封面大字要 4 到 8 字：{cm[1] if cm else '缺'}")
         if "關注頻道，每天一則與神對話。" not in t: bad(w, "影片說明缺邀約句")
+        # 2026-12-13 使用者指示系列全面改名「與神對話」（PR #822）：劇本裡不再出現單獨的「神對話」
+        if re.search(r"(?<!與)神對話", t): bad(w, "系列名稱要寫「與神對話」，不要寫「神對話」")
         # 16:9
         p16 = os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md")
         if not os.path.exists(p16): bad(f"EP{ep:02d} 16:9", "缺檔案"); continue
@@ -104,6 +106,7 @@ def main():
         if [x["prompt"] for x in s16] != [x["prompt"].replace("9:16 直式", "16:9 橫式", 1) for x in s]:
             bad(f"EP{ep:02d} 16:9", "提示詞（場景、角色、動作）與 9:16 不一致")
         if re.search(r"(?<!與)#神對話", t16): bad(f"EP{ep:02d} 16:9", "仍有舊標籤 #神對話")
+        if re.search(r"(?<!與)神對話", t16): bad(f"EP{ep:02d} 16:9", "系列名稱要寫「與神對話」，不要寫「神對話」")
     # 一念之間長影片
     L = open(os.path.join(R, "long", "神對話 一念之間 長影片.md"), encoding="utf-8").read()
     chs = list(re.finditer(r"^## 第 (\d+) 章｜EP(\d+)：(.*)$", L, re.M))
