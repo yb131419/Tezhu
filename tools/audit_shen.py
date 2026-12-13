@@ -63,6 +63,9 @@ def main():
             if d < 4: bad(w, f"第 {x['k']} 段只有 {d} 秒（最少 4 秒）")
             if d != x["d"]: bad(w, f"第 {x['k']} 段標題寫 {x['d']} 秒，時間卻是 {d} 秒")
             if x["shot"].split("（")[0] != pr_shot(x["prompt"]): bad(w, f"第 {x['k']} 段標題景別「{x['shot']}」與提示詞不一致")
+            # 2026-12-13 使用者指示「神對話劇本改成中景、近景就好」：景別只用中景、近景（遠景、全景、特寫都不用）
+            if x["shot"].split("（")[0] not in ("中景", "近景"): bad(w, f"第 {x['k']} 段景別「{x['shot']}」，只能用中景或近景")
+            if re.search(r"遠景|全景|特寫|廣角", x["prompt"]): bad(w, f"第 {x['k']} 段提示詞出現遠景／全景／特寫，只能用中景或近景")
             if clen(x["line"]) > 3 * d: bad(w, f"第 {x['k']} 段台詞 {clen(x['line'])} 字，超過 {3*d} 字：{x['line']}")
             if (x["k"] % 2 == 1) != (x["who"] == "彥彬"): bad(w, f"第 {x['k']} 段說話者順序不對")
             pr = x["prompt"]
