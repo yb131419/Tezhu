@@ -20,7 +20,22 @@ const YT_CH_ID_ = 'UCE4E-lnj5eEvFy2l-Ut-NHQ';
 const YT_CH_DESC_ = '每天一分鐘，陪你把心放輕一點。想太多、睡不著、訊息沒人回、被罵了還在氣的時候，換個角度看看自己；累了、卡住了、不知道往哪走的時候，聽彥彬陪若熙聊工作、家人和生活，一題一題慢慢想。這裡不推銷，也不催你做決定。累的時候，來聽一段。';
 // 子資料夾分類：資料夾名稱 → 要加入的播放清單、是否標註 AI 創作。沒列在這裡的子資料夾會略過並通知一次。
 const YT_UP_CATS_ = {
-  '神對話': { playlist: '神對話｜與佛祖的一分鐘對話 放下・覺察・因果', ai: true, plans: 'shen', hour: 21 },
+  // 2026-12-13 使用者指示系列全面改名「與神對話」：資料夾名稱（鍵）仍是「神對話」不改；播放清單沿用原清單（alias 是舊標題，找得到就不另建），改名＋寫說明（rename: true）
+  '神對話': { playlist: '與神對話｜一分鐘的心靈對話 放下・覺察・因果', alias: ['神對話｜與佛祖的一分鐘對話 放下・覺察・因果'], rename: true, ai: true, plans: 'shen', hour: 21, desc: [
+    '心裡過不去的時候，你會想問什麼？',
+    '',
+    '《與神對話》是一分鐘的心靈短劇。',
+    '每一集，彥彬帶著放不下的事來問：',
+    '放不下的人、過不去的坎、說不出口的後悔。',
+    '不講大道理，只用一句話，讓你看見自己的心。',
+    '',
+    '想太多、睡不著、被罵、訊息沒人回，都可以在這裡慢慢放下。',
+    '每一集都可以單獨看，也可以從第一集一路看下去。',
+    '看完如果心輕了一點，就把這一集分享給需要的人。',
+    '',
+    '關注頻道，每天一則與神對話。',
+    '與彥彬一同每日成長精進。',
+  ].join('\n') },
   '真誠同行': { playlist: '真誠同行｜一分鐘的陪伴對話', ai: true, plans: 'zhenchen', hour: 12, desc: [
     '每天中午 12 點，一分鐘的真誠對話。',
     '',
@@ -308,13 +323,14 @@ function ytPlaylistId_(catName, title) {
   const cached = prop_(cacheKey);
   if (cached) return cached;
   const want = ytNorm_(title);
+  const alias = ((YT_UP_CATS_[catName] || {}).alias || []).map(ytNorm_);   // 改名前的舊標題也算找到，避免改名後多建一個空清單
   let pageToken = '';
   for (let i = 0; i < 10; i++) {
     const url = 'https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50' + (pageToken ? '&pageToken=' + pageToken : '');
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
     if (res.getResponseCode() !== 200) throw new Error('查詢播放清單失敗：' + ytUpErr_(res));
     const j = JSON.parse(res.getContentText() || '{}');
-    const hit = (j.items || []).find(it => ytNorm_(it.snippet.title).indexOf(want) >= 0);
+    const hit = (j.items || []).find(it => { const t = ytNorm_(it.snippet.title); return t.indexOf(want) >= 0 || alias.some(x => t.indexOf(x) >= 0); });
     if (hit) { setProp_(cacheKey, hit.id); return hit.id; }
     pageToken = j.nextPageToken || '';
     if (!pageToken) break;
@@ -1184,7 +1200,7 @@ function ytScheduleExisting() {
     if (ur.getResponseCode() !== 200) lines.push('❌ EP' + t.ep + '：' + ytUpErr_(ur));
     else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' ' + ytPubText_(iso));
   }
-  let text = '📅 排定已上傳的神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
+  let text = '📅 排定已上傳的與神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
   if (skipped.length) text += '\n\n略過（還在處理中，等處理完再執行一次）：' + skipped.join('、');
   ytNotify_(text);
   return text;
@@ -1385,8 +1401,10 @@ function socLog_(p, name, s, info) {
 // 名稱前面補分類（神對話／真誠同行），兩個系列都有 EP04 時才分得出來
 function socCatName_(st) {
   const n = String(st.name || '');
-  const c = st.coverDir === 'shen' || st.catName === '神對話' ? '神對話' : st.coverDir === 'zhenchen' || st.catName === '真誠同行' ? '真誠同行' : st.coverDir === 'alien' || st.catName === '外星人版' ? '外星人版' : (st.catName || '');
-  return c && n.indexOf(c) < 0 ? c + ' ' + n : n;
+  const c = st.coverDir === 'shen' || st.catName === '神對話' ? '與神對話' : st.coverDir === 'zhenchen' || st.catName === '真誠同行' ? '真誠同行' : st.coverDir === 'alien' || st.catName === '外星人版' ? '外星人版' : (st.catName || '');
+  if (!c || n.indexOf(c) >= 0) return n;
+  if (c === '與神對話' && n.indexOf('神對話') >= 0) return n.replace('神對話', '與神對話');   // 檔名「神對話 EP41」顯示成「與神對話 EP41」
+  return c + ' ' + n;
 }
 // 「神對話 EP41.mov」→「神對話 EP41」：去掉副檔名
 function socShortName_(name) {

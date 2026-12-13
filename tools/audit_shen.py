@@ -94,7 +94,7 @@ def main():
         if re.search(r"(?<!與)#神對話", t): bad(w, "仍有舊標籤 #神對話")
         cm = re.search(r"\*\*封面大字\*\*：(.*)", t)
         if not cm or not 4 <= clen(cm[1]) <= 8: bad(w, f"封面大字要 4 到 8 字：{cm[1] if cm else '缺'}")
-        if "關注頻道，每天一則神對話。" not in t: bad(w, "影片說明缺邀約句")
+        if "關注頻道，每天一則與神對話。" not in t: bad(w, "影片說明缺邀約句")
         # 16:9
         p16 = os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md")
         if not os.path.exists(p16): bad(f"EP{ep:02d} 16:9", "缺檔案"); continue
