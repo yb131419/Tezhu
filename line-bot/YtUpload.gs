@@ -49,7 +49,7 @@ const YT_UP_CATS_ = {
     '',
     '#真誠同行 #陪伴 #溝通 #找到為什麼 #生活',
   ].join('\n') },
-  '外星人版': { playlist: '外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, sync: true, ai: true, plans: 'alien', hour: 12, desc: [
+  '外星人版': { playlist: '真誠同行｜外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, sync: true, ai: true, plans: 'alien', hour: 12, desc: [
     '每天中午 12 點，一分鐘的外星人陪伴對話。',
     '外星人好奇地問地球人：為什麼都加班到半夜？為什麼還能笑著工作？',
     '彥彬用自己的生活一句一句回答，陪你想清楚為誰努力，累也有方向。',
@@ -57,7 +57,7 @@ const YT_UP_CATS_ = {
     '',
     '這個系列不賣產品，只分享陪伴與溝通的心得，不做任何承諾。',
     '',
-    '#外星人版 #陪伴 #溝通 #為誰努力 #生活',
+    '#真誠同行 #外星人版 #陪伴 #溝通 #為誰努力 #生活',
   ].join('\n') },
 };
 
@@ -173,6 +173,7 @@ function ytUploadNow() {
   try {
     ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
+    try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
@@ -442,7 +443,7 @@ function ytSyncPlaylistVideos_(cat, plId) {
     return out;
   };
   const prefix = ytNorm_(cat + 'EP');
-  const mine = listItems(up.uploads, 4).filter(v => v.vid && ytNorm_(v.title).indexOf(prefix) === 0);
+  const mine = listItems(up.uploads, 4).filter(v => v.vid && ytNorm_(v.title).indexOf(prefix) >= 0);
   if (!mine.length) return '';
   let have = null;
   try { have = listItems(plId, 10).map(v => v.vid); } catch (e) { have = null; }   // 清單讀不到時改用自己的紀錄避免重複加
@@ -1002,6 +1003,29 @@ function threadsFixReply() {
   ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
   return '已補上';
 }
+// 一次性（2026-12-13 使用者選「改名『真誠同行｜外星人版』」）：已上傳的外星人版影片，標題、說明、標記改成 recruit-alien/plans.json 的新版
+const YT_ALIEN_RENAME_TAG_ = 'alien-rename-2026-12-13';
+function ytAlienRetitleOnce_() {
+  if (prop_('ALIEN_RENAME') === YT_ALIEN_RENAME_TAG_) return;
+  setProp_('ALIEN_RENAME', YT_ALIEN_RENAME_TAG_);
+  const auth = { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  const get = url => { const r = UrlFetchApp.fetch(url, auth); if (r.getResponseCode() !== 200) throw new Error(ytUpErr_(r)); return JSON.parse(r.getContentText() || '{}'); };
+  const up = ((((get('https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true').items || [])[0] || {}).contentDetails || {}).relatedPlaylists || {}).uploads;
+  if (!up) return;
+  const items = get('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=' + encodeURIComponent(up)).items || [];
+  const done = [];
+  items.forEach(it => {
+    const sn = it.snippet || {}, vid = (sn.resourceId || {}).videoId, t = sn.title || '';
+    const m = ytNorm_(t).match(/外星人版(EP\d+)/);
+    if (!vid || !m || t.indexOf('真誠同行') >= 0) return;
+    const z = ytSeriesPlan_(m[1], 'recruit-alien/plans.json');
+    if (!z) return;
+    const f = ytFitMeta_(z.title, z.desc, z.tags);
+    titleWrite_(vid, f.title, f.desc, f.tags);
+    done.push(m[1]);
+  });
+  if (done.length) ytNotify_('✅ 外星人版已改名「真誠同行｜外星人版」：' + done.join('、') + ' 的 YouTube 標題、說明、標記已更新。');
+}
 // 一次性自動補發（2026-12-13）：外星人版 EP01 的 Threads 主串已發、第一則回覆因「media cannot be found」沒發出。
 // 下一輪自動執行一次：找到主串、確認還沒有回覆才補，不重發主串。
 const YT_TH_FIX_TAG_ = 'th-reply-alien-ep01-2026-12-13';
@@ -1401,7 +1425,7 @@ function socLog_(p, name, s, info) {
 // 名稱前面補分類（神對話／真誠同行），兩個系列都有 EP04 時才分得出來
 function socCatName_(st) {
   const n = String(st.name || '');
-  const c = st.coverDir === 'shen' || st.catName === '神對話' ? '與神對話' : st.coverDir === 'zhenchen' || st.catName === '真誠同行' ? '真誠同行' : st.coverDir === 'alien' || st.catName === '外星人版' ? '外星人版' : (st.catName || '');
+  const c = st.coverDir === 'shen' || st.catName === '神對話' ? '與神對話' : st.coverDir === 'zhenchen' || st.catName === '真誠同行' ? '真誠同行' : st.coverDir === 'alien' || st.catName === '外星人版' ? '真誠同行｜外星人版' : (st.catName || '');
   if (!c || n.indexOf(c) >= 0) return n;
   if (c === '與神對話' && n.indexOf('神對話') >= 0) return n.replace('神對話', '與神對話');   // 檔名「神對話 EP41」顯示成「與神對話 EP41」
   return c + ' ' + n;
