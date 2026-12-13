@@ -17,7 +17,7 @@ const YT_UP_STATE_KEY_ = 'YT_UP_STATE';
 const YT_UP_NOTED_KEY_ = 'YT_UP_NOTED';
 // 頻道說明（2026-12-07 使用者指示：直接換成這段；2026-12-11 使用者指示真誠同行主軸改成陪伴、引導，不是招商會）。每次檢查時確認一次，不一樣就寫入並讀回確認。
 const YT_CH_ID_ = 'UCE4E-lnj5eEvFy2l-Ut-NHQ';
-const YT_CH_DESC_ = '每天一分鐘，陪你把心放輕一點。想太多、睡不著、訊息沒人回、被罵了還在氣的時候，換個角度看看自己；累了、卡住了、不知道往哪走的時候，聽彥彬陪若熙聊工作、家人和生活，一題一題慢慢想。這裡不推銷，也不催你做決定。累的時候，來聽一段。';
+const YT_CH_DESC_ = '每天一分鐘，陪你把心放輕一點。想太多、睡不著、訊息沒人回、被罵了還在氣的時候，換個角度看看自己；累了、卡住了、不知道往哪走的時候，聽小外星人和彥彬聊工作、家人和生活，一題一題慢慢想。這裡不推銷，也不催你做決定。累的時候，來聽一段。';
 // 子資料夾分類：資料夾名稱 → 要加入的播放清單、是否標註 AI 創作。沒列在這裡的子資料夾會略過並通知一次。
 const YT_UP_CATS_ = {
   // 2026-12-13 使用者指示系列全面改名「與神對話」：資料夾名稱（鍵）仍是「神對話」不改；播放清單沿用原清單（alias 是舊標題，找得到就不另建），改名＋寫說明（rename: true）
@@ -36,28 +36,19 @@ const YT_UP_CATS_ = {
     '關注頻道，每天一則與神對話。',
     '與彥彬一同每日成長精進。',
   ].join('\n') },
-  '真誠同行': { playlist: '真誠同行｜一分鐘的陪伴對話', ai: true, plans: 'zhenchen', hour: 12, desc: [
+  // 2026-12-13 使用者指示「原本的真誠同行劇本刪除，用外星人全面取代」：真誠同行＝外星人問、彥彬答（若熙版停用）；
+  // 原「外星人版」分類併入這裡（播放清單、雲端資料夾、中午時段都用真誠同行的）
+  '真誠同行': { playlist: '真誠同行｜一分鐘的陪伴對話', sync: true, syncMatch: '外星人', ai: true, plans: 'zhenchen', hour: 12, desc: [
     '每天中午 12 點，一分鐘的真誠對話。',
     '',
-    '若熙在工作、家人和自己之間卡住的時候，彥彬坐下來陪她，一題一題慢慢聊。',
-    '不給標準答案，也不催決定：先聽懂心裡的擔心，再找到自己真正想要的。',
-    '',
-    '累了、想放棄、怕家人擔心、忙到忘了自己，都可以慢慢說。',
-    '想清楚了，不做也沒關係。',
-    '',
-    '這個系列不賣產品，只分享陪伴與溝通的心得，不做任何承諾。',
-    '',
-    '#真誠同行 #陪伴 #溝通 #找到為什麼 #生活',
-  ].join('\n') },
-  '外星人版': { playlist: '真誠同行｜外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向', rename: true, sync: true, ai: true, plans: 'alien', hour: 12, desc: [
-    '每天中午 12 點，一分鐘的外星人陪伴對話。',
-    '外星人好奇地問地球人：為什麼都加班到半夜？為什麼還能笑著工作？',
+    '一個好奇的小外星人，問地球人：為什麼都加班到半夜？為什麼還能笑著工作？',
     '彥彬用自己的生活一句一句回答，陪你想清楚為誰努力，累也有方向。',
+    '',
     '忙到忘了自己、想太多、累了想停下來，都可以慢慢聽。',
     '',
     '這個系列不賣產品，只分享陪伴與溝通的心得，不做任何承諾。',
     '',
-    '#真誠同行 #外星人版 #陪伴 #溝通 #為誰努力 #生活',
+    '#真誠同行 #外星人 #陪伴 #溝通 #為誰努力 #生活',
   ].join('\n') },
 };
 
@@ -173,6 +164,7 @@ function ytUploadNow() {
   try {
     ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
+    try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
@@ -443,7 +435,8 @@ function ytSyncPlaylistVideos_(cat, plId) {
     return out;
   };
   const prefix = ytNorm_(cat + 'EP');
-  const mine = listItems(up.uploads, 4).filter(v => v.vid && ytNorm_(v.title).indexOf(prefix) >= 0);
+  const must = (YT_UP_CATS_[cat] || {}).syncMatch || '';   // 真誠同行只補外星人版的集數，若熙版舊影片不動
+  const mine = listItems(up.uploads, 4).filter(v => v.vid && ytNorm_(v.title).indexOf(prefix) >= 0 && (!must || v.title.indexOf(must) >= 0));
   if (!mine.length) return '';
   let have = null;
   try { have = listItems(plId, 10).map(v => v.vid); } catch (e) { have = null; }   // 清單讀不到時改用自己的紀錄避免重複加
@@ -642,7 +635,7 @@ function ytOnError_(folder, st, e) {
 // 這一集的標題、說明、標記：先看清單，沒有再讀劇本檔；都沒有回傳 null（不上傳）
 function ytMetaFor_(key, cat) {
   if (cat && (cat.plans === 'zhenchen' || cat.plans === 'alien')) {
-    const z = ytSeriesPlan_(key, cat.plans === 'alien' ? 'recruit-alien/plans.json' : 'recruit/plans.json');
+    const z = ytSeriesPlan_(key, cat.plans === 'alien' ? 'recruit/plans.json' : 'recruit/plans.json');
     if (!z) return null;
     return ytFitMeta_(z.title, z.desc, z.tags);
   }
@@ -771,7 +764,7 @@ const YT_TK_QUEUE_KEY_ = 'TK_QUEUE';
 function ytTikTokCaption_(st) {
   let cap = '';
   try { if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.tk || ''; } } catch (e) { cap = ''; }
-  try { if (!cap && st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit-alien/plans.json'); cap = a ? [a.title, (a.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n') : ''; } } catch (e) { cap = ''; }
+  try { if (!cap && st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit/plans.json'); cap = a ? [a.title, (a.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n') : ''; } } catch (e) { cap = ''; }
   if (!cap) cap = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n');
   return cap;
 }
@@ -885,7 +878,7 @@ function ytSocCaps_(st) {
   try {
     if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; out.fb = s.fb || ''; }
     if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; out.fb = z.fb || ''; }
-    if (st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit-alien/plans.json') || {}; out.ig = a.ig || ''; out.th = a.th || ''; out.thr = a.thr || ''; out.fb = a.fb || ''; }   // 外星人版（2026-12-13）
+    if (st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit/plans.json') || {}; out.ig = a.ig || ''; out.th = a.th || ''; out.thr = a.thr || ''; out.fb = a.fb || ''; }   // 外星人版（2026-12-13）
   } catch (e) { console.error('讀取社群文案失敗：' + e); }
   const fallback = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
   if (!out.ig) out.ig = fallback;
@@ -1003,8 +996,29 @@ function threadsFixReply() {
   ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
   return '已補上';
 }
-// 一次性（2026-12-13 使用者選「改名『真誠同行｜外星人版』」）：已上傳的外星人版影片，標題、說明、標記改成 recruit-alien/plans.json 的新版
-const YT_ALIEN_RENAME_TAG_ = 'alien-rename-2026-12-13';
+// 一次性（2026-12-13）：若熙版真誠同行 EP01–EP08 劇本刪除前，完整備份到試算表「神對話劇本歷史」分頁（從刪除前的 commit 讀）
+const YT_ZC_BACKUP_SHA_ = 'dbf13d3f52d609c556620f0f3b20df1579938939';
+function ytZhenchenBackupOnce_() {
+  if (prop_('ZC_BACKUP') === YT_ZC_BACKUP_SHA_) return;
+  const sh = ss_().getSheetByName('神對話劇本歷史');
+  if (!sh) return;
+  const rows = [];
+  for (let n = 1; n <= 8; n++) {
+    const ep = 'EP' + ('0' + n).slice(-2);
+    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + YT_ZC_BACKUP_SHA_ + '/recruit/' + ep + '.html', { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error(ep + ' 讀不到（HTTP ' + res.getResponseCode() + '）');
+    const m = res.getContentText('UTF-8').match(/<textarea[^>]*>([\s\S]*?)<\/textarea>/);
+    const plain = m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&') : '';
+    const pin = (plain.match(/置頂留言\n(.+)/) || [])[1] || '';
+    rows.push(['2026-12-13', '真誠同行 ' + ep, '若熙版備份（停用）', plain.split('\n')[0], '', pin,
+      '使用者指示「原本的真誠同行劇本刪除，用外星人全面取代」；這是刪除前的完整劇本備份（已上架影片不刪）', '', plain.slice(0, 45000), '', 'recruit/' + ep + '.html（' + YT_ZC_BACKUP_SHA_.slice(0, 7) + '）']);
+  }
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  setProp_('ZC_BACKUP', YT_ZC_BACKUP_SHA_);
+}
+// 一次性（2026-12-13 使用者指示「原本的真誠同行劇本刪除，用外星人全面取代」）：已上傳的外星人版影片（標題有「外星人版 EPxx」），
+// 標題、說明、標記改成 recruit/plans.json 的「真誠同行 EPxx」，並加進真誠同行播放清單（已在清單就不重複加）
+const YT_ALIEN_RENAME_TAG_ = 'alien-to-zhenchen-2026-12-13';
 function ytAlienRetitleOnce_() {
   if (prop_('ALIEN_RENAME') === YT_ALIEN_RENAME_TAG_) return;
   setProp_('ALIEN_RENAME', YT_ALIEN_RENAME_TAG_);
@@ -1013,18 +1027,22 @@ function ytAlienRetitleOnce_() {
   const up = ((((get('https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true').items || [])[0] || {}).contentDetails || {}).relatedPlaylists || {}).uploads;
   if (!up) return;
   const items = get('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=' + encodeURIComponent(up)).items || [];
+  const plId = ytPlaylistId_('真誠同行', YT_UP_CATS_['真誠同行'].playlist);
+  let have = [];
+  try { have = (get('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=' + encodeURIComponent(plId)).items || []).map(it => ((it.snippet || {}).resourceId || {}).videoId); } catch (e) { have = []; }
   const done = [];
   items.forEach(it => {
     const sn = it.snippet || {}, vid = (sn.resourceId || {}).videoId, t = sn.title || '';
     const m = ytNorm_(t).match(/外星人版(EP\d+)/);
-    if (!vid || !m || t.indexOf('真誠同行') >= 0) return;
-    const z = ytSeriesPlan_(m[1], 'recruit-alien/plans.json');
+    if (!vid || !m) return;
+    const z = ytSeriesPlan_(m[1], 'recruit/plans.json');
     if (!z) return;
     const f = ytFitMeta_(z.title, z.desc, z.tags);
     titleWrite_(vid, f.title, f.desc, f.tags);
+    if (have.indexOf(vid) < 0) { ytAddToPlaylist_(plId, vid); have.push(vid); }
     done.push(m[1]);
   });
-  if (done.length) ytNotify_('✅ 外星人版已改名「真誠同行｜外星人版」：' + done.join('、') + ' 的 YouTube 標題、說明、標記已更新。');
+  if (done.length) ytNotify_('✅ 外星人版已併入真誠同行：' + done.join('、') + ' 的 YouTube 標題、說明、標記已改成「真誠同行」，並加進真誠同行播放清單。');
 }
 // 一次性自動補發（2026-12-13）：外星人版 EP01 的 Threads 主串已發、第一則回覆因「media cannot be found」沒發出。
 // 下一輪自動執行一次：找到主串、確認還沒有回覆才補，不重發主串。
@@ -1033,7 +1051,7 @@ function ytThReplyFixOnce_() {
   if (prop_('TH_REPLY_FIX') === YT_TH_FIX_TAG_) return;
   setProp_('TH_REPLY_FIX', YT_TH_FIX_TAG_);
   const EP = 'EP01', label = '外星人版 ' + EP;
-  const z = ytSeriesPlan_(EP, 'recruit-alien/plans.json') || {};
+  const z = ytSeriesPlan_(EP, 'recruit/plans.json') || {};
   const head = String(z.th || '').trim().split('\n')[0], rp = String(z.thr || '').trim();
   if (!head || !rp) { ytNotify_('⚠️ 找不到 ' + label + ' 的 Threads 文案，沒有補回覆。'); return; }
   const th = prop_('TH_USER');

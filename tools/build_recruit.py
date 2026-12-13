@@ -1,11 +1,10 @@
 import re, html, unicodedata, os
 from pathlib import Path
 
-# 外星人版獨立系列（2026-12-12 使用者指示）：RECRUIT_SERIES=alien 時產出 recruit-alien/，EP01 起編號，
-# 內容取自原真誠同行 EP08；播放清單 ID 要先由上傳程式建立後，用 ALIEN_PLAYLIST_ID 傳入。預設（不設定）行為照舊。
-ALIEN_MODE = os.environ.get("RECRUIT_SERIES") == "alien"
-ALIEN_PLAYLIST_ID = os.environ.get("ALIEN_PLAYLIST_ID", "")
-OUT = Path(__file__).resolve().parent.parent / ("recruit-alien" if ALIEN_MODE else "recruit")
+# 2026-12-13 使用者指示「原本的真誠同行劇本刪除，用外星人全面取代」（按確認修改）：真誠同行＝外星人版內容，
+# 一律產出到 recruit/，用真誠同行的播放清單；若熙版劇本停用（備份在試算表「神對話劇本歷史」分頁與 git 歷史）。
+ALIEN_MODE = True
+OUT = Path(__file__).resolve().parent.parent / "recruit"
 OUT.mkdir(exist_ok=True)
 SUB = "約 57 秒｜9:16｜固定角色：彥彬、若熙｜場景：咖啡廳窗邊"
 
@@ -399,7 +398,7 @@ def yt_settings(ep):
 
 NOTES = [
     "本集只談為什麼，不談療效或成效，也沒有催促或施壓。",
-    "EP03 起若熙提問、彥彬回答。",
+    "外星人提問、彥彬回答，兩人每段同框、在夜晚天台面對面聊天；外星人身高固定 110 公分。",
     "每段台詞都緊扣本集主題，一聽就懂：不跳話題、不用沒交代的「這個」「那些」。",
     "台詞不提制度、成本，只講風險；不用「女兒」「兒子」，改說「小孩」。",
     "台詞依各段秒數控制，每秒約 3 字以內，語速放慢。",
@@ -618,8 +617,7 @@ INDEX_JS = """<script>
 def index_page(entries):
     nav = ('<div class="top"><a class="back" href="../Assistant.html">‹ 回小乖主頁</a></div>'
            '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">與神對話</a>'
-           + ('<a class="cat" href="../recruit/index.html">\x01真誠同行\x01</a><a class="cat on" href="index.html">真誠同行</a>' if ALIEN_MODE else
-              '<a class="cat on" href="index.html">真誠同行</a><a class="cat" href="../recruit-alien/index.html">真誠同行｜外星人版</a>') + '</nav>')
+           '<a class="cat on" href="index.html">真誠同行</a></nav>')
     chips = "".join(f'<a class="chip" href="#{ep}" data-target="{ep}">{ep}</a>' for ep, _ in entries)
     jump = ('<nav class="jump" aria-label="快速導覽"><div class="jtools">'
             '<input id="q" type="search" placeholder="搜尋集數或內文，例如 EP03" autocomplete="off">'
@@ -650,17 +648,7 @@ if ALIEN_MODE:
     TWO_SHOT.clear(); TWO_SHOT.update({(ep, n) for ep in EPS for n in range(1, len(EPS[ep][1]) + 1)})
 
 def brand(s):
-    if not ALIEN_MODE:
-        return s
-    # 2026-12-13 使用者選「改名『真誠同行｜外星人版』」：顯示名稱歸到真誠同行底下；hashtag 與標記拆成兩個（#真誠同行 #外星人版）
-    s = s.replace("#真誠同行", "\x00HT\x00").replace('"真誠同行"', "\x00TG\x00").replace("\x01真誠同行\x01", "\x00ZC\x00")
-    s = s.replace("真誠同行", "真誠同行｜外星人版")
-    s = s.replace("\x00HT\x00", "#真誠同行 #外星人版").replace("\x00TG\x00", '"真誠同行", "外星人版"').replace("\x00ZC\x00", "真誠同行")
-    s = s.replace("真誠同行｜外星人版｜一分鐘的陪伴對話", "真誠同行｜外星人版｜一分鐘的外星人陪伴對話：為誰努力，累也有方向")
-    s = s.replace("全平台自動上傳／真誠同行｜外星人版", "全平台自動上傳／外星人版")   # 雲端資料夾名稱不變（程式用它找影片）
-    if ALIEN_PLAYLIST_ID:
-        return s.replace("PLTTW3qwHiQm8", ALIEN_PLAYLIST_ID)
-    return s.replace("https://youtube.com/playlist?list=PLTTW3qwHiQm8", "（播放清單即將開放）")
+    return s   # 外星人版就是真誠同行，名稱與播放清單照真誠同行
 
 for ep, (title, segs) in EPS.items():
     (OUT / f"{ep}.html").write_text(brand(ep_page(ep, title, segs)), encoding="utf-8")
