@@ -234,6 +234,8 @@ function ytStep_(folder, started) {
   }
 }
 
+// 舊資料夾名稱 → 分類（2026-12-13 外星人版併入真誠同行：放在「外星人版」資料夾的影片照真誠同行上傳）
+const YT_UP_ALIAS_ = { '外星人版': '真誠同行' };
 // 挑下一支要上傳的影片：只看分類子資料夾（依名稱排序）；根目錄的影片與不認識的子資料夾會略過並通知一次
 function ytCandidates_(folder) {
   const cands = [];
@@ -255,7 +257,8 @@ function ytCandidates_(folder) {
   subs.forEach(sub => {
     const sname = sub.getName();
     if (sname === YT_UP_DONE_NAME_ || sname === YT_UP_FAIL_NAME_) return;
-    const cat = YT_UP_CATS_[sname];
+    const cname = YT_UP_ALIAS_[sname] || sname;   // 舊資料夾名稱照常上傳到對應分類
+    const cat = YT_UP_CATS_[cname];
     if (!cat) {
       const k = 'folder:' + sname;
       if (noted.indexOf(k) < 0) {
@@ -271,7 +274,7 @@ function ytCandidates_(folder) {
       if (/\.(mp4|mov)$/i.test(f.getName())) list.push(f);
     }
     list.sort((a, b) => (a.getName() < b.getName() ? -1 : a.getName() > b.getName() ? 1 : 0));
-    list.forEach(f => cands.push({ file: f, parentId: sub.getId(), catName: sname, cat: cat }));
+    list.forEach(f => cands.push({ file: f, parentId: sub.getId(), catName: cname, cat: cat }));
   });
   return cands;
 }
