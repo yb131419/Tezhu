@@ -692,6 +692,7 @@ const YT_TK_QUEUE_KEY_ = 'TK_QUEUE';
 function ytTikTokCaption_(st) {
   let cap = '';
   try { if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.tk || ''; } } catch (e) { cap = ''; }
+  try { if (!cap && st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit-alien/plans.json'); cap = a ? [a.title, (a.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n') : ''; } } catch (e) { cap = ''; }
   if (!cap) cap = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n');
   return cap;
 }
@@ -805,6 +806,7 @@ function ytSocCaps_(st) {
   try {
     if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; out.fb = s.fb || ''; }
     if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; out.fb = z.fb || ''; }
+    if (st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit-alien/plans.json') || {}; out.ig = a.ig || ''; out.th = a.th || ''; out.thr = a.thr || ''; out.fb = a.fb || ''; }   // 外星人版（2026-12-13）
   } catch (e) { console.error('讀取社群文案失敗：' + e); }
   const fallback = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
   if (!out.ig) out.ig = fallback;
@@ -1299,7 +1301,7 @@ function socLog_(p, name, s, info) {
 // 名稱前面補分類（神對話／真誠同行），兩個系列都有 EP04 時才分得出來
 function socCatName_(st) {
   const n = String(st.name || '');
-  const c = st.coverDir === 'shen' || st.catName === '神對話' ? '神對話' : st.coverDir === 'zhenchen' || st.catName === '真誠同行' ? '真誠同行' : (st.catName || '');
+  const c = st.coverDir === 'shen' || st.catName === '神對話' ? '神對話' : st.coverDir === 'zhenchen' || st.catName === '真誠同行' ? '真誠同行' : st.coverDir === 'alien' || st.catName === '外星人版' ? '外星人版' : (st.catName || '');
   return c && n.indexOf(c) < 0 ? c + ' ' + n : n;
 }
 // 「神對話 EP41.mov」→「神對話 EP41」：去掉副檔名
