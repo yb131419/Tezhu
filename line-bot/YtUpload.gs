@@ -176,6 +176,9 @@ function ytUploadNow() {
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
+    try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
+    try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
+    try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
@@ -1199,6 +1202,50 @@ function ytIgRescueOnce_() {
   }
   socSheetLog_('ig', list.join('、') || '（沒有要補的）', 0, '一次性補發排入佇列');
 }
+// Threads 第一則回覆：主串剛發出時常「media cannot be found」，當下試 5 次還不行，就排進 TH_REPLY_Q，每 15 分鐘再補（最多 4 次），不馬上通知（2026-12-14）
+function thReplyQueue_(postId, text, name) {
+  let q = []; try { q = JSON.parse(prop_('TH_REPLY_Q') || '[]'); } catch (e) { q = []; }
+  if (q.some(x => x.id === postId)) return;
+  q.push({ id: postId, text: text, name: name || '', n: 0, at: Date.now() + 10 * 60 * 1000 });
+  setProp_('TH_REPLY_Q', JSON.stringify(q));
+  socSheetLog_('th', name || postId, 0, '第一則回覆暫時發不出，稍後自動再補');
+}
+function thReplyRunQueue_() {
+  let q = []; try { q = JSON.parse(prop_('TH_REPLY_Q') || '[]'); } catch (e) { q = []; }
+  if (!q.length) return;
+  const now = Date.now(), keep = [], th = prop_('TH_USER');
+  q.forEach(x => {
+    if (x.at > now) { keep.push(x); return; }
+    try {
+      const rep = thCall_('get', x.id + '/replies', { fields: 'id' });
+      if (!(rep.data || []).length) {
+        const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(x.text), reply_to_id: x.id });
+        thCall_('post', th + '/threads_publish', { creation_id: rc.id });
+      }
+      socSheetLog_('th', x.name || x.id, x.n + 1, '第一則回覆補發成功');
+    } catch (e) {
+      x.n++; x.at = now + 15 * 60 * 1000;
+      socSheetLog_('th', x.name || x.id, x.n, '第一則回覆補發失敗：' + String(e.message).slice(0, 160));
+      if (x.n < 4) keep.push(x);
+      else ytNotify_('⚠️ ' + (x.name || '') + ' 的 Threads 第一則回覆補了 4 次還是沒發出：' + String(e.message).slice(0, 160) + '\n請告訴我。');
+    }
+  });
+  setProp_('TH_REPLY_Q', JSON.stringify(keep));
+}
+// 一次性（2026-12-14）：與神對話 EP46 的 Threads 回覆 21:25 試了 5 次沒發出 → 找主串排進回覆佇列
+function thReplyEp46Once_() {
+  if (prop_('TH_REPLY_EP46') === 'ep46-2026-12-14') return;
+  setProp_('TH_REPLY_EP46', 'ep46-2026-12-14');
+  const s = ytPlanFromScript_('EP46') || {};
+  const head = String(s.th || '').trim().split('\n')[0], rp = String(s.thr || '').trim();
+  if (!head || !rp) { socSheetLog_('th', '與神對話 EP46', 0, '找不到 Threads 文案，沒有補回覆'); return; }
+  const list = thCall_('get', prop_('TH_USER') + '/threads', { fields: 'id,text', limit: 25 });
+  const post = (list.data || []).filter(p => String(p.text || '').trim().indexOf(head) === 0)[0];
+  if (!post) { socSheetLog_('th', '與神對話 EP46', 0, '找不到 Threads 主串，沒有補回覆'); return; }
+  const q = JSON.parse(prop_('TH_REPLY_Q') || '[]');
+  q.push({ id: post.id, text: rp, name: '與神對話 EP46', n: 0, at: 0 });
+  setProp_('TH_REPLY_Q', JSON.stringify(q));
+}
 // 手動清除卡住的發文：在編輯器執行「ytIgClearStuck」一次，會回報狀態並重排
 function ytIgClearStuck() {
   const busy = igState_('IG_JOB');
@@ -1535,10 +1582,13 @@ function socMd_(ms) {
   return (md === today ? '' : md + ' ') + socHm_(ms);
 }
 // 整理這一場的資料：每個平台 { st:'ok'|'wait'|'fail'|'none', lines:[] }
-function socCardData_() {
-  const since = Number(prop_(SOC_CARD_LAST_KEY_) || 0) || (Date.now() - 12 * 3600 * 1000);
+function socCardData_(sinceOverride) {
+  const since = sinceOverride || Number(prop_(SOC_CARD_LAST_KEY_) || 0) || (Date.now() - 12 * 3600 * 1000);
   let log = []; try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { log = []; }
   log = log.filter(x => x.t > since);
+  // 2026-12-14：同一支影片、同一平台後來補發成功，就不再列之前的失敗（只留最後結果）
+  const okSet = {}; log.forEach(x => { if (x.s === 'ok') okSet[x.p + '|' + x.name] = 1; });
+  log = log.filter(x => x.s === 'ok' || !okSet[x.p + '|' + x.name]);
   const rows = {};
   SOC_PLATS_.forEach(([p]) => rows[p] = { ok: 0, wait: 0, fail: 0, sched: 0, lines: [] });
   log.forEach(x => { const r = rows[x.p]; if (!r) return; r[x.s === 'ok' ? 'ok' : 'fail']++; r.lines.push({ s: x.s, text: x.name + '　' + (x.info || (x.s === 'ok' ? '已發布' : '沒成功')) }); });
@@ -1622,7 +1672,9 @@ function socCardLayout_(rows, title) {
   const K = { PAPER: '#FBF7EF', INK: '#211A13', GOLD: '#C9A56A', GOLDL: '#E2C996', CREAM: '#F7EFDF', DATE: '#CDBB98', SOFT: '#4A3D2E', FRAME: '#E0D0AE', HAIR: '#EADFC8', WHITE: '#FFFFFF' };
   // 2026-12-11 彥彬：「顏色有點花」→ 只用深棕＋金，失敗才用暗紅；平台名稱前加統一色調的標誌
   const C = { ok: '#211A13', fail: '#9C4A3A', wait: '#C9A56A', sched: '#C8B898', none: '#C8B898' };
-  const PILL = { ok: { fill: '#EFDFB8', line: '#C9A56A', text: '#4A3418' },   // 2026-12-11 彥彬：成功不要黑色，看不清楚 fail: { fill: '#9C4A3A', text: '#FFFFFF' },
+  // 2026-12-11 彥彬：成功不要黑色，看不清楚
+  // 2026-12-14 修正：fail 原本被併進上一行的註解裡，有「失敗」時畫圖會出錯、整張改成只發文字
+  const PILL = { ok: { fill: '#EFDFB8', line: '#C9A56A', text: '#4A3418' }, fail: { fill: '#9C4A3A', text: '#FFFFFF' },
     wait: { fill: '#FFFFFF', line: '#C9A56A', text: '#8E6D3A' }, sched: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' }, none: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' } };
   const ICON = p => 'https://yb131419.github.io/Tezhu/assets/soc-icons/' + p + '.png';
   const word = { ok: '成功', fail: '失敗', wait: '處理中', sched: '已排程', none: '無新發佈' };
@@ -1691,12 +1743,12 @@ function socCardText_(rows, title) {
 // 由時間觸發器執行（每天 13:00、22:00）；也可在編輯器手動執行 socCardReport 立即看一次
 // 測試（2026-12-11 彥彬「先發一次測試的給我」）：照樣畫圖卡傳出，但不更新「上次回報時間」，不影響 13:00／22:00 正式回報
 function socCardTest() { return socCardReport(true); }
-function socCardReport(test) {
-  test = test === true;
+function socCardReport(test, opt) {
+  test = test === true; opt = opt || {};
   const now = Date.now();
   const wk = '日一二三四五六'.charAt(Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'u')) % 7);
-  const title = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + '（' + wk + '）' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'HH:mm') + (test ? '　測試' : '') + '　上次回報後的結果';
-  const rows = socCardData_();
+  const title = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + '（' + wk + '）' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'HH:mm') + (test ? '　' + (opt.tag || '測試') : '') + '　上次回報後的結果';
+  const rows = socCardData_(opt.since);
   const text = socCardText_(rows, title);
   let png = null;
   try { png = layoutPng_(socCardLayout_(rows, title), '全平台發佈回報_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd_HHmm') + '.png'); } catch (e) { console.error('圖卡失敗：' + e); }
