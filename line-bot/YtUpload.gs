@@ -236,7 +236,7 @@ function ytStep_(folder, started) {
 }
 
 // 舊資料夾名稱 → 分類（2026-12-13 外星人版併入真誠同行：放在「外星人版」資料夾的影片照真誠同行上傳）
-const YT_UP_ALIAS_ = { '外星人版': '真誠同行' };
+const YT_UP_ALIAS_ = { '外星人版': '真誠同行', '與神對話': '神對話' };   // 2026-12-14 使用者把雲端「神對話」資料夾改名「與神對話」：照常當神對話上傳（21:00）
 // 挑下一支要上傳的影片：只看分類子資料夾（依名稱排序）；根目錄的影片與不認識的子資料夾會略過並通知一次
 function ytCandidates_(folder) {
   const cands = [];
@@ -247,7 +247,7 @@ function ytCandidates_(folder) {
     if (!/\.(mp4|mov)$/i.test(f.getName())) continue;
     const k = 'root:' + f.getName();
     if (noted.indexOf(k) < 0) {
-      ytNotify_('⚠️ ' + f.getName() + ' 放在根目錄，沒有上傳。請把它移到「' + YT_UP_FOLDER_NAME_ + '」裡的分類子資料夾（例如「神對話」）。');
+      ytNotify_('⚠️ ' + f.getName() + ' 放在根目錄，沒有上傳。請把它移到「' + YT_UP_FOLDER_NAME_ + '」裡的分類子資料夾（例如「與神對話」）。');
       noted.push(k); ytNotedSave_(noted);
     }
   }
@@ -1345,7 +1345,7 @@ function ytBackfillDriveThumbs(e) {
   const rit = root.getFolders();
   while (rit.hasNext()) {
     const sub = rit.next();
-    const sk = cats[sub.getName()];
+    const sk = cats[YT_UP_ALIAS_[sub.getName()] || sub.getName()];
     if (sk) walk(sub, sk);
   }
   const ids = [];
