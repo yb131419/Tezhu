@@ -7783,7 +7783,7 @@ function thPublish_(c, reply) {
       } catch (e) {
         console.error('Threads 回覆失敗（第 ' + (i + 1) + ' 次）：' + e.message);
         if (i < waits.length) { Utilities.sleep(waits[i]); continue; }
-        ytNotify_('⚠️ Threads 主串已發出，但第一則回覆試了 ' + (i + 1) + ' 次都沒有發出：' + String(e.message).slice(0, 200));
+        thReplyQueue_(pub.id, rp, '');   // 2026-12-14：不馬上通知，排進佇列每 15 分鐘再補（最多 4 次）
       }
     }
   }
@@ -8355,4 +8355,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '74d3d32'; }
+function gasStampCode_() { return '02d0a5b'; }
