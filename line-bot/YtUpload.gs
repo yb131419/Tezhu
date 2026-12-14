@@ -1153,18 +1153,17 @@ function socSheetLog_(p, name, n, result) {
   } catch (e) { console.error('社群發佈紀錄寫入失敗：' + e); }
 }
 // 2026-12-14 一次性補發：最近 3 天上傳、YouTube 已公開時間已過，但 IG 還沒發成功（重試用完被停掉）的影片，重新排 IG
-const YT_IG_RESCUE_TAG_ = 'ig-rescue-2026-12-14';
+// 2026-12-14 彥彬「全平台檢查外星人 EP02」：擴大成 IG、Threads、FB 都檢查；先把每支影片各平台的狀態寫進「社群發佈紀錄」
+const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14b';
 function ytIgRescueOnce_() {
   if (prop_('IG_RESCUE_ONCE') === YT_IG_RESCUE_TAG_) return;
   setProp_('IG_RESCUE_ONCE', YT_IG_RESCUE_TAG_);
-  if (!SOC.ig.ok()) return;
   const since = new Date(Date.now() - 3 * 86400000).toISOString();
   const it = DriveApp.searchFiles('createdDate > "' + since + '" and trashed = false and mimeType contains "video/"');
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const done = ytIgDone_(), now = Date.now(), list = [];
   while (it.hasNext()) {
-    const f = it.next(), k = ytIgKey_('ig', f.getId());
-    if (done.indexOf(k) >= 0 || q.some(x => ytIgKey_(x.p, x.id) === k)) continue;
+    const f = it.next();
     let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
     for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
     if (!cat) continue;
@@ -1172,9 +1171,15 @@ function ytIgRescueOnce_() {
       publishAt: Utilities.formatDate(new Date(now), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
     // 只補「公開時間已經過了」的：還在資料夾等上傳或還沒公開的不動
     const pub = (JSON.parse(prop_(SOC_YT_PUB_KEY_) || '[]')).filter(x => x.name === socShortName_(socCatName_(st)) && x.at <= now);
+    const tkDone = ytTkDone_().indexOf(f.getId()) >= 0;
+    const stat = ['ig', 'th', 'fb'].map(p => SOC[p].name + '：' + (done.indexOf(ytIgKey_(p, f.getId())) >= 0 ? '已發' : q.some(x => ytIgKey_(x.p, x.id) === ytIgKey_(p, f.getId())) ? '排隊中' : '沒發')).join('、') + '、TikTok：' + (tkDone ? '已送' : '沒送');
+    socSheetLog_('yt', socCatName_(st), 0, '狀態檢查｜YouTube：' + (pub.length ? '已公開' : '未公開或查無') + '、' + stat);
     if (!pub.length) continue;
-    ytIgQueue_(st, 'ig');
-    list.push(socCatName_(st));
+    ['ig', 'th', 'fb'].forEach(p => {
+      const k = ytIgKey_(p, f.getId());
+      if (!SOC[p].ok() || done.indexOf(k) >= 0 || q.some(x => ytIgKey_(x.p, x.id) === k)) return;
+      ytIgQueue_(st, p); list.push(socCatName_(st) + ' ' + SOC[p].name);
+    });
   }
   socSheetLog_('ig', list.join('、') || '（沒有要補的）', 0, '一次性補發排入佇列');
 }
