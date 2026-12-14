@@ -1154,7 +1154,7 @@ function socSheetLog_(p, name, n, result) {
 }
 // 2026-12-14 一次性補發：最近 3 天上傳、YouTube 已公開時間已過，但 IG 還沒發成功（重試用完被停掉）的影片，重新排 IG
 // 2026-12-14 彥彬「全平台檢查外星人 EP02」：擴大成 IG、Threads、FB 都檢查；先把每支影片各平台的狀態寫進「社群發佈紀錄」
-const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14b';
+const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14c';
 function ytIgRescueOnce_() {
   if (prop_('IG_RESCUE_ONCE') === YT_IG_RESCUE_TAG_) return;
   setProp_('IG_RESCUE_ONCE', YT_IG_RESCUE_TAG_);
@@ -1165,7 +1165,7 @@ function ytIgRescueOnce_() {
   while (it.hasNext()) {
     const f = it.next();
     let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
-    for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+    for (let i = 0; i < 4 && dir && !cat; i++) { const n = YT_UP_ALIAS_[dir.getName()] || dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }   // 「外星人版」資料夾＝真誠同行
     if (!cat) continue;
     const st = { fileId: f.getId(), name: f.getName(), epKey: ytEpKey_(f.getName()), coverDir: YT_UP_CATS_[cat].plans, catName: cat, title: '', tags: [],
       publishAt: Utilities.formatDate(new Date(now), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
