@@ -7661,6 +7661,7 @@ function igJob() {
   if (job.auto) ok.forEach(t => { try { ytIgMarkDone_(t, job.items[0].drive); } catch (e) { console.error(e); } });   // 記下已發，之後不重複
   const retry = job.auto && bad.length && (job.n || 0) < 2;
   if (retry) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次）
+  if (job.auto) job.targets.forEach(t => { try { socSheetLog_(t, job.name, job.n, job.res[t].err ? '失敗：' + job.res[t].err + (retry ? '（會自動再試）' : '') : '成功' + (job.aiNote ? '（AI 標示參數被拒，改不帶）' : '')); } catch (e) { console.error(e); } });
   if (job.auto) {   // 2026-12-11：自動同步的結果改在 13:00／22:00 圖卡回報；只有重試完還失敗才馬上通知
     const info = { ig: 'Reels 已發佈', th: '主串＋第一則回覆', fb: '影片已發佈' };
     ok.forEach(t => { try { socLog_(t, job.name, 'ok', info[t] || '已發佈'); } catch (e) { console.error(e); } });
@@ -7738,7 +7739,7 @@ function socAiTry_(job, body, key, send) {
   if (!job.auto) return send(body);
   try { return send(Object.assign({}, body, { [key]: 'true' })); }
   catch (e) {
-    if (!new RegExp(key + '|Invalid parameter|Unsupported|param', 'i').test(String(e.message))) throw e;
+    // 2026-12-14：IG 一直失敗、原因可能是 AI 標示參數（錯誤訊息不一定寫參數名）→ 帶標示失敗就一律拿掉再試一次
     console.log('AI 標示參數被拒，改不帶標示：' + e.message);
     job.aiNote = (job.aiNote || []).concat(key);
     return send(body);
@@ -8340,4 +8341,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'a6a3c70'; }
+function gasStampCode_() { return 'f9962e0'; }

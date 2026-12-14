@@ -168,6 +168,7 @@ function ytUploadNow() {
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
+    try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
@@ -1127,7 +1128,7 @@ function ytIgRequeueFailed_(job) {
   try {
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     const p = job.targets[0], c = job.caps || {};
-    ytIgPush_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1 });
+    ytIgPush_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1, err: String((job.res[p] || {}).err || '').slice(0, 60) });
     setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   } catch (e) { console.error('重排失敗：' + e); }
 }
@@ -1142,6 +1143,40 @@ function ytIgRequeueStuck_(busy, q) {
   const c = busy.caps || {};
   const added = ytIgPush_(q, { p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: name, n: n });
   return added;
+}
+// 社群發文每一次的結果寫進試算表「社群發佈紀錄」分頁（含失敗原因），查原因不用看執行紀錄（2026-12-14）
+function socSheetLog_(p, name, n, result) {
+  try {
+    const ss = ss_(), sh = ss.getSheetByName('社群發佈紀錄') || ss.insertSheet('社群發佈紀錄');
+    if (sh.getLastRow() === 0) sh.appendRow(['時間（台北）', '平台', '影片', '第幾次', '結果']);
+    sh.appendRow([Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), (SOC[p] && SOC[p].name) || p, name || '', (n || 0) + 1, String(result || '').slice(0, 300)]);
+  } catch (e) { console.error('社群發佈紀錄寫入失敗：' + e); }
+}
+// 2026-12-14 一次性補發：最近 3 天上傳、YouTube 已公開時間已過，但 IG 還沒發成功（重試用完被停掉）的影片，重新排 IG
+const YT_IG_RESCUE_TAG_ = 'ig-rescue-2026-12-14';
+function ytIgRescueOnce_() {
+  if (prop_('IG_RESCUE_ONCE') === YT_IG_RESCUE_TAG_) return;
+  setProp_('IG_RESCUE_ONCE', YT_IG_RESCUE_TAG_);
+  if (!SOC.ig.ok()) return;
+  const since = new Date(Date.now() - 3 * 86400000).toISOString();
+  const it = DriveApp.searchFiles('createdDate > "' + since + '" and trashed = false and mimeType contains "video/"');
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const done = ytIgDone_(), now = Date.now(), list = [];
+  while (it.hasNext()) {
+    const f = it.next(), k = ytIgKey_('ig', f.getId());
+    if (done.indexOf(k) >= 0 || q.some(x => ytIgKey_(x.p, x.id) === k)) continue;
+    let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
+    for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+    if (!cat) continue;
+    const st = { fileId: f.getId(), name: f.getName(), epKey: ytEpKey_(f.getName()), coverDir: YT_UP_CATS_[cat].plans, catName: cat, title: '', tags: [],
+      publishAt: Utilities.formatDate(new Date(now), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
+    // 只補「公開時間已經過了」的：還在資料夾等上傳或還沒公開的不動
+    const pub = (JSON.parse(prop_(SOC_YT_PUB_KEY_) || '[]')).filter(x => x.name === socShortName_(socCatName_(st)) && x.at <= now);
+    if (!pub.length) continue;
+    ytIgQueue_(st, 'ig');
+    list.push(socCatName_(st));
+  }
+  socSheetLog_('ig', list.join('、') || '（沒有要補的）', 0, '一次性補發排入佇列');
 }
 // 手動清除卡住的發文：在編輯器執行「ytIgClearStuck」一次，會回報狀態並重排
 function ytIgClearStuck() {
@@ -1492,7 +1527,7 @@ function socCardData_() {
   // 2026-12-11 修正：還沒到時間的（排定明天 12:00 發）是「已排程」，不算處理中，也不蓋過已成功的狀態
   q.forEach(x => { const r = rows[x.p]; if (!r) return;
     if (x.at > now) { r.sched++; r.lines.push({ s: 'sched', text: socShortName_(x.name) + '　排定 ' + socMd_(x.at) + ' 發' }); }
-    else { r.wait++; r.lines.push({ s: 'wait', text: socShortName_(x.name) + '　' + (x.n ? '自動重試中' : '即將發佈') }); } });
+    else { r.wait++; r.lines.push({ s: 'wait', text: socShortName_(x.name) + '　' + (x.n ? '自動重試中' + (x.err ? '：' + String(x.err).slice(0, 12) : '') : '即將發佈') }); } });
   const job = igState_('IG_JOB');
   if (job && job.auto && job.targets) job.targets.forEach(p => { const r = rows[p]; if (r) { r.wait++; r.lines.push({ s: 'wait', text: socShortName_(job.name) + '　平台處理中' }); } });
   let tq = []; try { tq = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { tq = []; }
@@ -1571,7 +1606,8 @@ function socCardLayout_(rows, title) {
   const ICON = p => 'https://yb131419.github.io/Tezhu/assets/soc-icons/' + p + '.png';
   const word = { ok: '成功', fail: '失敗', wait: '處理中', sched: '已排程', none: '無新發佈' };
   let nOk = 0, nWait = 0, nFail = 0;
-  SOC_PLATS_.forEach(([p]) => { nOk += rows[p].ok; nWait += rows[p].wait; nFail += rows[p].fail; });
+  // 2026-12-14 彥彬：「成功也顯示三個處理中」→ 統計改成算「平台」，和下面每個平台的狀態一致（5 個平台各算一次）
+  SOC_PLATS_.forEach(([p]) => { const t = rows[p].st; if (t === 'ok') nOk++; else if (t === 'wait') nWait++; else if (t === 'fail') nFail++; });
   // 每個平台顯示的行數：先各 2 行，放不下就改 1 行（另 n 則）
   const top = 532, foot = 90;
   const total = m => SOC_PLATS_.reduce((t, [p]) => t + 62 + Math.max(1, Math.min(m, rows[p].lines.length)) * 34, 0) + 20;
