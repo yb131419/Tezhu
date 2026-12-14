@@ -7942,7 +7942,17 @@ function tkPost_(job) {
 }
 const tkModeText_ = () => TK_LAST_MODE_ === 'draft' ? '已送到 TikTok 草稿匣（應用程式還沒通過審核，先不能直接發佈；打開 TikTok 通知貼文案再發）' : '已發佈到 TikTok（目前僅自己可見）';
 // FB 影片分段上傳（start → transfer 逐段 → finish），每段 8MB，避免整支影片讀進記憶體
+// 2026-12-14 外星人 EP02：分段上傳連 3 次被 Meta 回「未知錯誤／上傳影片時發生問題」，同一支影片 IG、Threads 用網址讓 Meta 自己抓就成功。
+// 改成：先給 file_url（雲端公開暫存複本，Meta 自己抓，和 IG 一樣），失敗才退回分段上傳；分段每段失敗再試 2 次。
 function fbPostVideo_(pg, cap, fileId) {
+  const tok = prop_('FB_TOKEN');
+  try {
+    const r = metaCall_('https://graph-video.facebook.com/' + IG_VER + '/', 'post', pg + '/videos', { file_url: socUrl_({ t: 'video', id: fileId }, false), description: cap }, tok);
+    if (r.id) return r.id;
+  } catch (e) { console.log('FB 網址上傳失敗，改分段：' + e.message); }
+  return fbPostVideoChunked_(pg, cap, fileId);
+}
+function fbPostVideoChunked_(pg, cap, fileId) {
   const size = DriveApp.getFileById(fileId).getSize(), tok = prop_('FB_TOKEN');
   const host = 'https://graph-video.facebook.com/' + IG_VER + '/';
   const st = metaCall_(host, 'post', pg + '/videos', { upload_phase: 'start', file_size: String(size) }, tok);
@@ -7952,8 +7962,12 @@ function fbPostVideo_(pg, cap, fileId) {
   while (so < size) {
     if (++guard > 500) throw new Error('FB 影片上傳段數太多，停止');
     const bytes = ytDownloadRange_(fileId, so, Math.min(eo, size) - 1);
-    const r = metaCall_(host, 'post', pg + '/videos', { upload_phase: 'transfer', upload_session_id: sid, start_offset: String(so),
-      video_file_chunk: Utilities.newBlob(bytes, 'application/octet-stream', 'chunk.mp4') }, tok);
+    let r = null;
+    for (let t = 0; ; t++) {
+      try { r = metaCall_(host, 'post', pg + '/videos', { upload_phase: 'transfer', upload_session_id: sid, start_offset: String(so),
+        video_file_chunk: Utilities.newBlob(bytes, 'application/octet-stream', 'chunk.mp4') }, tok); break; }
+      catch (e) { if (t >= 2) throw e; Utilities.sleep(3000 * (t + 1)); }
+    }
     if (Number(r.start_offset) === so && Number(r.end_offset) === eo) throw new Error('FB 影片上傳沒有前進（' + so + '）');
     so = Number(r.start_offset); eo = Number(r.end_offset);
   }
@@ -8341,4 +8355,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'f9962e0'; }
+function gasStampCode_() { return '74d3d32'; }
