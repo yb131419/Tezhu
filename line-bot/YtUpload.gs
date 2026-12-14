@@ -1163,19 +1163,26 @@ function socSheetLog_(p, name, n, result) {
 }
 // 2026-12-14 一次性補發：最近 3 天上傳、YouTube 已公開時間已過，但 IG 還沒發成功（重試用完被停掉）的影片，重新排 IG
 // 2026-12-14 彥彬「全平台檢查外星人 EP02」：擴大成 IG、Threads、FB 都檢查；先把每支影片各平台的狀態寫進「社群發佈紀錄」
-const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14d';
+// 2026-12-14 14:00 DriveApp.searchFiles 一直回「下列引數無效：q」：改成直接走「全平台自動上傳」各分類資料夾（含已上傳），不再用搜尋語法
+const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14e';
 function ytIgRescueOnce_() {
   if (prop_('IG_RESCUE_ONCE') === YT_IG_RESCUE_TAG_) return;
   setProp_('IG_RESCUE_ONCE', YT_IG_RESCUE_TAG_);
-  const since = new Date(Date.now() - 3 * 86400000).toISOString();
-  const it = DriveApp.searchFiles("createdDate > '" + since.replace(/\.\d+Z$/, '') + "' and trashed = false and mimeType contains 'video/'");
+  const sinceMs = Date.now() - 3 * 86400000;
+  const files = [];   // [{ f, cat }]：分類資料夾（與神對話、真誠同行、外星人版…）與其「已上傳」裡，最近 3 天放進來的影片
+  const take = (dir, cat) => { const fit = dir.getFiles(); while (fit.hasNext()) { const f = fit.next(); if (/^video\//.test(f.getMimeType()) && f.getDateCreated().getTime() > sinceMs) files.push({ f: f, cat: cat }); } };
+  const sit = ytFolder_().getFolders();
+  while (sit.hasNext()) {
+    const sub = sit.next(), cat = ytCatOf_(sub.getName());
+    if (!cat) continue;
+    take(sub, cat);
+    const dit = sub.getFoldersByName(YT_UP_DONE_NAME_);
+    while (dit.hasNext()) take(dit.next(), cat);
+  }
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const done = ytIgDone_(), now = Date.now(), list = [];
-  while (it.hasNext()) {
-    const f = it.next();
-    let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
-    for (let i = 0; i < 4 && dir && !cat; i++) { const n = YT_UP_ALIAS_[dir.getName()] || dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }   // 「外星人版」資料夾＝真誠同行
-    if (!cat) continue;
+  for (const x of files) {
+    const f = x.f, cat = x.cat;
     const st = { fileId: f.getId(), name: f.getName(), epKey: ytEpKey_(f.getName()), coverDir: YT_UP_CATS_[cat].plans, catName: cat, title: '', tags: [],
       publishAt: Utilities.formatDate(new Date(now), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
     // 只補「公開時間已經過了」的：還在資料夾等上傳或還沒公開的不動
