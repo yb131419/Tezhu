@@ -168,7 +168,7 @@ function ytUploadNow() {
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
-    try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
+    try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
@@ -1154,12 +1154,12 @@ function socSheetLog_(p, name, n, result) {
 }
 // 2026-12-14 一次性補發：最近 3 天上傳、YouTube 已公開時間已過，但 IG 還沒發成功（重試用完被停掉）的影片，重新排 IG
 // 2026-12-14 彥彬「全平台檢查外星人 EP02」：擴大成 IG、Threads、FB 都檢查；先把每支影片各平台的狀態寫進「社群發佈紀錄」
-const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14c';
+const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14d';
 function ytIgRescueOnce_() {
   if (prop_('IG_RESCUE_ONCE') === YT_IG_RESCUE_TAG_) return;
   setProp_('IG_RESCUE_ONCE', YT_IG_RESCUE_TAG_);
   const since = new Date(Date.now() - 3 * 86400000).toISOString();
-  const it = DriveApp.searchFiles('createdDate > "' + since + '" and trashed = false and mimeType contains "video/"');
+  const it = DriveApp.searchFiles("createdDate > '" + since.replace(/\.\d+Z$/, '') + "' and trashed = false and mimeType contains 'video/'");
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const done = ytIgDone_(), now = Date.now(), list = [];
   while (it.hasNext()) {
