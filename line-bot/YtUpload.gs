@@ -128,8 +128,18 @@ function ytChannelDescSync_() {
 }
 
 // 每次檢查時確認每個分類子資料夾（神對話、真誠同行…）都存在，不存在就自動建立
+// 2026-12-14 雲端「神對話」改名「與神對話」：分類資料夾已經用別名（YT_UP_ALIAS_）存在時就不再另建舊名的空資料夾
 function ytEnsureCatFolders_(folder) {
-  Object.keys(YT_UP_CATS_).forEach(name => ytSubFolder_(folder, name));
+  Object.keys(YT_UP_CATS_).forEach(name => {
+    if (folder.getFoldersByName(name).hasNext()) return;
+    const hasAlias = Object.keys(YT_UP_ALIAS_).some(a => YT_UP_ALIAS_[a] === name && folder.getFoldersByName(a).hasNext());
+    if (!hasAlias) folder.createFolder(name);
+  });
+}
+// 資料夾名稱 → 分類名稱（舊名／新名都算，例如「與神對話」＝神對話、「外星人版」＝真誠同行）；不是分類資料夾回傳空字串
+function ytCatOf_(name) {
+  const n = YT_UP_ALIAS_[name] || name;
+  return YT_UP_CATS_[n] ? n : '';
 }
 function ytSubFolder_(folder, name) {
   const it = folder.getFoldersByName(name);
@@ -862,7 +872,7 @@ function ytTkBackfillOnce_() {
     const ps = f.getParents(); if (!ps.hasNext()) continue;
     const up = ps.next(); if (up.getName() !== YT_UP_DONE_NAME_) continue;
     const cp = up.getParents(); if (!cp.hasNext()) continue;
-    const cat = cp.next().getName(); if (!YT_UP_CATS_[cat]) continue;
+    const cat = ytCatOf_(cp.next().getName()); if (!cat) continue;
     const st = { fileId: f.getId(), name: f.getName(), epKey: ep, coverDir: YT_UP_CATS_[cat].plans, title: f.getName().replace(/\.[^.]+$/, ''), tags: [] };
     found.push({ id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st) });
   }
@@ -932,7 +942,7 @@ function ytRetryEp41_(only) {
   if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片檔，IG 沒有重發。'); return '找不到影片'; }
   const f = files[0];
   let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
-  for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+  for (let i = 0; i < 4 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
   if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，IG 沒有重發。'); return '分類不對'; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
     publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
@@ -985,8 +995,7 @@ function ytIgBackfill() {
   // 從所在資料夾往上找分類（神對話／真誠同行）
   let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
   for (let i = 0; i < 4 && dir && !cat; i++) {
-    const n = dir.getName();
-    if (YT_UP_CATS_[n]) cat = n;
+    cat = ytCatOf_(dir.getName());
     const ps = dir.getParents();
     dir = ps.hasNext() ? ps.next() : null;
   }
@@ -1117,7 +1126,7 @@ function ytIgRedoEp_(EP, tag, publishAt) {
   if (!files.length) { ytNotify_('⚠️ 找不到 ' + EP + ' 的影片，IG 沒有自動補發。'); return; }
   const f = files[0];
   let cat = '', dir = f.getParents().hasNext() ? f.getParents().next() : null;
-  for (let i = 0; i < 4 && dir && !cat; i++) { const n = dir.getName(); if (YT_UP_CATS_[n]) cat = n; const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+  for (let i = 0; i < 4 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
   if (!cat) { ytNotify_('⚠️ ' + f.getName() + ' 不在神對話或真誠同行資料夾裡，IG 沒有自動補發。'); return; }
   const st = { fileId: f.getId(), name: f.getName(), epKey: EP, coverDir: YT_UP_CATS_[cat].plans, title: '', tags: [],
     publishAt: publishAt || Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
