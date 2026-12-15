@@ -95,8 +95,8 @@ def segments_html(body):
             continue
         if chunk.startswith('### '):
             first, _, rest = chunk.partition('\n')
-            # 2026-12-15 使用者回報「第十段複製會連帶複製到其他」：最後一段後面接的 ## 小節（三、四、五…）不屬於該段，切開放在段落外面
-            m = re.search(r'^#{1,2} ', rest, re.M)
+            # 2026-12-15 使用者回報「第十段複製會連帶複製到其他」：最後一段後面接的 ## 小節（三、四、五…）與「**片尾字幕卡**」不屬於該段，切開放在段落外面
+            m = re.search(r'^(?:#{1,2} |\*\*片尾)', rest, re.M)  # 片尾字幕卡（字尾卡）也不屬於第十段
             tail = ''
             if m:
                 tail, rest = rest[m.start():], rest[:m.start()]
