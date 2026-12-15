@@ -493,6 +493,7 @@ function shenDailyRun_(resend) {
   const gasChanges = gasRecentChanges_();
   const zcStatus = zhenchenStatus_();
   const tpStatus = threadsPatrolStatus_();
+  tpStatus.items = tpStatus.items.concat(thDailyStatusLines_());   // 2026-12-15：每晚 19:00 原創串也放進 Threads 分類
   threadsPatrolEnsureTrigger_();
   const extraNote = [ytNote, gasNote].filter(Boolean).join('\n\n');
   const parts = [];
