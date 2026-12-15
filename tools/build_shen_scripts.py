@@ -102,6 +102,16 @@ def segments_html(body):
     return ''.join(out)
 
 
+def display_name(it):
+    """2026-12-15：9:16 與 16:9 各自的集數標題都標明版本，避免混在一起。只改顯示文字，檔名與來源不變。"""
+    name = it['summary'].replace('.md', '').replace(' 16x9', '')
+    if it['id'].endswith('-169'):
+        return name + ' · 16:9 橫式'
+    if it['id'].endswith('-916'):
+        return name + ' · 9:16 直式'
+    return name
+
+
 def group_html(sec):
     parts = ['<section class="grp">']
     if sec['title']:
@@ -112,7 +122,7 @@ def group_html(sec):
         parts.append('<details class="item" id="%s"><summary>%s</summary>'
                      '<div class="bar"><button type="button" class="cp">複製全文</button>'
                      '<button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div>'
-                     '%s%s</details>' % (it['id'], it['summary'].replace('.md', ''), segments_html(body), plat))
+                     '%s%s</details>' % (it['id'], display_name(it), segments_html(body), plat))
     parts.append('</section>')
     return ''.join(parts)
 
