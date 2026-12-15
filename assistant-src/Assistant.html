@@ -3859,7 +3859,10 @@ function renderOffice(){
     sc.insertAdjacentHTML('beforeend',h);
   }
   sc.style.width=offW+'px';
-  if(st) requestAnimationFrame(()=>{ st.scrollLeft=Math.max(0,(offW-st.clientWidth)/2); });
+  const ctr=()=>{ if(st) st.scrollLeft=Math.max(0,(sc.scrollWidth-st.clientWidth)/2); };
+  const im=sc.querySelector('.off-bg');
+  if(im && !im.complete) im.addEventListener('load',()=>requestAnimationFrame(ctr),{once:true});
+  requestAnimationFrame(()=>requestAnimationFrame(ctr)); setTimeout(ctr,400);
 }
 </script>
 </body>
