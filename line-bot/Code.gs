@@ -591,6 +591,16 @@ function doPost(e) {
     try { return json_(typeof officeReport_ === 'function' ? officeReport_() : { ok: false, error: '還沒有開會回報功能' }); }
     catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
   }
+  // 一次讀一個部門（手機一次讀全部會 Load failed）
+  if (body.action === 'officeDept') {
+    if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
+    try { return json_(officeDept_(String(body.dept || ''))); }
+    catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
+  }
+  // GitHub Actions 檢查用：不回傳內容，只回傳每個部門花的時間（不用密碼）
+  if (body.action === 'officePing') {
+    try { return json_(officePing_()); } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
+  }
 
   // 見證庫網頁（Cases.html）：列案例、⭐ 常用、取分享連結
   if (['cases', 'caseStar', 'caseLink', 'caseDel'].indexOf(body.action) >= 0) {
@@ -8369,4 +8379,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '756a33f'; }
+function gasStampCode_() { return '14cd468'; }
