@@ -25830,6 +25830,36 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
     setTimeout(function(){ b.textContent = old; b.classList.remove('done'); }, 1800);
   });
 
+  // 鍵盤快捷鍵（2026-12-15 使用者要求）：/ 搜尋、J 下一集、K 上一集、C 全部收合、Esc 清除搜尋；輸入文字時不觸發
+  q.title = '快捷鍵：/ 搜尋　J 下一集　K 上一集　C 全部收合　Esc 清除搜尋';
+  document.getElementById('collapse').title = '全部收合（快捷鍵 C）';
+  var lastStepped = null;
+  function stepItem(dir){
+    var v = items.filter(function(d){ return !d.hidden; });
+    if (!v.length) return;
+    var cur = v.indexOf(lastStepped);
+    if (cur < 0) { cur = -1; v.forEach(function(d, i){ if (d.getBoundingClientRect().top <= 60) cur = i; }); }
+    var n = Math.min(v.length - 1, Math.max(0, cur + dir));
+    var d = v[n]; lastStepped = d;
+    d.open = true;
+    history.replaceState(null, '', '#' + d.id);
+    d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  document.addEventListener('keydown', function(e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var tag = (e.target.tagName || '').toLowerCase();
+    var typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
+    if (e.key === 'Escape') {
+      if (q.value || document.activeElement === q) { q.value = ''; apply(); q.blur(); }
+      return;
+    }
+    if (typing) return;
+    if (e.key === '/') { e.preventDefault(); q.focus(); q.select(); }
+    else if (e.key === 'j' || e.key === 'J') { e.preventDefault(); stepItem(1); }
+    else if (e.key === 'k' || e.key === 'K') { e.preventDefault(); stepItem(-1); }
+    else if (e.key === 'c' || e.key === 'C') { items.forEach(function(d){ d.open = false; }); }
+  });
+
   // 網址帶 #EP10 之類的錨點時，直接展開那一集
   var h = decodeURIComponent(location.hash.slice(1));
   var t = h && document.getElementById(h);
