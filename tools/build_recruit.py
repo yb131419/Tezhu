@@ -276,6 +276,9 @@ CSS = """
   .card{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 10px;box-shadow:var(--shadow);}
   .seg-head{font-family:var(--serif);font-size:14px;font-weight:700;color:var(--gold-deep);letter-spacing:1px;margin-bottom:6px;}
   .seg-head span{font-family:var(--sans);font-weight:400;color:var(--ink-faint);margin-left:6px;letter-spacing:0;}
+  .plat{margin:0 18px 12px;border:1px solid var(--line);border-radius:14px;padding:10px 14px 12px;background:var(--paper);}
+  .plath{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--serif);font-weight:700;color:var(--gold-deep);margin-bottom:6px;}
+  .platbody{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;}
   .vhead{font-family:var(--serif);font-size:15px;font-weight:700;letter-spacing:3px;color:var(--gold-deep);margin:22px 18px 6px;padding-top:12px;border-top:1px dashed var(--line);}
   .card.seg{padding:0 18px 14px;}
   .card.seg>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;padding:16px 0 8px;margin-bottom:0;}
@@ -618,6 +621,8 @@ def ep_page(ep, title, segs):
     parts.append(SEGCOPY_JS)
     return page(f"真誠同行｜{ep_no} {main_title}", "\n".join(parts))
 
+PLATCOPY_JS = "<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.platcp');if(!b)return;e.preventDefault();var p=b.closest('.plat');var txt=p.querySelector('.platbody').textContent;var old=b.textContent;function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}function fb(){var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;opacity:0;';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(function(){done(true);},fb);}else{fb();}});})();</script>"
+
 SEGCOPY_JS = "<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.segcp');if(!b)return;e.preventDefault();e.stopPropagation();var s=b.closest('details.seg');if(!s)return;var st=s.querySelector('.stitle');var parts=[].slice.call(s.children).filter(function(c){return c.tagName!=='SUMMARY';}).map(function(c){return c.textContent;});var txt=st.textContent+'\\n'+parts.join('\\n');var old=b.textContent;function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}function fb(){var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;opacity:0;';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(function(){done(true);},fb);}else{fb();}});})();</script>"
 
 INDEX_JS = """<script>
@@ -669,11 +674,16 @@ SEC_HEAD_PLAIN = re.compile(r"^[一二三四五六]、")
 VERSION_PLAIN = re.compile(r"^(9:16 直式|16:9 橫式)$")
 
 
+PLAT_LABELS = {"Instagram", "Facebook", "Threads（主串）", "Threads（第一則回覆）", "TikTok"}
+PLAT_HEAD = "六、各平台貼文"
+
+
 def plain_segments_html(plain):
-    """2026-12-15 使用者指示「每一個分段要能縮小」「9:16 與 16:9 要分開」：總頁每集的純文字裡，
-    9:16 與 16:9 各有一個標題（可見的版本標題），每個分段（1｜0:00–0:05（5 秒）｜近景）各自可收合（預設收起），
-    一段到空行為止（提示詞後面都有空行）。文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
-    out, buf, seg = [], [], None
+    """2026-12-15 使用者指示「每一個分段要能縮小」「9:16 與 16:9 要分開」「六、各平台貼文 也要能複製」：
+    總頁每集的純文字裡，9:16 與 16:9 各有一個可見的版本標題；每個分段（1｜0:00–0:05（5 秒）｜近景）可收合（預設收起），
+    到空行為止；六、各平台貼文的每個平台（Instagram、Facebook、Threads、TikTok）各有一個「複製」按鈕，只複製貼文內文。
+    文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
+    out, buf, seg, plat, in_plat = [], [], None, None, False
     def flush_plain():
         if buf and any(x.strip() for x in buf):
             out.append('<div class="segbody">' + esc_plain("\n".join(buf)) + '</div>')
@@ -684,8 +694,24 @@ def plain_segments_html(plain):
             out.append('<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">' + esc_plain(seg[0]) + '</span></summary>'
                        '<div class="segbody">' + esc_plain("\n".join(seg[1]).strip("\n")) + '</div></details>')
             seg = None
+    def close_plat():
+        nonlocal plat
+        if plat is not None:
+            out.append('<div class="plat"><div class="plath"><span>' + esc_plain(plat[0]) + '</span>'
+                       '<button type="button" class="cp platcp">複製</button></div>'
+                       '<div class="platbody">' + esc_plain("\n".join(plat[1]).strip("\n")) + '</div></div>')
+            plat = None
     for line in plain.split("\n"):
-        if SEG_HEAD_PLAIN.match(line):
+        if in_plat:
+            if line in PLAT_LABELS:
+                close_plat(); plat = (line, []); continue
+            if plat is not None:
+                plat[1].append(line); continue
+            buf.append(line); continue
+        if line == PLAT_HEAD:
+            close_seg(); flush_plain(); in_plat = True
+            out.append('<div class="vhead">' + esc_plain(line) + '</div>')
+        elif SEG_HEAD_PLAIN.match(line):
             close_seg(); flush_plain(); seg = (line, [])
         elif VERSION_PLAIN.match(line):
             close_seg(); flush_plain(); out.append('<div class="vhead">' + esc_plain(line) + '</div>')
@@ -695,7 +721,7 @@ def plain_segments_html(plain):
             seg[1].append(line)
         else:
             buf.append(line)
-    close_seg(); flush_plain()
+    close_seg(); close_plat(); flush_plain()
     return "".join(out)
 
 
@@ -727,6 +753,7 @@ def index_page(entries):
     parts.append(INDEX_JS)
     parts.append(PCP_JS)
     parts.append(SEGCOPY_JS)
+    parts.append(PLATCOPY_JS)
     return page("真誠同行｜系列總頁", "\n".join(parts))
 
 # 外星人版：把原 EP08 搬成 EP01，所有資料鍵一併改成 EP01；輸出文字的系列名與播放清單換成外星人版的
