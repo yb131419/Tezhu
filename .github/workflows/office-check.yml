@@ -1,0 +1,24 @@
+# 系統辦公室後台檢查：GAS 部署後，實際打 officePing，看每個部門讀取花幾毫秒、是否成功（不回傳內容）。
+name: 檢查系統辦公室後台
+
+on:
+  workflow_run:
+    workflows: ["自動部署 GAS"]
+    types: [completed]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 打 officePing
+        env:
+          GAS_DEPLOY_ID: ${{ secrets.GAS_DEPLOY_ID }}
+        run: |
+          START=$(date +%s)
+          OUT=$(curl -sL --max-time 300 -H 'Content-Type: text/plain' --data '{"action":"officePing"}' "https://script.google.com/macros/s/${GAS_DEPLOY_ID}/exec" | head -c 2000)
+          echo "花了 $(( $(date +%s) - START )) 秒"
+          echo "$OUT"
+          echo "$OUT" | grep -q '"ok":true' || { echo "❌ 系統辦公室後台沒有正常回應"; exit 1; }
+          echo "✅ 系統辦公室後台正常"
