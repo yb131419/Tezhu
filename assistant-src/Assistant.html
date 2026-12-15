@@ -1359,63 +1359,22 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     <div class="build-tag" id="homeBuild"></div>
   </section>
 
-  <!-- 系統辦公室（浮空小島） -->
+  <!-- 系統辦公室 -->
   <section id="view-office" class="view">
-    <div class="off-top"><h2>系統辦公室</h2><div class="t" id="offTime">點島看各系統狀態</div></div>
-    <div class="off-wrap">
-      <div class="off-stage" id="offStage">
-        <div class="off-scene" id="offScene">
-          <button class="off-isl" style="left:24px;top:170px;width:150px;height:96px" onclick="offAsk('haipatrol')" aria-label="海巡"></button>
-          <span class="off-bld roof" style="left:50px;top:198px"></span><span class="off-bld" style="left:92px;top:206px"></span>
-          <span class="off-lbl" style="left:99px;top:146px">海巡</span>
-          <span class="off-st" style="left:99px;top:282px">點一下問小乖</span>
-
-          <button class="off-isl g" style="left:206px;top:150px;width:160px;height:100px" onclick="offAsk('thread')" aria-label="串文"></button>
-          <span class="off-bld roof" style="left:240px;top:180px"></span><span class="off-bld" style="left:290px;top:186px"></span>
-          <span class="off-lbl" style="left:286px;top:126px">串文</span>
-          <span class="off-st" style="left:286px;top:262px">點一下問小乖</span>
-
-          <button class="off-isl b" style="left:100px;top:320px;width:180px;height:110px" onclick="offAsk('biz')" aria-label="經營"></button>
-          <span class="off-bld roof" style="left:140px;top:350px"></span><span class="off-bld" style="left:196px;top:356px"></span>
-          <span class="off-lbl" style="left:190px;top:296px">經營</span>
-          <span class="off-st" style="left:190px;top:440px">點一下問小乖</span>
-
-          <button class="off-isl p" style="left:-16px;top:400px;width:150px;height:96px" onclick="offAsk('fans')" aria-label="粉絲"></button>
-          <span class="off-bld" style="left:20px;top:430px"></span>
-          <span class="off-lbl" style="left:58px;top:378px">粉絲</span>
-          <span class="off-st" style="left:58px;top:512px">點一下問小乖</span>
-
-          <button class="off-isl g" style="left:250px;top:430px;width:140px;height:90px" onclick="offAsk('ig')" aria-label="IG"></button>
-          <span class="off-bld roof" style="left:276px;top:458px"></span>
-          <span class="off-lbl" style="left:320px;top:410px">IG</span>
-          <span class="off-st" style="left:320px;top:534px">點一下問小乖</span>
-
-          <button class="off-isl" style="left:110px;top:520px;width:170px;height:104px" onclick="offMeet()" aria-label="會議室"></button>
-          <span class="off-bld" style="left:150px;top:548px;width:60px;height:42px"></span>
-          <span class="off-lbl" style="left:195px;top:500px">會議室</span>
-          <span class="off-st" style="left:195px;top:636px">點我開會回報</span>
-
-          <button class="off-isl p" style="left:-10px;top:650px;width:120px;height:76px" onclick="offAsk('clip')" aria-label="剪輯"></button>
-          <span class="off-lbl sm" style="left:50px;top:628px">剪輯</span>
-
-          <button class="off-isl g" style="left:280px;top:650px;width:110px;height:70px" onclick="offAsk('voice')" aria-label="語音"></button>
-          <span class="off-lbl sm" style="left:335px;top:630px">語音</span>
-
-          <div class="off-isl deco" style="left:24px;top:762px;width:110px;height:60px"></div>
-          <span class="off-lbl sm" style="left:80px;top:742px">餐廳</span>
-          <div class="off-isl deco g" style="left:210px;top:770px;width:120px;height:60px"></div>
-          <span class="off-lbl sm" style="left:270px;top:750px">健身</span>
-        </div>
-        <button class="off-ctrl" style="top:20px" onclick="offZoom(.15)" aria-label="放大">+</button>
-        <button class="off-ctrl" style="top:80px" onclick="offZoom(-.15)" aria-label="縮小">−</button>
-        <button class="off-ctrl" style="top:140px;font-size:20px" onclick="offZoom(0,true)" aria-label="重設">⟲</button>
+    <div class="off-top"><h2>系統辦公室</h2><div class="t" id="offTime">點房間打開</div></div>
+    <div class="off-stage" id="offStage">
+      <div class="off-scene" id="offScene">
+        <img class="off-bg" src="https://yb131419.github.io/Tezhu/office/bg.jpg" alt="小乖系統辦公室" draggable="false">
       </div>
-      <div class="off-dock">
-        <button onclick="offMeet()">🪑 開會回報</button>
-        <button class="o" onclick="openView('home')">‹ 回主頁</button>
-      </div>
-      <div class="off-note">每座島點一下，小乖會讀取該系統現有的資料回答；讀不到的會標「未提供」，不會捏造數字。</div>
     </div>
+    <div class="off-dock">
+      <button onclick="offMeet()">🪑 開會回報</button>
+      <button class="o s" onclick="offZoom(-1)" aria-label="縮小">−</button>
+      <button class="o s" onclick="offZoom(1)" aria-label="放大">＋</button>
+      <button class="o s" onclick="offZoom(0)" aria-label="看全景">⤢</button>
+      <button class="o" onclick="openView('home')">‹ 回主頁</button>
+    </div>
+    <div class="off-note">每個房間是小乖的一個功能，點一下就打開；左右滑動看整間辦公室。狀態由小乖讀取現有資料回答，讀不到會標「未提供」，不會捏造數字。</div>
   </section>
 
   <!-- 待辦 -->
@@ -1487,29 +1446,23 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       .ev-bar .ev-del:disabled{opacity:.4;}
       [data-theme="dark"] .ev-bar{background:rgba(28,24,18,.92);}
       [data-theme="dark"] .ev-bar button{color:#F3E9D6;}
-  /* ===== 系統辦公室：浮空小島 ===== */
-  .off-wrap{margin:0 -18px;}
-  .off-top{display:flex;justify-content:space-between;align-items:flex-end;padding:0 4px 6px;color:#f3e6c8;}
+  /* ===== 系統辦公室：等距辦公室（底圖＋小乖房間標籤＋點擊區） ===== */
+  .off-top{display:flex;justify-content:space-between;align-items:flex-end;padding:0 2px 8px;}
   .off-top h2{font-family:"Noto Serif TC",serif;font-size:22px;letter-spacing:2px;font-weight:600;margin:0;}
   .off-top .t{font-size:12px;opacity:.7;}
-  .off-stage{position:relative;height:640px;overflow:auto;border-radius:26px;background:radial-gradient(ellipse at 50% 30%,#2c3170 0%,#1b1d4d 55%,#111235 100%);box-shadow:inset 0 0 0 1px #f3e6c822;}
-  .off-scene{position:relative;width:390px;height:860px;transform-origin:50% 0;transition:transform .35s var(--ease-out);}
-  .off-isl{position:absolute;border:0;padding:0;cursor:pointer;border-radius:50%/42%;background:radial-gradient(ellipse at 40% 30%,#f2e2b8,#c9a46c 60%,#7a5d34);box-shadow:0 14px 0 -4px #3b2d19,0 26px 26px #0009;transition:transform .2s;}
-  .off-isl:active{transform:scale(.97);}
-  .off-isl.g{background:radial-gradient(ellipse at 40% 30%,#d8e8bd,#7fa06a 60%,#44633a);box-shadow:0 14px 0 -4px #2c4126,0 26px 26px #0009;}
-  .off-isl.p{background:radial-gradient(ellipse at 40% 30%,#f0d2e0,#b98aa6 60%,#6a4b66);box-shadow:0 14px 0 -4px #422f40,0 26px 26px #0009;}
-  .off-isl.b{background:radial-gradient(ellipse at 40% 30%,#d5e0f2,#8fa6c9 60%,#48608a);box-shadow:0 14px 0 -4px #2b3a57,0 26px 26px #0009;}
-  .off-isl.deco{cursor:default;}
-  .off-bld{position:absolute;width:36px;height:36px;border-radius:8px;background:linear-gradient(180deg,#fff6df,#e2cc98);box-shadow:inset 0 -5px 0 #b08a50,0 4px 8px #0008;pointer-events:none;}
-  .off-bld.roof::before{content:"";position:absolute;left:-4px;right:-4px;top:-10px;height:14px;background:#a5583f;border-radius:6px 6px 2px 2px;}
-  .off-lbl{position:absolute;padding:6px 14px;border-radius:999px;background:#fbf3df;color:#2a2118;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 6px 14px #0007;transform:translateX(-50%);pointer-events:none;}
-  .off-lbl.sm{font-size:12px;padding:4px 10px;}
-  .off-st{position:absolute;padding:4px 10px;border-radius:999px;background:rgba(30,34,84,.85);color:#f3e6c8;font-size:11px;border:1px solid #f3e6c866;white-space:nowrap;transform:translateX(-50%);pointer-events:none;}
-  .off-ctrl{position:absolute;right:16px;width:50px;height:50px;border-radius:50%;background:#2c3170cc;border:1px solid #f3e6c855;color:#f3e6c8;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 14px #0008;cursor:pointer;z-index:3;}
-  .off-dock{display:flex;justify-content:space-around;align-items:center;gap:8px;margin-top:12px;padding:12px;border-radius:24px;background:#fbf3df;box-shadow:0 10px 24px #0006;}
-  .off-dock button{flex:1;border:0;border-radius:999px;padding:12px 6px;background:#2c3170;color:#f3e6c8;font-size:14px;font-weight:700;cursor:pointer;}
-  .off-dock button.o{background:transparent;color:#2a2118;border:1px solid #2a211877;}
-  .off-note{font-size:12px;opacity:.7;color:#f3e6c8;margin:10px 4px 0;line-height:1.6;}
+  .off-stage{position:relative;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:20px;background:#050a1a;box-shadow:0 14px 34px rgba(0,0,0,.28),inset 0 0 0 1px rgba(233,211,162,.25);margin:0 -6px;}
+  .off-scene{position:relative;width:1000px;container-type:inline-size;transition:width .3s var(--ease-out);}
+  .off-bg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;pointer-events:none;}
+  .off-tag{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;border-radius:999px;background:#1e2433;color:#fff;border:1px solid rgba(255,255,255,.38);font-weight:600;font-size:.92cqw;letter-spacing:.02em;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.5);}
+  .off-tag.room{font-size:1.28cqw;font-weight:800;background:#151a27;border-color:rgba(255,255,255,.55);}
+  .off-tag.title{border:0;border-radius:6px;background:#050a1a;font-size:2.9cqw;font-weight:900;letter-spacing:.06em;box-shadow:none;}
+  .off-hot{position:absolute;border:0;padding:0;background:transparent;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent;}
+  .off-hot:active,.off-hot:focus-visible{background:rgba(233,211,162,.18);box-shadow:inset 0 0 0 2px rgba(233,211,162,.8);outline:none;}
+  .off-dock{display:flex;gap:8px;margin-top:12px;}
+  .off-dock button{flex:1;border:0;border-radius:999px;padding:12px 4px;font-size:14px;font-weight:700;cursor:pointer;background:var(--gold,#a8782e);color:#fff;}
+  .off-dock button.o{background:transparent;color:inherit;border:1px solid rgba(168,120,46,.55);}
+  .off-dock button.s{flex:0 0 46px;}
+  .off-note{font-size:12px;opacity:.7;margin:10px 4px 0;line-height:1.6;}
     </style>
     <div class="qa-card">
       <div class="qa-prompt">要新增什麼行程？</div>
@@ -3822,36 +3775,91 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
  </div>
 </div>
 <script>
-/* 系統辦公室：點島問小乖（沿用對話引擎 webAsk，資料不捏造） */
+/* 系統辦公室：底圖 1061×597；標籤蓋在原圖字樣上，改成小乖的功能；點房間打開對應功能 */
+const OFF_W=1061,OFF_H=597;
+// [x1,y1,x2,y2,文字,類型]
+const OFF_TAGS=[
+ [378,4,684,48,'小乖系統辦公室','title'],
+ [61,132,121,154,'剪輯室','room'],
+ [213,121,273,145,'行程部','room'],
+ [495,88,587,113,'特助小乖','room'],
+ [642,57,701,81,'交易部','room'],
+ [502,174,576,198,'與神對話','room'],
+ [352,261,426,285,'試算部','room'],
+ [234,363,294,387,'語音室','room'],
+ [467,387,570,411,'YT 頻道部','room'],
+ [341,59,379,77,'試算'],[383,59,458,77,'見證案例庫'],
+ [493,115,558,133,'小乖對話'],
+ [269,115,334,133,'行程表'],[269,133,334,151,'提醒'],[269,151,334,169,'待辦清單'],[269,168,334,186,'筆記'],
+ [334,115,410,133,'日曆同步'],[334,133,410,151,'貼上行程'],[334,151,410,169,'每日更新'],[334,168,410,186,'行程提醒'],
+ [584,85,670,101,'快速下單'],[584,102,670,118,'查看持倉'],[584,119,670,135,'獲利查詢'],[584,136,670,152,'平倉提案'],[584,153,670,170,'下單紀錄'],
+ [454,200,532,217,'劇本迭代'],[454,217,520,234,'真誠同行'],[531,199,651,217,'標題・說明・標記'],[531,217,575,235,'上傳'],
+ [817,184,896,201,'IG 自動發文'],[817,201,896,218,'Threads 串文'],[817,218,896,235,'Threads 海巡'],[817,235,896,252,'FB 粉專'],[817,252,896,269,'TikTok'],
+ [897,184,999,201,'留言回覆'],[897,201,999,218,'軍師圖卡'],[897,218,999,235,'社群回報'],[897,235,999,252,'熱門關鍵字'],
+ [345,285,392,302,'明細試算'],[345,303,392,319,'PV 獎金'],[345,321,392,337,'購買建議'],
+ [154,294,230,310,'GAS 自動部署'],[154,311,230,328,'金鑰保管'],[154,329,230,345,'主頁上線檢查'],
+ [291,381,368,397,'連續對話'],[291,399,368,415,'真人語音'],[291,416,368,432,'語音快捷'],
+ [469,412,572,429,'頻道數據'],[469,429,572,446,'頻道診斷'],[469,447,572,464,'改善建議'],
+ [615,370,691,387,'回覆留言'],[615,388,691,405,'截圖回覆']
+];
+// [x1,y1,x2,y2,名稱,動作]
+const OFF_ROOMS=[
+ [30,118,175,255,'剪輯室','ask:clip'],
+ [150,105,335,240,'行程部','view:schedule'],
+ [425,55,590,175,'特助小乖','view:chat'],
+ [590,52,770,175,'交易部','trade'],
+ [785,145,1010,300,'社群行銷','ask:social'],
+ [450,172,655,285,'與神對話','shen'],
+ [335,255,465,340,'試算部','menu'],
+ [640,255,800,340,'會議室','meet'],
+ [595,340,760,425,'客服中心','menu'],
+ [30,292,240,415,'技術部','ask:tech'],
+ [150,355,380,500,'語音室','menu'],
+ [420,380,600,470,'YT 頻道部','ask:yt']
+];
 const OFF_Q={
-  haipatrol:['海巡今天的狀態：候選、草稿、待確認、限流，讀不到的寫未提供','🔍 海巡'],
-  thread:['串文今天的狀態：已發幾篇、回覆與數據，讀不到的寫未提供','✍️ 串文'],
-  biz:['經營今天的數字，讀不到的寫未提供','📈 經營'],
-  fans:['粉絲今天的狀態，讀不到的寫未提供','👥 粉絲'],
-  ig:['IG 今天的發文與狀態，讀不到的寫未提供','📸 IG'],
-  clip:['剪輯最近一次的狀態（剪片與上傳），讀不到的寫未提供','🎬 剪輯'],
-  voice:['語音目前的設定與狀態','🎙️ 語音']
+  yt:['頻道今天的狀態：訂閱、觀看、最近影片與每日更新是否開啟，讀不到的寫未提供','📺 YT 頻道部'],
+  social:['社群今天的狀態：IG、FB、TikTok 發文，Threads 串文與海巡、待確認草稿，讀不到的寫未提供','📤 社群行銷'],
+  clip:['剪輯最近一次的狀態（剪 Reels、逐字稿、YT 自動上傳），讀不到的寫未提供','🎬 剪輯室'],
+  tech:['GAS 自動部署與主頁上線檢查最近的狀態，讀不到的寫未提供','🛠️ 技術部']
 };
-function offAsk(k){
-  const q=OFF_Q[k]; if(!q) return;
-  if(!KEY||!TURL){ login(); return; }
-  webAsk(q[0],q[1]);
+function offPct(x1,y1,x2,y2){return `left:${(x1/OFF_W*100).toFixed(2)}%;top:${(y1/OFF_H*100).toFixed(2)}%;width:${((x2-x1)/OFF_W*100).toFixed(2)}%;height:${((y2-y1)/OFF_H*100).toFixed(2)}%`;}
+function offRun(a){
+  const [k,v]=a.split(':');
+  if(k==='view'){ openView(v); return; }
+  if(a==='trade'){ openTradeMenu(); return; }
+  if(a==='menu'){ openT(); return; }
+  if(a==='shen'){ window.open('ShenScripts.html','_blank'); return; }
+  if(a==='meet'){ offMeet(); return; }
+  if(k==='ask'){ const q=OFF_Q[v]; if(!q) return; if(!KEY||!TURL){ login(); return; } webAsk(q[0],q[1]); }
 }
 function offMeet(){
   if(!KEY||!TURL){ login(); return; }
-  webAsk('開會回報：依序回報海巡、串文、經營、粉絲、IG、剪輯、語音今天的狀態，一行一個，讀不到的寫未提供，不要捏造數字','🪑 開會回報');
+  webAsk('開會回報：依序回報行程、提醒、待辦、交易、與神對話、社群（含 Threads）、YT 頻道、剪輯、技術（GAS 部署）今天的狀態，一行一個，讀不到的寫未提供，不要捏造數字','🪑 開會回報');
 }
-let offScale=1;
-function offZoom(d,reset){
-  offScale = reset ? 1 : Math.min(1.5, Math.max(.7, offScale + d));
-  const sc=document.getElementById('offScene');
-  if(sc) sc.style.transform='scale('+offScale+')';
-  const st=document.getElementById('offStage');
-  if(st && reset) st.scrollTo({top:0,left:0,behavior:'smooth'});
+let offW=1000;
+function offZoom(d){
+  const st=document.getElementById('offStage'), sc=document.getElementById('offScene');
+  if(!st||!sc) return;
+  const fit=st.clientWidth, mid=(st.scrollLeft+fit/2)/(sc.clientWidth||1);
+  offW = d===0 ? fit : Math.min(1800, Math.max(fit, Math.round(offW*(d>0?1.25:0.8))));
+  sc.style.width=offW+'px';
+  st.scrollLeft=Math.max(0, mid*offW-fit/2);
 }
 function renderOffice(){
   const t=document.getElementById('offTime');
-  if(t){ const d=new Date(); t.textContent='更新 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · 點島看各系統狀態'; }
+  if(t){ const d=new Date(); t.textContent='更新 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · 點房間打開'; }
+  const sc=document.getElementById('offScene'), st=document.getElementById('offStage');
+  if(!sc) return;
+  if(!sc.dataset.built){
+    sc.dataset.built='1';
+    let h='';
+    OFF_TAGS.forEach(([x1,y1,x2,y2,tx,k])=>{ h+=`<span class="off-tag ${k||''}" style="${offPct(x1,y1,x2,y2)}">${tx}</span>`; });
+    OFF_ROOMS.forEach(([x1,y1,x2,y2,n,a])=>{ h+=`<button class="off-hot" style="${offPct(x1,y1,x2,y2)}" onclick="offRun('${a}')" aria-label="${n}" title="${n}"></button>`; });
+    sc.insertAdjacentHTML('beforeend',h);
+  }
+  sc.style.width=offW+'px';
+  if(st) requestAnimationFrame(()=>{ st.scrollLeft=Math.max(0,(offW-st.clientWidth)/2); });
 }
 </script>
 </body>
