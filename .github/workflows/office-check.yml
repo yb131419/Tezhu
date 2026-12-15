@@ -1,4 +1,5 @@
 # 系統辦公室後台檢查：GAS 部署後，實際打 officePing，看每個部門讀取花幾毫秒、是否成功（不回傳內容）。
+# 另外用真的瀏覽器（Chromium）從 GitHub Pages 頁面發出跟手機一樣的請求（POST text/plain、跨網域），確認瀏覽器拿得到回應。
 name: 檢查系統辦公室後台
 
 on:
@@ -10,9 +11,9 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - name: 打 officePing
+      - name: 打 officePing（curl）
         env:
           GAS_DEPLOY_ID: ${{ secrets.GAS_DEPLOY_ID }}
         run: |
@@ -22,3 +23,31 @@ jobs:
           echo "$OUT"
           echo "$OUT" | grep -q '"ok":true' || { echo "❌ 系統辦公室後台沒有正常回應"; exit 1; }
           echo "✅ 系統辦公室後台正常"
+      - name: 用瀏覽器發出跟手機一樣的請求
+        env:
+          GAS_DEPLOY_ID: ${{ secrets.GAS_DEPLOY_ID }}
+        run: |
+          mkdir -p /tmp/bc && cd /tmp/bc && npm init -y >/dev/null && npm i playwright@1 >/dev/null 2>&1 && npx playwright install chromium >/dev/null 2>&1
+          cat > t.js <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const url = 'https://script.google.com/macros/s/' + process.env.GAS_DEPLOY_ID + '/exec';
+            const b = await chromium.launch(); const p = await b.newPage();
+            await p.goto('https://yb131419.github.io/Tezhu/privacy.html');
+            let bad = 0;
+            for (const body of [{ action: 'assistantVersion' }, { action: 'officePing' }, { action: 'officeDept', key: 'x', dept: 'yt' }, { action: 'talk', key: 'x', ask: 'hi' }]) {
+              const r = await p.evaluate(async ([u, bd]) => {
+                const t0 = Date.now();
+                try { const res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(bd) });
+                  return { ok: true, status: res.status, ms: Date.now() - t0, text: (await res.text()).slice(0, 160) }; }
+                catch (e) { return { ok: false, ms: Date.now() - t0, err: String(e) }; }
+              }, [url, body]);
+              console.log(body.action + '：' + JSON.stringify(r));
+              if (!r.ok) bad++;
+            }
+            await b.close();
+            if (bad) { console.log('❌ 瀏覽器有 ' + bad + ' 個請求失敗'); process.exit(1); }
+            console.log('✅ 瀏覽器請求都成功');
+          })();
+          JS
+          node t.js
