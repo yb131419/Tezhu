@@ -184,6 +184,7 @@ function ytUploadNow() {
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
+    try { thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
