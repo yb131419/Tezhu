@@ -8,7 +8,8 @@ permissions:
   pull-requests: write
 jobs:
   auto-merge:
-    if: startsWith(github.head_ref, 'claude/')
+    # 只處理本倉庫自己的分支，外部 fork 的 PR 一律不自動合併（資安巡檢 2026-12-15）
+    if: startsWith(github.head_ref, 'claude/') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: 開啟自動 squash 合併（檢查通過即合併）
