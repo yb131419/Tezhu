@@ -276,6 +276,7 @@ CSS = """
   .card{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 10px;box-shadow:var(--shadow);}
   .seg-head{font-family:var(--serif);font-size:14px;font-weight:700;color:var(--gold-deep);letter-spacing:1px;margin-bottom:6px;}
   .seg-head span{font-family:var(--sans);font-weight:400;color:var(--ink-faint);margin-left:6px;letter-spacing:0;}
+  .vhead{font-family:var(--serif);font-size:15px;font-weight:700;letter-spacing:3px;color:var(--gold-deep);margin:22px 18px 6px;padding-top:12px;border-top:1px dashed var(--line);}
   .card.seg{padding:0 18px 14px;}
   .card.seg>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;padding:16px 0 8px;margin-bottom:0;}
   .card.seg>summary::-webkit-details-marker{display:none;}
@@ -665,9 +666,13 @@ SEG_HEAD_PLAIN = re.compile(r"^\d+｜0:\d{2}–0:\d{2}（\d+ 秒）｜\S+$")
 SEC_HEAD_PLAIN = re.compile(r"^[一二三四五六]、")
 
 
+VERSION_PLAIN = re.compile(r"^(9:16 直式|16:9 橫式)$")
+
+
 def plain_segments_html(plain):
-    """2026-12-15 使用者指示「真誠同行劇本分段也要加入縮小鍵」：總頁每集的純文字裡，每個分段（1｜0:00–0:05（5 秒）｜近景）
-    各自是可收合的區塊，預設收起（2026-12-15 使用者指示「劇本預設都是收起來」）；其餘段落照舊顯示。文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
+    """2026-12-15 使用者指示「每一個分段要能縮小」「9:16 與 16:9 要分開」：總頁每集的純文字裡，
+    9:16 與 16:9 各有一個標題（可見的版本標題），每個分段（1｜0:00–0:05（5 秒）｜近景）各自可收合（預設收起），
+    一段到空行為止（提示詞後面都有空行）。文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
     out, buf, seg = [], [], None
     def flush_plain():
         if buf and any(x.strip() for x in buf):
@@ -682,7 +687,9 @@ def plain_segments_html(plain):
     for line in plain.split("\n"):
         if SEG_HEAD_PLAIN.match(line):
             close_seg(); flush_plain(); seg = (line, [])
-        elif seg is not None and SEC_HEAD_PLAIN.match(line):
+        elif VERSION_PLAIN.match(line):
+            close_seg(); flush_plain(); out.append('<div class="vhead">' + esc_plain(line) + '</div>')
+        elif seg is not None and (not line.strip() or SEC_HEAD_PLAIN.match(line)):
             close_seg(); buf.append(line)
         elif seg is not None:
             seg[1].append(line)
