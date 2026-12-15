@@ -3808,7 +3808,7 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
     <div class="hd"><div><b>🪑 部門會議</b><small id="offMtSub">各部門集合到會議室</small></div><button class="x" onclick="offMeetEnd()" aria-label="關閉">×</button></div>
     <div class="off-room" id="offRoom"><div class="off-table"></div><div class="off-say" id="offSay" hidden></div></div>
     <div class="off-rep" id="offRep"></div>
-    <div class="ft"><button class="o" id="offAgain" onclick="offMeet()" disabled>再開一次</button><button onclick="offMeetEnd()">散會</button></div>
+    <div class="ft"><button class="o" id="offAgain" disabled>再開一次</button><button onclick="offMeetEnd()">散會</button></div>
   </div>
 </div>
 <script>
@@ -3864,28 +3864,59 @@ function offPct(x1,y1,x2,y2){return `left:${(x1/OFF_W*100).toFixed(2)}%;top:${(y
 function offRun(a){
   const [k,v]=a.split(':');
   if(k==='view'){ openView(v); return; }
-  if(a==='trade'){ openTradeMenu(); return; }
-  if(a==='menu'){ openT(); return; }
+  if(a==='trade'){ xtrOpen(); return; }
+  // 選單與登入畫面放在對話分頁裡，先切到對話分頁再打開
+  if(a==='menu'){ openView('chat'); setTimeout(()=>openT(),60); return; }
   if(a==='shen'){ window.open('ShenScripts.html','_blank'); return; }
   if(a==='meet'){ offMeet(); return; }
-  if(k==='ask'){ const q=OFF_Q[v]; if(!q) return; if(!KEY||!TURL){ login(); return; } webAsk(q[0],q[1]); }
+  if(k==='ask'){ offDept(v); return; }
 }
 /* 開會回報：各部門走進會議室集中開會，依序回報進度（資料來自 Office.gs 的 officeReport，只讀、不捏造） */
 const OFF_SEATS=[[30,29],[43,27],[57,27],[70,29],[30,63],[43,65],[57,65],[70,63]];
 let offMtRun=0;
 function offMeetEnd(){ offMtRun++; const m=document.getElementById('offMt'); if(m) m.classList.remove('open'); }
 function offWait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+let offCache=null;
+async function offFetch(force){
+  if(!force && offCache && Date.now()-offCache.t<120000) return offCache.d;
+  let last='';
+  for(let i=0;i<3;i++){
+    try{ const d=await P({action:'officeReport',key:KEY},90000); if(d&&d.ok){ offCache={t:Date.now(),d:d}; return d; } last=(d&&d.error)||'讀取失敗'; }
+    catch(e){ last=String(e&&e.message||e); }
+    await offWait(2500);
+  }
+  throw new Error(last);
+}
+function offNeedLogin(){ if(!KEY||!TURL){ openView('chat'); setTimeout(()=>login(),60); return true; } return false; }
+function offCardHtml(d){ return '<div class="off-card'+(d.warn?' warn':'')+'"><div class="av">'+esc(d.n.replace(/\s/g,'').slice(0,2))+'</div><div><div class="nm">'+esc(d.n)+'<i>'+(d.warn?'要注意':'正常')+'</i></div>'+d.lines.map(l=>'<div class="ln">'+esc(l)+'</div>').join('')+'</div></div>'; }
+async function offDept(key){
+  if(offNeedLogin()) return;
+  const run=++offMtRun;
+  const m=$('offMt'), room=$('offRoom'), rep=$('offRep');
+  const nm={social:'社群行銷',yt:'YT 頻道部',clip:'剪輯室',tech:'技術部'}[key]||'部門';
+  m.classList.add('open'); room.style.display='none'; $('offAgain').disabled=true;
+  m.querySelector('.hd b').textContent='🏢 '+nm; $('offMtSub').textContent='讀取進度中…';
+  rep.innerHTML='<div class="off-sum">小乖正在讀取'+esc(nm)+'的進度…</div>';
+  try{
+    const data=await offFetch(false); if(run!==offMtRun) return;
+    const d=(data.depts||[]).find(x=>x.k===key);
+    $('offMtSub').textContent='資料時間 '+(data.at||'');
+    rep.innerHTML=d?offCardHtml(d):'<div class="off-sum">這個部門還沒有進度資料（未提供）。</div>';
+  }catch(e){ if(run!==offMtRun) return; rep.innerHTML='<div class="off-sum">讀不到進度：'+esc(e.message)+'</div>'; $('offMtSub').textContent='可以再試一次'; }
+  $('offAgain').disabled=false; $('offAgain').onclick=()=>offDept(key);
+}
 async function offMeet(){
-  if(!KEY||!TURL){ login(); return; }
+  if(offNeedLogin()) return;
   const run=++offMtRun;
   const m=$('offMt'), room=$('offRoom'), rep=$('offRep'), say=$('offSay'), sub=$('offMtSub');
-  m.classList.add('open'); $('offAgain').disabled=true;
+  m.classList.add('open'); $('offAgain').disabled=true; $('offAgain').onclick=()=>offMeet();
+  room.style.display=''; m.querySelector('.hd b').textContent='🪑 部門會議';
   room.querySelectorAll('.off-ppl').forEach(e=>e.remove());
   rep.innerHTML=''; say.hidden=false; say.textContent='各部門集合中…';
   const boss=document.createElement('div'); boss.className='off-ppl boss'; boss.textContent='彥彬'; boss.style.left='50%'; boss.style.top='13%'; room.appendChild(boss);
   sub.textContent='正在讀取各部門的進度…';
   let data=null, err='';
-  try{ data=await P({action:'officeReport',key:KEY},90000); if(!data||!data.ok) err=(data&&data.error)||'讀取失敗'; }
+  try{ data=await offFetch(false); }
   catch(e){ err=String(e&&e.message||e); }
   if(run!==offMtRun) return;
   if(err){ say.textContent='開會失敗'; rep.innerHTML='<div class="off-sum">讀不到各部門進度：'+esc(err)+'</div>'; sub.textContent='可以再試一次'; $('offAgain').disabled=false; return; }
@@ -3903,9 +3934,7 @@ async function offMeet(){
     const d=ds[i], p=ppl[i]; if(d.warn) warnN++;
     ppl.forEach(x=>x.classList.remove('talk')); p.classList.add('talk');
     say.textContent=d.n+'：'+(d.lines[0]||'未提供');
-    const c=document.createElement('div'); c.className='off-card'+(d.warn?' warn':'');
-    c.innerHTML='<div class="av">'+esc(d.n.replace(/\s/g,'').slice(0,2))+'</div><div><div class="nm">'+esc(d.n)+'<i>'+(d.warn?'要注意':'正常')+'</i></div>'+d.lines.map(l=>'<div class="ln">'+esc(l)+'</div>').join('')+'</div>';
-    rep.appendChild(c); c.scrollIntoView({block:'nearest',behavior:'smooth'});
+    rep.insertAdjacentHTML('beforeend',offCardHtml(d)); const c=rep.lastElementChild; c.scrollIntoView({block:'nearest',behavior:'smooth'});
     await offWait(1300); if(run!==offMtRun) return;
   }
   ppl.forEach(x=>x.classList.remove('talk'));
