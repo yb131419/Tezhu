@@ -52,7 +52,11 @@
   pre .hm{color:var(--ink-faint);font-weight:400;}
   /* 每個分段可收合（2026-12-15）：分段之間用細線分開，標題與集數標題同一套字型 */
   details.seg{border-top:1px solid var(--line);}
-  details.seg>summary{padding:13px 18px 11px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-deep);letter-spacing:.5px;word-break:break-all;}
+  details.seg>summary{list-style:none;display:flex;align-items:baseline;gap:10px;padding:13px 18px 11px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-deep);letter-spacing:.5px;word-break:break-all;cursor:pointer;}
+  details.seg>summary::-webkit-details-marker{display:none;}
+  details.seg>summary::after{content:none;}
+  details.seg>summary::before{content:"›";flex:0 0 auto;color:var(--gold);font-size:20px;line-height:1;transition:transform .2s;}
+  details.seg[open]>summary::before{transform:rotate(90deg);}
   details.seg>summary .hm{color:var(--ink-faint);font-weight:400;}
   details.seg>summary:hover{background:var(--gold-wash);}
   details.seg>pre{border-top:none;padding-top:0;}
@@ -66,7 +70,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v 3bdea76 · 2026/12/15 09:31</span></div>
+  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v 3bdea76 · 2026/12/15 09:42</span></div>
   <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">與神對話</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
   <header>
     <p class="kicker">與神對話</p>
@@ -25828,36 +25832,6 @@ https://youtube.com/playlist?list=PLNKdwy1idVEM
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
     var old = b.textContent; b.textContent = '已下載 ✓'; b.classList.add('done');
     setTimeout(function(){ b.textContent = old; b.classList.remove('done'); }, 1800);
-  });
-
-  // 鍵盤快捷鍵（2026-12-15 使用者要求）：/ 搜尋、J 下一集、K 上一集、C 全部收合、Esc 清除搜尋；輸入文字時不觸發
-  q.title = '快捷鍵：/ 搜尋　J 下一集　K 上一集　C 全部收合　Esc 清除搜尋';
-  document.getElementById('collapse').title = '全部收合（快捷鍵 C）';
-  var lastStepped = null;
-  function stepItem(dir){
-    var v = items.filter(function(d){ return !d.hidden; });
-    if (!v.length) return;
-    var cur = v.indexOf(lastStepped);
-    if (cur < 0) { cur = -1; v.forEach(function(d, i){ if (d.getBoundingClientRect().top <= 60) cur = i; }); }
-    var n = Math.min(v.length - 1, Math.max(0, cur + dir));
-    var d = v[n]; lastStepped = d;
-    d.open = true;
-    history.replaceState(null, '', '#' + d.id);
-    d.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-  document.addEventListener('keydown', function(e){
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    var tag = (e.target.tagName || '').toLowerCase();
-    var typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
-    if (e.key === 'Escape') {
-      if (q.value || document.activeElement === q) { q.value = ''; apply(); q.blur(); }
-      return;
-    }
-    if (typing) return;
-    if (e.key === '/') { e.preventDefault(); q.focus(); q.select(); }
-    else if (e.key === 'j' || e.key === 'J') { e.preventDefault(); stepItem(1); }
-    else if (e.key === 'k' || e.key === 'K') { e.preventDefault(); stepItem(-1); }
-    else if (e.key === 'c' || e.key === 'C') { items.forEach(function(d){ d.open = false; }); }
   });
 
   // 網址帶 #EP10 之類的錨點時，直接展開那一集
