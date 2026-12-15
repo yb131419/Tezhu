@@ -105,7 +105,40 @@ def main():
         'scriptId': sid, 'versionNumber': ver['versionNumber'], 'manifestFileName': 'appsscript',
         'description': cfg.get('description', '助理小乖007')}})
     print(f'已自動部署：{len(repo)} 個程式檔，網頁部署切到第 {ver["versionNumber"]} 版，網址不變。')
+    list_deployments(base, tok, sid, did, ver['versionNumber'])
     notify_versions(base, tok, did)
+
+
+def list_deployments(base, tok, sid, did, vn):
+    """2026-12-15：手機上小乖主頁存的網址可能是別的（舊的）網頁部署，新功能在那裡不存在而 Load failed。
+    只列出同一個專案裡每個部署目前的版本（唯讀，不更動），方便查是哪個網址落後。"""
+    try:
+        deps, token = [], ''
+        while True:
+            r = http('GET', base + '/deployments?pageSize=50' + (('&pageToken=' + token) if token else ''), tok)
+            deps += r.get('deployments', [])
+            token = r.get('nextPageToken', '')
+            if not token:
+                break
+    except SystemExit as e:
+        print('列出部署失敗（不影響主要部署）：', e)
+        return
+    for d in deps:
+        i = d.get('deploymentId', '')
+        cfg = d.get('deploymentConfig', {})
+        old = cfg.get('versionNumber')
+        web = any(ep.get('entryPointType') == 'WEB_APP' for ep in d.get('entryPoints', []))
+        tag = '…' + i[-6:]
+        if i == did:
+            print(f'部署 {tag}（主要，{cfg.get("description", "")}）：第 {vn} 版')
+            continue
+        if not web or old is None:
+            print(f'部署 {tag}（{cfg.get("description", "")}）：{"HEAD" if old is None else "第 %s 版" % old}，{"不是網頁" if not web else "HEAD 不動"}')
+            continue
+        if old == vn:
+            print(f'部署 {tag}（{cfg.get("description", "")}）：已是第 {vn} 版')
+            continue
+        print(f'部署 {tag}（{cfg.get("description", "")}）：第 {old} 版（比最新的第 {vn} 版舊，只列出、不更動）')
 
 
 def count_versions(base, tok):
