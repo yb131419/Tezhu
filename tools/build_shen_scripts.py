@@ -82,6 +82,26 @@ def split_platform(pre):
     return head, '<div class="plwrap"><div class="plh0">六、各平台貼文</div>' + ''.join(cards) + '</div>' if cards else (pre, '')
 
 
+SEG_SPLIT = re.compile(r'^(?=### )', re.M)
+
+
+def segments_html(body):
+    """2026-12-15 使用者指示「每一個分段要能縮小」：每個 ### 分段（例：1｜0:00–0:04（4 秒）｜近景）
+    各自是一個可收合的 details，預設展開；標題前的文字（例：二、複製貼上專區）是最前面的一般段落。
+    只改版面，文字不變（複製與搜尋用的是 template 裡的原文）。"""
+    out = []
+    for chunk in SEG_SPLIT.split(body):
+        if not chunk:
+            continue
+        if chunk.startswith('### '):
+            first, _, rest = chunk.partition('\n')
+            out.append('<details class="seg" open><summary><span class="hm">### </span>%s</summary>'
+                       '<pre>\n%s</pre></details>' % (first[4:], style_heads(rest)))  # 開頭多一個換行：HTML 會吃掉 <pre> 後第一個換行
+        elif chunk.strip():
+            out.append('<pre>\n%s</pre>' % style_heads(chunk))
+    return ''.join(out)
+
+
 def group_html(sec):
     parts = ['<section class="grp">']
     if sec['title']:
@@ -92,7 +112,7 @@ def group_html(sec):
         parts.append('<details class="item" id="%s"><summary>%s</summary>'
                      '<div class="bar"><button type="button" class="cp">複製全文</button>'
                      '<button type="button" class="cp dl">下載 .md 檔（匯入備忘錄）</button></div>'
-                     '<pre>%s</pre>%s</details>' % (it['id'], it['summary'].replace('.md', ''), style_heads(body), plat))
+                     '%s%s</details>' % (it['id'], it['summary'].replace('.md', ''), segments_html(body), plat))
     parts.append('</section>')
     return ''.join(parts)
 
@@ -156,6 +176,12 @@ TEMPLATE = r'''<!doctype html>
   pre .h2,pre .h3{font-size:16px;margin:6px 0 0;}
   pre .h3{padding-top:8px;border-top:1px dashed var(--line);}
   pre .hm{color:var(--ink-faint);font-weight:400;}
+  /* 每個分段可收合（2026-12-15）：分段之間用細線分開，標題與集數標題同一套字型 */
+  details.seg{border-top:1px solid var(--line);}
+  details.seg>summary{padding:13px 18px 11px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-deep);letter-spacing:.5px;word-break:break-all;}
+  details.seg>summary .hm{color:var(--ink-faint);font-weight:400;}
+  details.seg>summary:hover{background:var(--gold-wash);}
+  details.seg>pre{border-top:none;padding-top:0;}
   .cp:focus-visible,summary:focus-visible,.back:focus-visible,.chip:focus-visible,#collapse:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 .pl{margin:12px 0 4px;}
   .plwrap{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;}
@@ -184,7 +210,14 @@ TEMPLATE = r'''<!doctype html>
   var chips = [].slice.call(document.querySelectorAll('.chip'));
   var groups = [].slice.call(document.querySelectorAll('.grp'));
   var total = items.length;
-  var texts = items.map(function(d){ return (d.querySelector('summary').textContent + ' ' + d.querySelector('pre').textContent).toLowerCase(); });
+  // 複製全文、下載、搜尋用的原文：依序取各段（### 標題＋換行＋內文），與原本的劇本文字相同
+  function rawOf(d){
+    return [].slice.call(d.children).filter(function(c){ return c.tagName === 'PRE' || c.classList.contains('seg'); }).map(function(c){
+      if (c.tagName === 'PRE') return c.textContent;
+      return c.querySelector('summary').textContent + '\n' + c.querySelector('pre').textContent;
+    }).join('');
+  }
+  var texts = items.map(function(d){ return (d.querySelector('summary').textContent + ' ' + rawOf(d)).toLowerCase(); });
 
   function apply(){
     var k = q.value.trim().toLowerCase();
@@ -244,7 +277,7 @@ TEMPLATE = r'''<!doctype html>
   document.addEventListener('click', function(e){
     var b = e.target.closest('.cp'); if (!b || b.classList.contains('dl')) return;
     e.preventDefault();
-    var txt = b.closest('details').querySelector('pre').textContent, rich = toHtml(txt);
+    var txt = rawOf(b.closest('details')), rich = toHtml(txt);
     var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };
     var set = false;
     var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };
@@ -267,7 +300,7 @@ TEMPLATE = r'''<!doctype html>
     var d = b.closest('details');
     // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
     var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long.*/, 'YiNianZhiJian_long') + '.md';
-    var blob = new Blob([d.querySelector('pre').textContent], { type: 'text/markdown;charset=utf-8' });
+    var blob = new Blob([rawOf(d)],{ type: 'text/markdown;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);

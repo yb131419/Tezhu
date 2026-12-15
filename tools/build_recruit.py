@@ -276,6 +276,12 @@ CSS = """
   .card{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 10px;box-shadow:var(--shadow);}
   .seg-head{font-family:var(--serif);font-size:14px;font-weight:700;color:var(--gold-deep);letter-spacing:1px;margin-bottom:6px;}
   .seg-head span{font-family:var(--sans);font-weight:400;color:var(--ink-faint);margin-left:6px;letter-spacing:0;}
+  .card.seg{padding:0 18px 14px;}
+  .card.seg>summary{list-style:none;cursor:pointer;padding:16px 0 8px;margin-bottom:0;}
+  .card.seg>summary::-webkit-details-marker{display:none;}
+  .card.seg>summary::after{content:"›";float:right;color:var(--gold);font-size:22px;line-height:1;transition:transform .2s;}
+  .card.seg[open]>summary::after{transform:rotate(90deg);}
+  .card.seg>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
   .line{font-size:17px;}
   .bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
   .cp{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:6px 16px;cursor:pointer;}
@@ -576,9 +582,10 @@ def ep_page(ep, title, segs):
             prompt = (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{setting}，"
                       f"{ch}，{spk}說：{quote(text)}，{light(ep)}，紀錄片隨手拍風格，"
                       "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
-            parts.append(f'<div class="card"><div class="seg-head">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></div>'
+            # 每一段可收合（2026-12-15 使用者指示「每一個分段要能縮小」），預設展開
+            parts.append(f'<details class="card seg" open><summary class="seg-head">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></summary>'
                          f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>'
-                         f'<pre class="prompt">{esc(prompt)}</pre></div>')
+                         f'<pre class="prompt">{esc(prompt)}</pre></details>')
     # 三、YouTube 發布內容
     parts.append('<div class="sec">三、YouTube 發布內容</div><div class="card">'
                  f'<div class="line"><b>影片標題</b></div><pre class="prompt">{esc(yt_title)}</pre>'
