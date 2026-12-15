@@ -962,8 +962,15 @@ function gitMainSha_() {
 // 影片屬於哪一集：一念之間是 LONG；其他依標題開頭的集數（EP01…EP20）
 function titleKey_(vid, title) {
   if (vid === TITLE_LONG_ID_) return 'LONG';
-  const m = String(title || '').match(/^\s*(EP\d{2})\b/);
+  const m = String(title || '').match(/^\s*(?:與神對話\s*)?(EP\d{2})\b/);
   return m ? m[1] : null;
+}
+// 與神對話 YouTube 標題前面加系列名（2026-12-15 使用者指示「劇本 頻道 不要只講 epXX 在前面加上」，按鈕選「與神對話」）：
+// 劇本與計畫表照舊寫「EPxx｜…」，套用到 YouTube（每日更新、上傳）時才補成「與神對話 EPxx｜…」；已經有系列名就不重複加
+const SHEN_SERIES_ = '與神對話';
+function shenTitle_(t) {
+  t = String(t || '');
+  return /^EP\d{2}｜/.test(t) ? (SHEN_SERIES_ + ' ' + t).slice(0, 100) : t;
 }
 // 頻道上全部影片的 ID（直接查上傳清單，分頁取完，不只最近 20 支）
 function titleAllIds_() {
@@ -1078,8 +1085,8 @@ function titleBuildItems_(mode) {
     let to = s.title;
     const planned = P.title.find(x => x[0] === vid);
     if (auto && !planned && !(key && (P.ep[key] || P.desc[key] != null || P.tags[key]))) return;
-    if (planned) to = planned[1];
-    else if (key && P.ep[key]) to = P.ep[key];
+    if (planned) to = shenTitle_(planned[1]);
+    else if (key && P.ep[key]) to = shenTitle_(P.ep[key]);
     if (TITLE_KEEP_.indexOf(vid) >= 0) to = s.title;
     let toDesc = key && P.desc[key] != null ? P.desc[key] : (s.description || '');
     let toTags = s.tags || [];
@@ -8355,4 +8362,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '02d0a5b'; }
+function gasStampCode_() { return '8dd1361'; }
