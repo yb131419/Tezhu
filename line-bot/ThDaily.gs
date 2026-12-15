@@ -1,103 +1,431 @@
-// Threads 每日原創串（2026-12-15 使用者指示：每晚 19:00 自動發一則生活化、提問式的原創主串＋一則延伸回覆，不需人工批准）
-// 發文走 Meta 官方 Threads API（thCall_／thPublish_，金鑰沿用「設定 Threads金鑰」）。
-// 每天 19:00（台北）由觸發器 thDailyRun 執行；ytUploadNow 每 15 分鐘順便確認觸發器存在。
-// 結果記在指令碼屬性 TH_DAILY_LAST，每日回報的「Threads 海巡／發文」分類會讀取；失敗才馬上通知。
+// ===== Threads 經營系統（「彥彬｜生活筆記」@bin_16741）=====
+// 2026-12-15 使用者給《海巡系統操作手冊》指示「看文件直接接手優化」，並在確認卡選「全自動依表內排程發」（不需逐篇確認）：
+//  ・自己的串文一天三篇：08:30、14:30、19:00（主串文＋第一則延伸回覆），主題輪替，寫作前比較最近 14 天成效、每篇只調一個變因
+//  ・海巡一天四場：09:00、13:00、17:00、21:00；雙軌門檻、排除清單、每場最多 5 篇、回覆 1 句為主最多 2 句、遇到 429 立即停止
+//  ・時間不整點：每個場次在時間範圍內隨機（使用者指示「不要整點發，要範圍發文」）
+//  ・紀錄寫進「彥彬｜生活筆記 Threads 海巡資料庫」（候選貼文、草稿與發布、每日海巡紀錄、關鍵字庫、每日回報）
+// 只有一個觸發器 thTick（每 5 分鐘）：每天第一次執行時排好當天各場次的隨機時間（TH_SCHED），到時間就跑一個場次。
+// 海巡要 Meta 審核通過 threads_keyword_search 才搜得到別人的貼文；審核前只會搜到自己的貼文，這時海巡不動試算表、不發文。
 
-const TH_DAILY_HOUR = 19;
-const TH_DAILY_RECENT_N = 14;   // 記住最近 14 則主題，避免重複
+const TH_SLOTS = [
+  { k: 'own_am', type: 'own', h: 8, m: 30, label: '早上', win: [-10, 25] },
+  { k: 'pat_09', type: 'pat', h: 9, m: 0, label: '09:00', win: [-5, 12] },
+  { k: 'report', type: 'report', h: 9, m: 40, label: '09:30 回報', win: [0, 0] },
+  { k: 'pat_13', type: 'pat', h: 13, m: 0, label: '13:00', win: [-5, 25] },
+  { k: 'own_pm', type: 'own', h: 14, m: 30, label: '下午', win: [-10, 30] },
+  { k: 'pat_17', type: 'pat', h: 17, m: 0, label: '17:00', win: [-5, 25] },
+  { k: 'own_ev', type: 'own', h: 19, m: 0, label: '晚上', win: [-5, 35] },
+  { k: 'pat_21', type: 'pat', h: 21, m: 0, label: '21:00', win: [-5, 25] },
+];
+const TH_PAT_MAX = 5;            // 每場最多 5 篇
+const TH_TOPICS = ['想太多', '睡不著', '人際訊息與情緒', '靜心與心經', '念頭與放下', '工作', '家人與生活改變'];
+const TH_PAT_PREF = {            // 各場次優先巡的主題分類（對照關鍵字庫 B 欄）
+  '09:00': ['工作與生活改變', '家人與生活'],
+  '13:00': ['佛法／心經／靜心', '念頭與放下'],
+  '17:00': ['工作與生活改變', '家人與生活', '念頭與放下'],
+  '21:00': ['睡眠與夜晚', '人際訊息與情緒', '念頭與放下'],
+};
+const TH_BANNED = /不是[^。！？\n]{0,24}而是|願你|把心放輕|放輕一點|#|https?:|邀請碼|代幣|私訊我|加我/;
 
-// 2026-12-15 使用者指示「不要整點發，要範圍發文」：每天 18:30 排定當天 19:05–19:55 之間的隨機一個時間發文。
-// 舊版固定 19:00 的觸發器在第一次部署時刪掉（TH_DAILY_VER）。
+function thToday_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+function thNow_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+function thPad_(n) { return (n < 10 ? '0' : '') + n; }
+function thNum_(v) { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s ? Number(s) : 0; }
+function thTell_(text) {
+  const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
+  try { tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: [{ type: 'text', text: text }] }); } catch (e) { console.error('通知失敗：' + e); }
+}
+
+// ytUploadNow 每 15 分鐘呼叫：確保 thTick 觸發器存在；第一次換版時清掉舊的 thDailyRun／thDailyPlan 觸發器
 function thDailyEnsure_() {
-  if (prop_('TH_DAILY_VER') !== 'range-1') {
-    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'thDailyRun' || t.getHandlerFunction() === 'thDailyPlan').forEach(t => ScriptApp.deleteTrigger(t));
-    ScriptApp.newTrigger('thDailyPlan').timeBased().everyDays(1).atHour(18).nearMinute(30).inTimezone(TZ).create();
-    setProp_('TH_DAILY_VER', 'range-1');
+  if (prop_('TH_DAILY_VER') !== 'tick-1') {
+    ScriptApp.getProjectTriggers().filter(t => ['thDailyRun', 'thDailyPlan', 'thTick'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
+    ScriptApp.newTrigger('thTick').timeBased().everyMinutes(5).create();
+    setProp_('TH_DAILY_VER', 'tick-1');
     return;
   }
-  const have = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'thDailyPlan').length;
-  if (have < 1) ScriptApp.newTrigger('thDailyPlan').timeBased().everyDays(1).atHour(18).nearMinute(30).inTimezone(TZ).create();
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'thTick')) ScriptApp.newTrigger('thTick').timeBased().everyMinutes(5).create();
 }
+// 舊版觸發器若還在，轉給新流程
+function thDailyRun() { thTick(); }
+function thDailyPlan() { thTick(); }
 
-// 18:30 觸發：排定今天 19:05–19:55（台北）之間的隨機時間，一次性觸發 thDailyRun
-function thDailyPlan() {
-  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  if (prop_('TH_DAILY_DAY') === today) return 'already_posted';
-  const start = Date.parse(today + 'T19:05:00+08:00');
-  const target = start + Math.floor(Math.random() * 50 * 60000);
-  ScriptApp.newTrigger('thDailyRun').timeBased().at(new Date(target)).create();
-  setProp_('TH_DAILY_PLAN', Utilities.formatDate(new Date(target), TZ, 'HH:mm'));
-  return 'planned';
-}
-
-// 用 OpenAI 寫一組「主串＋延伸回覆」；最近的主題不重複。回傳 { main, reply }
-function thDailyWrite_(today, weekday) {
-  let recent = [];
-  try { recent = JSON.parse(prop_('TH_DAILY_RECENT') || '[]'); } catch (e) { recent = []; }
-  const system = [
-    '你是「彥彬｜生活筆記」在 Threads 的寫作助手，用繁體中文（台灣用語）寫。',
-    '風格：像朋友聊天，生活化、真實、溫和，不說教、不推銷、不提任何產品、不談投資賺錢或健康功效、不用 hashtag、表情符號最多一個。',
-    '時間：今天是 ' + today + '（' + weekday + '）晚上 ' + TH_DAILY_HOUR + ' 點，寫的是晚上的生活情境。',
-    '主串（main）：50 到 120 字，描寫一個生活小情境或觀察，最後用一個具體、容易回答的提問結尾，讓人想留言。',
-    '延伸回覆（reply）：作者本人接在主串下的第一則留言，30 到 80 字，寫自己實際的一個做法或想法，回應主串的情境，不要把問題完整答完。',
-    '不要重複下列最近寫過的題材：' + (recent.length ? recent.join('｜') : '（無）'),
-    '只輸出 JSON，格式：{"main":"主串","reply":"延伸回覆"}',
-  ].join('\n');
-  const raw = callOpenAI_(system, [{ role: 'user', content: '寫今天晚上的一組主串與延伸回覆。' }], true, null, { temperature: 0.9, maxTokens: 800 });
-  const j = JSON.parse(raw);
-  const main = String(j.main || '').trim(), reply = String(j.reply || '').trim();
-  if (main.length < 15 || reply.length < 8) throw new Error('AI 寫出的內容太短，重新產生');
-  return { main: main, reply: reply };
-}
-
-// 排定的時間到了：寫文 → 發主串 → 發延伸回覆。同一天只發一次。
-function thDailyRun() {
-  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  if (prop_('TH_DAILY_DAY') === today) return 'already_posted';
-  const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
-  const tell = text => { try { tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: [{ type: 'text', text: text }] }); } catch (e) { console.error('通知失敗：' + e); } };
-  const th = prop_('TH_USER');
-  if (!th || !prop_('TH_TOKEN')) { tell('🧵 每晚原創串沒發：還沒設定 Threads 金鑰（傳「設定 Threads金鑰」）。'); return 'no_key'; }
-  const weekday = WEEK[Number(Utilities.formatDate(new Date(), TZ, 'u')) % 7];
-  let w = null, lastErr = '';
-  for (let i = 0; i < 2 && !w; i++) {   // AI 寫文失敗先重試一次
-    try { w = thDailyWrite_(today, weekday); } catch (e) { lastErr = String(e && e.message || e); console.error('Threads 原創串寫文失敗（第 ' + (i + 1) + ' 次）：' + lastErr); }
-  }
-  if (!w) { setProp_('TH_DAILY_DAY', today); tell('🧵 今晚的 Threads 原創串沒發成：寫文失敗（' + noTok_(lastErr).slice(0, 120) + '）。'); return 'write_failed'; }
-  setProp_('TH_DAILY_DAY', today);   // 先標記，避免重試時重複發
-  let link = '';
-  try {
-    const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(w.main) });
-    link = thPublish_(rc.id, w.reply);   // 延伸回覆在 thPublish_ 內發（失敗會排進佇列補）
-  } catch (e) {
-    const msg = noTok_(String(e && e.message || e)).slice(0, 160);
-    console.error('Threads 原創串發文失敗：' + msg);
-    socSheetLog_('th', '每日原創串', 0, '失敗：' + msg);
-    setProp_('TH_DAILY_DAY', '');
-    if (prop_('TH_DAILY_RETRIED') !== today) {   // 發文失敗先自動再試一次（10 分鐘後），兩次都失敗才通知
-      setProp_('TH_DAILY_RETRIED', today);
-      ScriptApp.newTrigger('thDailyRun').timeBased().after(10 * 60 * 1000).create();
-      return 'retry_scheduled';
+// 當天的排程：每個場次在範圍內隨機一個時間，避開整點與半點
+function thSched_() {
+  const today = thToday_();
+  let s = null;
+  try { s = JSON.parse(prop_('TH_SCHED') || 'null'); } catch (e) { s = null; }
+  if (s && s.date === today) return s;
+  if (s && s.date) setProp_('TH_SCHED_PREV', JSON.stringify(s));
+  const now = Date.now();
+  s = { date: today, items: {} };
+  TH_SLOTS.forEach(x => {
+    const nominal = Date.parse(today + 'T' + thPad_(x.h) + ':' + thPad_(x.m) + ':00+08:00');
+    const a = nominal + x.win[0] * 60000, b = nominal + x.win[1] * 60000;
+    let at = a + Math.floor(Math.random() * Math.max(1, b - a));
+    if (x.type !== 'report') {
+      const mm = Number(Utilities.formatDate(new Date(at), TZ, 'm'));
+      if (mm % 30 === 0) at += (2 + Math.floor(Math.random() * 4)) * 60000;
     }
-    setProp_('TH_DAILY_DAY', today);   // 今天不再自動重試
-    tell('🧵 今晚的 Threads 原創串發文失敗（已自動重試一次）：' + msg);
-    return 'post_failed';
+    s.items[x.k] = { at: at, st: b + 30 * 60000 < now ? 'skip' : '' };   // 今天已經過了的場次（第一次部署）不補
+  });
+  setProp_('TH_SCHED', JSON.stringify(s));
+  return s;
+}
+
+// 每 5 分鐘：有到時間的場次就跑一個
+function thTick() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) return;
+  try {
+    const s = thSched_();
+    const now = Date.now();
+    const x = TH_SLOTS.filter(y => s.items[y.k] && !s.items[y.k].st && s.items[y.k].at <= now)[0];
+    if (!x) return;
+    const it = s.items[x.k];
+    if (now - it.at > 90 * 60000) { it.st = 'late'; setProp_('TH_SCHED', JSON.stringify(s)); return; }
+    it.st = 'run';
+    setProp_('TH_SCHED', JSON.stringify(s));
+    let r = '';
+    try { r = x.type === 'own' ? thOwnPost_(x) : x.type === 'pat' ? thPatrol_(x) : thReport_(); }
+    catch (e) { r = 'err'; console.error('Threads ' + x.k + ' 失敗：' + (e && e.stack || e)); it.err = noTok_(String(e && e.message || e)).slice(0, 120); }
+    if ((r === 'retry' || r === 'err') && !it.retried) {   // 失敗先自動再試一次（10 分鐘後），兩次都失敗才通知
+      it.retried = true; it.at = Date.now() + 10 * 60000; it.st = '';
+    } else {
+      it.st = r || 'done';
+      if ((r === 'retry' || r === 'err') && x.type === 'own') thTell_('🧵 Threads ' + x.label + '的串文發文失敗（已自動重試一次）：' + (it.err || '原因不明'));
+      if (r === 'err' && x.type !== 'own') thTell_('🧵 Threads ' + x.label + (x.type === 'pat' ? ' 海巡' : '') + '沒完成：' + (it.err || '原因不明'));
+    }
+    setProp_('TH_SCHED', JSON.stringify(s));
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- 試算表小工具 ---------- */
+function thSheet_(name) { const ss = threadsPatrolSs_(); return ss ? ss.getSheetByName(name) : null; }
+function thNextId_(sh, prefix) {
+  const n = Math.max(0, sh.getLastRow() - 3);
+  const vals = n ? sh.getRange(4, 1, n, 1).getValues() : [];
+  let max = 0;
+  vals.forEach(r => { const m = String(r[0]).match(new RegExp('^' + prefix + '(\\d+)')); if (m) max = Math.max(max, Number(m[1])); });
+  return prefix + ('00' + (max + 1)).slice(-3);
+}
+function thPermalink_(id) { try { return thCall_('get', id, { fields: 'permalink' }).permalink || ''; } catch (e) { return ''; } }
+// 自己貼文的瀏覽／愛心／回覆（要 threads_manage_insights；沒有權限就回 null，當天不再試）
+function thInsights_(id) {
+  if (prop_('TH_INSIGHTS_NO') === thToday_()) return null;
+  try {
+    const j = thCall_('get', id + '/insights', { metric: 'views,likes,replies' });
+    const o = {};
+    (j.data || []).forEach(d => { o[d.name] = d.total_value ? d.total_value.value : (d.values && d.values.length ? d.values[d.values.length - 1].value : null); });
+    return o;
+  } catch (e) {
+    if (/權限|permission/i.test(String(e.message))) setProp_('TH_INSIGHTS_NO', thToday_());
+    return null;
   }
-  const recent = (() => { try { return JSON.parse(prop_('TH_DAILY_RECENT') || '[]'); } catch (e) { return []; } })();
-  recent.push(w.main.slice(0, 40));
-  setProp_('TH_DAILY_RECENT', JSON.stringify(recent.slice(-TH_DAILY_RECENT_N)));
-  setProp_('TH_DAILY_LAST', JSON.stringify({ date: today, main: w.main.slice(0, 60), reply: w.reply.slice(0, 40), link: link }));
-  socSheetLog_('th', '每日原創串', 0, '已發：' + w.main.slice(0, 40) + (link ? '（' + link + '）' : ''));
+}
+function thMetricText_(o) {
+  const f = v => (v === null || v === undefined || v === '') ? '未提供' : v;
+  return o ? '瀏覽 ' + f(o.views) + '｜愛心 ' + f(o.likes) + '｜回覆 ' + f(o.replies) : '瀏覽 未提供｜愛心 未提供｜回覆 未提供';
+}
+// 檢查文字有沒有違反寫作規則
+function thStyleOk_(t, maxLen, maxLines) {
+  t = String(t || '').trim();
+  if (!t || t.length > maxLen || TH_BANNED.test(t)) return false;
+  return t.split('\n').filter(x => x.trim()).length <= maxLines;
+}
+// 發一則（可選擇回覆哪一則），回傳 { id, link }
+function thPostText_(text, replyTo) {
+  const th = prop_('TH_USER');
+  const p = { media_type: 'TEXT', text: thText_(text) };
+  if (replyTo) p.reply_to_id = replyTo;
+  const rc = thCall_('post', th + '/threads', p);
+  const pub = thCall_('post', th + '/threads_publish', { creation_id: rc.id });
+  return { id: pub.id, link: thPermalink_(pub.id) };
+}
+
+/* ---------- 自己的串文 ---------- */
+// 最近 14 天自己的主串文＋成效（用來迭代）
+function thOwnHistory_() {
+  const since = Math.floor((Date.now() - 14 * 86400000) / 1000);
+  let data = [];
+  try { data = thCall_('get', 'me/threads', { fields: 'id,text,timestamp,permalink', since: String(since), limit: '50' }).data || []; }
+  catch (e) { console.error('讀自己的串文失敗：' + e); return []; }
+  data = data.filter(x => x.text && String(x.text).trim()).slice(0, 30);
+  return data.map(x => ({ text: String(x.text).replace(/\s+/g, ' ').slice(0, 60), at: String(x.timestamp || '').slice(0, 10), m: thInsights_(x.id) }));
+}
+function thOwnWrite_(slot) {
+  const now = new Date();
+  const hm = Utilities.formatDate(now, TZ, 'HH:mm');
+  const weekday = WEEK[Number(Utilities.formatDate(now, TZ, 'u')) % 7];
+  const idx = Number(prop_('TH_TOPIC_IDX')) || 0;
+  const topic = TH_TOPICS[idx % TH_TOPICS.length];
+  const hist = thOwnHistory_();
+  const withM = hist.filter(h => h.m && h.m.views != null).sort((a, b) => Number(b.m.views) - Number(a.m.views));
+  const histText = (withM.length ? withM : hist).slice(0, 14).map(h => '- ' + h.at + '｜' + thMetricText_(h.m) + '｜' + h.text).join('\n') || '（沒有資料）';
+  const system = [
+    '你幫「彥彬｜生活筆記」（Threads @bin_16741）寫自己的串文。定位：每天一分鐘陪人把心放慢一點。用繁體中文（台灣用語），像真人隨口說話。',
+    '現在是 ' + thToday_() + '（星期' + weekday + '）' + hm + '，這是' + slot.label + '的串文。內容提到的時間、情境要符合現在，不要時間錯位。',
+    '這篇的主題方向：' + topic + '（要自然、貼近' + slot.label + '的生活情境，不適合就換成相近的日常題材）。',
+    '主串文（main）：1 到 2 行，用具體生活細節，最後留一個好回答的短問題（可以二選一）。',
+    '第一則延伸回覆（reply）：1 行，寫自己一個很小的實際做法，把選擇還給對方，不要把問題答完。',
+    '第一人稱可以承認自己做不到、還沒想通；不要捏造誇張經歷。',
+    '禁止：「不是…而是…」句型、文青結尾（例如「願你…」「把心放輕一點」）、鋪陳、模板、總結腔、療癒師式複述、建議清單、hashtag、連結、邀請碼、推銷、醫療或投資建議。',
+    '範例　主串文：如果時間能自己安排，你最想把時間給誰？　延伸回覆：知道為誰努力，累也有方向。',
+    '迭代：先看下面最近 14 天自己的串文成效（依瀏覽排序），找出有效元素保留，這篇只調整一個變因（例如場景、開頭、提問方式、長度其中一個）。',
+    '最近 14 天：\n' + histText,
+    '只輸出 JSON：{"topic":"主題分類","keep":"保留的有效元素","variable":"這次調整的一個變因","main":"主串文","reply":"延伸回覆"}',
+  ].join('\n');
+  let last = '';
+  for (let i = 0; i < 3; i++) {
+    try {
+      const j = JSON.parse(callOpenAI_(system, [{ role: 'user', content: '寫這一篇。' + (last ? '上一版不合規則（' + last + '），重寫。' : '') }], true, null, { temperature: 0.9, maxTokens: 700 }));
+      const main = String(j.main || '').trim(), reply = String(j.reply || '').trim();
+      if (!thStyleOk_(main, 110, 2)) { last = '主串文太長、超過 2 行或用了禁用寫法'; continue; }
+      if (!thStyleOk_(reply, 60, 1)) { last = '延伸回覆超過 1 行或用了禁用寫法'; continue; }
+      setProp_('TH_TOPIC_IDX', String(idx + 1));
+      return { main: main, reply: reply, topic: String(j.topic || topic), keep: String(j.keep || ''), variable: String(j.variable || '') };
+    } catch (e) { last = String(e.message || e).slice(0, 60); }
+  }
+  throw new Error('寫文三次都不合規則：' + last);
+}
+function thOwnPost_(slot) {
+  if (!SOC.th.ok()) { thTell_('🧵 Threads 還沒設定金鑰（傳「設定 Threads金鑰」），' + slot.label + '的串文沒發。'); return 'no_key'; }
+  const w = thOwnWrite_(slot);
+  let main;
+  try { main = thPostText_(w.main); }
+  catch (e) { console.error('主串文發文失敗：' + e); thLogOwn_(slot, w, null, null, '發布失敗：' + noTok_(String(e.message)).slice(0, 80)); return 'retry'; }
+  let rep = null;
+  const waits = [3000, 8000, 15000];
+  for (let i = 0; i <= waits.length && !rep; i++) {
+    try { rep = thPostText_(w.reply, main.id); }
+    catch (e) { if (i < waits.length) Utilities.sleep(waits[i]); else thReplyQueue_(main.id, w.reply, '自己的串文（' + slot.label + '）'); }
+  }
+  thLogOwn_(slot, w, main, rep, '');
   return 'posted';
 }
+function thLogOwn_(slot, w, main, rep, err) {
+  try {
+    const sh = thSheet_('草稿與發布');
+    if (!sh) return;
+    const id = thNextId_(sh, 'D');
+    const follow = Utilities.formatDate(new Date(Date.now() + 3 * 86400000), TZ, 'yyyy-MM-dd');
+    const note = '小乖自動｜自己的串文｜' + slot.label + '場｜主題：' + w.topic + '｜迭代：保留' + (w.keep || '—') + '，調整' + (w.variable || '—')
+      + (main ? '｜ID:' + main.id : '') + (rep ? '｜延伸回覆：' + (rep.link || rep.id) : (main ? '｜延伸回覆稍後補發' : '')) + (err ? '｜' + err : '') + '｜待 09:30 回報';
+    sh.appendRow([id, '', '原創貼文', '', '主串文：\n' + w.main + '\n\n第一則延伸回覆：\n' + w.reply, '提問互動', '自動（不需逐篇確認）', main ? '已發布' : '發布失敗', thNow_(), main ? main.link : '', follow, note, '']);
+  } catch (e) { console.error('寫「草稿與發布」失敗：' + e); }
+}
 
-// 每日回報用：昨天（或最近一次）原創串的狀態，回傳幾行文字
-function thDailyStatusLines_() {
-  let last = null;
-  try { last = JSON.parse(prop_('TH_DAILY_LAST') || 'null'); } catch (e) { last = null; }
-  if (!last) return [];
-  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+/* ---------- 海巡 ---------- */
+const TH_PAT_FIELDS = ['id,text,username,timestamp,permalink,like_count,reply_count', 'id,text,username,timestamp,permalink,like_count', 'id,text,username,timestamp,permalink'];
+function thPatSearch_(q) {
+  const start = Number(prop_('TH_PAT_FIELDS_I')) || 0;
+  for (let i = start; i < TH_PAT_FIELDS.length; i++) {
+    try {
+      const d = thCall_('get', 'keyword_search', { q: q, search_type: 'TOP', fields: TH_PAT_FIELDS[i] }).data || [];
+      if (i !== start) setProp_('TH_PAT_FIELDS_I', String(i));
+      return d;
+    } catch (e) {
+      if (i < TH_PAT_FIELDS.length - 1 && /nonexist|unsupported|field/i.test(String(e.message))) continue;
+      throw e;
+    }
+  }
+  return [];
+}
+function thIsLimit_(m) { return /429|rate.?limit|too many|發文次數到上限|限流/i.test(String(m)); }
+// 從關鍵字庫挑 3 組：優先本場次的主題分類，再依「最後搜尋日期」最舊、優先級高的先
+function thPatPickKw_(sh, label) {
+  const n = Math.max(0, sh.getLastRow() - 3);
+  const rows = n ? sh.getRange(4, 1, n, 10).getValues() : [];
+  const pr = { '高': 0, '中': 1, '低': 2 };
+  const pref = TH_PAT_PREF[label] || [];
+  const list = rows.map((r, i) => ({ row: i + 4, cat: String(r[1]), kw: String(r[2]).trim(), angle: String(r[5]), risk: String(r[6]), on: String(r[7]), last: r[8] instanceof Date ? Utilities.formatDate(r[8], TZ, 'yyyy-MM-dd') : String(r[8] || ''), p: pr[String(r[4])] != null ? pr[String(r[4])] : 1 }))
+    .filter(x => x.kw && /啟用/.test(x.on));
+  const sortFn = (a, b) => a.last.localeCompare(b.last) || a.p - b.p;
+  const first = list.filter(x => pref.indexOf(x.cat) >= 0).sort(sortFn);
+  const rest = list.filter(x => pref.indexOf(x.cat) < 0).sort(sortFn);
+  return first.concat(rest).slice(0, 3);
+}
+function thPatrol_(slot) {
+  if (!SOC.th.ok()) return 'no_key';
+  const ss = threadsPatrolSs_();
+  if (!ss) return 'no_sheet';
+  const kwSh = ss.getSheetByName('關鍵字庫'), candSh = ss.getSheetByName('候選貼文'), draftSh = ss.getSheetByName('草稿與發布');
+  if (!kwSh || !candSh || !draftSh) throw new Error('海巡資料庫少了關鍵字庫／候選貼文／草稿與發布分頁');
+  const me = String(prop_('TH_NAME') || '').toLowerCase();
+  const kws = thPatPickKw_(kwSh, slot.label);
+  let searches = 0, limited = false, err = '';
+  const raw = [];
+  for (let i = 0; i < kws.length && !limited; i++) {
+    try {
+      thPatSearch_(kws[i].kw).forEach(p => { p._kw = kws[i]; raw.push(p); });
+      searches++;
+    } catch (e) { if (thIsLimit_(e.message)) limited = true; else err = noTok_(String(e.message)).slice(0, 100); }
+    if (i < kws.length - 1) Utilities.sleep(2000);
+  }
+  const others = raw.filter(p => p.username && String(p.username).toLowerCase() !== me);
+  const prev = (() => { try { return JSON.parse(prop_('TH_PAT_STATE') || '{}'); } catch (e) { return {}; } })();
+  // 審核前：只搜得到自己的貼文。這時不動試算表、不發文，只記狀態（狀態改變時通知一次）
+  if (!limited && !others.length) {
+    const why = err ? '搜尋出錯：' + err : '搜尋只回傳自己的貼文（threads_keyword_search 還沒通過 Meta 審核）';
+    setProp_('TH_PAT_STATE', JSON.stringify({ ok: false, date: thToday_(), why: why }));
+    if (prev.ok !== false) thTell_('🧵 小乖海巡還不能搜尋別人的貼文：' + why + '。這段期間海巡請先維持 Muse 執行；自己的串文小乖照常發。');
+    return 'not_ready';
+  }
+  setProp_('TH_PAT_STATE', JSON.stringify({ ok: true, date: thToday_() }));
+  if (prev.ok !== true) thTell_('🧵 小乖海巡已經能搜尋別人的貼文，開始依排程自動海巡。請到 Muse 把海巡任務關掉，避免重複回覆。');
+  // 去重：試算表已有的原串文 ID（Muse 寫過的也算）
+  const cn = Math.max(0, candSh.getLastRow() - 3);
+  const seen = {};
+  (cn ? candSh.getRange(4, 20, cn, 1).getValues() : []).forEach(r => { if (r[0]) seen[String(r[0])] = 1; });
+  const weekAgo = Date.now() - 7 * 86400000;
+  const pool = [], dup = {};
+  others.forEach(p => {
+    if (seen[p.id] || dup[p.id]) return;
+    dup[p.id] = 1;
+    if (p.timestamp && Date.parse(p.timestamp) < weekAgo) return;
+    const likes = p.like_count, reps = p.reply_count;
+    const pass = (likes != null && Number(likes) >= 30) || (reps != null && Number(reps) >= 5);   // 搜尋不回傳瀏覽量 → 用互動門檻
+    if (pass) pool.push(p);
+  });
+  pool.sort((a, b) => (Number(b.like_count) || 0) - (Number(a.like_count) || 0));
+  const evalList = pool.slice(0, 10);
+  const picks = evalList.length ? thPatEval_(evalList) : [];
+  let posted = 0, picked = 0;
+  const lines = [];
+  const fmt = v => (v === null || v === undefined) ? '未提供' : v;
+  for (let i = 0; i < evalList.length; i++) {
+    const p = evalList[i], ev = picks.filter(x => String(x.id) === String(p.id))[0] || {};
+    const reply = String(ev.reply || '').trim();
+    const go = !limited && ev.action === '回覆' && Number(ev.fit) >= 4 && ev.risk === '低' && !ev.exclude && picked < TH_PAT_MAX && thStyleOk_(reply, 90, 2);
+    const cid = thNextId_(candSh, 'C');
+    let status = go ? '' : '略過', myPost = null, perr = '';
+    if (go) {
+      picked++;
+      try {
+        if (posted) Utilities.sleep(20000 + Math.floor(Math.random() * 20000));   // 不連續快速發布
+        myPost = thPostText_(reply, p.id);
+        posted++; status = '已發布';
+      } catch (e) {
+        perr = noTok_(String(e.message)).slice(0, 80);
+        if (thIsLimit_(perr)) limited = true;   // 429 立即停止、不重試
+        status = '發布失敗';
+      }
+    }
+    candSh.appendRow([cid, thNow_(), p._kw.kw, '@' + p.username, '', p.permalink || '', String(ev.summary || '').slice(0, 60), String(ev.topic || p._kw.cat),
+      ev.fit || '', ev.potential || '', ev.risk || '', go ? '寫回覆草稿' : '略過', status,
+      '小乖自動｜' + slot.label + ' 場次｜互動門檻入選' + (ev.exclude ? '｜排除：' + ev.exclude : '') + (perr ? '｜' + perr : ''),
+      go ? reply : '', '未提供', fmt(p.like_count), fmt(p.reply_count), thNow_(), String(p.id)]);
+    if (go) {
+      const did = thNextId_(draftSh, 'D');
+      draftSh.appendRow([did, cid, '回覆', '@' + p.username, reply, '溫和陪伴', '自動（不需逐篇確認）', status, thNow_(), myPost ? myPost.link : '',
+        Utilities.formatDate(new Date(Date.now() + 3 * 86400000), TZ, 'yyyy-MM-dd'),
+        '小乖自動｜海巡 ' + slot.label + ' 場次｜互動門檻入選' + (myPost ? '｜ID:' + myPost.id : '') + (perr ? '｜' + perr : '') + '｜待 09:30 回報', p.permalink || '']);
+      lines.push(did + '（@' + p.username + '）' + status);
+    }
+  }
+  kws.forEach(k => { try { kwSh.getRange(k.row, 9).setValue(thToday_()); } catch (e) { } });   // 關鍵字庫：最後搜尋日期
+  thPatLogDay_(ss, slot, kws, searches, others.length, picked, posted, limited, evalList.length, lines);
+  let log = [];
+  try { log = JSON.parse(prop_('TH_PAT_LOG') || '[]'); } catch (e) { log = []; }
+  log.push({ d: thToday_(), s: slot.label, n: searches, f: others.length, p: picked, o: posted, l: limited ? 1 : 0 });
+  setProp_('TH_PAT_LOG', JSON.stringify(log.slice(-12)));
+  if (limited) thTell_('🧵 海巡 ' + slot.label + ' 場次遇到 Threads 限流，已立即停止、不重試。');
+  return 'patrolled';
+}
+// AI 評估候選：契合度、風險、排除清單，並寫 1 句為主、最多 2 句的回覆
+function thPatEval_(list) {
+  const items = list.map(p => ({ id: String(p.id), kw: p._kw.kw, angle: p._kw.angle, risk_note: p._kw.risk, text: String(p.text || '').slice(0, 400) }));
+  const system = [
+    '你幫「彥彬｜生活筆記」（Threads @bin_16741）評估別人的公開貼文，決定要不要留言回覆。定位：陪人把心放慢一點。用繁體中文（台灣用語）。',
+    '排除清單（命中就 action=略過、exclude 寫類型）：投資建議、賭博、醫療診斷、自傷或急性危機、政治爭吵、詐騙導流、未成年、仇恨、算命療效保證、垃圾或搬運內容、廣告。',
+    '出現自傷念頭、急性危機或喪親等重大失去的脆弱狀態：一律略過，不自動留言。',
+    '評分：fit 契合度 1–5、potential 互動潛力 1–5、risk 風險 低／中／高。只有內容具體、契合定位、風險低的才 action=回覆。',
+    '回覆規則：1 句為主、最多 2 句；先接對方貼文裡的具體細節，貼切具體；可以留一個短問題；第一人稱可承認自己也做不到。',
+    '禁止：「不是…而是…」、文青結尾（「願你…」「把心放輕一點」）、說教、總結腔、療癒師式複述、建議清單、hashtag、連結、邀請碼、推銷、要求追蹤或私訊、醫療或投資建議、算命。',
+    '範例回覆：很正常，我也曾忙到忘了吃飯。你今天有留一點時間給自己嗎？',
+    'summary 用自己的話寫 30 字內摘要，不要複製原文。topic 寫主題分類。',
+    '只輸出 JSON：{"items":[{"id":"","fit":1,"potential":1,"risk":"低","exclude":"","topic":"","summary":"","action":"回覆或略過","reply":""}]}',
+  ].join('\n');
+  try {
+    const j = JSON.parse(callOpenAI_(system, [{ role: 'user', content: JSON.stringify(items) }], true, null, { temperature: 0.6, maxTokens: 3000 }));
+    return j.items || [];
+  } catch (e) { console.error('海巡評估失敗：' + e); return []; }
+}
+function thPatLogDay_(ss, slot, kws, searches, found, picked, posted, limited, qualified, lines) {
+  const sh = ss.getSheetByName('每日海巡紀錄');
+  if (!sh) return;
+  const today = thToday_();
+  const n = Math.max(0, sh.getLastRow() - 3);
+  const vals = n ? sh.getRange(4, 1, n, 9).getValues() : [];
+  let row = 0;
+  vals.forEach((r, i) => { const d = r[0] instanceof Date ? Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd') : String(r[0]); if (d === today) row = i + 4; });
+  const kwText = slot.label + '：' + kws.map(k => k.kw).join('、');
+  const note = slot.label + ' 場次（小乖自動）：搜尋 ' + searches + ' 組、回傳別人的串文 ' + found + ' 則、達互動門檻 ' + qualified + ' 則（瀏覽量未提供，以愛心 30／回覆 5 門檻），入選 ' + picked + ' 篇、發布 ' + posted + ' 篇' + (limited ? '；遇到限流已停止' : '') + (lines.length ? '（' + lines.join('、') + '）' : '');
+  if (!row) { sh.appendRow([today, kwText, searches, found, picked, picked, posted, limited ? '是' : '否', note]); return; }
+  const r = vals[row - 4];
+  sh.getRange(row, 2, 1, 8).setValues([[
+    (r[1] ? r[1] + '；' : '') + kwText, thNum_(r[2]) + searches, thNum_(r[3]) + found, thNum_(r[4]) + picked, thNum_(r[5]) + picked, thNum_(r[6]) + posted,
+    limited || r[7] === '是' ? '是' : '否', (r[8] ? r[8] + '｜' : '') + note]]);
+}
+
+/* ---------- 09:30 回報（寫進「每日回報」分頁）---------- */
+// 今天若已經有回報列（例如 Muse 還在寫），就不重複寫；沒有才由小乖寫，10:15 的補推會送到 LINE／Telegram。
+function thReport_() {
+  const ss = threadsPatrolSs_();
+  if (!ss) return 'no_sheet';
+  const rep = ss.getSheetByName('每日回報'), draft = ss.getSheetByName('草稿與發布');
+  if (!rep || !draft) return 'no_sheet';
+  const today = thToday_();
+  const rn = Math.max(0, rep.getLastRow() - 3);
+  const has = (rn ? rep.getRange(4, 1, rn, 1).getValues() : []).some(r => (r[0] instanceof Date ? Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd') : String(r[0])) === today);
+  if (has) return 'exists';
+  const dn = Math.max(0, draft.getLastRow() - 3);
+  const drows = dn ? draft.getRange(4, 1, dn, 13).getValues() : [];
+  const mine = [];
+  drows.forEach((r, i) => { if (/小乖自動/.test(String(r[11])) && /待 09:30 回報/.test(String(r[11]))) mine.push({ row: i + 4, r: r }); });
+  let log = [];
+  try { log = JSON.parse(prop_('TH_PAT_LOG') || '[]'); } catch (e) { log = []; }
   const yest = Utilities.formatDate(new Date(Date.now() - 86400000), TZ, 'yyyy-MM-dd');
-  if (last.date !== today && last.date !== yest) return [];
-  return ['原創串 ' + (last.date === today ? '今晚' : '昨晚') + ' 19:00 已發：' + last.main.slice(0, 30) + '…（含延伸回覆）'];
+  const sess = log.filter(x => x.d === today || x.d === yest);
+  const st = (() => { try { return JSON.parse(prop_('TH_PAT_STATE') || '{}'); } catch (e) { return {}; } })();
+  const sum = k => sess.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+  const own = mine.filter(m => m.r[2] === '原創貼文'), pat = mine.filter(m => m.r[2] === '回覆');
+  const ok = mine.filter(m => m.r[7] === '已發布');
+  const idOf = m => (String(m.r[11]).match(/ID:(\d+)/) || [])[1];
+  const links = [], texts = [], metrics = [], summary = [];
+  mine.forEach(m => {
+    const r = m.r, isOwn = r[2] === '原創貼文';
+    const tag = r[0] + '（' + (isOwn ? '自己的串文' : r[3]) + '）';
+    links.push(tag + '：' + (r[9] || '未發布，無連結') + (isOwn ? '' : '\n　原貼文：' + (r[12] || '未提供')));
+    texts.push(r[0] + '：' + r[4]);
+    const id = idOf(m);
+    metrics.push(r[0] + (isOwn ? ' 自己的串文：' : ' 海巡回覆（我的回覆）：') + (id ? thMetricText_(thInsights_(id)) : '未發布'));
+    summary.push(tag + '：' + String(r[11]).split('｜').slice(1, 3).join('｜') + '；' + r[7]);
+  });
+  const patNote = st.ok === false ? '海巡（小乖）：' + (st.why || '還不能搜尋別人的貼文') + '，暫無小乖海巡場次。' : '';
+  rep.appendRow([today, Utilities.formatDate(new Date(), TZ, 'HH:mm'),
+    '小乖自動：前一天 13:00、17:00、21:00 與當天 09:00 海巡；前一天 14:30、19:00 與當天 08:30 自己的串文（範圍時間發布）',
+    sum('n'), sum('p'), mine.length, ok.length, sess.some(x => x.l) ? '是' : '否',
+    ['總計：自己的串文 ' + own.length + ' 篇、海巡回覆 ' + pat.length + ' 篇，已發布 ' + ok.length + ' 篇。', patNote].concat(summary).filter(Boolean).join('\n'),
+    '無', '全自動（使用者 2026-12-15 選擇不需逐篇確認）', patNote || '數字 Threads 未回傳就寫「未提供」，不推測。',
+    links.join('\n') || '無', texts.join('\n\n') || '無', '數據時間：' + thNow_() + '\n' + (metrics.join('\n') || '無')]);
+  mine.forEach(m => { try { draft.getRange(m.row, 12).setValue(String(m.r[11]).replace('待 09:30 回報', '已於 ' + today + ' 09:30 回報')); } catch (e) { } });
+  return 'reported';
+}
+
+/* ---------- 給每日回報（ShenDaily）用的摘要 ---------- */
+function thDailyStatusLines_() {
+  const out = [];
+  let prev = null, cur = null;
+  try { prev = JSON.parse(prop_('TH_SCHED_PREV') || 'null'); } catch (e) { prev = null; }
+  try { cur = JSON.parse(prop_('TH_SCHED') || 'null'); } catch (e) { cur = null; }
+  const cnt = (s, ks) => s && s.items ? ks.filter(k => s.items[k] && s.items[k].st === 'posted').length : 0;
+  const yest = Utilities.formatDate(new Date(Date.now() - 86400000), TZ, 'yyyy-MM-dd');
+  const y = prev && prev.date === yest ? cnt(prev, ['own_pm', 'own_ev']) : 0;
+  const t = cur && cur.date === thToday_() ? cnt(cur, ['own_am']) : 0;
+  if (y || t) out.push('小乖自己的串文：昨天下午／晚上 ' + y + ' 篇、今天早上 ' + t + ' 篇已發（含延伸回覆）');
+  let st = {};
+  try { st = JSON.parse(prop_('TH_PAT_STATE') || '{}'); } catch (e) { st = {}; }
+  if (st.ok === false) out.push('小乖海巡：還不能搜尋別人的貼文（等 Meta 審核）');
+  return out;
 }
