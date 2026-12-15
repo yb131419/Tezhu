@@ -1324,6 +1324,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       <div class="quick-row">
         <button class="quick" onclick="xtrOpen()">📈 交易</button>
         <button class="quick" onclick="openView('reminders')">🔔 提醒</button>
+        <button class="quick" onclick="openView('office')">🏢 辦公室</button>
         <button class="quick" onclick="location.href='ShenScripts.html'">📜 劇本</button>
         <button class="quick" onclick="ytmOpen()">🎬 轉成文字稿</button>
       </div>
@@ -1356,6 +1357,65 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       <span class="chev">›</span>
     </a>
     <div class="build-tag" id="homeBuild"></div>
+  </section>
+
+  <!-- 系統辦公室（浮空小島） -->
+  <section id="view-office" class="view">
+    <div class="off-top"><h2>系統辦公室</h2><div class="t" id="offTime">點島看各系統狀態</div></div>
+    <div class="off-wrap">
+      <div class="off-stage" id="offStage">
+        <div class="off-scene" id="offScene">
+          <button class="off-isl" style="left:24px;top:170px;width:150px;height:96px" onclick="offAsk('haipatrol')" aria-label="海巡"></button>
+          <span class="off-bld roof" style="left:50px;top:198px"></span><span class="off-bld" style="left:92px;top:206px"></span>
+          <span class="off-lbl" style="left:99px;top:146px">海巡</span>
+          <span class="off-st" style="left:99px;top:282px">點一下問小乖</span>
+
+          <button class="off-isl g" style="left:206px;top:150px;width:160px;height:100px" onclick="offAsk('thread')" aria-label="串文"></button>
+          <span class="off-bld roof" style="left:240px;top:180px"></span><span class="off-bld" style="left:290px;top:186px"></span>
+          <span class="off-lbl" style="left:286px;top:126px">串文</span>
+          <span class="off-st" style="left:286px;top:262px">點一下問小乖</span>
+
+          <button class="off-isl b" style="left:100px;top:320px;width:180px;height:110px" onclick="offAsk('biz')" aria-label="經營"></button>
+          <span class="off-bld roof" style="left:140px;top:350px"></span><span class="off-bld" style="left:196px;top:356px"></span>
+          <span class="off-lbl" style="left:190px;top:296px">經營</span>
+          <span class="off-st" style="left:190px;top:440px">點一下問小乖</span>
+
+          <button class="off-isl p" style="left:-16px;top:400px;width:150px;height:96px" onclick="offAsk('fans')" aria-label="粉絲"></button>
+          <span class="off-bld" style="left:20px;top:430px"></span>
+          <span class="off-lbl" style="left:58px;top:378px">粉絲</span>
+          <span class="off-st" style="left:58px;top:512px">點一下問小乖</span>
+
+          <button class="off-isl g" style="left:250px;top:430px;width:140px;height:90px" onclick="offAsk('ig')" aria-label="IG"></button>
+          <span class="off-bld roof" style="left:276px;top:458px"></span>
+          <span class="off-lbl" style="left:320px;top:410px">IG</span>
+          <span class="off-st" style="left:320px;top:534px">點一下問小乖</span>
+
+          <button class="off-isl" style="left:110px;top:520px;width:170px;height:104px" onclick="offMeet()" aria-label="會議室"></button>
+          <span class="off-bld" style="left:150px;top:548px;width:60px;height:42px"></span>
+          <span class="off-lbl" style="left:195px;top:500px">會議室</span>
+          <span class="off-st" style="left:195px;top:636px">點我開會回報</span>
+
+          <button class="off-isl p" style="left:-10px;top:650px;width:120px;height:76px" onclick="offAsk('clip')" aria-label="剪輯"></button>
+          <span class="off-lbl sm" style="left:50px;top:628px">剪輯</span>
+
+          <button class="off-isl g" style="left:280px;top:650px;width:110px;height:70px" onclick="offAsk('voice')" aria-label="語音"></button>
+          <span class="off-lbl sm" style="left:335px;top:630px">語音</span>
+
+          <div class="off-isl deco" style="left:24px;top:762px;width:110px;height:60px"></div>
+          <span class="off-lbl sm" style="left:80px;top:742px">餐廳</span>
+          <div class="off-isl deco g" style="left:210px;top:770px;width:120px;height:60px"></div>
+          <span class="off-lbl sm" style="left:270px;top:750px">健身</span>
+        </div>
+        <button class="off-ctrl" style="top:20px" onclick="offZoom(.15)" aria-label="放大">+</button>
+        <button class="off-ctrl" style="top:80px" onclick="offZoom(-.15)" aria-label="縮小">−</button>
+        <button class="off-ctrl" style="top:140px;font-size:20px" onclick="offZoom(0,true)" aria-label="重設">⟲</button>
+      </div>
+      <div class="off-dock">
+        <button onclick="offMeet()">🪑 開會回報</button>
+        <button class="o" onclick="openView('home')">‹ 回主頁</button>
+      </div>
+      <div class="off-note">每座島點一下，小乖會讀取該系統現有的資料回答；讀不到的會標「未提供」，不會捏造數字。</div>
+    </div>
   </section>
 
   <!-- 待辦 -->
@@ -1427,6 +1487,29 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       .ev-bar .ev-del:disabled{opacity:.4;}
       [data-theme="dark"] .ev-bar{background:rgba(28,24,18,.92);}
       [data-theme="dark"] .ev-bar button{color:#F3E9D6;}
+  /* ===== 系統辦公室：浮空小島 ===== */
+  .off-wrap{margin:0 -18px;}
+  .off-top{display:flex;justify-content:space-between;align-items:flex-end;padding:0 4px 6px;color:#f3e6c8;}
+  .off-top h2{font-family:"Noto Serif TC",serif;font-size:22px;letter-spacing:2px;font-weight:600;margin:0;}
+  .off-top .t{font-size:12px;opacity:.7;}
+  .off-stage{position:relative;height:640px;overflow:auto;border-radius:26px;background:radial-gradient(ellipse at 50% 30%,#2c3170 0%,#1b1d4d 55%,#111235 100%);box-shadow:inset 0 0 0 1px #f3e6c822;}
+  .off-scene{position:relative;width:390px;height:860px;transform-origin:50% 0;transition:transform .35s var(--ease-out);}
+  .off-isl{position:absolute;border:0;padding:0;cursor:pointer;border-radius:50%/42%;background:radial-gradient(ellipse at 40% 30%,#f2e2b8,#c9a46c 60%,#7a5d34);box-shadow:0 14px 0 -4px #3b2d19,0 26px 26px #0009;transition:transform .2s;}
+  .off-isl:active{transform:scale(.97);}
+  .off-isl.g{background:radial-gradient(ellipse at 40% 30%,#d8e8bd,#7fa06a 60%,#44633a);box-shadow:0 14px 0 -4px #2c4126,0 26px 26px #0009;}
+  .off-isl.p{background:radial-gradient(ellipse at 40% 30%,#f0d2e0,#b98aa6 60%,#6a4b66);box-shadow:0 14px 0 -4px #422f40,0 26px 26px #0009;}
+  .off-isl.b{background:radial-gradient(ellipse at 40% 30%,#d5e0f2,#8fa6c9 60%,#48608a);box-shadow:0 14px 0 -4px #2b3a57,0 26px 26px #0009;}
+  .off-isl.deco{cursor:default;}
+  .off-bld{position:absolute;width:36px;height:36px;border-radius:8px;background:linear-gradient(180deg,#fff6df,#e2cc98);box-shadow:inset 0 -5px 0 #b08a50,0 4px 8px #0008;pointer-events:none;}
+  .off-bld.roof::before{content:"";position:absolute;left:-4px;right:-4px;top:-10px;height:14px;background:#a5583f;border-radius:6px 6px 2px 2px;}
+  .off-lbl{position:absolute;padding:6px 14px;border-radius:999px;background:#fbf3df;color:#2a2118;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 6px 14px #0007;transform:translateX(-50%);pointer-events:none;}
+  .off-lbl.sm{font-size:12px;padding:4px 10px;}
+  .off-st{position:absolute;padding:4px 10px;border-radius:999px;background:rgba(30,34,84,.85);color:#f3e6c8;font-size:11px;border:1px solid #f3e6c866;white-space:nowrap;transform:translateX(-50%);pointer-events:none;}
+  .off-ctrl{position:absolute;right:16px;width:50px;height:50px;border-radius:50%;background:#2c3170cc;border:1px solid #f3e6c855;color:#f3e6c8;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 14px #0008;cursor:pointer;z-index:3;}
+  .off-dock{display:flex;justify-content:space-around;align-items:center;gap:8px;margin-top:12px;padding:12px;border-radius:24px;background:#fbf3df;box-shadow:0 10px 24px #0006;}
+  .off-dock button{flex:1;border:0;border-radius:999px;padding:12px 6px;background:#2c3170;color:#f3e6c8;font-size:14px;font-weight:700;cursor:pointer;}
+  .off-dock button.o{background:transparent;color:#2a2118;border:1px solid #2a211877;}
+  .off-note{font-size:12px;opacity:.7;color:#f3e6c8;margin:10px 4px 0;line-height:1.6;}
     </style>
     <div class="qa-card">
       <div class="qa-prompt">要新增什麼行程？</div>
@@ -1871,7 +1954,7 @@ function openView(v){
   window.scrollTo(0,0);
   document.body.classList.toggle("chat-mode",v==="chat");
   ({home:renderHome, todos:renderTodos, schedule:renderEvents, reminders:renderReminders,
-    notes:renderNotes, chat:()=>{}, settings:fillSettings})[v]?.();
+    notes:renderNotes, chat:()=>{}, settings:fillSettings, office:renderOffice})[v]?.();
 }
 function toggleHeader(){ document.getElementById("topbar").classList.toggle("min"); }
 // 白色／黑色系列：記在這支手機，小乖主頁和對話頁共用
@@ -3738,5 +3821,38 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
   <div class="ytm-acts" id="ytmActs" hidden><button type="button" class="ytm-cp" onclick="ytmCopy(this)">📋 複製全文</button></div>
  </div>
 </div>
+<script>
+/* 系統辦公室：點島問小乖（沿用對話引擎 webAsk，資料不捏造） */
+const OFF_Q={
+  haipatrol:['海巡今天的狀態：候選、草稿、待確認、限流，讀不到的寫未提供','🔍 海巡'],
+  thread:['串文今天的狀態：已發幾篇、回覆與數據，讀不到的寫未提供','✍️ 串文'],
+  biz:['經營今天的數字，讀不到的寫未提供','📈 經營'],
+  fans:['粉絲今天的狀態，讀不到的寫未提供','👥 粉絲'],
+  ig:['IG 今天的發文與狀態，讀不到的寫未提供','📸 IG'],
+  clip:['剪輯最近一次的狀態（剪片與上傳），讀不到的寫未提供','🎬 剪輯'],
+  voice:['語音目前的設定與狀態','🎙️ 語音']
+};
+function offAsk(k){
+  const q=OFF_Q[k]; if(!q) return;
+  if(!KEY||!TURL){ login(); return; }
+  webAsk(q[0],q[1]);
+}
+function offMeet(){
+  if(!KEY||!TURL){ login(); return; }
+  webAsk('開會回報：依序回報海巡、串文、經營、粉絲、IG、剪輯、語音今天的狀態，一行一個，讀不到的寫未提供，不要捏造數字','🪑 開會回報');
+}
+let offScale=1;
+function offZoom(d,reset){
+  offScale = reset ? 1 : Math.min(1.5, Math.max(.7, offScale + d));
+  const sc=document.getElementById('offScene');
+  if(sc) sc.style.transform='scale('+offScale+')';
+  const st=document.getElementById('offStage');
+  if(st && reset) st.scrollTo({top:0,left:0,behavior:'smooth'});
+}
+function renderOffice(){
+  const t=document.getElementById('offTime');
+  if(t){ const d=new Date(); t.textContent='更新 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · 點島看各系統狀態'; }
+}
+</script>
 </body>
 </html>
