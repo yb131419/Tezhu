@@ -1,0 +1,16 @@
+{
+  "name": "彥彬｜特助小乖",
+  "short_name": "小乖",
+  "lang": "zh-Hant",
+  "start_url": "./Assistant.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12100D",
+  "theme_color": "#12100D",
+  "icons": [
+    { "src": "xiaoguai-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "xiaoguai-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "xiaoguai-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
