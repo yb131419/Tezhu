@@ -95,8 +95,15 @@ def segments_html(body):
             continue
         if chunk.startswith('### '):
             first, _, rest = chunk.partition('\n')
+            # 2026-12-15 使用者回報「第十段複製會連帶複製到其他」：最後一段後面接的 ## 小節（三、四、五…）不屬於該段，切開放在段落外面
+            m = re.search(r'^#{1,2} ', rest, re.M)
+            tail = ''
+            if m:
+                tail, rest = rest[m.start():], rest[:m.start()]
             out.append('<details class="seg"><summary><button type="button" class="segcp">複製</button><span class="stitle"><span class="hm">### </span>%s</span></summary>'
                        '<pre>\n%s</pre></details>' % (first[4:], style_heads(rest)))  # 開頭多一個換行：HTML 會吃掉 <pre> 後第一個換行
+            if tail.strip():
+                out.append('<pre>\n%s</pre>' % style_heads(tail))
         elif chunk.strip():
             out.append('<pre>\n%s</pre>' % style_heads(chunk))
     return ''.join(out)
