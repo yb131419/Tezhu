@@ -6,10 +6,28 @@
 const TH_DAILY_HOUR = 19;
 const TH_DAILY_RECENT_N = 14;   // 記住最近 14 則主題，避免重複
 
+// 2026-12-15 使用者指示「不要整點發，要範圍發文」：每天 18:30 排定當天 19:05–19:55 之間的隨機一個時間發文。
+// 舊版固定 19:00 的觸發器在第一次部署時刪掉（TH_DAILY_VER）。
 function thDailyEnsure_() {
-  const have = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'thDailyRun').length;
-  if (have >= 1) return;
-  ScriptApp.newTrigger('thDailyRun').timeBased().everyDays(1).atHour(TH_DAILY_HOUR).nearMinute(0).inTimezone(TZ).create();
+  if (prop_('TH_DAILY_VER') !== 'range-1') {
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'thDailyRun' || t.getHandlerFunction() === 'thDailyPlan').forEach(t => ScriptApp.deleteTrigger(t));
+    ScriptApp.newTrigger('thDailyPlan').timeBased().everyDays(1).atHour(18).nearMinute(30).inTimezone(TZ).create();
+    setProp_('TH_DAILY_VER', 'range-1');
+    return;
+  }
+  const have = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'thDailyPlan').length;
+  if (have < 1) ScriptApp.newTrigger('thDailyPlan').timeBased().everyDays(1).atHour(18).nearMinute(30).inTimezone(TZ).create();
+}
+
+// 18:30 觸發：排定今天 19:05–19:55（台北）之間的隨機時間，一次性觸發 thDailyRun
+function thDailyPlan() {
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  if (prop_('TH_DAILY_DAY') === today) return 'already_posted';
+  const start = Date.parse(today + 'T19:05:00+08:00');
+  const target = start + Math.floor(Math.random() * 50 * 60000);
+  ScriptApp.newTrigger('thDailyRun').timeBased().at(new Date(target)).create();
+  setProp_('TH_DAILY_PLAN', Utilities.formatDate(new Date(target), TZ, 'HH:mm'));
+  return 'planned';
 }
 
 // 用 OpenAI 寫一組「主串＋延伸回覆」；最近的主題不重複。回傳 { main, reply }
@@ -32,7 +50,7 @@ function thDailyWrite_(today, weekday) {
   return { main: main, reply: reply };
 }
 
-// 每日 19:00 觸發：寫文 → 發主串 → 發延伸回覆。同一天只發一次。
+// 排定的時間到了：寫文 → 發主串 → 發延伸回覆。同一天只發一次。
 function thDailyRun() {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (prop_('TH_DAILY_DAY') === today) return 'already_posted';
