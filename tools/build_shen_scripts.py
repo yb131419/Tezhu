@@ -87,7 +87,7 @@ SEG_SPLIT = re.compile(r'^(?=### )', re.M)
 
 def segments_html(body):
     """2026-12-15 使用者指示「每一個分段要能縮小」：每個 ### 分段（例：1｜0:00–0:04（4 秒）｜近景）
-    各自是一個可收合的 details，預設展開；標題前的文字（例：二、複製貼上專區）是最前面的一般段落。
+    各自是一個可收合的 details，預設收起（點分段標題才展開）；標題前的文字（例：二、複製貼上專區）是最前面的一般段落。
     只改版面，文字不變（複製與搜尋用的是 template 裡的原文）。"""
     out = []
     for chunk in SEG_SPLIT.split(body):
@@ -95,7 +95,7 @@ def segments_html(body):
             continue
         if chunk.startswith('### '):
             first, _, rest = chunk.partition('\n')
-            out.append('<details class="seg" open><summary><span class="hm">### </span>%s</summary>'
+            out.append('<details class="seg"><summary><span class="hm">### </span>%s</summary>'
                        '<pre>\n%s</pre></details>' % (first[4:], style_heads(rest)))  # 開頭多一個換行：HTML 會吃掉 <pre> 後第一個換行
         elif chunk.strip():
             out.append('<pre>\n%s</pre>' % style_heads(chunk))

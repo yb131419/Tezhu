@@ -282,6 +282,8 @@ CSS = """
   .card.seg>summary::before{content:"›";flex:0 0 auto;color:var(--gold);font-size:20px;line-height:1;transition:transform .2s;}
   .card.seg[open]>summary::before{transform:rotate(90deg);}
   .card.seg>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+  .segbody{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0 0 10px;}
+  details.item>.segbody{padding:0 18px 12px;}
   .line{font-size:17px;}
   .bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
   .cp{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:6px 16px;cursor:pointer;}
@@ -582,8 +584,8 @@ def ep_page(ep, title, segs):
             prompt = (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{setting}，"
                       f"{ch}，{spk}說：{quote(text)}，{light(ep)}，紀錄片隨手拍風格，"
                       "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
-            # 每一段可收合（2026-12-15 使用者指示「每一個分段要能縮小」），預設展開
-            parts.append(f'<details class="card seg" open><summary class="seg-head">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></summary>'
+            # 每一段可收合（2026-12-15 使用者指示「每一個分段要能縮小」），預設收起
+            parts.append(f'<details class="card seg"><summary class="seg-head">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></summary>'
                          f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>'
                          f'<pre class="prompt">{esc(prompt)}</pre></details>')
     # 三、YouTube 發布內容
@@ -618,7 +620,7 @@ INDEX_JS = """<script>
   var items = [].slice.call(document.querySelectorAll('details.item'));
   var chips = [].slice.call(document.querySelectorAll('.chip'));
   var total = items.length;
-  var texts = items.map(function(d){ return (d.querySelector('summary').textContent + ' ' + d.querySelector('pre').textContent).toLowerCase(); });
+  var texts = items.map(function(d){ return (d.querySelector('summary').textContent + ' ' + d.querySelector('textarea').value).toLowerCase(); });
   function apply(){
     var k = q.value.trim().toLowerCase(), shown = 0, vis = {};
     items.forEach(function(d, i){ var on = !k || texts[i].indexOf(k) >= 0; d.hidden = !on; vis[d.id] = on; if (on) shown++; });
@@ -654,6 +656,41 @@ INDEX_JS = """<script>
 </script>
 """
 
+SEG_HEAD_PLAIN = re.compile(r"^\d+｜0:\d{2}–0:\d{2}（\d+ 秒）｜\S+$")
+SEC_HEAD_PLAIN = re.compile(r"^[一二三四五六]、")
+
+
+def plain_segments_html(plain):
+    """2026-12-15 使用者指示「真誠同行劇本分段也要加入縮小鍵」：總頁每集的純文字裡，每個分段（1｜0:00–0:05（5 秒）｜近景）
+    各自是可收合的區塊，預設收起（2026-12-15 使用者指示「劇本預設都是收起來」）；其餘段落照舊顯示。文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
+    out, buf, seg = [], [], None
+    def flush_plain():
+        if buf and any(x.strip() for x in buf):
+            out.append('<div class="segbody">' + esc_plain("\n".join(buf)) + '</div>')
+        buf.clear()
+    def close_seg():
+        nonlocal seg
+        if seg is not None:
+            out.append('<details class="card seg"><summary class="seg-head">' + esc_plain(seg[0]) + '</summary>'
+                       '<div class="segbody">' + esc_plain("\n".join(seg[1]).strip("\n")) + '</div></details>')
+            seg = None
+    for line in plain.split("\n"):
+        if SEG_HEAD_PLAIN.match(line):
+            close_seg(); flush_plain(); seg = (line, [])
+        elif seg is not None and SEC_HEAD_PLAIN.match(line):
+            close_seg(); buf.append(line)
+        elif seg is not None:
+            seg[1].append(line)
+        else:
+            buf.append(line)
+    close_seg(); flush_plain()
+    return "".join(out)
+
+
+def esc_plain(x):
+    return html.escape(x, quote=False)
+
+
 def index_page(entries):
     nav = ('<div class="top"><a class="back" href="../Assistant.html">‹ 回小乖主頁</a></div>'
            '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">與神對話</a>'
@@ -673,7 +710,7 @@ def index_page(entries):
         parts.append(f'<details class="item" id="{ep}"><summary>真誠同行 {esc(ep)}｜{esc(title)}</summary>'
                      f'<div class="bar"><button type="button" class="cp">複製全文</button></div>'
                      f'<textarea hidden>{esc(plain)}</textarea><template>{rich}</template>'
-                     f'<pre>{esc(plain)}</pre></details>')
+                     f'{plain_segments_html(plain)}</details>')
     parts.append('  <div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
     parts.append(INDEX_JS)
     parts.append(PCP_JS)
