@@ -3885,15 +3885,25 @@ async function offGet(k,force){
   if(!force && c && Date.now()-c.t<120000) return c.d;
   let last='';
   for(let i=0;i<3;i++){
+    const t0=Date.now();
     try{ const d=await P({action:'officeDept',key:KEY,dept:k},45000); if(d&&d.ok&&d.dept){ offCache[k]={t:Date.now(),d:d}; return d; } last=(d&&d.error)||'讀取失敗'; }
-    catch(e){ last=String(e&&e.message||e); }
+    catch(e){ last=String(e&&e.message||e)+'（'+Math.round((Date.now()-t0)/100)/10+' 秒）'; }
     if(i<2) await offWait(1500);
   }
   throw new Error(last);
 }
+// 連線診斷：讀取失敗時，用同一條路問小乖版本，看是這個網址整個連不上，還是只有辦公室的請求失敗
+async function offDiag(){
+  const tail=(TURL.match(/\/s\/([^/]+)\/exec/)||[,''])[1].slice(-6)||'（沒有網址）';
+  let probe='';
+  const t0=Date.now();
+  try{ const r=await fetch(TURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'assistantVersion'})}); probe='成功（'+r.status+'，'+(await r.text()).slice(0,30)+'）'; }
+  catch(e){ probe='失敗（'+String(e&&e.message||e)+'，'+Math.round((Date.now()-t0)/100)/10+' 秒）'; }
+  return '連線診斷：小乖網址結尾 …'+tail+'｜同一網址問版本：'+probe;
+}
 function offNeedLogin(){ if(!KEY||!TURL){ openView('chat'); setTimeout(()=>login(),60); return true; } return false; }
 function offCardHtml(d){ return '<div class="off-card'+(d.warn?' warn':'')+'"><div class="av">'+esc(d.n.replace(/\s/g,'').slice(0,2))+'</div><div><div class="nm">'+esc(d.n)+'<i>'+(d.warn?'要注意':'正常')+'</i></div>'+d.lines.map(l=>'<div class="ln">'+esc(l)+'</div>').join('')+'</div></div>'; }
-function offFail(k,n,msg){ return {k:k,n:n,lines:['未提供（讀不到：'+String(msg||'').slice(0,30)+'）'],warn:true}; }
+function offFail(k,n,msg){ return {k:k,n:n,lines:['未提供（讀不到：'+String(msg||'').slice(0,50)+'）'],warn:true}; }
 async function offDept(key){
   if(offNeedLogin()) return;
   const run=++offMtRun;
@@ -3905,7 +3915,7 @@ async function offDept(key){
   try{
     const r=await offGet(key); if(run!==offMtRun) return;
     $('offMtSub').textContent='資料時間 '+(r.at||''); rep.innerHTML=offCardHtml(r.dept);
-  }catch(e){ if(run!==offMtRun) return; rep.innerHTML=offCardHtml(offFail(key,nm,e.message)); $('offMtSub').textContent='可以再試一次'; }
+  }catch(e){ if(run!==offMtRun) return; rep.innerHTML=offCardHtml(offFail(key,nm,e.message))+'<div class="off-sum" style="background:#5a3b12">連線診斷中…</div>'; $('offMtSub').textContent='可以再試一次'; rep.lastElementChild.textContent=await offDiag(); }
   $('offAgain').disabled=false;
 }
 async function offMeet(){
@@ -3938,6 +3948,7 @@ async function offMeet(){
     await offWait(1400); if(run!==offMtRun) return;
   }
   ppl.forEach(x=>x.classList.remove('talk'));
+  if(!at){ const dg=document.createElement('div'); dg.className='off-sum'; dg.style.background='#5a3b12'; dg.textContent='連線診斷中…'; rep.appendChild(dg); dg.textContent=await offDiag(); }
   say.textContent='回報完畢'; sub.textContent=at?'資料時間 '+at:'';
   const s=document.createElement('div'); s.className='off-sum';
   s.textContent='彙總：'+OFF_DEPTS.length+' 個部門回報完畢，'+(warnN?warnN+' 個要注意（黃色卡片）':'全部正常')+'。';
