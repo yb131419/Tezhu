@@ -299,8 +299,8 @@ CSS = """
   details.item[open]{border-color:var(--gold-soft);}
   details.item summary{cursor:pointer;padding:15px 18px;font-family:var(--serif);font-weight:700;letter-spacing:1px;list-style:none;}
   details.item summary::-webkit-details-marker{display:none;}
-  details.item summary::after{content:"›";float:right;color:var(--gold);font-size:22px;line-height:1;transition:transform .2s;}
-  details.item[open] summary::after{transform:rotate(90deg);}
+  details.item>summary::after{content:"›";float:right;color:var(--gold);font-size:22px;line-height:1;transition:transform .2s;}
+  details.item[open]>summary::after{transform:rotate(90deg);}
   details.item .bar{padding:0 18px 12px;}
   details.item pre{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0;padding:14px 18px 20px;border-top:1px solid var(--line);}
   pre.prompt{white-space:pre-wrap;word-break:break-word;background:#0f0d0a;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7;margin:6px 0 10px;}
