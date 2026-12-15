@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>小乖桌面小工具</title>
+<style>
+:root{--bg:#12100D;--card:#1E1A14;--gold:#C9A56A;--gold2:#F1DFB4;--ink:#F3EBDD;--soft:#A89B84;--line:rgba(220,195,148,.22)}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC",sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 48px}
+h1{font-family:"Noto Serif TC",serif;color:var(--gold2);letter-spacing:3px;font-size:22px;margin:0 0 6px}
+p.sub{color:var(--soft);font-size:14px;line-height:1.8;margin:0 0 20px}
+ol{color:var(--ink);font-size:15px;line-height:1.9;padding-left:20px;margin:0 0 22px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;font-size:12px;line-height:1.5;overflow:auto;max-height:260px;color:var(--soft);margin:0 0 14px}
+button{width:100%;height:48px;border:none;border-radius:14px;background:linear-gradient(180deg,#D9B985,#B8905A);color:#1A150D;font-size:16px;font-weight:700;letter-spacing:2px;cursor:pointer}
+#ok{text-align:center;color:var(--gold2);font-size:14px;min-height:22px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>小乖桌面小工具</h1>
+  <p class="sub">用免費的 Scriptable App 把小乖的各部門狀態放到桌面。程式只在你的手機裡，網址與密碼也只存在手機上。</p>
+  <ol>
+    <li>在 App Store 下載「Scriptable」。</li>
+    <li>按下方「複製程式」。</li>
+    <li>開 Scriptable，按右上「＋」新增一支程式，把內容貼上，名稱改成「小乖」，按完成。</li>
+    <li>點一下程式執行，第一次會問「網址」與「同步密碼」，填好按儲存。</li>
+    <li>回桌面長按空白處，按「＋」，找到 Scriptable，選中型小工具，加入後長按小工具，編輯小工具，腳本選「小乖」。</li>
+  </ol>
+  <pre id="code">// 小乖桌面小工具（Scriptable 免費 App）
+// 網址與同步密碼第一次會問你，只存在這支手機的鑰匙圈，不寫進公開倉庫。
+// 內容來自小乖「系統辦公室」的開會回報（各部門最新一筆），點小工具會打開小乖主頁。
+
+const PAGE = &quot;https://yb131419.github.io/Tezhu/Assistant.html&quot;;
+const GOLD = new Color(&quot;#C9A56A&quot;);
+const GOLD2 = new Color(&quot;#F1DFB4&quot;);
+const INK = new Color(&quot;#F3EBDD&quot;);
+const SOFT = new Color(&quot;#A89B84&quot;);
+
+async function getConfig() {
+  if (Keychain.contains(&quot;xg_api&quot;) &amp;&amp; Keychain.contains(&quot;xg_key&quot;)) {
+    return { api: Keychain.get(&quot;xg_api&quot;), key: Keychain.get(&quot;xg_key&quot;) };
+  }
+  const a = new Alert();
+  a.title = &quot;設定小乖小工具&quot;;
+  a.message = &quot;貼上小乖的 Apps Script 網址（…/exec）與同步密碼。只會存在這支手機。&quot;;
+  a.addTextField(&quot;網址（…/exec）&quot;, &quot;&quot;);
+  a.addSecureTextField(&quot;同步密碼&quot;, &quot;&quot;);
+  a.addAction(&quot;儲存&quot;);
+  a.addCancelAction(&quot;取消&quot;);
+  const r = await a.presentAlert();
+  if (r !== 0) return null;
+  const api = a.textFieldValue(0).trim();
+  const key = a.textFieldValue(1).trim();
+  if (!api || !key) return null;
+  Keychain.set(&quot;xg_api&quot;, api);
+  Keychain.set(&quot;xg_key&quot;, key);
+  return { api, key };
+}
+
+async function load(cfg) {
+  const req = new Request(cfg.api);
+  req.method = &quot;POST&quot;;
+  req.headers = { &quot;Content-Type&quot;: &quot;text/plain&quot; };
+  req.body = JSON.stringify({ action: &quot;officeReport&quot;, key: cfg.key });
+  const data = await req.loadJSON();
+  if (!data || !data.ok) throw new Error((data &amp;&amp; data.error) || &quot;連線失敗&quot;);
+  return data;
+}
+
+function build(data) {
+  const w = new ListWidget();
+  const g = new LinearGradient();
+  g.colors = [new Color(&quot;#25211B&quot;), new Color(&quot;#12100D&quot;)];
+  g.locations = [0, 1];
+  w.backgroundGradient = g;
+  w.url = PAGE;
+  w.setPadding(14, 16, 12, 16);
+
+  const head = w.addStack();
+  head.centerAlignContent();
+  const title = head.addText(&quot;小乖&quot;);
+  title.font = Font.boldSystemFont(17);
+  title.textColor = GOLD2;
+  head.addSpacer();
+  const tag = head.addText(&quot;系統辦公室&quot;);
+  tag.font = Font.systemFont(10);
+  tag.textColor = SOFT;
+
+  w.addSpacer(6);
+  const depts = (data.depts || []).slice(0, 5);
+  for (const d of depts) {
+    const row = w.addStack();
+    row.layoutVertically();
+    row.spacing = 1;
+    row.setPadding(4, 0, 4, 0);
+    const name = row.addText(d.n || &quot;&quot;);
+    name.font = Font.semiboldSystemFont(11);
+    name.textColor = GOLD;
+    const line = row.addText((d.lines &amp;&amp; d.lines[0]) || &quot;未提供&quot;);
+    line.font = Font.systemFont(12);
+    line.textColor = d.warn ? SOFT : INK;
+    line.minimumScaleFactor = 0.7;
+    line.lineLimit = 1;
+  }
+
+  w.addSpacer();
+  const foot = w.addText(&quot;更新於 &quot; + (data.at || &quot;&quot;));
+  foot.font = Font.systemFont(9);
+  foot.textColor = SOFT;
+  return w;
+}
+
+function errorWidget(msg) {
+  const w = new ListWidget();
+  w.backgroundColor = new Color(&quot;#12100D&quot;);
+  w.url = PAGE;
+  w.setPadding(14, 16, 12, 16);
+  const t = w.addText(&quot;小乖&quot;);
+  t.font = Font.boldSystemFont(17);
+  t.textColor = GOLD2;
+  w.addSpacer(6);
+  const m = w.addText(msg);
+  m.font = Font.systemFont(12);
+  m.textColor = SOFT;
+  m.minimumScaleFactor = 0.7;
+  return w;
+}
+
+async function run() {
+  let widget;
+  try {
+    const cfg = await getConfig();
+    if (!cfg) {
+      widget = errorWidget(&quot;尚未設定，請在 App 內執行一次&quot;);
+    } else {
+      widget = build(await load(cfg));
+    }
+  } catch (e) {
+    widget = errorWidget(&quot;連線失敗：&quot; + (e &amp;&amp; e.message ? e.message : e));
+  }
+  if (config.runsInWidget) {
+    Script.setWidget(widget);
+  } else {
+    await widget.presentMedium();
+  }
+  Script.complete();
+}
+
+run();
+</pre>
+  <button id="copy" type="button">複製程式</button>
+  <div id="ok"></div>
+</div>
+<script>
+document.getElementById("copy").addEventListener("click", function(){
+  var t = document.getElementById("code").textContent;
+  var ok = document.getElementById("ok");
+  function done(){ ok.textContent = "已複製，貼到 Scriptable 即可"; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(done, function(){ fallback(t); });
+  } else { fallback(t); }
+  function fallback(s){
+    var r = document.createRange(); r.selectNodeContents(document.getElementById("code"));
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    try { document.execCommand("copy"); done(); } catch(e) { ok.textContent = "請長按程式碼手動複製"; }
+  }
+});
+</script>
+</body>
+</html>
