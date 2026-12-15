@@ -178,7 +178,11 @@ TEMPLATE = r'''<!doctype html>
   pre .hm{color:var(--ink-faint);font-weight:400;}
   /* 每個分段可收合（2026-12-15）：分段之間用細線分開，標題與集數標題同一套字型 */
   details.seg{border-top:1px solid var(--line);}
-  details.seg>summary{padding:13px 18px 11px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-deep);letter-spacing:.5px;word-break:break-all;}
+  details.seg>summary{list-style:none;display:flex;align-items:baseline;gap:10px;padding:13px 18px 11px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-deep);letter-spacing:.5px;word-break:break-all;cursor:pointer;}
+  details.seg>summary::-webkit-details-marker{display:none;}
+  details.seg>summary::after{content:none;}
+  details.seg>summary::before{content:"›";flex:0 0 auto;color:var(--gold);font-size:20px;line-height:1;transition:transform .2s;}
+  details.seg[open]>summary::before{transform:rotate(90deg);}
   details.seg>summary .hm{color:var(--ink-faint);font-weight:400;}
   details.seg>summary:hover{background:var(--gold-wash);}
   details.seg>pre{border-top:none;padding-top:0;}

@@ -277,10 +277,10 @@ CSS = """
   .seg-head{font-family:var(--serif);font-size:14px;font-weight:700;color:var(--gold-deep);letter-spacing:1px;margin-bottom:6px;}
   .seg-head span{font-family:var(--sans);font-weight:400;color:var(--ink-faint);margin-left:6px;letter-spacing:0;}
   .card.seg{padding:0 18px 14px;}
-  .card.seg>summary{list-style:none;cursor:pointer;padding:16px 0 8px;margin-bottom:0;}
+  .card.seg>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;padding:16px 0 8px;margin-bottom:0;}
   .card.seg>summary::-webkit-details-marker{display:none;}
-  .card.seg>summary::after{content:"›";float:right;color:var(--gold);font-size:22px;line-height:1;transition:transform .2s;}
-  .card.seg[open]>summary::after{transform:rotate(90deg);}
+  .card.seg>summary::before{content:"›";flex:0 0 auto;color:var(--gold);font-size:20px;line-height:1;transition:transform .2s;}
+  .card.seg[open]>summary::before{transform:rotate(90deg);}
   .card.seg>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
   .line{font-size:17px;}
   .bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
