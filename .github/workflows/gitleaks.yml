@@ -1,0 +1,38 @@
+name: 金鑰外洩掃描（Gitleaks）
+# 每次推送到 main 或開 PR 時，只掃這次新增的 commit，發現寫死的金鑰就讓檢查失敗。
+# 舊歷史已在 2026-12-15 資安巡檢處理，不重掃。報告會遮蔽金鑰內容（--redact）。
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 計算要掃的範圍
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            echo "opts=$PR_BASE..$PR_HEAD" >> "$GITHUB_OUTPUT"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "opts=$SHA~1..$SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "opts=$BEFORE..$SHA" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 安裝 Gitleaks v8.30.1（MIT，經 Go 官方校驗碼驗證）
+        run: go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - name: 掃描金鑰
+        env:
+          LOG_OPTS: ${{ steps.range.outputs.opts }}
+        run: $(go env GOPATH)/bin/gitleaks git --log-opts="$LOG_OPTS" --redact --no-banner --exit-code 1 .
