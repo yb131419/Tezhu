@@ -4,9 +4,15 @@
 // 回傳：{ ok, at, depts: [{ k, n, lines: [..], warn }] }
 
 function officeReport_() {
+  // 2026-12-15 手機上出現 Load failed：結果快取 5 分鐘，並記錄每個部門花的時間（執行紀錄看得到）
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('officeReport');
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const t0 = Date.now();
   const depts = [];
   const add = (k, n, fn) => {
     let lines = [], warn = false;
+    const t1 = Date.now();
     try {
       const r = fn() || {};
       lines = (r.lines || []).filter(Boolean).map(s => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -16,6 +22,7 @@ function officeReport_() {
       lines = ['未提供（讀取失敗：' + String(e && e.message || e).slice(0, 40) + '）'];
       warn = true;
     }
+    console.log('開會回報（' + n + '）' + (Date.now() - t1) + ' ms');
     if (!lines.length) lines = ['未提供'];
     depts.push({ k: k, n: n, lines: lines.slice(0, 3), warn: warn });
   };
@@ -44,12 +51,7 @@ function officeReport_() {
   add('trade', '交易部', () => {
     const paper = typeof tradeMode_ === 'function' && tradeMode_() === 'paper';
     const virt = typeof tradeVirtOpen_ === 'function' ? tradeVirtOpen_() : [];
-    let real = null;
-    if (!paper && typeof tradeOpenPositions_ === 'function') { try { real = tradeOpenPositions_(); } catch (e) { real = null; } }
-    const lines = [];
-    lines.push((paper ? '紙上模式' : '模擬／真實帳戶') + '｜虛擬持倉 ' + virt.length + ' 筆');
-    if (!paper) lines.push(real === null ? 'IG 持倉：未提供（連不上）' : 'IG 持倉 ' + real.length + ' 筆');
-    return { lines: lines };
+    return { lines: [(paper ? '紙上模式' : '模擬／真實帳戶') + '｜虛擬持倉 ' + virt.length + ' 筆', 'IG 持倉請點交易部查看'] };
   });
 
   // 與神對話：最新一次每日迭代摘要
@@ -100,15 +102,14 @@ function officeReport_() {
   // 技術部：最近 24 小時 GAS 更動、主頁版本
   add('tech', '技術部', () => {
     const ch = typeof gasRecentChanges_ === 'function' ? gasRecentChanges_() : null;
-    const note = typeof gasUpdateNote_ === 'function' ? gasUpdateNote_() : '';
-    let ver = '';
-    try { const m = /<meta name="xg-version" content="([^"]*)">/.exec(assistantHtml_()); ver = m ? m[1] : ''; } catch (e) { ver = ''; }
     return { lines: [
-      ch === null ? 'GAS 更動：未提供' : 'GAS 最近 24 小時更動 ' + ch.length + ' 次' + (ch[0] ? '：' + ch[ch.length - 1].slice(0, 30) : ''),
-      note ? '需要更新 GAS' : 'GAS 都是最新版',
-      '主頁版本：' + (ver || '未提供'),
-    ], warn: !!note };
+      ch === null ? 'GAS 更動：未提供' : 'GAS 最近 24 小時更動 ' + ch.length + ' 次',
+      ch && ch.length ? '最近：' + ch[ch.length - 1].slice(0, 34) : '',
+    ] };
   });
 
-  return { ok: true, at: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), depts: depts };
+  const out = { ok: true, at: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), depts: depts };
+  console.log('開會回報共 ' + (Date.now() - t0) + ' ms');
+  try { cache.put('officeReport', JSON.stringify(out), 300); } catch (e) {}
+  return out;
 }
