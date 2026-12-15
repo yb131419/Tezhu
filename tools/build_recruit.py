@@ -740,7 +740,10 @@ def plans_entry(ep):
     return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb}
 
 import json
-(OUT / "plans.json").write_text(brand(json.dumps({ep: plans_entry(ep) for ep in sorted(EPS)}, ensure_ascii=False, indent=1)) + "\n", encoding="utf-8")
+# 已用舊劇本做好影片的集數：YouTube 標題、說明、標記鎖在影片實際內容（tools/recruit_plan_lock.json），9:30 不會改成新劇本的標題。
+# 2026-12-15 EP03 影片是舊劇本「外星人問我能不能慢」做的，使用者選劇本頁維持新版（五毒：嗔），所以 EP03 的上架資料鎖舊版。
+PLAN_LOCK = json.loads((Path(__file__).parent / "recruit_plan_lock.json").read_text(encoding="utf-8")) if (Path(__file__).parent / "recruit_plan_lock.json").exists() else {}
+(OUT / "plans.json").write_text(brand(json.dumps({ep: PLAN_LOCK.get(ep) or plans_entry(ep) for ep in sorted(EPS)}, ensure_ascii=False, indent=1)) + "\n", encoding="utf-8")
 print("plans ok")
 
 for f in sorted(OUT.glob("*.html")) + [OUT / "plans.json"]:
