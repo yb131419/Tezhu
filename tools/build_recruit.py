@@ -282,6 +282,8 @@ CSS = """
   .card.seg>summary::before{content:"›";flex:0 0 auto;color:var(--gold);font-size:20px;line-height:1;transition:transform .2s;}
   .card.seg[open]>summary::before{transform:rotate(90deg);}
   .card.seg>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+  .card.seg>summary .stitle{flex:1 1 auto;min-width:0;font-family:var(--serif);font-weight:700;color:var(--gold-deep);letter-spacing:1px;margin-left:0;font-size:14px;}
+  .segcp{flex:0 0 auto;font-family:var(--sans);font-size:12px;font-weight:400;letter-spacing:0;line-height:1.4;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:3px 11px;cursor:pointer;}
   .segbody{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0 0 10px;}
   details.item>.segbody{padding:0 18px 12px;}
   .line{font-size:17px;}
@@ -585,7 +587,7 @@ def ep_page(ep, title, segs):
                       f"{ch}，{spk}說：{quote(text)}，{light(ep)}，紀錄片隨手拍風格，"
                       "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
             # 每一段可收合（2026-12-15 使用者指示「每一個分段要能縮小」），預設收起
-            parts.append(f'<details class="card seg"><summary class="seg-head">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></summary>'
+            parts.append(f'<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></span></summary>'
                          f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>'
                          f'<pre class="prompt">{esc(prompt)}</pre></details>')
     # 三、YouTube 發布內容
@@ -612,7 +614,10 @@ def ep_page(ep, title, segs):
     parts.append('<div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
     parts.append(COPY_JS)
     parts.append(PCP_JS)
+    parts.append(SEGCOPY_JS)
     return page(f"真誠同行｜{ep_no} {main_title}", "\n".join(parts))
+
+SEGCOPY_JS = "<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.segcp');if(!b)return;e.preventDefault();e.stopPropagation();var s=b.closest('details.seg');if(!s)return;var st=s.querySelector('.stitle');var parts=[].slice.call(s.children).filter(function(c){return c.tagName!=='SUMMARY';}).map(function(c){return c.textContent;});var txt=st.textContent+'\\n'+parts.join('\\n');var old=b.textContent;function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}function fb(){var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;opacity:0;';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(function(){done(true);},fb);}else{fb();}});})();</script>"
 
 INDEX_JS = """<script>
 (function(){
@@ -671,7 +676,7 @@ def plain_segments_html(plain):
     def close_seg():
         nonlocal seg
         if seg is not None:
-            out.append('<details class="card seg"><summary class="seg-head">' + esc_plain(seg[0]) + '</summary>'
+            out.append('<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">' + esc_plain(seg[0]) + '</span></summary>'
                        '<div class="segbody">' + esc_plain("\n".join(seg[1]).strip("\n")) + '</div></details>')
             seg = None
     for line in plain.split("\n"):
@@ -714,6 +719,7 @@ def index_page(entries):
     parts.append('  <div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
     parts.append(INDEX_JS)
     parts.append(PCP_JS)
+    parts.append(SEGCOPY_JS)
     return page("真誠同行｜系列總頁", "\n".join(parts))
 
 # 外星人版：把原 EP08 搬成 EP01，所有資料鍵一併改成 EP01；輸出文字的系列名與播放清單換成外星人版的

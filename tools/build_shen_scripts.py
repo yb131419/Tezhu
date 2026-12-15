@@ -95,7 +95,7 @@ def segments_html(body):
             continue
         if chunk.startswith('### '):
             first, _, rest = chunk.partition('\n')
-            out.append('<details class="seg"><summary><span class="hm">### </span>%s</summary>'
+            out.append('<details class="seg"><summary><button type="button" class="segcp">複製</button><span class="stitle"><span class="hm">### </span>%s</span></summary>'
                        '<pre>\n%s</pre></details>' % (first[4:], style_heads(rest)))  # 開頭多一個換行：HTML 會吃掉 <pre> 後第一個換行
         elif chunk.strip():
             out.append('<pre>\n%s</pre>' % style_heads(chunk))
@@ -181,6 +181,8 @@ TEMPLATE = r'''<!doctype html>
   details.seg>summary{list-style:none;display:flex;align-items:baseline;gap:10px;padding:13px 18px 11px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-deep);letter-spacing:.5px;word-break:break-all;cursor:pointer;}
   details.seg>summary::-webkit-details-marker{display:none;}
   details.seg>summary::after{content:none;}
+  details.seg>summary .stitle{flex:1 1 auto;min-width:0;}
+  .segcp{flex:0 0 auto;font-family:var(--sans);font-size:12px;font-weight:400;letter-spacing:0;line-height:1.4;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:3px 11px;cursor:pointer;}
   details.seg>summary::before{content:"›";flex:0 0 auto;color:var(--gold);font-size:20px;line-height:1;transition:transform .2s;}
   details.seg[open]>summary::before{transform:rotate(90deg);}
   details.seg>summary .hm{color:var(--ink-faint);font-weight:400;}
@@ -218,7 +220,7 @@ TEMPLATE = r'''<!doctype html>
   function rawOf(d){
     return [].slice.call(d.children).filter(function(c){ return c.tagName === 'PRE' || c.classList.contains('seg'); }).map(function(c){
       if (c.tagName === 'PRE') return c.textContent;
-      return c.querySelector('summary').textContent + '\n' + c.querySelector('pre').textContent;
+      return c.querySelector('.stitle').textContent + '\n' + c.querySelector('pre').textContent;
     }).join('');
   }
   var texts = items.map(function(d){ return (d.querySelector('summary').textContent + ' ' + rawOf(d)).toLowerCase(); });
@@ -329,6 +331,7 @@ TEMPLATE = r'''<!doctype html>
   function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}
 });})();</script>
+<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.segcp');if(!b)return;e.preventDefault();e.stopPropagation();var s=b.closest('details.seg');if(!s)return;var st=s.querySelector('.stitle');var parts=[].slice.call(s.children).filter(function(c){return c.tagName!=='SUMMARY';}).map(function(c){return c.textContent;});var txt=st.textContent+'\n'+parts.join('\n');var old=b.textContent;function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}function fb(){var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;opacity:0;';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(function(){done(true);},fb);}else{fb();}});})();</script>
 </body>
 </html>
 '''
