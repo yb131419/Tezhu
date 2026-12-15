@@ -683,7 +683,7 @@ function ytMetaFor_(key, cat) {
     if (s) { title = s.title; desc = s.desc; tags = s.tags; }
   }
   if (!title || !desc) return null;
-  return ytFitMeta_(title, desc, tags);
+  return ytFitMeta_(key === 'LONG' ? title : shenTitle_(title), desc, tags);   // 與神對話 EPxx｜…（Code.gs shenTitle_）
 }
 function ytFitMeta_(title, desc, tags) {
   const kept = [];
