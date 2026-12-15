@@ -1463,6 +1463,35 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   .off-dock button.o{background:transparent;color:inherit;border:1px solid rgba(168,120,46,.55);}
   .off-dock button.s{flex:0 0 46px;}
   .off-note{font-size:12px;opacity:.7;margin:10px 4px 0;line-height:1.6;}
+  .off-mt{position:fixed;inset:0;z-index:9000;display:none;align-items:flex-end;justify-content:center;background:rgba(8,10,20,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+  .off-mt.open{display:flex;}
+  .off-mt .bx{width:100%;max-width:520px;max-height:92vh;display:flex;flex-direction:column;background:#fbf8f2;color:#2a2118;border-radius:26px 26px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.35);overflow:hidden;animation:offUp .35s var(--ease-out);}
+  @keyframes offUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  .off-mt .hd{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 10px;}
+  .off-mt .hd b{font-family:"Noto Serif TC",serif;font-size:19px;letter-spacing:1px;}
+  .off-mt .hd small{display:block;font-size:12px;opacity:.6;margin-top:2px;}
+  .off-mt .x{border:0;background:transparent;font-size:26px;line-height:1;color:#2a2118;cursor:pointer;padding:4px 8px;}
+  .off-room{position:relative;flex:0 0 190px;margin:0 14px;height:190px;border-radius:18px;overflow:hidden;background-image:url(https://yb131419.github.io/Tezhu/office/bg.jpg);background-size:560% auto;background-position:79% 55%;box-shadow:inset 0 0 0 1px rgba(168,120,46,.35);}
+  .off-room::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,26,.05),rgba(5,10,26,.45));}
+  .off-table{position:absolute;left:22%;right:22%;top:39%;height:14%;border-radius:999px;background:linear-gradient(180deg,#8a5a34,#5e3b20);box-shadow:0 6px 14px rgba(0,0,0,.45);z-index:1;}
+  .off-ppl{position:absolute;z-index:2;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#2a2118;background:#f3e6c8;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.5);transition:left 1.1s cubic-bezier(.4,.1,.2,1),top 1.1s cubic-bezier(.4,.1,.2,1),transform .3s;}
+  .off-ppl.boss{background:#c9a56a;color:#fff;width:40px;height:40px;margin:-20px 0 0 -20px;font-size:13px;}
+  .off-ppl.talk{transform:scale(1.35);box-shadow:0 0 0 4px rgba(233,211,162,.85),0 3px 10px rgba(0,0,0,.5);}
+  .off-ppl.warn{background:#f0c56a;}
+  .off-say{position:absolute;z-index:3;left:50%;bottom:8px;transform:translateX(-50%);max-width:88%;padding:7px 12px;border-radius:14px;background:rgba(251,248,242,.95);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 12px rgba(0,0,0,.35);}
+  .off-rep{flex:1;overflow:auto;padding:12px 14px 6px;}
+  .off-card{display:flex;gap:10px;padding:12px;border-radius:16px;background:#fff;border:1px solid rgba(168,120,46,.22);margin-bottom:10px;box-shadow:0 2px 8px rgba(42,33,24,.06);animation:offUp .35s var(--ease-out);}
+  .off-card.warn{border-color:#e0a63e;background:#fff8ea;}
+  .off-card .av{flex:0 0 34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:#f3e6c8;}
+  .off-card .nm{font-weight:800;font-size:15px;}
+  .off-card .nm i{font-style:normal;font-size:11px;font-weight:700;margin-left:6px;padding:2px 8px;border-radius:999px;background:#e9f3ea;color:#2f6b3a;}
+  .off-card.warn .nm i{background:#fde7c2;color:#8a5a10;}
+  .off-card .ln{font-size:13px;line-height:1.6;color:#4a3d2c;margin-top:3px;}
+  .off-sum{padding:12px 14px;border-radius:16px;background:#2a2118;color:#f3e6c8;font-size:14px;font-weight:700;line-height:1.6;margin-bottom:10px;}
+  .off-mt .ft{display:flex;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));}
+  .off-mt .ft button{flex:1;border:0;border-radius:999px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;background:#a8782e;color:#fff;}
+  .off-mt .ft button.o{background:transparent;color:#2a2118;border:1px solid rgba(168,120,46,.55);}
+  .off-mt .ft button:disabled{opacity:.45;}
     </style>
     <div class="qa-card">
       <div class="qa-prompt">要新增什麼行程？</div>
@@ -3774,6 +3803,14 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
   <div class="ytm-acts" id="ytmActs" hidden><button type="button" class="ytm-cp" onclick="ytmCopy(this)">📋 複製全文</button></div>
  </div>
 </div>
+<div class="off-mt" id="offMt" onclick="if(event.target===this)offMeetEnd()">
+  <div class="bx">
+    <div class="hd"><div><b>🪑 部門會議</b><small id="offMtSub">各部門集合到會議室</small></div><button class="x" onclick="offMeetEnd()" aria-label="關閉">×</button></div>
+    <div class="off-room" id="offRoom"><div class="off-table"></div><div class="off-say" id="offSay" hidden></div></div>
+    <div class="off-rep" id="offRep"></div>
+    <div class="ft"><button class="o" id="offAgain" onclick="offMeet()" disabled>再開一次</button><button onclick="offMeetEnd()">散會</button></div>
+  </div>
+</div>
 <script>
 /* 系統辦公室：底圖 1061×597；標籤蓋在原圖字樣上，改成小乖的功能；點房間打開對應功能 */
 const OFF_W=1061,OFF_H=597;
@@ -3833,9 +3870,50 @@ function offRun(a){
   if(a==='meet'){ offMeet(); return; }
   if(k==='ask'){ const q=OFF_Q[v]; if(!q) return; if(!KEY||!TURL){ login(); return; } webAsk(q[0],q[1]); }
 }
-function offMeet(){
+/* 開會回報：各部門走進會議室集中開會，依序回報進度（資料來自 Office.gs 的 officeReport，只讀、不捏造） */
+const OFF_SEATS=[[30,29],[43,27],[57,27],[70,29],[30,63],[43,65],[57,65],[70,63]];
+let offMtRun=0;
+function offMeetEnd(){ offMtRun++; const m=document.getElementById('offMt'); if(m) m.classList.remove('open'); }
+function offWait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+async function offMeet(){
   if(!KEY||!TURL){ login(); return; }
-  webAsk('開會回報：依序回報行程、提醒、待辦、交易、與神對話、社群（含 Threads）、YT 頻道、剪輯、技術（GAS 部署）今天的狀態，一行一個，讀不到的寫未提供，不要捏造數字','🪑 開會回報');
+  const run=++offMtRun;
+  const m=$('offMt'), room=$('offRoom'), rep=$('offRep'), say=$('offSay'), sub=$('offMtSub');
+  m.classList.add('open'); $('offAgain').disabled=true;
+  room.querySelectorAll('.off-ppl').forEach(e=>e.remove());
+  rep.innerHTML=''; say.hidden=false; say.textContent='各部門集合中…';
+  const boss=document.createElement('div'); boss.className='off-ppl boss'; boss.textContent='彥彬'; boss.style.left='50%'; boss.style.top='13%'; room.appendChild(boss);
+  sub.textContent='正在讀取各部門的進度…';
+  let data=null, err='';
+  try{ data=await P({action:'officeReport',key:KEY},90000); if(!data||!data.ok) err=(data&&data.error)||'讀取失敗'; }
+  catch(e){ err=String(e&&e.message||e); }
+  if(run!==offMtRun) return;
+  if(err){ say.textContent='開會失敗'; rep.innerHTML='<div class="off-sum">讀不到各部門進度：'+esc(err)+'</div>'; sub.textContent='可以再試一次'; $('offAgain').disabled=false; return; }
+  const ds=data.depts||[];
+  // 各部門從辦公室走進會議室入座
+  const ppl=ds.map((d,i)=>{ const p=document.createElement('div'); p.className='off-ppl'+(d.warn?' warn':''); p.textContent=d.n.replace(/\s/g,'').slice(0,2);
+    p.style.left=(i%2?108:-8)+'%'; p.style.top=(20+i*9)+'%'; room.appendChild(p); return p; });
+  await offWait(60); if(run!==offMtRun) return;
+  ppl.forEach((p,i)=>{ const s=OFF_SEATS[i%OFF_SEATS.length]; setTimeout(()=>{ p.style.left=s[0]+'%'; p.style.top=s[1]+'%'; }, i*140); });
+  sub.textContent='資料時間 '+esc(data.at||'');
+  await offWait(1200+ds.length*140); if(run!==offMtRun) return;
+  // 依序發言
+  let warnN=0;
+  for(let i=0;i<ds.length;i++){
+    const d=ds[i], p=ppl[i]; if(d.warn) warnN++;
+    ppl.forEach(x=>x.classList.remove('talk')); p.classList.add('talk');
+    say.textContent=d.n+'：'+(d.lines[0]||'未提供');
+    const c=document.createElement('div'); c.className='off-card'+(d.warn?' warn':'');
+    c.innerHTML='<div class="av">'+esc(d.n.replace(/\s/g,'').slice(0,2))+'</div><div><div class="nm">'+esc(d.n)+'<i>'+(d.warn?'要注意':'正常')+'</i></div>'+d.lines.map(l=>'<div class="ln">'+esc(l)+'</div>').join('')+'</div>';
+    rep.appendChild(c); c.scrollIntoView({block:'nearest',behavior:'smooth'});
+    await offWait(1300); if(run!==offMtRun) return;
+  }
+  ppl.forEach(x=>x.classList.remove('talk'));
+  say.textContent='回報完畢';
+  const s=document.createElement('div'); s.className='off-sum';
+  s.textContent='彙總：'+ds.length+' 個部門回報完畢，'+(warnN?warnN+' 個要注意（黃色卡片）':'全部正常')+'。';
+  rep.appendChild(s); s.scrollIntoView({block:'nearest',behavior:'smooth'});
+  $('offAgain').disabled=false;
 }
 let offW=1000;
 function offZoom(d){
