@@ -5166,18 +5166,42 @@ function tgSend_(chatId, msg) {
   }
   rich = msg && typeof msg === 'object' && !!msg.buttons;
   if (msg && typeof msg === 'object' && !msg.buttons) msg = msg.text;
-  tgApi_('sendMessage', { chat_id: chatId, text: String(rich ? msg.text : msg).slice(0, 4000),
+  // 2026-12-16 優化（參考 python-telegram-bot 等常見做法）：超過 4000 字不再截斷，依換行分成多則，按鈕放在最後一則
+  const parts = tgSplit_(String(rich ? msg.text : msg), 4000);
+  parts.slice(0, -1).forEach(t => tgApi_('sendMessage', { chat_id: chatId, text: t }));
+  tgApi_('sendMessage', { chat_id: chatId, text: parts[parts.length - 1],
     // 試算的問題用一次性的按鈕；其他回覆一律帶常用功能按鈕
     reply_markup: rich && msg.buttons && msg.buttons !== MENU
       ? { keyboard: quick_(msg.buttons).map(row => row.map(tgKey_)), one_time_keyboard: msg.buttons[0] !== MENU[0], resize_keyboard: true }
       : { keyboard: QUICK.map(row => row.map(tgKey_)), resize_keyboard: true, is_persistent: true } });
 }
 
+// 長文字切段：盡量在換行處切開，每段不超過 max 字；空字串也回傳一段
+function tgSplit_(text, max) {
+  const out = [];
+  let rest = text;
+  while (rest.length > max) {
+    let cut = rest.lastIndexOf('\n', max);
+    if (cut < max / 2) cut = max;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut).replace(/^\n/, '');
+  }
+  out.push(rest);
+  return out.slice(0, 5);   // 最多 5 則，避免洗版
+}
+
 function tgApi_(method, payload) {
-  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + method, {
+  const send = () => UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + method, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify(payload),
   });
+  let res = send();
+  // 被 Telegram 限流（429）：照它給的 retry_after 等一下再送一次（最多等 10 秒）
+  if (res.getResponseCode() === 429) {
+    let wait = 3;
+    try { wait = JSON.parse(res.getContentText()).parameters.retry_after || 3; } catch (e) {}
+    if (wait <= 10) { Utilities.sleep(wait * 1000); res = send(); }
+  }
   if (res.getResponseCode() !== 200) console.error('Telegram ' + method + ' 失敗：' + res.getContentText());
   return res.getContentText();
 }
