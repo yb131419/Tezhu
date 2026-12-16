@@ -147,7 +147,17 @@ function thPostText_(text, replyTo) {
   const p = { media_type: 'TEXT', text: thText_(text) };
   if (replyTo) p.reply_to_id = replyTo;
   const rc = thCall_('post', th + '/threads', p);
-  const pub = thCall_('post', th + '/threads_publish', { creation_id: rc.id });
+  // 容器剛建立馬上發布會回「media cannot be found」（2026-12-16 早上場踩到）：先等一下，找不到就再等再試
+  const waits = [5000, 10000, 20000, 30000];
+  let pub = null;
+  Utilities.sleep(3000);
+  for (let i = 0; i <= waits.length && !pub; i++) {
+    try { pub = thCall_('post', th + '/threads_publish', { creation_id: rc.id }); }
+    catch (e) {
+      if (i < waits.length && /cannot be found|not.*ready|處理中/i.test(String(e.message))) { Utilities.sleep(waits[i]); continue; }
+      throw e;
+    }
+  }
   return { id: pub.id, link: thPermalink_(pub.id) };
 }
 
@@ -174,8 +184,8 @@ function thOwnWrite_(slot) {
     '你幫「彥彬｜生活筆記」（Threads @bin_16741）寫自己的串文。定位：每天一分鐘陪人把心放慢一點。用繁體中文（台灣用語），像真人隨口說話。',
     '現在是 ' + thToday_() + '（星期' + weekday + '）' + hm + '，這是' + slot.label + '的串文。內容提到的時間、情境要符合現在，不要時間錯位。',
     '這篇的主題方向：' + topic + '（要自然、貼近' + slot.label + '的生活情境，不適合就換成相近的日常題材）。',
-    '主串文（main）：1 到 2 行，用具體生活細節，最後留一個好回答的短問題（可以二選一）。',
-    '第一則延伸回覆（reply）：1 行，寫自己一個很小的實際做法，把選擇還給對方，不要把問題答完。',
+    '主串文（main）：1 到 2 行、合計 60 字內，短句、不鋪陳，用具體生活細節，最後留一個好回答的短問題（可以二選一）。',
+    '第一則延伸回覆（reply）：1 行、30 字內，寫自己一個很小的實際做法，把選擇還給對方，不要把問題答完。',
     '第一人稱可以承認自己做不到、還沒想通；不要捏造誇張經歷。',
     '禁止：「不是…而是…」句型、文青結尾（例如「願你…」「把心放輕一點」）、鋪陳、模板、總結腔、療癒師式複述、建議清單、hashtag、連結、邀請碼、推銷、醫療或投資建議。',
     '範例　主串文：如果時間能自己安排，你最想把時間給誰？　延伸回覆：知道為誰努力，累也有方向。',
@@ -188,8 +198,8 @@ function thOwnWrite_(slot) {
     try {
       const j = JSON.parse(callOpenAI_(system, [{ role: 'user', content: '寫這一篇。' + (last ? '上一版不合規則（' + last + '），重寫。' : '') }], true, null, { temperature: 0.9, maxTokens: 700 }));
       const main = String(j.main || '').trim(), reply = String(j.reply || '').trim();
-      if (!thStyleOk_(main, 110, 2)) { last = '主串文太長、超過 2 行或用了禁用寫法'; continue; }
-      if (!thStyleOk_(reply, 60, 1)) { last = '延伸回覆超過 1 行或用了禁用寫法'; continue; }
+      if (!thStyleOk_(main, 70, 2)) { last = '主串文太長、超過 2 行或用了禁用寫法'; continue; }
+      if (!thStyleOk_(reply, 40, 1)) { last = '延伸回覆超過 1 行或用了禁用寫法'; continue; }
       setProp_('TH_TOPIC_IDX', String(idx + 1));
       return { main: main, reply: reply, topic: String(j.topic || topic), keep: String(j.keep || ''), variable: String(j.variable || '') };
     } catch (e) { last = String(e.message || e).slice(0, 60); }
