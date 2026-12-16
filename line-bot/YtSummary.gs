@@ -48,7 +48,7 @@ function ytsumGemini_(parts) {
   if (!key) throw new Error('還沒設定 Gemini 金鑰（請彥彬在編輯器執行一次 setGeminiApiKey）。');
   let lastErr = '';
   for (const model of GEMINI_MODELS_) {
-    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    const call = () => UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { 'x-goog-api-key': key },
       payload: JSON.stringify({
@@ -56,6 +56,9 @@ function ytsumGemini_(parts) {
         generationConfig: { temperature: 0.2, maxOutputTokens: 16384 },
       }),
     });
+    let res = call();
+    // 2026-12-16 優化（參考 Google 官方 google-genai SDK 的重試做法）：伺服器忙碌（500／503）先等 3 秒同型號再試一次
+    if (res.getResponseCode() === 500 || res.getResponseCode() === 503) { Utilities.sleep(3000); res = call(); }
     const code = res.getResponseCode(), body = res.getContentText();
     if (code === 200) {
       const j = JSON.parse(body);
@@ -66,7 +69,7 @@ function ytsumGemini_(parts) {
       continue;
     }
     lastErr = model + ' ' + code + '：' + body.slice(0, 300);
-    if (code === 404) continue;   // 型號不存在，換下一個
+    if (code === 404 || code === 429 || code >= 500) continue;   // 型號不存在、這個型號額度用完或還在忙：換下一個型號（各型號額度分開算）
     break;                        // 金鑰、配額、影片問題換型號也沒用，直接停
   }
   throw new Error(lastErr);
