@@ -515,9 +515,26 @@ function ytStart_(folder) {
   return st;
 }
 
+// 續傳回應的 Range 標頭（例如 bytes=0-1048575）→ 下一個要傳的位置；沒有 Range 代表伺服器還沒收到任何位元組
+function ytRangeNext_(res, fallback) {
+  const h = res.getHeaders();
+  const r = h['Range'] || h['range'];
+  if (!r) return fallback;
+  const m = /bytes=\d+-(\d+)/.exec(r);
+  return m ? parseInt(m[1], 10) + 1 : fallback;
+}
+
+// 上傳完成：取出影片 ID
+function ytUploadDone_(res) {
+  const data = JSON.parse(res.getContentText() || '{}');
+  if (!data.id) throw new Error('上傳完成但沒有回傳影片 ID');
+  return { finished: true, videoId: data.id };
+}
+
 // 分段傳送：超過時間預算就先停下，進度已存好，下次接著傳
 function ytTransfer_(st, started) {
   if (st.videoId) return { finished: true, videoId: st.videoId };
+  st.retry5xx = 0;
   if (!st.sessionUri) {
     if (!st.publishAt) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);   // 第一次建立連線時排定公開時間（截止以放進雲端硬碟的時間算），之後重試沿用同一個時間
     st.sessionUri = ytInit_(st);
@@ -533,14 +550,23 @@ function ytTransfer_(st, started) {
       headers: { 'Content-Range': 'bytes ' + st.offset + '-' + end + '/' + st.size },
       payload: bytes,
     });
-    const code = res.getResponseCode();
-    if (code === 308) { st.offset = end + 1; ytSaveState_(st); continue; }
-    if (code === 200 || code === 201) {
-      const data = JSON.parse(res.getContentText() || '{}');
-      if (!data.id) throw new Error('上傳完成但沒有回傳影片 ID');
-      return { finished: true, videoId: data.id };
-    }
+    let code = res.getResponseCode();
+    // 2026-12-16 依 YouTube 官方續傳做法優化：以伺服器回報的 Range 為準（可能只收到一部分），不自己假設整段都收到
+    if (code === 308) { st.offset = ytRangeNext_(res, end + 1); ytSaveState_(st); continue; }
+    if (code === 200 || code === 201) return ytUploadDone_(res);
     if (code === 404 || code === 410) { st.sessionUri = ''; st.offset = 0; ytSaveState_(st); return { finished: false }; }
+    // 伺服器暫時出錯（5xx）：先問 YouTube 實際收到多少，從那裡接著傳，不算一次失敗（每輪最多問 3 次）
+    if (code >= 500 && (st.retry5xx = (st.retry5xx || 0) + 1) <= 3) {
+      Utilities.sleep(1000 * Math.pow(2, st.retry5xx));
+      const q = UrlFetchApp.fetch(st.sessionUri, {
+        method: 'put', muteHttpExceptions: true, payload: '',
+        headers: { 'Content-Range': 'bytes */' + st.size },
+      });
+      code = q.getResponseCode();
+      if (code === 308) { st.offset = ytRangeNext_(q, 0); ytSaveState_(st); continue; }
+      if (code === 200 || code === 201) return ytUploadDone_(q);
+      if (code === 404 || code === 410) { st.sessionUri = ''; st.offset = 0; ytSaveState_(st); return { finished: false }; }
+    }
     throw new Error('第 ' + (Math.floor(st.offset / YT_UP_CHUNK_) + 1) + ' 段上傳失敗（HTTP ' + code + '）：' + ytUpErr_(res));
   }
   // 段落都送完了卻沒有拿到影片 ID：從頭重傳這一支
