@@ -5438,13 +5438,23 @@ function push_(to, text) {
   lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) });
 }
 
+// 2026-12-16 優化（照 LINE 官方 Messaging API 與 line-bot-sdk 的重試做法）：推播帶 X-Line-Retry-Key，
+// 遇到 LINE 暫時出錯（5xx）或限流（429）用同一個 Key 重送一次，不會重複收到；409 代表上次其實已送出，當成功。
 function lineApi_(kind, payload) {
-  const res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/' + kind, {
+  const headers = { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') };
+  if (kind === 'push') headers['X-Line-Retry-Key'] = Utilities.getUuid();
+  const send = () => UrlFetchApp.fetch('https://api.line.me/v2/bot/message/' + kind, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') },
-    payload: JSON.stringify(payload),
+    headers: headers, payload: JSON.stringify(payload),
   });
-  const code = res.getResponseCode();
+  let res = send();
+  let code = res.getResponseCode();
+  if (kind === 'push' && (code >= 500 || code === 429)) {
+    Utilities.sleep(2000);
+    res = send();
+    code = res.getResponseCode();
+    if (code === 409) code = 200;
+  }
   if (code !== 200) console.error('LINE ' + kind + ' 失敗：' + res.getContentText());
   return code;
 }
