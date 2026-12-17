@@ -1732,8 +1732,9 @@ function socCardLayout_(rows, title) {
     });
     d.text(40, 298, W - 80, 38, title, { size: 23, color: K.DATE });
     d.rect(P, 380, W - P * 2, 130, K.WHITE, K.FRAME, 1);
-    const cw = (W - P * 2) / 3;
-    [[nOk, '成功', K.INK], [nWait, '處理中', K.INK], [nFail, '失敗', nFail ? C.fail : K.INK]].forEach((c, i) => {
+    // 2026-12-17 彥彬：統計區只留「成功」「失敗」兩格，拿掉「處理中」
+    const cw = (W - P * 2) / 2;
+    [[nOk, '成功', K.INK], [nFail, '失敗', nFail ? C.fail : K.INK]].forEach((c, i) => {
       const x = P + i * cw;
       if (i) d.rect(x, 400, 1, 90, K.HAIR, null);
       d.text(x, 390, cw, 76, String(c[0]), { font: 'Noto Serif TC', size: 60, color: c[2] });
