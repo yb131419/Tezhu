@@ -218,7 +218,7 @@ function shenNumItems_(text) {
   return out;
 }
 // 最近 24 小時 GitHub 上 line-bot/ 的更動（含自動部署、修錯、新功能；不含自動產生的版本短碼提交）。連不上就回傳 null。
-function gasRecentChanges_() {
+function gasRecentChanges_(skipNums) {
   try {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const r = UrlFetchApp.fetch('https://api.github.com/repos/' + GAS_REPO_ + '/commits?path=line-bot&per_page=30&since=' + encodeURIComponent(since),
@@ -228,8 +228,30 @@ function gasRecentChanges_() {
     return JSON.parse(r.getContentText())
       .map(c => String(c.commit && c.commit.message || '').split('\n')[0].trim())
       .filter(m => m && !/^GS 檔版本短碼自動更新/.test(m) && !seen[m] && (seen[m] = true))
+      .filter(m => { const k = m.match(/\(#(\d+)\)\s*$/); return !(skipNums && k && skipNums[k[1]]); })
       .reverse();
   } catch (e) { console.error('GAS 更動查詢失敗：' + e); return null; }
+}
+
+// 系統升級（2026-12-17 使用者指示「升級納入每日回報」）：每 2 小時自動優化小乖程式的 PR 都掛「系統升級」標籤，
+// 這裡列出最近 24 小時合併的那幾個，和「GAS 更新」分開顯示（GAS 更新會排除這些 PR，避免重複）。
+// 回傳 { items: [標題], nums: { PR 編號: true } }；連不上 GitHub 回傳 null。
+const SYS_UPGRADE_LABEL_ = '系統升級';
+function sysUpgradeChanges_() {
+  try {
+    const sinceMs = Date.now() - 24 * 3600 * 1000;
+    const r = UrlFetchApp.fetch('https://api.github.com/repos/' + GAS_REPO_ + '/issues?state=closed&per_page=50&labels='
+      + encodeURIComponent(SYS_UPGRADE_LABEL_) + '&since=' + encodeURIComponent(new Date(sinceMs).toISOString()),
+      { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
+    if (r.getResponseCode() !== 200) return null;
+    const nums = {};
+    const items = JSON.parse(r.getContentText())
+      .filter(i => i.pull_request && i.pull_request.merged_at && new Date(i.pull_request.merged_at).getTime() >= sinceMs)
+      .sort((a, b) => new Date(a.pull_request.merged_at) - new Date(b.pull_request.merged_at))
+      .map(i => { nums[i.number] = true; return String(i.title || '').replace(/^系統升級[｜:：\s]*/, '').trim(); })
+      .filter(Boolean);
+    return { items: items, nums: nums };
+  } catch (e) { console.error('系統升級查詢失敗：' + e); return null; }
 }
 
 // 把一段結論依句號拆成幾句，讓手機上一句一行好讀
@@ -490,7 +512,8 @@ function shenDailyRun_(resend) {
     console.log(ytNote);
   }
   const gasNote = gasUpdateNote_();
-  const gasChanges = gasRecentChanges_();
+  const sysUp = sysUpgradeChanges_();
+  const gasChanges = gasRecentChanges_(sysUp ? sysUp.nums : null);
   const zcStatus = zhenchenStatus_();
   const tpStatus = threadsPatrolStatus_();
   tpStatus.items = tpStatus.items.concat(thDailyStatusLines_());   // 2026-12-15：每晚 19:00 原創串也放進 Threads 分類
@@ -503,6 +526,8 @@ function shenDailyRun_(resend) {
   if (ytNote) parts.push(ytNote);
   if (!pending.some(p => /【GAS/i.test(p.body))) parts.push('🛠 GAS 更新（最近 24 小時）\n' + (gasChanges === null ? '查不到 GitHub 的更動紀錄。'
     : gasChanges.length ? gasChanges.map(x => '・' + x).join('\n') : '沒有更動。'));
+  if (!pending.some(p => /【系統升級/.test(p.body))) parts.push('⬆️ 系統升級（最近 24 小時）\n' + (sysUp === null ? '查不到 GitHub 的升級紀錄。'
+    : sysUp.items.length ? sysUp.items.map(x => '・' + x).join('\n') : '沒有升級。'));
   if (!pending.some(p => /【真誠同行/.test(p.body)) && zcStatus.length) parts.push('🤝 真誠同行\n' + zcStatus.map(x => '・' + x).join('\n'));
   if (!pending.some(p => /【Threads/.test(p.body)) && tpStatus.items.length) parts.push('🧵 Threads 海巡／發文\n' + tpStatus.items.map(x => '・' + x).join('\n'));
   if (gasNote) parts.push(gasNote);
@@ -529,6 +554,7 @@ function shenDailyRun_(resend) {
       ss.forEach(x => {
         if (/建議/.test(x.label)) add('頻道改善建議', shenNumItems_(x.raw || x.text).filter(it => it.num).map(it => ({ num: it.num, text: clip(scSentences_(String(it.text).split('\n')[0])[0] || it.text) })));
         else if (/GAS/i.test(x.label)) add('GAS 更新', bullets(x.text));
+        else if (/升級/.test(x.label)) add('系統升級', bullets(x.text));
         else if (/真誠同行/.test(x.label)) add('真誠同行', bullets(x.text));
         else if (/Threads|海巡/.test(x.label)) add('Threads 海巡／發文', bullets(x.text));
         else add(x.label, bullets(x.text));
@@ -544,15 +570,18 @@ function shenDailyRun_(resend) {
     if (!byLabel['GAS 更新']) add('GAS 更新', gasChanges === null ? [{ num: '・', text: '查不到 GitHub 的更動紀錄。' }]
       : gasChanges.length ? gasChanges.map(x => ({ num: '・', text: clip(x.replace(/\s*\(#\d+\)$/, '')) })) : [{ num: '・', text: '沒有更動' }]);
     if (gasNote) byLabel['GAS 更新'].unshift({ num: '・', text: '有 GS 檔要手動貼上，見下方文字訊息' });
+    // 系統升級（2026-12-17）：摘要沒寫就列最近 24 小時合併、掛「系統升級」標籤的 PR
+    if (!byLabel['系統升級']) add('系統升級', sysUp === null ? [{ num: '・', text: '查不到 GitHub 的升級紀錄。' }]
+      : sysUp.items.length ? sysUp.items.map(x => ({ num: '・', text: clip(x.replace(/\s*\(#\d+\)$/, '')) })) : [{ num: '・', text: '沒有升級' }]);
     // 真誠同行（2026-12-06）：摘要沒寫就用 zhenchenStatus_() 的上架狀態與數據
     if (!byLabel['真誠同行'] && zcStatus.length) add('真誠同行', zcStatus.map(x => ({ num: '・', text: clip(x, 60) })));
     // Threads 海巡（2026-12-10）：摘要沒寫就讀海巡資料庫「每日回報」最後一列
     if (!byLabel['Threads 海巡／發文'] && tpStatus.items.length) add('Threads 海巡／發文', tpStatus.items.map(x => ({ num: '・', text: x })));
-    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', 'GAS 更新', '頻道改善建議'];
+    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', 'GAS 更新', '系統升級', '頻道改善建議'];
     Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
-    if (!labels.some(l => l !== 'GAS 更新' && l !== '真誠同行' && l !== 'Threads 海巡／發文')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
+    if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
     const pages = scPages_(chanSt, sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
@@ -658,4 +687,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '5fe6027'; }
+function gasStampShenDaily_() { return '71cfb6b'; }
