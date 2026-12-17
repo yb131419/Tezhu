@@ -239,4 +239,4 @@ function ytsumSegment_(url, a, b) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampYtSummary_() { return '42a9658'; }
+function gasStampYtSummary_() { return '57728ad'; }
