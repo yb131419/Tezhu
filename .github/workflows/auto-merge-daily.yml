@@ -16,4 +16,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge "$PR_URL" --auto --squash
+          PR_NUM: ${{ github.event.pull_request.number }}
+        # 2026-12-17：偶爾遇到「Head branch is out of date」而失敗；照使用者規則失敗先自動重試兩次，
+        # 每次重試前先把主線同步進分支（update-branch），三次都失敗才讓這個檢查變紅。
+        run: |
+          for i in 1 2 3; do
+            gh pr merge "$PR_URL" --auto --squash && exit 0
+            [ "$(gh pr view "$PR_URL" --json state -q .state)" = MERGED ] && exit 0   # 其他次觸發已經合併了
+            [ "$i" = 3 ] && break
+            echo "第 $i 次失敗，同步主線後重試"
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUM/update-branch" >/dev/null || true
+            sleep $((i * 15))
+          done
+          exit 1
