@@ -508,7 +508,7 @@ def full_script(ep, title, segs):
     """整集純文字與格式文字（複製全文用）：標題、全部台詞、基本資料、複製貼上提示詞、YT 發布內容。"""
     setting = SETTING[ep]
     main_title, story, hook, theme, bullets = STORY[ep]
-    yt_title = f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}"
+    yt_title = f"{ep}｜{main_title} {TAGS.split()[0]}"
     desc = "\n".join([
         "關注頻道，每天一則真誠同行。",
         "覺得有幫助，就分享給需要的朋友，順手按個讚。",
@@ -599,7 +599,7 @@ def ep_page(ep, title, segs):
     setting = SETTING[ep]
     main_title, story, hook, theme, bullets = STORY[ep]
     ep_no = ep
-    yt_title = f"真誠同行 {ep_no}｜{main_title} {TAGS.split()[0]}"
+    yt_title = f"{ep_no}｜{main_title} {TAGS.split()[0]}"
     desc = "\n".join([
         "關注頻道，每天一則真誠同行。",
         "覺得有幫助，就分享給需要的朋友，順手按個讚。",
@@ -867,7 +867,7 @@ def plans_entry(ep):
                      ["真誠同行播放清單：" + PL_URL, "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", TAGS])
     import social_posts as _sp
     ig, fb, th, thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
-    return {"title": f"真誠同行 {ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb}
+    return {"title": f"{ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb}
 
 import json
 # 已用舊劇本做好影片的集數：YouTube 標題、說明、標記鎖在影片實際內容（tools/recruit_plan_lock.json），9:30 不會改成新劇本的標題。

@@ -979,15 +979,46 @@ function gitMainSha_() {
 // 影片屬於哪一集：一念之間是 LONG；其他依標題開頭的集數（EP01…EP20）
 function titleKey_(vid, title) {
   if (vid === TITLE_LONG_ID_) return 'LONG';
+  if (/#真誠同行/.test(String(title || ''))) return null;   // 2026-12-18 起真誠同行標題也從 EP 開始，用 #真誠同行 分辨，不當成與神對話
   const m = String(title || '').match(/^\s*(?:與神對話\s*)?(EP\d{2})\b/);
   return m ? m[1] : null;
 }
-// 與神對話 YouTube 標題前面加系列名（2026-12-15 使用者指示「劇本 頻道 不要只講 epXX 在前面加上」，按鈕選「與神對話」）：
-// 劇本與計畫表照舊寫「EPxx｜…」，套用到 YouTube（每日更新、上傳）時才補成「與神對話 EPxx｜…」；已經有系列名就不重複加
+// 與神對話 YouTube 標題（2026-12-18 使用者指示「上架的標題拿掉、只從 EP 開始」，取代 12-15 加「與神對話 」前綴的做法）：
+// 標題一律「EPxx｜… #與神對話 …」；舊標題前面若還有「與神對話 」就拿掉（每日更新會把已上架影片改回從 EP 開始）
 const SHEN_SERIES_ = '與神對話';
 function shenTitle_(t) {
-  t = String(t || '');
-  return /^EP\d{2}｜/.test(t) ? (SHEN_SERIES_ + ' ' + t).slice(0, 100) : t;
+  return String(t || '').replace(/^\s*與?神對話\s*(?=EP\d{2}｜)/, '').slice(0, 100);
+}
+// 相關影片（2026-12-18 使用者指示「每集上架都要在 YouTube 掛上《『心經』古梵語》這支」）：
+// YouTube API 沒有可以設定「相關影片」的欄位，改在每集與神對話說明的播放清單下面放這支影片的連結。
+// 影片 ID 每次從頻道上傳清單依標題（含「心經」與「古梵」）找，找到記在指令碼屬性；找不到用頻道上已知的那支。
+const SUTRA_VID_KEY_ = 'SHEN_SUTRA_VID';
+const SUTRA_VID_DEFAULT_ = 'DQFXhtV9xRU';
+const SUTRA_LABEL_ = '相關影片｜《心經》古梵語：';
+function shenSutraFind_(snaps) {
+  let best = '';
+  Object.keys(snaps || {}).forEach(id => {
+    const tt = String((snaps[id] || {}).title || '');
+    if (/心經/.test(tt) && /古梵/.test(tt) && !/^\s*(?:與神對話\s*)?EP\d/.test(tt) && (!best || /古梵語/.test(tt))) best = id;
+  });
+  return best;
+}
+function shenSutraId_(snaps) {
+  try {
+    const f = shenSutraFind_(snaps || titleFetch_(titleAllIds_()));
+    if (f) { if (f !== prop_(SUTRA_VID_KEY_)) setProp_(SUTRA_VID_KEY_, f); return f; }
+  } catch (e) { console.error('找心經影片失敗：' + e); }
+  return prop_(SUTRA_VID_KEY_) || SUTRA_VID_DEFAULT_;
+}
+function shenSutraDesc_(desc, vid) {
+  desc = String(desc || '');
+  if (!vid || desc.indexOf(vid) >= 0) return desc;
+  const add = [SUTRA_LABEL_, 'https://youtu.be/' + vid];
+  const L = desc.split('\n');
+  const i = L.findIndex(l => /^https:\/\/(?:www\.)?youtube\.com\/playlist/.test(l.trim()));
+  if (i >= 0) L.splice(i + 1, 0, ...add);
+  else { let j = L.length - 1; while (j > 0 && !/^#/.test(L[j].trim())) j--; L.splice(j > 0 ? j : L.length, 0, ...add, ''); }
+  return L.join('\n').slice(0, 4800);
 }
 // 頻道上全部影片的 ID（直接查上傳清單，分頁取完，不只最近 20 支）
 function titleAllIds_() {
@@ -1098,12 +1129,15 @@ function titleBuildItems_(mode) {
   const tagSt = auto ? tagsDoneState_() : null;
   const P = titlePlans_();
   const Z = auto ? titleZhenchenPlans_() : {};
+  const sutraId = shenSutraId_(snaps);
   all.forEach(vid => {
     const s = snaps[vid];
     if (!s) return;
     // 真誠同行（2026-12-07 使用者指示「關鍵字也要納入每日迭代，兩套劇本都是」）：每日自動更新時，
     // 已上架的真誠同行影片也依 recruit/plans.json 套用標題、說明、標記；沒有規劃的集數不碰
-    const zm = auto && String(s.title || '').match(/^\s*真誠同行\s*(EP\d{2})\b/);
+    // 2026-12-18 使用者指示「真誠同行也要拿掉」：真誠同行標題也從 EP 開始，用開頭的「真誠同行」或 #真誠同行 認
+    const zt0 = String(s.title || '');
+    const zm = auto && (/^\s*真誠同行/.test(zt0) || /#真誠同行/.test(zt0)) && zt0.match(/^\s*(?:真誠同行\s*)?(EP\d{2})\b/);
     // 2026-12-13 起真誠同行改成外星人版內容：已上架的若熙版影片（標題沒有「外星人」）不再依 plans.json 改，保留原樣
     if (zm && String(s.title || '').indexOf('外星人') < 0) return;
     if (zm) {
@@ -1124,6 +1158,7 @@ function titleBuildItems_(mode) {
     else if (key && P.ep[key]) to = shenTitle_(P.ep[key]);
     if (TITLE_KEEP_.indexOf(vid) >= 0) to = s.title;
     let toDesc = key && P.desc[key] != null ? P.desc[key] : (s.description || '');
+    if (key && key !== 'LONG' && P.desc[key] != null) toDesc = shenSutraDesc_(toDesc, sutraId);   // 每集說明掛《心經》古梵語
     let toTags = s.tags || [];
     if (mode === 'title') toDesc = s.description || '';                       // 只改標題
     if (mode === 'desc') to = s.title;                                        // 只改說明
@@ -8438,4 +8473,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '30e495a'; }
+function gasStampCode_() { return '061e159'; }
