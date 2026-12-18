@@ -8133,8 +8133,14 @@ function leadMatch_(text) {
   const t = leadNorm_(text);
   return leadKws_().filter(k => t.indexOf(leadNorm_(k)) >= 0)[0] || '';
 }
-// 使用者 2026-10-17：「平台留言統一回覆官方 LINE 連結」→ 預設每則留言都回（LEAD_ONLYKW=1 才只回關鍵字）
-const leadAll_ = () => prop_('LEAD_ONLYKW') !== '1';
+// 使用者 2026-12-18 選「只有關鍵字才私訊」→ 預設只有關鍵字的留言才私訊；LEAD_ALL=1 才每則都私訊（「留言回覆全部」）
+const leadAll_ = () => prop_('LEAD_ALL') === '1';
+// 一般留言（沒有關鍵字）：不私訊，只在留言底下公開回一句溫暖的話
+const LEAD_WARM = '謝謝你停下來留言 🤍 今天也辛苦了，願你好好照顧自己。';
+function leadWarm_(c) {
+  const call = c.p === 'ig' ? igCall_ : fbCall_;
+  call('post', c.id + (c.p === 'ig' ? '/replies' : '/comments'), { message: LEAD_WARM });
+}
 function leadDm_(kw) {
   if (!kw) return '謝謝你的留言 🙌\n想拿免費資料、問問題，加我的官方 LINE：' + (prop_('LEAD_LINE') || LEAD_LINE_DEFAULT) + '\n加好友後傳訊息給我，我會回你 😊';
   return '謝謝你的留言 🙌\nPDF 放在官方 LINE，兩步就拿到：\n1️⃣ 點這裡加好友：' + (prop_('LEAD_LINE') || LEAD_LINE_DEFAULT)
@@ -8166,13 +8172,13 @@ function leadHandle_(body) {
     const src = (c.p === 'ig' ? 'IG' : 'FB') + ' 留言「' + String(c.text || '').slice(0, 20) + '」';
     if (c.from && String(c.from) === String(c.self)) { leadLog_(src + '：是你自己帳號的留言，不回'); return; }   // 自己的留言（含小乖的公開回覆）不理；FB 有時不給留言者，照樣回
     const kw = leadMatch_(c.text);
-    if (!kw && !leadAll_()) { leadLog_(src + '：沒有關鍵字（目前關鍵字：' + leadKws_().join('、') + '）'); return; }
     if (cache.get('lead_' + c.id)) return;
-    // 沒關鍵字的一般留言：同一個人 6 小時內只私訊一次（快取最多 6 小時），免得一直留言一直被私訊
-    if (!kw && c.from && cache.get('leadu_' + c.from)) { leadLog_(src + '：同一個人 6 小時內已私訊過，不再私訊'); return; }
-    if (!kw && c.from) cache.put('leadu_' + c.from, '1', 21600);
-    leadLog_(src + '：' + (kw ? '有關鍵字「' + kw + '」' : '一般留言') + '，正在私訊');
     cache.put('lead_' + c.id, '1', 21600);   // Meta 會重送，同一則留言只處理一次
+    if (!kw && !leadAll_()) {   // 一般留言：不私訊，只公開回一句溫暖的話
+      try { leadWarm_(c); leadLog_(src + '：一般留言，已公開回一句溫暖的話（不私訊）'); } catch (err) { console.error(err); leadLog_(src + '：公開回覆失敗 ❌ ' + err.message); }
+      return;
+    }
+    leadLog_(src + '：' + (kw ? '有關鍵字「' + kw + '」' : '一般留言') + '，正在私訊');
     try { leadLog_(src + '：' + leadReply_(c, kw)); } catch (err) { console.error(err); leadLog_(src + '：私訊失敗 ❌ ' + err.message); if (c.p === 'ig') leadTell_('💬 IG 有人留言「' + (kw || String(c.text || '').slice(0, 20)) + '」（' + (c.who || '') + '），但小乖私訊和公開回覆都失敗：' + err.message + '\n請你手動回他 LINE 連結。'); }   // FB 的失敗只記在「留言狀態」，不發通知
   }));
 }
@@ -8230,10 +8236,10 @@ function leadAsk_(t, raw) {
   if (/^留言回覆(開|打開|開啟)$/.test(k)) {
     if (!prop_('LEAD_RELAY')) return '還沒設定中繼站，先傳「留言設定」。';
     setProp_('LEAD_ON', '1');
-    return '💬 留言回覆打開了。' + (leadAll_() ? '有人在 IG／FB 留言，小乖都會私訊他官方 LINE 連結（留言關鍵字的人，會請他在 LINE 傳關鍵字拿 PDF）。' : '有人在 IG／FB 留言' + leadKws_().map(x => '「' + x + '」').join('或') + '，小乖會私訊他官方 LINE 連結。');
+    return '💬 留言回覆打開了。' + (leadAll_() ? '有人在 IG／FB 留言，小乖都會私訊他官方 LINE 連結。' : '有人留言' + leadKws_().map(x => '「' + x + '」').join('或') + '，小乖才私訊他官方 LINE 連結；其他留言只公開回一句溫暖的話。');
   }
-  if (/^留言回覆(全部|全部回|每則都回)$/.test(k)) { setProp_('LEAD_ONLYKW', ''); return '💬 好，每則留言都回官方 LINE 連結（同一個人 6 小時內只私訊一次）。'; }
-  if (/^留言回覆只回關鍵字$/.test(k)) { setProp_('LEAD_ONLYKW', '1'); return '💬 好，只有留言關鍵字的才回。'; }
+  if (/^留言回覆(全部|全部回|每則都回)$/.test(k)) { setProp_('LEAD_ALL', '1'); return '💬 好，每則留言都私訊官方 LINE 連結（同一個人 6 小時內只私訊一次）。'; }
+  if (/^留言回覆只回關鍵字$/.test(k)) { setProp_('LEAD_ALL', ''); return '💬 好，只有留言關鍵字的才私訊；其他留言只公開回一句溫暖的話。'; }
   if (/^留言回覆(關|關閉|關掉|暫停)$/.test(k)) { setProp_('LEAD_ON', ''); return '💬 留言回覆關掉了，傳「留言回覆開」可以再打開。'; }
   if (/^(留言設定|留言回覆設定|留言回覆|留言狀態)$/.test(k)) {
     if (!prop_('LEAD_RELAY')) { setProp_('LEAD_RELAY', leadKey_()); setProp_('LEAD_VERIFY', leadKey_()); }
@@ -8241,7 +8247,7 @@ function leadAsk_(t, raw) {
     const sub = k === '留言狀態' ? [] : leadSubscribe_();
     const kws = leadKws_();
     return '💬 留言回覆：' + (prop_('LEAD_ON') === '1' ? '開著' : '還沒開（設定好傳「留言回覆開」）')
-      + '\n回哪些：' + (leadAll_() ? '每則留言都回（改只回關鍵字：「留言回覆只回關鍵字」）' : '只回關鍵字（改全部：「留言回覆全部」）')
+      + '\n回哪些：' + (leadAll_() ? '每則留言都私訊（改只回關鍵字：「留言回覆只回關鍵字」）' : '只有關鍵字才私訊，其他留言公開回一句溫暖的話（改全部：「留言回覆全部」）')
       + '\n關鍵字：' + (kws.length ? kws.map(x => '「' + x + '」').join('、') : '還沒有（做一組「📕 7張＋PDF」就會自動加入）')
       + '\n官方 LINE：' + (prop_('LEAD_LINE') || LEAD_LINE_DEFAULT)
       + '\n已私訊：' + (prop_('LEAD_N') || 0) + ' 人'
