@@ -240,6 +240,11 @@ ALIEN_META = {
           "tags": ["外星人", "道歉", "認錯", "親子", "面子"], "pin": "有沒有一句對不起，你一直沒說出口？留言告訴我。"},
 }
 ALIEN_SETTING = "夜晚城市天台，玻璃欄杆外是城市燈火，一艘銀色蛋形飛船停在一旁、艙門微開，小圓桌上兩杯冒煙的熱飲，兩張椅子"
+# 2026-12-18 使用者「真誠同行也是 取消咖啡」（接在與神對話「不要像圖一，一樣離很遠」之後）：EP06 起拿掉小圓桌與熱飲，
+# 兩人並排坐在靠在一起的兩張椅子上、同一深度、離鏡頭一樣遠，身體轉向對方近距離面對面；EP05 以前已上架不動
+ALIEN_SIDE_FROM = 6
+ALIEN_SETTING_SIDE = "夜晚城市天台，玻璃欄杆外是城市燈火，一艘銀色蛋形飛船停在一旁、艙門微開，兩張椅子並排靠在一起"
+def alien_side(ep): return ep in ALIEN_EPS and int(ep[2:]) >= ALIEN_SIDE_FROM
 ALIEN_CHAR = "外星人｜固定小身材，身高固定 110 公分、像小孩子一樣矮小，每段畫面體型大小完全一致，不可忽大忽小；與彥彬同框時，站著頭頂約到彥彬的腰部、坐著頭頂只到彥彬的肩膀下方，外星人的頭比彥彬的頭小、全身明顯比彥彬小一號，比例固定、每段都一樣。可愛的小外星人，淡藍色皮膚、光滑細緻，大大的棕色圓眼睛，尖耳內側粉紅，頭頂兩根發光的短觸角。服裝：米白色毛衣、灰色長褲、米白色鞋。色彩：淡藍、米白、灰、棕眼。表情好奇、友善。"
 
 # 外星人版獨立（2026-12-12 使用者選「獨立成新系列，EP08 移出」）：原外星人 EP08 的資料已搬進 ALIEN_DATA／ALIEN_META 的 EP01，
@@ -385,7 +390,14 @@ def seg_cast(ep, n, spk):
         # 每段固定同一個機位與距離，兩人離鏡頭一樣遠，只有一張小圓桌，避免透視把外星人放大
         lock = ("每段鏡頭位置、距離與構圖完全相同（和第 1 段同一個機位），兩人離鏡頭一樣遠、坐姿全身完整入鏡，"
                 "外星人不可比彥彬更靠近鏡頭，畫面裡只有這一張小圓桌與兩杯熱飲，背景沒有其他桌椅，") if asker(ep) == "外星人" else ""
-        return ("兩人隔著桌子面對面坐著談話，側面構圖，" + lock + "，".join(SEG_CHAR[k] for k in ("彥彬", asker(ep))) + f"，{spk}看著{other}說話，{other}看著{spk}專心聽", "中景")
+        head = "兩人隔著桌子面對面坐著談話，側面構圖，"
+        if alien_side(ep):
+            head = ("兩人並排坐在靠在一起的兩張椅子上，在同一條水平線上、離鏡頭一樣遠，身體轉向對方近距離面對面談話，相距約半個身寬，側面構圖，")
+            lock = ("每段鏡頭位置、距離與構圖完全相同（和第 1 段同一個機位），攝影機在兩人正前方、與兩人距離相同，坐姿全身完整入鏡，"
+                    "外星人不可比彥彬更靠近鏡頭，彥彬也不可比外星人更靠近鏡頭，兩人不可一前一後，畫面裡沒有桌子、沒有杯子與飲料，背景沒有其他桌椅，")
+        cast = "，".join(SEG_CHAR[k] for k in ("彥彬", asker(ep)))
+        if alien_side(ep): cast = cast.replace("咖啡色", "深棕色").replace("、咖啡、", "、深棕、")  # 提示詞不出現「咖啡」，以免生成咖啡杯
+        return (head + lock + cast + f"，{spk}看著{other}說話，{other}看著{spk}專心聽", "中景")
     return (SEG_CHAR.get(spk, spk), "中景" if n % 3 == 1 else ("近景" if n % 3 == 2 else "中景"))
 
 SEG_CHAR = {
@@ -801,7 +813,7 @@ def index_page(entries):
 if ALIEN_MODE:
     EPS = dict(ALIEN_DATA)
     for k, m in ALIEN_META.items():
-        STORY[k] = m["story"]; EP_TAGS[k] = m["tags"]; PIN[k] = m["pin"]; SETTING[k] = ALIEN_SETTING
+        STORY[k] = m["story"]; EP_TAGS[k] = m["tags"]; PIN[k] = m["pin"]; SETTING[k] = ALIEN_SETTING_SIDE if int(k[2:]) >= ALIEN_SIDE_FROM else ALIEN_SETTING
     SEG_CHAR["外星人"] = ALIEN_CHAR
     TWO_SHOT.clear(); TWO_SHOT.update({(ep, n) for ep in EPS for n in range(1, len(EPS[ep][1]) + 1)})
 
