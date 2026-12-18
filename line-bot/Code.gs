@@ -8062,8 +8062,26 @@ const tkModeText_ = () => TK_LAST_MODE_ === 'draft' ? '已送到 TikTok 草稿�
 // FB 影片分段上傳（start → transfer 逐段 → finish），每段 8MB，避免整支影片讀進記憶體
 // 2026-12-14 外星人 EP02：分段上傳連 3 次被 Meta 回「未知錯誤／上傳影片時發生問題」，同一支影片 IG、Threads 用網址讓 Meta 自己抓就成功。
 // 改成：先給 file_url（雲端公開暫存複本，Meta 自己抓，和 IG 一樣），失敗才退回分段上傳；分段每段失敗再試 2 次。
-function fbPostVideo_(pg, cap, fileId) {
+// 2026-12-18 彥彬要求 FB 開啟 AI 標籤：Meta 文件（第三方整理）說 Reels 端點 /{page}/video_reels 的 finish 可帶 is_ai_generated=true。
+// 先走 Reels（start → rupload 用 file_url 讓 Meta 自己抓 → finish 帶 is_ai_generated），失敗就退回原本的 /videos 流程（沒有 AI 標示，但文案仍有註明）。
+function fbPostReel_(pg, cap, fileId) {
+  const tok = prop_('FB_TOKEN'), host = 'https://graph.facebook.com/' + IG_VER + '/';
+  const st = metaCall_(host, 'post', pg + '/video_reels', { upload_phase: 'start' }, tok);
+  const vid = st.video_id;
+  if (!vid) throw new Error('Reels 沒有回傳 video_id');
+  const up = st.upload_url || ('https://rupload.facebook.com/video-upload/' + IG_VER + '/' + vid);
+  const res = UrlFetchApp.fetch(up, { method: 'post', headers: { Authorization: 'OAuth ' + tok, file_url: socUrl_({ t: 'video', id: fileId }, false) }, muteHttpExceptions: true });
+  let uj = {}; try { uj = JSON.parse(res.getContentText()); } catch (e) { uj = {}; }
+  if (res.getResponseCode() !== 200 || !uj.success) throw new Error('Reels 上傳失敗：' + (uj.message || res.getContentText().slice(0, 200)));
+  metaCall_(host, 'post', pg + '/video_reels', { upload_phase: 'finish', video_id: vid, video_state: 'PUBLISHED', description: cap, is_ai_generated: 'true' }, tok);
+  return vid;
+}
+function fbPostVideo_(pg, cap, fileId, ai) {
   const tok = prop_('FB_TOKEN');
+  if (ai) {
+    try { return { id: fbPostReel_(pg, cap, fileId), reel: true }; }
+    catch (e) { console.log('FB Reels（AI 標示）失敗，改用一般影片：' + e.message); }
+  }
   try {
     const r = metaCall_('https://graph-video.facebook.com/' + IG_VER + '/', 'post', pg + '/videos', { file_url: socUrl_({ t: 'video', id: fileId }, false), description: cap }, tok);
     if (r.id) return r.id;
@@ -8095,7 +8113,11 @@ function fbPostVideoChunked_(pg, cap, fileId) {
 function fbPost_(job) {
   const pg = prop_('FB_PAGE'), cap = String(socCap_(job, 'fb')), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
-  if (md[0].t === 'video') return 'https://www.facebook.com/' + fbPostVideo_(pg, job.auto && cap.indexOf(SOC_AI_NOTE_) < 0 ? cap + '\n\n' + SOC_AI_NOTE_ : cap, md[0].id);
+  if (md[0].t === 'video') {
+    const vcap = job.auto && cap.indexOf(SOC_AI_NOTE_) < 0 ? cap + '\n\n' + SOC_AI_NOTE_ : cap;
+    const r = fbPostVideo_(pg, vcap, md[0].id, !!job.auto);
+    return r && r.reel ? 'https://www.facebook.com/reel/' + r.id : 'https://www.facebook.com/' + r;
+  }
   if (md.length === 1) {
     const p = fbCall_('post', pg + '/photos', { source: blob(md[0]), message: cap });
     return 'https://www.facebook.com/' + (p.post_id || p.id);
