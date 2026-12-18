@@ -7840,7 +7840,7 @@ function igStatusErr_(s) {
 
 // IG：影片走 Reels 直接上傳檔案；圖片給網址（單張或輪播）
 function igCreate_(job) {
-  const ig = prop_('IG_USER'), cap = String(socCap_(job, 'ig')).slice(0, 2200), md = job.media;
+  const ig = prop_('IG_USER'), cap = socAiAdd_(job, socCap_(job, 'ig'), 2200), md = job.media;
   if (md[0].t === 'video') {
     // Reels 給網址，由 Meta 自己去抓影片（不經過 Apps Script，不會記憶體不足）
     const body = { media_type: 'REELS', video_url: socUrl_(md[0], false), caption: cap, share_to_feed: 'true' };
@@ -7865,13 +7865,20 @@ function socAiTry_(job, body, key, send) {
 }
 // FB 粉專影片 API 沒有 AI 標示參數：在文案最後加一行註明
 const SOC_AI_NOTE_ = '（本影片使用 AI 生成）';
+// 2026-12-18 彥彬指示「每一個貼文都要加上這句」：自動同步、AI 影片的文案最後都補上（已有就不重複），超過字數上限就先截正文
+function socAiAdd_(job, body, limit) {
+  body = String(body || '').trim();
+  if (!job || !(job.auto || job.ai) || body.indexOf(SOC_AI_NOTE_) >= 0) return body.length > limit ? body.slice(0, limit) : body;
+  const room = limit - SOC_AI_NOTE_.length - 2;
+  return (body.length > room ? body.slice(0, room) : body) + '\n\n' + SOC_AI_NOTE_;
+}
 function igPublish_(c) {
   const pub = igCall_('post', prop_('IG_USER') + '/media_publish', { creation_id: c });
   try { return igCall_('get', pub.id, { fields: 'permalink' }).permalink || ''; } catch (e) { console.error(e); return ''; }
 }
 // Threads：圖片、影片都給網址；最多 500 字
 function thCreate_(job) {
-  const th = prop_('TH_USER'), text = thText_(socCap_(job, 'th')), md = job.media;
+  const th = prop_('TH_USER'), text = socAiAdd_(job, thText_(socCap_(job, 'th')), TH_MAX), md = job.media;
   const one = (m, extra) => socTry_(alt => thCall_('post', th + '/threads', Object.assign(m.t === 'video'
     ? { media_type: 'VIDEO', video_url: socUrl_(m, alt) } : { media_type: 'IMAGE', image_url: socUrl_(m, alt) }, extra)).id);
   if (md.length === 1 && job.auto) {   // 自動同步的影片：加 AI 標示（is_made_with_ai）
@@ -8031,7 +8038,7 @@ function tkPost_(job) {
   const n = DriveApp.getFileById(m.id).getSize(), CH = 8 * 1024 * 1024;   // 分段上傳，避免整支影片讀進記憶體
   // TikTok 規定：total_chunk_count = 檔案大小 ÷ chunk_size（無條件捨去），最後一段把剩下的位元組都包進來
   const chunks = Math.max(1, Math.floor(n / CH)), chunkSize = chunks === 1 ? n : CH;
-  const title = (String(job.cap || '').trim() || '小乖影片').slice(0, 2200);   // TikTok 的 title 就是貼文文案（含標籤，最多 2200 字），用劇本的 TikTok 文案
+  const title = socAiAdd_(job, String(job.cap || '').trim() || '小乖影片', 2200);   // TikTok 的 title 就是貼文文案（含標籤，最多 2200 字），用劇本的 TikTok 文案
   const src = { source: 'FILE_UPLOAD', video_size: n, chunk_size: chunkSize, total_chunk_count: chunks };
   const call = (path, body) => {
     const r = UrlFetchApp.fetch(TK_API + path, { method: 'post', muteHttpExceptions: true,
@@ -8111,11 +8118,10 @@ function fbPostVideoChunked_(pg, cap, fileId) {
   return st.video_id || sid;
 }
 function fbPost_(job) {
-  const pg = prop_('FB_PAGE'), cap = String(socCap_(job, 'fb')), md = job.media;
+  const pg = prop_('FB_PAGE'), cap = socAiAdd_(job, socCap_(job, 'fb'), 63206), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
   if (md[0].t === 'video') {
-    const vcap = job.auto && cap.indexOf(SOC_AI_NOTE_) < 0 ? cap + '\n\n' + SOC_AI_NOTE_ : cap;
-    const r = fbPostVideo_(pg, vcap, md[0].id, !!job.auto);
+    const r = fbPostVideo_(pg, cap, md[0].id, !!job.auto);
     return r && r.reel ? 'https://www.facebook.com/reel/' + r.id : 'https://www.facebook.com/' + r;
   }
   if (md.length === 1) {

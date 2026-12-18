@@ -718,7 +718,8 @@ function ytFitMeta_(title, desc, tags) {
   const kept = [];
   let len = 0;
   (tags || []).forEach(t => { if (len + t.length + 1 <= 450) { kept.push(t); len += t.length + 1; } });
-  return { title: String(title).slice(0, 100), desc: String(desc).slice(0, 4800), tags: kept };
+  // 神對話、真誠同行的 YouTube 說明都加「（本影片使用 AI 生成）」（2026-12-18 彥彬指示）
+  return { title: String(title).slice(0, 100), desc: socAiAdd_({ auto: true }, desc, 4800), tags: kept };
 }
 // 真誠同行：讀 recruit/plans.json（社群文案也用這份）
 function ytZhenchenPlan_(key) { return ytSeriesPlan_(key, 'recruit/plans.json'); }
