@@ -1068,6 +1068,23 @@ function titleMergeTags_(orig, title) {
   return out;
 }
 function titleSameTags_(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
+// 標記不用每天改（2026-12-18 使用者指示「標記不需要每天更改」）：每日自動更新時，每支影片的標記只在
+// 「新上架」或「劇本裡這一集的標記有改」時套用一次；套用成功就把那份標記的指紋記在指令碼屬性 YT_TAGS_DONE，
+// 之後指紋一樣就不再改（YouTube 讀回的標記和寫入的不完全相同時，也不會每天重改）。
+const TAGS_DONE_KEY_ = 'YT_TAGS_DONE';
+function tagsDoneState_() {
+  let map = null;
+  try { map = JSON.parse(prop_(TAGS_DONE_KEY_) || 'null'); } catch (e) { map = null; }
+  // 第一次執行（還沒有紀錄）：現有影片的標記都已經套用過，只記下指紋、不改
+  return map ? { map: map, seed: false, dirty: false } : { map: {}, seed: true, dirty: true };
+}
+function tagsGate_(st, vid, toTags, chg) {
+  const h = titleHash_(JSON.stringify(toTags || []));
+  if (st.seed || st.map[vid] === h) { st.map[vid] = h; return false; }
+  if (!chg) { st.map[vid] = h; st.dirty = true; return false; }   // YouTube 上已經一樣，記下就好
+  return true;                                                     // 新上架或劇本標記有改：套用一次
+}
+function tagsDoneSave_(st) { if (st && st.dirty) setProp_(TAGS_DONE_KEY_, JSON.stringify(st.map)); }
 // 算出這次要改的影片（預覽與套用共用；套用時會重新算一次，跟預覽時一樣才改）
 // mode：both＝標題＋說明；title＝只改標題；desc＝只改說明；tags＝只改標記；all＝標題＋說明＋標記
 function titleBuildItems_(mode) {
@@ -1078,6 +1095,7 @@ function titleBuildItems_(mode) {
   const all = titleAllIds_();
   const snaps = titleFetch_(all);
   const items = [];
+  const tagSt = auto ? tagsDoneState_() : null;
   const P = titlePlans_();
   const Z = auto ? titleZhenchenPlans_() : {};
   all.forEach(vid => {
@@ -1092,7 +1110,7 @@ function titleBuildItems_(mode) {
       const z = Z[zm[1]];
       if (!z || !z.title || !z.desc) return;
       const zt = String(z.title).slice(0, 100), zd = String(z.desc).slice(0, 4800), zg = titleFitTags_(z.tags || []);
-      const tc = zt !== s.title, dc = titleNormDesc_(zd) !== titleNormDesc_(s.description || ''), gc = !titleSameTags_(zg, s.tags);
+      const tc = zt !== s.title, dc = titleNormDesc_(zd) !== titleNormDesc_(s.description || ''), gc = tagSt ? tagsGate_(tagSt, vid, zg, !titleSameTags_(zg, s.tags)) : !titleSameTags_(zg, s.tags);
       if (!tc && !dc && !gc) return;
       const zs = { t: titleHash_(s.title || ''), d: titleHash_(titleNormDesc_(s.description || '')), g: titleHash_(JSON.stringify(s.tags || [])) };
       items.push({ id: vid, key: '真誠同行 ' + zm[1], from: s.title, to: zt, toDesc: zd, toTags: zg, fromTags: s.tags || [], titleChg: tc, descChg: dc, tagsChg: gc, snap: zs });
@@ -1118,11 +1136,12 @@ function titleBuildItems_(mode) {
     }
     if (mode === 'title' || mode === 'desc' || mode === 'both') { /* 標記不動 */ }
     // 說明比較前先統一換行與行尾空白，避免 YouTube 讀回時格式微調，就一直被當成「要改」
-    const titleChg = to !== s.title, descChg = titleNormDesc_(toDesc) !== titleNormDesc_(s.description || ''), tagsChg = !titleSameTags_(toTags, s.tags);
+    const titleChg = to !== s.title, descChg = titleNormDesc_(toDesc) !== titleNormDesc_(s.description || ''), tagsChg = tagSt ? tagsGate_(tagSt, vid, toTags, !titleSameTags_(toTags, s.tags)) : !titleSameTags_(toTags, s.tags);
     if (!titleChg && !descChg && !tagsChg) return;
     const snap = { t: titleHash_(s.title || ''), d: titleHash_(titleNormDesc_(s.description || '')), g: titleHash_(JSON.stringify(s.tags || [])) };
     items.push({ id: vid, key: key || '', from: s.title, to: to, toDesc: toDesc, toTags: toTags, fromTags: s.tags || [], titleChg: titleChg, descChg: descChg, tagsChg: tagsChg, snap: snap });
   });
+  if (tagSt) tagsDoneSave_(tagSt);
   return items;
 }
 // 真誠同行的計畫表：GitHub 上的 recruit/plans.json（由 tools/build_recruit.py 產生）；讀不到回傳空物件，當天就不改真誠同行
@@ -1249,16 +1268,16 @@ function titleCommit_(items) {
   const start = sh.getLastRow() + 1;
   sh.getRange(start, 1, rows.length, TITLE_HEAD_.length).setValues(rows.map(r => [batch, r.id, r.from, r.to, '備份完成', r.fromDesc, r.toDesc, r.fromTags, JSON.stringify(r.toTags)]));
   setProp_('TITLE_LAST', batch);
-  let okT = 0, okD = 0, okG = 0; const bad = [];
+  let okT = 0, okD = 0, okG = 0; const bad = [], okGIds = [];
   rows.forEach((r, i) => {
     let st;
     try {
       titleWrite_(r.id, r.titleChg ? r.to : null, r.descChg ? r.toDesc : null, r.tagsChg ? r.toTags : null);
-      st = '已改'; if (r.titleChg) okT++; if (r.descChg) okD++; if (r.tagsChg) okG++;
+      st = '已改'; if (r.titleChg) okT++; if (r.descChg) okD++; if (r.tagsChg) { okG++; okGIds.push(r.id); }
     } catch (e) { st = '失敗：' + String(e.message || e).slice(0, 80); bad.push(r.from + '：' + String(e.message || e).slice(0, 60)); }
     sh.getRange(start + i, 5).setValue(st);
   });
-  return { okT: okT, okD: okD, okG: okG, bad: bad };
+  return { okT: okT, okD: okD, okG: okG, bad: bad, okGIds: okGIds };
 }
 // 每日自動更新（2026-11-27 使用者指示「改成每日迭代後自動全部更新標題、說明、標記，只要回報給我就好」）：
 // 由每日回報（ShenDaily.gs，約 9:30）呼叫，不用按確認；原內容一樣先存進「標題更改紀錄」分頁。回傳要放進每日回報的文字。
@@ -1267,6 +1286,12 @@ function titleAutoApply_() {
     const items = titleBuildItems_('auto');
     if (!items.length) return { n: 0, text: '📺 YouTube 自動更新：標題、說明、標記都是最新的，今天沒有要改。' };
     const r = titleCommit_(items);
+    // 標記套用成功的影片記下指紋，之後不再每天改
+    const st = tagsDoneState_();
+    if (!st.seed) {
+      items.forEach(x => { if (r.okGIds.indexOf(x.id) >= 0) { st.map[x.id] = titleHash_(JSON.stringify(x.toTags || [])); st.dirty = true; } });
+      tagsDoneSave_(st);
+    }
     const names = items.map(x => (x.key === 'LONG' ? '一念之間' : (x.key || String(x.from).slice(0, 14))) + '（' +
       [x.titleChg ? '標題' : '', x.descChg ? '說明' : '', x.tagsChg ? '標記' : ''].filter(Boolean).join('、') + '）');
     return { n: items.length, text: '📺 YouTube 自動更新：標題 ' + r.okT + ' 支、說明 ' + r.okD + ' 支、標記 ' + r.okG + ' 支\n' +
@@ -8413,4 +8438,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'f5a3268'; }
+function gasStampCode_() { return '30e495a'; }
