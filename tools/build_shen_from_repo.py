@@ -34,9 +34,7 @@ def fill_script(text, key, titles, descs):
     if key in descs:
         text = re.sub(r'(\*\*影片說明\*\*[^\n]*\n```\n)(.*?)(\n```)',
                       lambda m: m.group(1) + descs[key] + m.group(3), text, count=1, flags=re.S)
-    # 與神對話影片標題前面加系列名（2026-12-15 使用者指示「劇本 頻道 不要只講 epXX 在前面加上」，選「與神對話」）：
-    # 劇本檔照舊寫「EPxx｜…」，劇本頁顯示成 YouTube 實際標題「與神對話 EPxx｜…」（小乖套用時由 Code.gs shenTitle_ 補）
-    text = re.sub(r'(影片標題[^\n]*?(?:：|\n```\n))(EP\d\d｜)', r'\1與神對話 \2', text)
+    # 2026-12-18 使用者指示「上架的標題拿掉、只從 EP 開始」：劇本頁的影片標題照劇本檔「EPxx｜…」，不再補「與神對話 」
     return SI_RE.sub('', text)
 
 

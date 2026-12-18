@@ -471,7 +471,9 @@ function ytSyncPlaylistVideos_(cat, plId) {
   };
   const prefix = ytNorm_(cat + 'EP');
   const must = (YT_UP_CATS_[cat] || {}).syncMatch || '';   // 真誠同行只補外星人版的集數，若熙版舊影片不動
-  const mine = listItems(up.uploads, 4).filter(v => v.vid && ytNorm_(v.title).indexOf(prefix) >= 0 && (!must || v.title.indexOf(must) >= 0));
+  // 2026-12-18 起標題從 EP 開始、不再有「真誠同行 」前綴：也認「EPxx｜… #真誠同行」
+  const inCat = (tt) => ytNorm_(tt).indexOf(prefix) >= 0 || (/^\s*EP\d{2}/.test(tt) && tt.indexOf('#' + cat) >= 0);
+  const mine = listItems(up.uploads, 4).filter(v => v.vid && inCat(v.title) && (!must || v.title.indexOf(must) >= 0));
   if (!mine.length) return '';
   let have = null;
   try { have = listItems(plId, 10).map(v => v.vid); } catch (e) { have = null; }   // 清單讀不到時改用自己的紀錄避免重複加
@@ -709,7 +711,8 @@ function ytMetaFor_(key, cat) {
     if (s) { title = s.title; desc = s.desc; tags = s.tags; }
   }
   if (!title || !desc) return null;
-  return ytFitMeta_(key === 'LONG' ? title : shenTitle_(title), desc, tags);   // 與神對話 EPxx｜…（Code.gs shenTitle_）
+  if (key === 'LONG') return ytFitMeta_(title, desc, tags);
+  return ytFitMeta_(shenTitle_(title), shenSutraDesc_(desc, shenSutraId_()), tags);   // 標題從 EP 開始、說明掛《心經》古梵語（Code.gs）
 }
 function ytFitMeta_(title, desc, tags) {
   const kept = [];
