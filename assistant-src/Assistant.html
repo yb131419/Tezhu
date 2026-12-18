@@ -1371,11 +1371,12 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     <div class="off-stage" id="offStage">
       <div class="off-scene" id="offScene"></div>
     </div>
+    <div class="off-bar"><div><span id="offSumTxt">狀態讀取中…</span><small id="offUpd"></small></div><button onclick="offRefresh()">立即刷新</button></div>
     <div class="off-dock">
-      <button onclick="offMeet()">🪑 開會回報</button>
+      <button onclick="offMeet()">🪑 召開會議</button>
       <button class="o" onclick="openView('home')">‹ 回主頁</button>
     </div>
-    <div class="off-note">每個房間是小乖的一個功能，點一下就打開；左右滑動看整間辦公室。狀態由小乖讀取現有資料回答，讀不到會標「未提供」，不會捏造數字。</div>
+    <div class="off-note">一層一個部門，點樓層或左側樓層欄就打開。狀態點連動小乖的真實資料（綠＝正常、黃＝要注意），讀不到會標「未提供」，不會捏造數字。</div>
   </section>
 
   <!-- 待辦 -->
@@ -1459,16 +1460,28 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   .off-tag.title{border:0;border-radius:6px;background:#050a1a;font-size:2.9cqw;font-weight:900;letter-spacing:.06em;box-shadow:none;}
   .off-hot{position:absolute;border:0;padding:0;background:transparent;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent;}
   .off-hot:active,.off-hot:focus-visible{background:rgba(233,211,162,.18);box-shadow:inset 0 0 0 2px rgba(233,211,162,.8);outline:none;}
-  .off-scene{width:100%;display:flex;flex-direction:column;gap:8px;padding:14px 12px;box-sizing:border-box;background:radial-gradient(120% 60% at 50% 0%,#1b2236 0%,#070c1c 70%);}
-  .off-fl{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;background:linear-gradient(180deg,#151b2c,#0e1322);color:#f4f1ea;box-shadow:inset 0 0 0 1px rgba(233,211,162,.22);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent;}
-  .off-fl:active{box-shadow:inset 0 0 0 1px rgba(233,211,162,.85);}
-  .off-fl .fno{min-width:34px;font-weight:800;color:#e9d3a2;font-size:13px;letter-spacing:.04em;}
-  .off-fl .fb{flex:1;display:flex;flex-direction:column;min-width:0;}
-  .off-fl b{font-size:15px;font-weight:800;}
-  .off-fl small{color:#aeb6cc;font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .off-fl .dot{width:9px;height:9px;border-radius:50%;background:#4a5064;flex:none;}
-  .off-fl .dot.ok{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.7);}
-  .off-fl .dot.warn{background:#f2b54a;box-shadow:0 0 8px rgba(242,181,74,.7);}
+  #offStage{background:#f4efe6 url(https://yb131419.github.io/Tezhu/office/vr/tower.jpg) 50% 46%/cover no-repeat;}
+  .off-scene{position:relative;width:100%;height:100%;}
+  .off-ttl{position:absolute;top:2.2%;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.86);color:#2a2118;font-family:"Noto Serif TC",serif;font-weight:700;font-size:14px;letter-spacing:.08em;white-space:nowrap;box-shadow:0 2px 8px rgba(42,33,24,.12);}
+  .off-nav{position:absolute;left:2%;top:0;bottom:0;width:10%;}
+  .off-nv{position:absolute;left:0;width:100%;height:21px;transform:translateY(-50%);border:0;border-radius:8px;padding:0;display:flex;align-items:center;justify-content:center;gap:3px;background:rgba(30,36,51,.82);color:#f4f1ea;font:inherit;font-size:10px;font-weight:800;cursor:pointer;}
+  .off-lb{position:absolute;transform:translateY(-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 3px;border:0;border-radius:999px;background:rgba(255,255,255,.93);color:#2a2118;font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(42,33,24,.2),inset 0 0 0 1px rgba(168,120,46,.4);-webkit-tap-highlight-color:transparent;}
+  .off-lb.A{left:14%;} .off-lb.B{right:3%;}
+  .off-lb img{width:20px;height:20px;border-radius:50%;object-fit:cover;}
+  .off-lb .fno{color:#a8782e;font-weight:800;}
+  .off-lb .fno:first-child{margin-left:6px;}
+  .off-lb b{font-weight:800;}
+  .off-lb:active{box-shadow:0 0 0 2px rgba(168,120,46,.85);}
+  #view-office .dot{width:8px;height:8px;border-radius:50%;background:#b9b3a8;flex:none;}
+  #view-office .off-nv .dot{width:6px;height:6px;background:#6b7085;}
+  #view-office .dot.ok{background:#3fbf6a;box-shadow:0 0 6px rgba(63,191,106,.75);}
+  #view-office .dot.warn{background:#f2b54a;box-shadow:0 0 6px rgba(242,181,74,.75);}
+  .off-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px auto 0;width:min(100%,calc(78vh*3/4));font-size:13px;}
+  .off-bar small{display:block;opacity:.65;margin-top:2px;}
+  .off-bar button{flex:none;border:1px solid rgba(168,120,46,.55);background:transparent;color:inherit;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;}
+  .off-ppl img,.off-card .av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;}
+  .off-card .av{overflow:hidden;}
+  .off-ceo{position:absolute;z-index:2;left:36%;top:4%;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:rgba(20,26,44,.82);color:#f3e6c8;font-size:12px;font-weight:800;white-space:nowrap;}
   .off-dock{display:flex;gap:8px;margin-top:12px;}
   .off-dock button{flex:1;border:0;border-radius:999px;padding:12px 4px;font-size:14px;font-weight:700;cursor:pointer;background:var(--gold,#a8782e);color:#fff;}
   .off-dock button.o{background:transparent;color:inherit;border:1px solid rgba(168,120,46,.55);}
@@ -1483,9 +1496,9 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   .off-mt .hd small{display:block;font-size:12px;opacity:.6;margin-top:2px;}
   .off-mt .x{border:0;background:transparent;font-size:26px;line-height:1;color:#2a2118;cursor:pointer;padding:4px 8px;}
   .off-room{position:relative;flex:0 0 44vh;margin:0 10px;height:44vh;border-radius:18px;overflow:hidden;background:#1a130d;box-shadow:inset 0 0 0 1px rgba(168,120,46,.35);}
-  .off-room::before{content:"";position:absolute;inset:-12px;background:radial-gradient(120% 60% at 50% 0%,#1b2236 0%,#070c1c 70%);filter:blur(3px) brightness(.82);}
-  .off-room::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,26,.05),rgba(5,10,26,.45));}
-  .off-table{position:absolute;left:16%;right:16%;top:39%;height:13%;border-radius:999px;background:linear-gradient(180deg,#8a5a34,#5e3b20);box-shadow:0 6px 14px rgba(0,0,0,.45);z-index:1;}
+  .off-room::before{content:"";position:absolute;inset:0;background:url(https://yb131419.github.io/Tezhu/office/vr/meeting.jpg) 50% 28%/cover no-repeat;}
+  .off-room::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,26,0) 55%,rgba(5,10,26,.45));}
+  .off-table{display:none;position:absolute;left:16%;right:16%;top:39%;height:13%;border-radius:999px;background:linear-gradient(180deg,#8a5a34,#5e3b20);box-shadow:0 6px 14px rgba(0,0,0,.45);z-index:1;}
   .off-ppl{position:absolute;z-index:2;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#2a2118;background:#f3e6c8;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.5);transition:left 1.1s cubic-bezier(.4,.1,.2,1),top 1.1s cubic-bezier(.4,.1,.2,1),transform .3s;}
   .off-ppl.boss{background:#c9a56a;color:#fff;width:54px;height:54px;margin:-27px 0 0 -27px;font-size:16px;}
   .off-ppl.talk{transform:scale(1.35);box-shadow:0 0 0 4px rgba(233,211,162,.85),0 3px 10px rgba(0,0,0,.5);}
@@ -3825,20 +3838,22 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
 </div>
 <script>
 /* 系統辦公室：底圖 1061×597；標籤蓋在原圖字樣上，改成小乖的功能；點房間打開對應功能 */
-// 樓層＝小乖真實的部門與功能（不是截圖）；k 有值的樓層會讀該部門的真實狀態（綠＝正常、黃＝要注意）
+// 彥彬@系統大樓（依《彥彬@系統大樓操作手冊》）：雙子星塔十二層，A 棟偶數層、B 棟奇數層；人物為 VRoid Q版／2D 立繪
+// k＝連動小乖哪個部門的真實狀態（綠＝正常、黃＝要注意；沒有 k 的樓層沒有連動資料，不顯示狀態點）
+const OFF_IMG='https://yb131419.github.io/Tezhu/office/vr/';
 const OFF_FLOORS=[
- {f:'會議',n:'會議室',s:'各部門集中開會，依序回報進度',a:'meet'},
- {f:'9F',n:'行程部',s:'行程・提醒・待辦',a:'view:schedule',k:'sched'},
- {f:'8F',n:'特助小乖',s:'對話・語音・快捷指令',a:'view:chat'},
- {f:'7F',n:'交易部',s:'智能下單・持倉・獲利',a:'trade',k:'trade'},
- {f:'6F',n:'與神對話',s:'劇本頁・每日迭代',a:'shen',k:'shen'},
- {f:'5F',n:'真誠同行',s:'招募劇本・播放清單',a:'ask:zhen',k:'zhen'},
- {f:'4F',n:'社群行銷',s:'IG・Threads・FB・TikTok',a:'ask:social',k:'social'},
- {f:'3F',n:'YT 頻道部',s:'頻道數據・標題・自動上傳',a:'ask:yt',k:'yt'},
- {f:'2F',n:'剪輯室',s:'剪 Reels・逐字稿',a:'ask:clip',k:'clip'},
- {f:'1F',n:'技術部',s:'GAS 自動部署・主頁上線檢查',a:'ask:tech',k:'tech'},
- {f:'B1',n:'試算部',s:'明細試算・PV 獎金・購買建議',a:'menu'},
- {f:'B2',n:'語音室',s:'連續對話・真人語音・語音快捷',a:'menu'}
+ {f:12,t:'A',n:'CEO室',av:'ceo',a:'view:schedule',k:'sched'},
+ {f:11,t:'B',n:'特助 Muse小乖',av:'muse',a:'view:chat'},
+ {f:10,t:'A',n:'會議室',a:'meet'},
+ {f:9,t:'B',n:'升級系統',av:'upgrade',a:'ask:tech',k:'tech'},
+ {f:8,t:'A',n:'海巡系統',av:'patrol',a:'ask:social',k:'social'},
+ {f:7,t:'B',n:'經營系統',av:'biz',a:'trade',k:'trade'},
+ {f:6,t:'A',n:'粉絲系統',av:'fans',a:'ask:yt',k:'yt'},
+ {f:5,t:'B',n:'IG系統',av:'ig',a:'ask:social',k:'social'},
+ {f:4,t:'A',n:'剪輯系統',av:'clip',a:'ask:clip',k:'clip'},
+ {f:3,t:'B',n:'語音系統',av:'voice',a:'menu'},
+ {f:2,t:'A',n:'餐廳・休息區',a:'shen',k:'shen'},
+ {f:1,t:'B',n:'健身中心',a:'ask:zhen',k:'zhen'}
 ];
 const OFF_Q={
   yt:['頻道今天的狀態：訂閱、觀看、最近影片與每日更新是否開啟，讀不到的寫未提供','📺 YT 頻道部'],
@@ -3847,7 +3862,7 @@ const OFF_Q={
   tech:['GAS 自動部署與主頁上線檢查最近的狀態，讀不到的寫未提供','🛠️ 技術部']
 };
 function offPct(x1,y1,x2,y2){return `left:${(x1/OFF_W*100).toFixed(2)}%;top:${(y1/OFF_H*100).toFixed(2)}%;width:${((x2-x1)/OFF_W*100).toFixed(2)}%;height:${((y2-y1)/OFF_H*100).toFixed(2)}%`;}
-function offRun(a){
+function offRun(a,fi){
   const [k,v]=a.split(':');
   if(k==='view'){ openView(v); return; }
   if(a==='trade'){ xtrOpen(); return; }
@@ -3855,14 +3870,15 @@ function offRun(a){
   if(a==='menu'){ openView('chat'); setTimeout(()=>openT(),60); return; }
   if(a==='shen'){ window.open('ShenScripts.html','_blank'); return; }
   if(a==='meet'){ offMeet(); return; }
-  if(k==='ask'){ offDept(v); return; }
+  if(k==='ask'){ offDept(v,fi); return; }
 }
 /* 開會回報：各部門走進會議室集中開會，依序回報進度（資料來自 Office.gs 的 officeReport，只讀、不捏造） */
-const OFF_SEATS=[[24,30],[41,28],[59,28],[76,30],[24,62],[41,64],[59,64],[76,62]];
+const OFF_SEATS=[[10,66],[23,72],[36,66],[50,72],[64,66],[77,72],[90,66]];
 let offMtRun=0;
 function offMeetEnd(){ offMtRun++; const m=document.getElementById('offMt'); if(m) m.classList.remove('open'); }
 function offWait(ms){ return new Promise(r=>setTimeout(r,ms)); }
-const OFF_DEPTS=[['sched','行程部'],['trade','交易部'],['shen','與神對話'],['zhen','真誠同行'],['social','社群行銷'],['yt','YT 頻道部'],['clip','剪輯室'],['tech','技術部']];
+// 開會回報的七位部門代表（手冊順序）：[連動的小乖部門, 系統名, 人物]
+const OFF_DEPTS=[['social','海巡系統','patrol'],['trade','經營系統','biz'],['yt','粉絲系統','fans'],['social','IG系統','ig'],['clip','剪輯系統','clip'],['','語音系統','voice'],['tech','升級系統','upgrade']];
 const offCache={};
 // 一次只讀一個部門（手機一次讀全部會 Load failed），失敗自動重試兩次
 async function offGet(k,force){
@@ -3887,20 +3903,20 @@ async function offDiag(){
   return '連線診斷：小乖網址結尾 …'+tail+'｜同一網址問版本：'+probe;
 }
 function offNeedLogin(){ if(!KEY||!TURL){ openView('chat'); setTimeout(()=>login(),60); return true; } return false; }
-function offCardHtml(d){ return '<div class="off-card'+(d.warn?' warn':'')+'"><div class="av">'+esc(d.n.replace(/\s/g,'').slice(0,2))+'</div><div><div class="nm">'+esc(d.n)+'<i>'+(d.warn?'要注意':'正常')+'</i></div>'+d.lines.map(l=>'<div class="ln">'+esc(l)+'</div>').join('')+'</div></div>'; }
+function offCardHtml(d){ return '<div class="off-card'+(d.warn?' warn':'')+'">'+(d.av?'<div class="av"><img src="'+OFF_IMG+d.av+'.jpg" alt=""></div>':'<div class="av">'+esc(d.n.replace(/\s/g,'').slice(0,2))+'</div>')+'<div><div class="nm">'+esc(d.n)+'<i>'+(d.warn?'要注意':'正常')+'</i></div>'+d.lines.map(l=>'<div class="ln">'+esc(l)+'</div>').join('')+'</div></div>'; }
 function offFail(k,n,msg){ return {k:k,n:n,lines:['未提供（讀不到：'+String(msg||'').slice(0,50)+'）'],warn:true}; }
-async function offDept(key){
+async function offDept(key,fi){
   if(offNeedLogin()) return;
   const run=++offMtRun;
   const m=$('offMt'), room=$('offRoom'), rep=$('offRep');
-  const nm=(OFF_DEPTS.find(x=>x[0]===key)||[key,'部門'])[1];
+  const fl=OFF_FLOORS[fi], nm=fl?(fl.f+'F '+fl.n):((OFF_DEPTS.find(x=>x[0]===key)||[key,'部門'])[1]), av=fl&&fl.av;
   m.classList.add('open'); room.style.display='none'; $('offAgain').disabled=true; $('offAgain').onclick=()=>{ delete offCache[key]; offDept(key); };
   m.querySelector('.hd b').textContent='🏢 '+nm; $('offMtSub').textContent='讀取進度中…';
   rep.innerHTML='<div class="off-sum">小乖正在讀取'+esc(nm)+'的進度…</div>';
   try{
     const r=await offGet(key); if(run!==offMtRun) return;
-    $('offMtSub').textContent='資料時間 '+(r.at||''); rep.innerHTML=offCardHtml(r.dept);
-  }catch(e){ if(run!==offMtRun) return; rep.innerHTML=offCardHtml(offFail(key,nm,e.message))+'<div class="off-sum" style="background:#5a3b12">連線診斷中…</div>'; $('offMtSub').textContent='可以再試一次'; rep.lastElementChild.textContent=await offDiag(); }
+    $('offMtSub').textContent='資料時間 '+(r.at||''); rep.innerHTML=offCardHtml(Object.assign({},r.dept,{n:nm,av:av}));
+  }catch(e){ if(run!==offMtRun) return; rep.innerHTML=offCardHtml(Object.assign(offFail(key,nm,e.message),{av:av}))+'<div class="off-sum" style="background:#5a3b12">連線診斷中…</div>'; $('offMtSub').textContent='可以再試一次'; rep.lastElementChild.textContent=await offDiag(); }
   $('offAgain').disabled=false;
 }
 async function offMeet(){
@@ -3911,10 +3927,10 @@ async function offMeet(){
   room.style.display=''; m.querySelector('.hd b').textContent='🪑 部門會議';
   room.querySelectorAll('.off-ppl').forEach(e=>e.remove());
   rep.innerHTML=''; say.hidden=false; say.textContent='各部門集合中…'; sub.textContent='各部門走進會議室';
-  const boss=document.createElement('div'); boss.className='off-ppl boss'; boss.textContent='彥彬'; boss.style.left='50%'; boss.style.top='13%'; room.appendChild(boss);
+  room.querySelectorAll('.off-ceo').forEach(e=>e.remove()); const boss=document.createElement('div'); boss.className='off-ceo'; boss.textContent='CEO 彥彬'; room.appendChild(boss);
   // 先預讀（每個部門各自一個請求），同時各部門走進會議室入座
-  const pre=OFF_DEPTS.map(([k])=>offGet(k).catch(e=>({err:e.message})));
-  const ppl=OFF_DEPTS.map(([k,n],i)=>{ const p=document.createElement('div'); p.className='off-ppl'; p.textContent=n.replace(/\s/g,'').slice(0,2);
+  const pre=OFF_DEPTS.map(([k,n])=>k?offGet(k).catch(e=>({err:e.message})):Promise.resolve({dept:{k:'',n:n,lines:['目前沒有連動的資料'],warn:false}}));
+  const ppl=OFF_DEPTS.map(([k,n],i)=>{ const p=document.createElement('div'); p.className='off-ppl'; p.innerHTML='<img src="'+OFF_IMG+OFF_DEPTS[i][2]+'.jpg" alt="'+n+'">';
     p.style.left=(i%2?108:-8)+'%'; p.style.top=(20+i*9)+'%'; room.appendChild(p); return p; });
   await offWait(60); if(run!==offMtRun) return;
   ppl.forEach((p,i)=>{ const s=OFF_SEATS[i%OFF_SEATS.length]; setTimeout(()=>{ p.style.left=s[0]+'%'; p.style.top=s[1]+'%'; }, i*140); });
@@ -3925,7 +3941,7 @@ async function offMeet(){
     ppl.forEach(x=>x.classList.remove('talk')); p.classList.add('talk');
     say.textContent=n+'：整理進度中…'; sub.textContent='第 '+(i+1)+' / '+OFF_DEPTS.length+' 個部門';
     const r=await pre[i]; if(run!==offMtRun) return;
-    const d=r&&r.dept?r.dept:offFail(k,n,r&&r.err);
+    const d=Object.assign({},r&&r.dept?r.dept:offFail(k,n,r&&r.err),{n:n,av:OFF_DEPTS[i][2]});
     if(r&&r.at) at=r.at;
     if(d.warn){ warnN++; p.classList.add('warn'); }
     say.textContent=n+'：'+(d.lines[0]||'未提供');
@@ -3940,24 +3956,42 @@ async function offMeet(){
   rep.appendChild(s); s.scrollIntoView({block:'nearest',behavior:'smooth'});
   $('offAgain').disabled=false;
 }
-async function offStatusLoad(){
-  if(!KEY||!TURL) return;
-  for(let i=0;i<OFF_FLOORS.length;i++){
-    const x=OFF_FLOORS[i]; if(!x.k) continue;
-    const dot=document.getElementById('offDot'+i);
-    try{ const r=await offGet(x.k); if(dot) dot.className='dot '+(r.dept.warn?'warn':'ok'); if(dot) dot.title=r.dept.lines[0]||''; }
-    catch(e){ if(dot){ dot.className='dot warn'; dot.title='讀不到'; } }
-    await offWait(250);
+// 狀態：每個連動的部門只讀一次（依序讀，手機才不會 Load failed），結果套到該部門的所有樓層與左側樓層欄
+let offStRun=0;
+async function offStatusLoad(force){
+  const txt=document.getElementById('offSumTxt'), upd=document.getElementById('offUpd');
+  if(!KEY||!TURL){ if(txt) txt.textContent='登入後顯示各部門的即時狀態'; return; }
+  const run=++offStRun, keys=[...new Set(OFF_FLOORS.filter(x=>x.k).map(x=>x.k))];
+  let ok=0, warn=0, at='';
+  if(txt) txt.textContent='狀態讀取中…';
+  for(const k of keys){
+    let cls='warn', tip='讀不到';
+    try{ const r=await offGet(k,force); cls=r.dept.warn?'warn':'ok'; tip=r.dept.lines[0]||''; if(r.at) at=r.at; }catch(e){}
+    if(run!==offStRun) return;
+    OFF_FLOORS.forEach((x,i)=>{ if(x.k!==k) return; ['offDot','offNvd'].forEach(id=>{ const d=document.getElementById(id+i); if(d){ d.className='dot '+cls; d.title=tip; } }); if(cls==='ok') ok++; else warn++; });
+    await offWait(200);
   }
+  const none=OFF_FLOORS.filter(x=>!x.k).length;
+  if(txt) txt.textContent='狀態摘要：'+ok+' 層正常・'+warn+' 層要注意・'+none+' 層沒有連動資料';
+  if(upd) upd.textContent='更新時間 '+(at||'未提供');
 }
+function offRefresh(){ OFF_FLOORS.forEach(x=>{ if(x.k) delete offCache[x.k]; }); offStatusLoad(true); }
 function renderOffice(){
   const t=document.getElementById('offTime');
-  if(t){ const d=new Date(); t.textContent='更新 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · 點樓層打開'; }
+  if(t) t.textContent='點樓層看狀態';
   const sc=document.getElementById('offScene');
-  if(!sc||sc.dataset.built) return;
-  sc.dataset.built='1';
-  sc.innerHTML=OFF_FLOORS.map((x,i)=>`<button class="off-fl" onclick="offRun('${x.a}')"><span class="fno">${x.f}</span><span class="fb"><b>${x.n}</b><small>${x.s}</small></span><i class="dot" id="offDot${i}"></i></button>`).join('');
-  offStatusLoad();
+  if(!sc) return;
+  if(!sc.dataset.built){
+    sc.dataset.built='1';
+    const y=f=>(19+(12-f)*5.85).toFixed(2);
+    let h='<div class="off-ttl">彥彬@系統大樓</div><div class="off-nav">';
+    OFF_FLOORS.forEach((x,i)=>{ h+=`<button class="off-nv" style="top:${y(x.f)}%" onclick="offRun('${x.a}',${i})" aria-label="${x.f}F ${x.t}棟 ${x.n}">${x.f}${x.t}<i class="dot" id="offNvd${i}"></i></button>`; });
+    h+='</div>';
+    OFF_FLOORS.forEach((x,i)=>{ h+=`<button class="off-lb ${x.t}" style="top:${y(x.f)}%" onclick="offRun('${x.a}',${i})">${x.av?`<img src="${OFF_IMG}${x.av}.jpg" alt="">`:''}<span class="fno">${x.f}F</span><b>${x.n}</b><i class="dot" id="offDot${i}"></i></button>`; });
+    sc.innerHTML=h;
+  }
+  const c=offCache, stale=OFF_FLOORS.some(x=>x.k&&!(c[x.k]&&Date.now()-c[x.k].t<1800000));
+  if(stale||!sc.dataset.loaded){ sc.dataset.loaded='1'; offStatusLoad(); }
 }
 </script>
 </body>
