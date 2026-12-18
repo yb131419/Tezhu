@@ -1376,7 +1376,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       <button onclick="offMeet()">🪑 召開會議</button>
       <button class="o" onclick="openView('home')">‹ 回主頁</button>
     </div>
-    <div class="off-note">一層一個部門，點樓層或左側樓層欄就打開。狀態點連動小乖的真實資料（綠＝正常、黃＝要注意），讀不到會標「未提供」，不會捏造數字。</div>
+    <div class="off-note">一層一個部門，點樓層或左側樓層欄就打開。燈號連動小乖的真實資料（亮燈＝運行中、黃＝要注意、灰＝已關閉），讀不到會標「未提供」，不會捏造數字。</div>
   </section>
 
   <!-- 待辦 -->
@@ -1477,6 +1477,9 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   .off-flr.A{left:13.6%;} .off-flr.B{left:57.1%;}
   .off-flr.idle{background:repeating-linear-gradient(90deg,transparent 0 23%,rgba(255,255,255,.55) 23% 24.2%),linear-gradient(180deg,#f6f2ea,#e6dfd2);}
   .off-flr.load{filter:saturate(.35) brightness(.93);}
+  .off-flr.off{background:repeating-linear-gradient(90deg,transparent 0 23%,rgba(255,255,255,.25) 23% 24.2%),linear-gradient(180deg,#d9d6d0,#bdb8af);color:#6b655c;}
+  .off-flr.off img{filter:grayscale(1) brightness(.85);}
+  #view-office .dot.off{background:#8d8a84;box-shadow:none;}
   .off-flr.warn{background:repeating-linear-gradient(90deg,transparent 0 23%,rgba(255,255,255,.5) 23% 24.2%),linear-gradient(180deg,#ffe6b4,#f2bd5c);}
   .off-flr img{flex:none;width:24px;height:24px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1.5px #fff;}
   .off-flr .tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15;}
@@ -3853,18 +3856,18 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
 // k＝連動小乖哪個部門的真實狀態（綠＝正常、黃＝要注意；沒有 k 的樓層沒有連動資料，不顯示狀態點）
 const OFF_IMG='https://yb131419.github.io/Tezhu/office/vr/';
 const OFF_FLOORS=[
- {f:12,t:'A',n:'會議室',av:'ceo',a:'meet'},
- {f:11,t:'B',n:'特助小乖',av:'muse',a:'view:chat'},
+ {f:12,t:'A',n:'會議室',av:'ceo',a:'meet',k:'ping'},
+ {f:11,t:'B',n:'特助小乖',av:'muse',a:'view:chat',k:'ping'},
  {f:10,t:'A',n:'行程部',av:'patrol',a:'view:schedule',k:'sched'},
  {f:9,t:'B',n:'交易部',av:'biz',a:'trade',k:'trade'},
- {f:8,t:'A',n:'與神對話',a:'shen',k:'shen'},
- {f:7,t:'B',n:'真誠同行',a:'ask:zhen',k:'zhen'},
+ {f:8,t:'A',n:'與神對話',av:'shen',a:'shen',k:'shen'},
+ {f:7,t:'B',n:'真誠同行',av:'zhen',a:'ask:zhen',k:'zhen'},
  {f:6,t:'A',n:'社群行銷',av:'ig',a:'ask:social',k:'social'},
  {f:5,t:'B',n:'YT 頻道部',av:'fans',a:'ask:yt',k:'yt'},
  {f:4,t:'A',n:'剪輯室',av:'clip',a:'ask:clip',k:'clip'},
  {f:3,t:'B',n:'技術部',av:'upgrade',a:'ask:tech',k:'tech'},
- {f:2,t:'A',n:'試算部',a:'menu'},
- {f:1,t:'B',n:'語音室',av:'voice',a:'menu'}
+ {f:2,t:'A',n:'試算部',av:'calc',a:'menu',k:'ping'},
+ {f:1,t:'B',n:'語音室',av:'voice',a:'menu',k:'ping'}
 ];
 const OFF_Q={
   yt:['頻道今天的狀態：訂閱、觀看、最近影片與每日更新是否開啟，讀不到的寫未提供','📺 YT 頻道部'],
@@ -3889,7 +3892,7 @@ let offMtRun=0;
 function offMeetEnd(){ offMtRun++; const m=document.getElementById('offMt'); if(m) m.classList.remove('open'); }
 function offWait(ms){ return new Promise(r=>setTimeout(r,ms)); }
 // 開會回報的部門代表：[小乖部門, 名稱, 人物（空白＝顯示名稱兩字）]
-const OFF_DEPTS=[['sched','行程部','patrol'],['trade','交易部','biz'],['shen','與神對話',''],['zhen','真誠同行',''],['social','社群行銷','ig'],['yt','YT 頻道部','fans'],['clip','剪輯室','clip'],['tech','技術部','upgrade']];
+const OFF_DEPTS=[['sched','行程部','patrol'],['trade','交易部','biz'],['shen','與神對話','shen'],['zhen','真誠同行','zhen'],['social','社群行銷','ig'],['yt','YT 頻道部','fans'],['clip','剪輯室','clip'],['tech','技術部','upgrade']];
 const offCache={};
 // 一次只讀一個部門（手機一次讀全部會 Load failed），失敗自動重試兩次
 async function offGet(k,force){
@@ -3969,22 +3972,39 @@ async function offMeet(){
 }
 // 狀態：每個連動的部門只讀一次（依序讀，手機才不會 Load failed），結果套到該部門的所有樓層與左側樓層欄
 let offStRun=0;
+// 會議室、特助、試算、語音走小乖主程式本身：小乖網址回應正常就是運行中
+async function offPing(){
+  const r=await fetch(TURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'assistantVersion'})});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  await r.text();
+  return {dept:{warn:false,lines:['小乖主程式運行中']},at:''};
+}
+const OFF_OFF_RE=/(已關閉|已停用|已停止|關閉中|停用中)/;
 async function offStatusLoad(force){
   const txt=document.getElementById('offSumTxt'), upd=document.getElementById('offUpd');
   if(!KEY||!TURL){ if(txt) txt.textContent='登入後顯示各部門的即時狀態'; return; }
   const run=++offStRun, keys=[...new Set(OFF_FLOORS.filter(x=>x.k).map(x=>x.k))];
-  let ok=0, warn=0, at='';
+  const cnt={ok:0,warn:0,off:0}; let at='';
   if(txt) txt.textContent='狀態讀取中…';
-  for(const k of keys){
+  // 各部門同時讀（每個部門各自一個請求，錯開一點點時間），讀完一個就先亮一個
+  await Promise.all(keys.map(async (k,n)=>{
+    await offWait(n*150);
     let cls='warn', tip='讀不到';
-    try{ const r=await offGet(k,force); cls=r.dept.warn?'warn':'ok'; tip=r.dept.lines[0]||''; if(r.at) at=r.at; }catch(e){}
+    try{
+      const r=k==='ping'?await offPing():await offGet(k,force);
+      const ln=(r.dept.lines||[]).join(' ');
+      cls=OFF_OFF_RE.test(ln)?'off':(r.dept.warn?'warn':'ok'); tip=r.dept.lines[0]||''; if(r.at) at=r.at;
+    }catch(e){ tip='讀不到：'+String(e&&e.message||e).slice(0,40); }
     if(run!==offStRun) return;
-    OFF_FLOORS.forEach((x,i)=>{ if(x.k!==k) return; ['offDot','offNvd'].forEach(id=>{ const d=document.getElementById(id+i); if(d){ d.className='dot '+cls; d.title=tip; } }); const fl=document.getElementById('offFl'+i); if(fl){ fl.classList.remove('load','ok','warn'); fl.classList.add(cls); fl.title=tip; } if(cls==='ok') ok++; else warn++; });
-    await offWait(200);
-  }
-  const none=OFF_FLOORS.filter(x=>!x.k).length;
-  if(txt) txt.textContent='狀態摘要：'+ok+' 層正常・'+warn+' 層要注意・'+none+' 層沒有連動資料';
-  if(upd) upd.textContent='更新時間 '+(at||'未提供');
+    OFF_FLOORS.forEach((x,i)=>{ if(x.k!==k) return;
+      ['offDot','offNvd'].forEach(id=>{ const d=document.getElementById(id+i); if(d){ d.className='dot '+cls; d.title=tip; } });
+      const fl=document.getElementById('offFl'+i); if(fl){ fl.classList.remove('load','ok','warn','off','idle'); fl.classList.add(cls); fl.title=tip; }
+      cnt[cls]++; });
+  }));
+  if(run!==offStRun) return;
+  const d=new Date();
+  if(txt) txt.textContent='狀態摘要：'+cnt.ok+' 層運行中・'+cnt.warn+' 層要注意'+(cnt.off?'・'+cnt.off+' 層已關閉':'');
+  if(upd) upd.textContent='更新時間 '+(at||(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')));
 }
 function offRefresh(){ OFF_FLOORS.forEach(x=>{ if(x.k) delete offCache[x.k]; }); offStatusLoad(true); }
 // 大樓用程式畫出來（不是圖片）：A 棟偶數層、B 棟奇數層，每一層是一個真的部門按鈕，燈光跟著該部門的真實狀態
