@@ -24,7 +24,8 @@ BAN_CLOCK = re.compile(r"[一二三四五六七八九十兩0-9０-９]+點(?:了
 BAN_LINE = ["鏡像神經元", "佛", "菩薩", "菩提", "利他", "業力", "輪迴", "六道", "般若", "迴向", "回向", "根器",
             "隨喜", "禪定", "分別心", "功德", "因果", "引果", "精進", "忍辱", "布施", "無常", "執念", "解脫"]
 # 分段標題（2026-11-30）：### 段號｜分:秒–分:秒（秒數）｜景別，時間由 tools/shen_times.py 計算
-SEG = re.compile(r"^### (?:EP(\d+)-)?(\d+)｜(\d+):(\d\d)–(\d+):(\d\d)（(\d+) 秒）｜(\S+)\n+```\n(.*?)\n```\n+台詞：(彥彬|佛祖)：「(.*?)」", re.S | re.M)
+# 2026-12-18 使用者指示「在劇本近景/中景後面加上影片比例」：景別後面再加「｜9:16」或「｜16:9」
+SEG = re.compile(r"^### (?:EP(\d+)-)?(\d+)｜(\d+):(\d\d)–(\d+):(\d\d)（(\d+) 秒）｜([^｜\s]+)(?:｜(9:16|16:9))?\n+```\n(.*?)\n```\n+台詞：(彥彬|佛祖)：「(.*?)」", re.S | re.M)
 
 def pr_shot(pr):
     m = re.search(r"景別：([^（，]+)", pr); return m[1] if m else ""
@@ -33,7 +34,7 @@ def clen(s): return sum(1 for c in s if c not in PUN)
 
 def segs(text):
     return [dict(ep=m[1], k=int(m[2]), a=int(m[3]) * 60 + int(m[4]), b=int(m[5]) * 60 + int(m[6]), d=int(m[7]), shot=m[8],
-                 prompt=m[9], who=m[10], line=m[11]) for m in SEG.finditer(text)]
+                 ratio=m[9], prompt=m[10], who=m[11], line=m[12]) for m in SEG.finditer(text)]
 
 def yt_titles():
     """Code.gs 裡已上架集數的標題（YouTube 用的標題）。"""
@@ -59,6 +60,7 @@ def main():
         ep = int(re.search(r"Ep(\d+)", p)[1]); w = f"EP{ep:02d} 9:16"
         t = open(p, encoding="utf-8").read(); s = segs(t); canon[ep] = s
         if len(s) != 10: bad(w, f"段數 {len(s)}，應為 10")
+        if any(x["ratio"] != "9:16" for x in s): bad(w, "分段標題景別後面要加「｜9:16」")
         for i, x in enumerate(s):
             d = x["b"] - x["a"]
             if i and x["a"] != s[i - 1]["b"]: bad(w, f"第 {x['k']} 段時間沒有接續")
@@ -107,6 +109,7 @@ def main():
         p16 = os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md")
         if not os.path.exists(p16): bad(f"EP{ep:02d} 16:9", "缺檔案"); continue
         t16 = open(p16, encoding="utf-8").read(); s16 = segs(t16)
+        if any(x["ratio"] != "16:9" for x in s16): bad(f"EP{ep:02d} 16:9", "分段標題景別後面要加「｜16:9」")
         if [(x["a"], x["b"], x["line"]) for x in s16] != [(x["a"], x["b"], x["line"]) for x in s]:
             bad(f"EP{ep:02d} 16:9", "秒數或台詞與 9:16 不一致")
         if [x["prompt"] for x in s16] != [x["prompt"].replace("9:16 直式", "16:9 橫式", 1) for x in s]:
@@ -120,6 +123,7 @@ def main():
     for i, c in enumerate(chs):
         ep = int(c[2]); end = chs[i + 1].start() if i + 1 < len(chs) else L.find("## 三、片尾字幕卡")
         sl = segs(L[c.start():end]); s = canon.get(ep, [])
+        if any(x["ratio"] != "16:9" for x in sl): bad("一念之間", f"第 {c[1]} 章分段標題景別後面要加「｜16:9」")
         if [x["line"] for x in sl] != [x["line"] for x in s]: bad("一念之間", f"第 {c[1]} 章台詞與 EP{ep:02d} 9:16 不一致")
         if [x["prompt"] for x in sl] != [x["prompt"].replace("9:16 直式", "16:9 橫式", 1) for x in s]:
             bad("一念之間", f"第 {c[1]} 章提示詞與 EP{ep:02d} 9:16 不一致")

@@ -530,7 +530,8 @@ def full_script(ep, title, segs):
             prompt = (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{setting}，"
                       f"{ch}，{spk}說：{quote(text)}，{light(ep)}，紀錄片隨手拍風格，"
                       "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
-            L.append(("h3", f"{n}｜0:{start:02d}–0:{end:02d}（{sec} 秒）｜{shot}"))
+            # 2026-12-18 使用者指示「在劇本近景/中景後面加上影片比例」
+            L.append(("h3", f"{n}｜0:{start:02d}–0:{end:02d}（{sec} 秒）｜{shot}｜{prefix.split()[0]}"))
             L.append(("p", f"{spk}：{text}"))
             L.append(("code", prompt))
     L.append(("h2", "三、YouTube 發布內容"))
@@ -631,7 +632,7 @@ def ep_page(ep, title, segs):
                       f"{ch}，{spk}說：{quote(text)}，{light(ep)}，紀錄片隨手拍風格，"
                       "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
             # 每一段可收合（2026-12-15 使用者指示「每一個分段要能縮小」），預設收起
-            parts.append(f'<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}</span></span></summary>'
+            parts.append(f'<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}｜{prefix.split()[0]}</span></span></summary>'
                          f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>'
                          f'<pre class="prompt">{esc(prompt)}</pre></details>')
     # 三、YouTube 發布內容
