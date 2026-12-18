@@ -84,6 +84,25 @@ def split_platform(pre):
 
 SEG_SPLIT = re.compile(r'^(?=### )', re.M)
 
+# 2026-12-18 使用者指示「劇本置頂留言要能複製」：置頂留言（開頭那行與「三、YouTube 發布內容」的框）後面各加一個「複製置頂留言」按鈕。
+# 按鈕放在 <pre> 外面（把 pre 切成兩段），複製全文、搜尋與下載用的原文不會多出按鈕字。
+PIN_RE = re.compile(r'(^\*\*置頂留言\*\*：(.+)$|\*\*置頂留言\*\*[^\n]*\n```\n(.+?)\n```)', re.M)
+
+
+def plain_pre(text):
+    """一般段落的 <pre>；遇到置頂留言就在它後面切開、插入複製按鈕。text 是已跳脫的文字。"""
+    out, pos = [], 0
+    for m in PIN_RE.finditer(text):
+        pin = _html.unescape(m.group(2) or m.group(3) or '').strip()
+        if not pin:
+            continue
+        out.append('<pre>\n%s</pre>' % style_heads(text[pos:m.end()]))
+        out.append('<div class="pinbar"><button type="button" class="cp pcp" data-text="%s">複製置頂留言</button></div>'
+                   % _html.escape(pin, quote=True))
+        pos = m.end()
+    out.append('<pre>\n%s</pre>' % style_heads(text[pos:]))
+    return ''.join(out)
+
 
 def segments_html(body):
     """2026-12-15 使用者指示「每一個分段要能縮小」：每個 ### 分段（例：1｜0:00–0:04（4 秒）｜近景）
@@ -103,9 +122,9 @@ def segments_html(body):
             out.append('<details class="seg"><summary><button type="button" class="segcp">複製</button><span class="stitle"><span class="hm">### </span>%s</span></summary>'
                        '<pre>\n%s</pre></details>' % (first[4:], style_heads(rest)))  # 開頭多一個換行：HTML 會吃掉 <pre> 後第一個換行
             if tail.strip():
-                out.append('<pre>\n%s</pre>' % style_heads(tail))
+                out.append(plain_pre(tail))
         elif chunk.strip():
-            out.append('<pre>\n%s</pre>' % style_heads(chunk))
+            out.append(plain_pre(chunk))
     return ''.join(out)
 
 
@@ -207,6 +226,9 @@ TEMPLATE = r'''<!doctype html>
   details.seg>pre{border-top:none;padding-top:0;}
   .cp:focus-visible,summary:focus-visible,.back:focus-visible,.chip:focus-visible,#collapse:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 .pl{margin:12px 0 4px;}
+  .pinbar{padding:0 18px 4px;}
+  .pinbar+pre{border-top:none;padding-top:0;}
+  pre:has(+.pinbar){padding-bottom:10px;}
   .plwrap{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;}
   .plh0{font-family:var(--serif);font-weight:700;margin:0 0 6px;}
   .plh{font-weight:600;color:var(--gold-deep);margin:10px 0 4px;}
@@ -298,7 +320,7 @@ TEMPLATE = r'''<!doctype html>
     return '<meta charset="utf-8">' + out.join('');
   }
   document.addEventListener('click', function(e){
-    var b = e.target.closest('.cp'); if (!b || b.classList.contains('dl')) return;
+    var b = e.target.closest('.cp'); if (!b || b.classList.contains('dl') || b.classList.contains('pcp')) return;  // 單段複製（各平台、置頂留言）另有處理
     e.preventDefault();
     var txt = rawOf(b.closest('details')), rich = toHtml(txt);
     var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };
