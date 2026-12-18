@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v c66e7e4 · 2026/12/18 10:24">
+<meta name="xg-version" content="v 3854762 · 2026/12/15 22:37">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -1369,15 +1369,10 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   <section id="view-office" class="view">
     <div class="off-top"><h2>系統辦公室</h2><div class="t" id="offTime">點房間打開</div></div>
     <div class="off-stage" id="offStage">
-      <div class="off-scene" id="offScene">
-        <img class="off-bg" src="https://yb131419.github.io/Tezhu/office/building.jpg" alt="小乖系統辦公室" draggable="false">
-      </div>
+      <div class="off-scene" id="offScene"></div>
     </div>
     <div class="off-dock">
       <button onclick="offMeet()">🪑 開會回報</button>
-      <button class="o s" onclick="offZoom(-1)" aria-label="縮小">−</button>
-      <button class="o s" onclick="offZoom(1)" aria-label="放大">＋</button>
-      <button class="o s" onclick="offZoom(0)" aria-label="看全景">⤢</button>
       <button class="o" onclick="openView('home')">‹ 回主頁</button>
     </div>
     <div class="off-note">每個房間是小乖的一個功能，點一下就打開；左右滑動看整間辦公室。狀態由小乖讀取現有資料回答，讀不到會標「未提供」，不會捏造數字。</div>
@@ -1464,6 +1459,16 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   .off-tag.title{border:0;border-radius:6px;background:#050a1a;font-size:2.9cqw;font-weight:900;letter-spacing:.06em;box-shadow:none;}
   .off-hot{position:absolute;border:0;padding:0;background:transparent;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent;}
   .off-hot:active,.off-hot:focus-visible{background:rgba(233,211,162,.18);box-shadow:inset 0 0 0 2px rgba(233,211,162,.8);outline:none;}
+  .off-scene{width:100%;display:flex;flex-direction:column;gap:8px;padding:14px 12px;box-sizing:border-box;background:radial-gradient(120% 60% at 50% 0%,#1b2236 0%,#070c1c 70%);}
+  .off-fl{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;background:linear-gradient(180deg,#151b2c,#0e1322);color:#f4f1ea;box-shadow:inset 0 0 0 1px rgba(233,211,162,.22);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent;}
+  .off-fl:active{box-shadow:inset 0 0 0 1px rgba(233,211,162,.85);}
+  .off-fl .fno{min-width:34px;font-weight:800;color:#e9d3a2;font-size:13px;letter-spacing:.04em;}
+  .off-fl .fb{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .off-fl b{font-size:15px;font-weight:800;}
+  .off-fl small{color:#aeb6cc;font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .off-fl .dot{width:9px;height:9px;border-radius:50%;background:#4a5064;flex:none;}
+  .off-fl .dot.ok{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.7);}
+  .off-fl .dot.warn{background:#f2b54a;box-shadow:0 0 8px rgba(242,181,74,.7);}
   .off-dock{display:flex;gap:8px;margin-top:12px;}
   .off-dock button{flex:1;border:0;border-radius:999px;padding:12px 4px;font-size:14px;font-weight:700;cursor:pointer;background:var(--gold,#a8782e);color:#fff;}
   .off-dock button.o{background:transparent;color:inherit;border:1px solid rgba(168,120,46,.55);}
@@ -1478,7 +1483,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   .off-mt .hd small{display:block;font-size:12px;opacity:.6;margin-top:2px;}
   .off-mt .x{border:0;background:transparent;font-size:26px;line-height:1;color:#2a2118;cursor:pointer;padding:4px 8px;}
   .off-room{position:relative;flex:0 0 44vh;margin:0 10px;height:44vh;border-radius:18px;overflow:hidden;background:#1a130d;box-shadow:inset 0 0 0 1px rgba(168,120,46,.35);}
-  .off-room::before{content:"";position:absolute;inset:-12px;background:url(https://yb131419.github.io/Tezhu/office/building.jpg) 50% 40%/cover no-repeat;filter:blur(3px) brightness(.82);}
+  .off-room::before{content:"";position:absolute;inset:-12px;background:radial-gradient(120% 60% at 50% 0%,#1b2236 0%,#070c1c 70%);filter:blur(3px) brightness(.82);}
   .off-room::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,26,.05),rgba(5,10,26,.45));}
   .off-table{position:absolute;left:16%;right:16%;top:39%;height:13%;border-radius:999px;background:linear-gradient(180deg,#8a5a34,#5e3b20);box-shadow:0 6px 14px rgba(0,0,0,.45);z-index:1;}
   .off-ppl{position:absolute;z-index:2;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#2a2118;background:#f3e6c8;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.5);transition:left 1.1s cubic-bezier(.4,.1,.2,1),top 1.1s cubic-bezier(.4,.1,.2,1),transform .3s;}
@@ -3820,35 +3825,20 @@ function ytmCopy(btn){vsCopy(btn,ytmText,'📋 複製全文');}
 </div>
 <script>
 /* 系統辦公室：底圖 1061×597；標籤蓋在原圖字樣上，改成小乖的功能；點房間打開對應功能 */
-const OFF_W=540,OFF_H=720;
-// 底圖就是「彥彬@系統大樓」截圖（540×720），樓層字樣已在圖上，不再另外蓋標籤
-const OFF_TAGS=[];
-// [x1,y1,x2,y2,名稱,動作]：大樓樓層（中間標籤）與左側樓層按鈕都是點擊區
-const OFF_ROOMS=[
- [170,78,335,112,'12F CEO室','meet'],
- [375,142,515,172,'11F 特助','view:chat'],
- [175,195,335,228,'10F 會議室','meet'],
- [290,258,530,290,'9F 升級系統','ask:tech'],
- [130,305,375,338,'8F 海巡系統','ask:social'],
- [290,362,530,394,'7F 經營系統','menu'],
- [130,398,375,432,'6F 粉絲系統','ask:social'],
- [300,455,530,490,'5F IG系統','ask:social'],
- [130,490,375,525,'4F 剪輯系統','ask:clip'],
- [285,540,530,578,'3F 語音系統','menu'],
- [155,575,355,610,'2F 餐廳・休息區','view:chat'],
- [330,628,500,662,'1F 健身中心','view:schedule'],
- [12,150,75,185,'12A','meet'],
- [12,190,75,225,'11B','view:chat'],
- [12,232,75,268,'10A','meet'],
- [12,272,75,308,'9B','ask:tech'],
- [12,312,75,348,'8A','ask:social'],
- [12,355,75,390,'7B','menu'],
- [12,395,75,430,'6A','ask:social'],
- [12,435,75,470,'5B','ask:social'],
- [12,477,75,512,'4A','ask:clip'],
- [12,518,75,552,'3B','menu'],
- [12,560,75,595,'2A','view:chat'],
- [12,600,75,640,'1B','view:schedule']
+// 樓層＝小乖真實的部門與功能（不是截圖）；k 有值的樓層會讀該部門的真實狀態（綠＝正常、黃＝要注意）
+const OFF_FLOORS=[
+ {f:'會議',n:'會議室',s:'各部門集中開會，依序回報進度',a:'meet'},
+ {f:'9F',n:'行程部',s:'行程・提醒・待辦',a:'view:schedule',k:'sched'},
+ {f:'8F',n:'特助小乖',s:'對話・語音・快捷指令',a:'view:chat'},
+ {f:'7F',n:'交易部',s:'智能下單・持倉・獲利',a:'trade',k:'trade'},
+ {f:'6F',n:'與神對話',s:'劇本頁・每日迭代',a:'shen',k:'shen'},
+ {f:'5F',n:'真誠同行',s:'招募劇本・播放清單',a:'ask:zhen',k:'zhen'},
+ {f:'4F',n:'社群行銷',s:'IG・Threads・FB・TikTok',a:'ask:social',k:'social'},
+ {f:'3F',n:'YT 頻道部',s:'頻道數據・標題・自動上傳',a:'ask:yt',k:'yt'},
+ {f:'2F',n:'剪輯室',s:'剪 Reels・逐字稿',a:'ask:clip',k:'clip'},
+ {f:'1F',n:'技術部',s:'GAS 自動部署・主頁上線檢查',a:'ask:tech',k:'tech'},
+ {f:'B1',n:'試算部',s:'明細試算・PV 獎金・購買建議',a:'menu'},
+ {f:'B2',n:'語音室',s:'連續對話・真人語音・語音快捷',a:'menu'}
 ];
 const OFF_Q={
   yt:['頻道今天的狀態：訂閱、觀看、最近影片與每日更新是否開啟，讀不到的寫未提供','📺 YT 頻道部'],
@@ -3950,33 +3940,24 @@ async function offMeet(){
   rep.appendChild(s); s.scrollIntoView({block:'nearest',behavior:'smooth'});
   $('offAgain').disabled=false;
 }
-let offW=0;
-function offZoom(d){
-  const st=document.getElementById('offStage'), sc=document.getElementById('offScene');
-  if(!st||!sc) return;
-  const fit=st.clientWidth, mid=(st.scrollLeft+fit/2)/(sc.clientWidth||1);
-  offW = d===0 ? fit : Math.min(1800, Math.max(fit, Math.round(offW*(d>0?1.25:0.8))));
-  sc.style.width=offW+'px';
-  st.scrollLeft=Math.max(0, mid*offW-fit/2);
+async function offStatusLoad(){
+  if(!KEY||!TURL) return;
+  for(let i=0;i<OFF_FLOORS.length;i++){
+    const x=OFF_FLOORS[i]; if(!x.k) continue;
+    const dot=document.getElementById('offDot'+i);
+    try{ const r=await offGet(x.k); if(dot) dot.className='dot '+(r.dept.warn?'warn':'ok'); if(dot) dot.title=r.dept.lines[0]||''; }
+    catch(e){ if(dot){ dot.className='dot warn'; dot.title='讀不到'; } }
+    await offWait(250);
+  }
 }
 function renderOffice(){
   const t=document.getElementById('offTime');
-  if(t){ const d=new Date(); t.textContent='更新 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · 點房間打開'; }
-  const sc=document.getElementById('offScene'), st=document.getElementById('offStage');
-  if(!sc) return;
-  if(!sc.dataset.built){
-    sc.dataset.built='1';
-    let h='';
-    OFF_TAGS.forEach(([x1,y1,x2,y2,tx,k])=>{ h+=`<span class="off-tag ${k||''}" style="${offPct(x1,y1,x2,y2)}">${tx}</span>`; });
-    OFF_ROOMS.forEach(([x1,y1,x2,y2,n,a])=>{ h+=`<button class="off-hot" style="${offPct(x1,y1,x2,y2)}" onclick="offRun('${a}')" aria-label="${n}" title="${n}"></button>`; });
-    sc.insertAdjacentHTML('beforeend',h);
-  }
-  if(!offW) offW=(st&&st.clientWidth)||360;
-  sc.style.width=offW+'px';
-  const ctr=()=>{ if(st) st.scrollLeft=Math.max(0,(sc.scrollWidth-st.clientWidth)/2); };
-  const im=sc.querySelector('.off-bg');
-  if(im && !im.complete) im.addEventListener('load',()=>requestAnimationFrame(ctr),{once:true});
-  requestAnimationFrame(()=>requestAnimationFrame(ctr)); setTimeout(ctr,400);
+  if(t){ const d=new Date(); t.textContent='更新 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · 點樓層打開'; }
+  const sc=document.getElementById('offScene');
+  if(!sc||sc.dataset.built) return;
+  sc.dataset.built='1';
+  sc.innerHTML=OFF_FLOORS.map((x,i)=>`<button class="off-fl" onclick="offRun('${x.a}')"><span class="fno">${x.f}</span><span class="fb"><b>${x.n}</b><small>${x.s}</small></span><i class="dot" id="offDot${i}"></i></button>`).join('');
+  offStatusLoad();
 }
 </script>
 </body>
