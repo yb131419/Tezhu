@@ -651,7 +651,7 @@ function shenDailyRun_(resend) {
 // ============ GAS 版本檢查（2026-11-27）：每日回報時比對 GitHub 上最新的 GS 檔 ============
 // 每個 GS 檔最後都有 gasStampXxx_()，回傳該檔內容的短碼（tools/stamp_gas.py 產生，內容沒變短碼就不變）。
 // 跟 GitHub main 上的短碼不一樣，就在每日回報加一則「需要更改 GAS」，附檔名、要貼的分頁、行數、開頭文字與固定 commit 的連結。
-// Trade.gs、PriceSync.gs 只有在這個專案裡有用到（找得到該檔的函式）時才檢查。
+// PriceSync.gs 只有在這個專案裡有用到（找得到該檔的函式）時才檢查。
 const GAS_REPO_ = 'yb131419/Tezhu';
 // 小莫（原 Muse）任務狀態（2026-12-19）：讀雲端硬碟「Muse交接（任務單與回報）」的三個子資料夾。
 // 任務單/ 每個檔一件任務；有「驗收」檔就看最後一次寫的是「通過」或「退回」；只有「回報」沒有驗收＝待驗收；都沒有＝新任務。
@@ -698,7 +698,6 @@ function gasFiles_() {
   return [
     { file: 'Code.gs', mine: typeof gasStampCode_ === 'function' ? gasStampCode_() : '', on: true },
     { file: 'ShenDaily.gs', mine: typeof gasStampShenDaily_ === 'function' ? gasStampShenDaily_() : '', on: true },
-    { file: 'Trade.gs', mine: typeof gasStampTrade_ === 'function' ? gasStampTrade_() : '', on: typeof tradeIsQuota_ === 'function' },
     { file: 'PriceSync.gs', mine: typeof gasStampPriceSync_ === 'function' ? gasStampPriceSync_() : '', on: typeof priceSyncRun === 'function' },
   ];
 }
@@ -730,4 +729,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'a93d60c'; }
+function gasStampShenDaily_() { return '2fe3fbb'; }
