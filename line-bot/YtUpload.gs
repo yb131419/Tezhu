@@ -259,6 +259,7 @@ function ytStep_(folder, started) {
     try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); }   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
     try { ytPinQueue_(st); } catch (e) { console.error('置頂留言排程失敗：' + e); }   // 公開時間到了，頻道自動留言（置頂由彥彬手動按）
     ytFinish_(folder, st);
+    try { museXhsTaskCard_(st); } catch (e) { console.error('小紅書任務單開單失敗：' + e); }   // 2026-12-19：小紅書由小莫用網頁版存草稿
     return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人）：https://youtu.be/' + st.videoId };
   } catch (e) {
     return ytOnError_(folder, st, e);
@@ -1884,4 +1885,43 @@ function ytKeepLatest_(folder) {
   }
   if (out.length) ytNotify_('🗑️ 只保留最近 7 集，已移到垃圾桶（30 天內可還原）：' + out.join('、'));
   return out;
+}
+
+// 2026-12-19：小紅書沒有給個人創作者的公開上傳 API，所以改由小莫用網頁版把影片存進草稿（不發布）。
+// 每集上傳成功後，在雲端硬碟「Muse交接／任務單」自動開一張【待執行】任務單，內含影片連結與劇本裡的小紅書文案。
+// 封面還沒有時寫「待補」，之後由封面流程補上連結。
+function museXhsTaskCard_(st) {
+  const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
+  const it = root.getFoldersByName('任務單');
+  if (!it.hasNext()) throw new Error('找不到「任務單」資料夾');
+  const tasks = it.next();
+  const s = (st.epKey && ytPlanFromScript_(st.epKey)) || {};
+  const xhs = s.xhs || '（這集還沒有小紅書文案，請先補劇本裡的小紅書段落）';
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
+  const title = '【待執行】' + today + '-小紅書-' + (st.epKey || st.name) + '.md';
+  const body = [
+    '# 任務單：' + (st.epKey || st.name) + ' 小紅書存草稿',
+    '',
+    '狀態：【待執行】（由小乖自動開單，影片已上傳 YouTube）',
+    '',
+    '- 目標：到小紅書網頁版，把這支影片存進草稿（不發布），附草稿截圖回報。',
+    '- 影片檔（雲端硬碟）：https://drive.google.com/file/d/' + st.fileId + '/view',
+    '- YouTube 連結（公開時間前是私人）：https://youtu.be/' + st.videoId,
+    '- 封面：待補（新版封面到位後會補上連結）',
+    '',
+    '## 小紅書文案（直接複製貼上）',
+    '```',
+    xhs,
+    '```',
+    '',
+    '- 限制：',
+    '  1. 只存草稿，不按「發布」。發布由彥彬在 App 檢查後自己按。',
+    '  2. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
+    '  3. 不提佛、不放網址在文案裡（小紅書外部連結會降低觸及）。',
+    '- 驗收：草稿存好後，附草稿頁截圖存進「回報」資料夾，寫明檔名與時間。',
+    '- 回報格式：已存草稿（是／否）、截圖檔名、遇到的問題（沒有就寫沒有）。',
+    ''
+  ].join('\n');
+  tasks.createFile(title, body, 'text/markdown');
+  console.log('已開小紅書任務單：' + title);
 }
