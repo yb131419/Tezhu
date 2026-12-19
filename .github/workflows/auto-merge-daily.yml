@@ -50,7 +50,8 @@ jobs:
           if [ "$state" != MERGED ]; then echo "PR 還沒有合併（$state），略過部署"; exit 0; fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUM/files" --jq '.[].filename')
           if echo "$files" | grep -q '^line-bot/'; then
-            gh workflow run gas-deploy.yml --ref main && echo "已呼叫自動部署 GAS"
+            # 不能用 gh workflow run：工作流程裡沒有 git 專案，gh 會找不到倉庫；改用 REST 直接指定倉庫
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/gas-deploy.yml/dispatches" -f ref=main && echo "已呼叫自動部署 GAS"
           else
             echo "沒有動到 line-bot/，不用部署"
           fi
