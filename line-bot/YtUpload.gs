@@ -1638,7 +1638,7 @@ function 授權YT上傳() {
    兩次都失敗、需要彥彬處理的，仍會另外馬上通知。 */
 const SOC_LOG_KEY_ = 'SOC_LOG';
 const SOC_CARD_LAST_KEY_ = 'SOC_CARD_LAST';
-const SOC_PLATS_ = [['yt', 'YouTube'], ['ig', 'Instagram'], ['th', 'Threads'], ['fb', 'Facebook'], ['tk', 'TikTok']];
+const SOC_PLATS_ = [['yt', 'YouTube'], ['ig', 'Instagram'], ['th', 'Threads'], ['fb', 'Facebook'], ['tk', 'TikTok'], ['xhs', '小紅書']];  // 2026-12-19 加小紅書（小莫存草稿，狀態由 MuseWatch 的小莫回報判斷）
 // 記一筆結果：s＝ok／fail；info＝短說明（例如「12:00 已公開」「Reels 已發布」）
 function socLog_(p, name, s, info) {
   try {
@@ -1675,7 +1675,7 @@ function socCardData_(sinceOverride) {
   log = log.filter(x => x.s === 'ok' || !okSet[x.p + '|' + x.name]);
   const rows = {};
   SOC_PLATS_.forEach(([p]) => rows[p] = { ok: 0, wait: 0, fail: 0, sched: 0, lines: [] });
-  log.forEach(x => { const r = rows[x.p]; if (!r) return; r[x.s === 'ok' ? 'ok' : 'fail']++; r.lines.push({ s: x.s, text: x.name + '　' + (x.info || (x.s === 'ok' ? '已發布' : '沒成功')) }); });
+  log.forEach(x => { const r = rows[x.p]; if (!r) return; r[x.s === 'ok' ? 'ok' : x.s === 'wait' ? 'wait' : 'fail']++; r.lines.push({ s: x.s, text: x.name + '　' + (x.info || (x.s === 'ok' ? '已發布' : '沒成功')) }); });
   // 處理中／排程中：IG／Threads／FB 佇列、正在發的、TikTok 佇列、YouTube 排定公開
   const now = Date.now();
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
@@ -1766,8 +1766,8 @@ function socCardLayout_(rows, title) {
   // 2026-12-14 彥彬：「成功也顯示三個處理中」→ 統計改成算「平台」，和下面每個平台的狀態一致（5 個平台各算一次）
   SOC_PLATS_.forEach(([p]) => { const t = rows[p].st; if (t === 'ok') nOk++; else if (t === 'wait') nWait++; else if (t === 'fail') nFail++; });
   // 每個平台顯示的行數：先各 2 行，放不下就改 1 行（另 n 則）
-  const top = 532, foot = 90;
-  const total = m => SOC_PLATS_.reduce((t, [p]) => t + 62 + Math.max(1, Math.min(m, rows[p].lines.length)) * 34, 0) + 20;
+  const top = 532, foot = 70;
+  const total = m => SOC_PLATS_.reduce((t, [p]) => t + 56 + Math.max(1, Math.min(m, rows[p].lines.length)) * 32, 0) + 20;
   const maxLines = total(2) <= H - top - foot ? 2 : 1;
   const listH = total(maxLines);
   return socCardPage_(W, H, d => {
@@ -1804,14 +1804,15 @@ function socCardLayout_(rows, title) {
       const lines = (r.lines.length ? r.lines : [{ s: 'none', text: '這段時間沒有新的發佈' }]).slice(0, maxLines);
       const more = r.lines.length - lines.length;
       if (more > 0) { const l = lines[lines.length - 1]; lines[lines.length - 1] = { s: l.s, text: l.text + '（另 ' + more + ' 則）' }; }
-      const h = 62 + lines.length * 34;
+      const h = 56 + lines.length * 32;
       if (idx) d.rect(P + 24, y, W - P * 2 - 48, 1, K.HAIR, null);
-      d.img(P + 26, y + 14, 42, ICON(p));
-      d.text(P + 82, y + 12, 420, 46, label, { font: 'Noto Serif TC', size: 30, color: K.INK, align: 'START' });
+      d.img(P + 26, y + 10, 42, ICON(p));
+      d.text(P + 82, y + 8, 420, 46, label, { font: 'Noto Serif TC', size: 30, color: K.INK, align: 'START' });
       const pl = PILL[r.st];
-      d.rect(W - P - 24 - 124, y + 16, 124, 40, pl.fill, pl.line || null, 1.5);
-      d.text(W - P - 24 - 124, y + 16, 124, 40, word[r.st], { size: 23, color: pl.text });
-      lines.forEach((l, i) => d.text(P + 82, y + 58 + i * 34, W - P * 2 - 110, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : l.s === 'sched' ? '#8A7A60' : K.SOFT, align: 'START' }));
+      const PW = 156;
+      d.rect(W - P - 24 - PW, y + 14, PW, 40, pl.fill, pl.line || null, 1.5);
+      d.text(W - P - 24 - PW, y + 14, PW, 40, p === 'xhs' && r.st === 'wait' ? '待小莫處理' : word[r.st], { size: 23, color: pl.text });
+      lines.forEach((l, i) => d.text(P + 82, y + 50 + i * 32, W - P * 2 - 110, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : l.s === 'sched' ? '#8A7A60' : K.SOFT, align: 'START' }));
       y += h;
     });
     d.text(40, top + listH + 22, W - 80, 40, '失敗會自動再試，兩次都沒成功才馬上通知你　·　每天 13:00、22:00', { size: 20, color: K.SOFT });
