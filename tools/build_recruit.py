@@ -573,6 +573,7 @@ def full_script(ep, title, segs):
     L.append(("p", "Threads（主串）"));  L.append(("code", _th))
     L.append(("p", "Threads（第一則回覆）")); L.append(("code", _thr))
     L.append(("p", "TikTok")); L.append(("code", _tk))
+    L.append(("p", "小紅書")); L.append(("code", _sp.xhs_copy(STORY[ep][2], STORY[ep][3], STORY[ep][4], TAGS.split())))
     # 2026-12-06 使用者回報貼到備忘錄「字變很大、又無法縮小」：照 PR #573 的結論，
     # 純文字段落之間留空行；格式文字的標題用一般大小的粗體（不用 h1–h3，備忘錄會放大字），
     # 提示詞是灰色區塊；要收合時在備忘錄手動設「子標題」。
@@ -671,7 +672,8 @@ def ep_page(ep, title, segs):
                 f'<div class="bar"><button type="button" class="cp pcp" data-text="{html.escape(text, quote=True)}">複製{label}</button></div>')
     parts.append('<div class="sec">六、各平台貼文</div><div class="card">'
                  + _pb('Instagram', 'ig', _ig) + _pb('Facebook', 'fb', _fb) + _pb('Threads（主串）', 'th', _th)
-                 + _pb('Threads（第一則回覆）', 'thr', _thr) + _pb('TikTok', 'tk', _tk) + '</div>')
+                 + _pb('Threads（第一則回覆）', 'thr', _thr) + _pb('TikTok', 'tk', _tk)
+                 + _pb('小紅書', 'xhs', _sp.xhs_copy(hook, theme, bullets, TAGS.split())) + '</div>')
     parts.append('<div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
     parts.append(COPY_JS)
     parts.append(PCP_JS)
@@ -731,14 +733,14 @@ SEC_HEAD_PLAIN = re.compile(r"^[一二三四五六]、")
 VERSION_PLAIN = re.compile(r"^(9:16 直式|16:9 橫式)$")
 
 
-PLAT_LABELS = {"Instagram", "Facebook", "Threads（主串）", "Threads（第一則回覆）", "TikTok"}
+PLAT_LABELS = {"Instagram", "Facebook", "Threads（主串）", "Threads（第一則回覆）", "TikTok", "小紅書"}
 PLAT_HEAD = "六、各平台貼文"
 
 
 def plain_segments_html(plain):
     """2026-12-15 使用者指示「每一個分段要能縮小」「9:16 與 16:9 要分開」「六、各平台貼文 也要能複製」：
     總頁每集的純文字裡，9:16 與 16:9 各有一個可見的版本標題；每個分段（1｜0:00–0:05（5 秒）｜近景）可收合（預設收起），
-    到空行為止；六、各平台貼文的每個平台（Instagram、Facebook、Threads、TikTok）各有一個「複製」按鈕，只複製貼文內文。
+    到空行為止；六、各平台貼文的每個平台（Instagram、Facebook、Threads、TikTok、小紅書）各有一個「複製」按鈕，只複製貼文內文。
     文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
     out, buf, seg, plat, in_plat = [], [], None, None, False
     def flush_plain():
@@ -871,7 +873,7 @@ def plans_entry(ep):
                      ["真誠同行播放清單：" + PL_URL, "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", TAGS])
     import social_posts as _sp
     ig, fb, th, thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
-    return {"title": f"{ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb}
+    return {"title": f"{ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb, "xhs": _sp.xhs_copy(hook, theme, bullets, TAGS.split())}
 
 import json
 # 已用舊劇本做好影片的集數：YouTube 標題、說明、標記鎖在影片實際內容（tools/recruit_plan_lock.json），9:30 不會改成新劇本的標題。

@@ -50,17 +50,28 @@ def fb_comment(playlist_line):
     return playlist_line
 
 
+def xhs_copy(hook, theme, bullets, tags):
+    """小紅書文案（2026-12-19 使用者指示「直接加入到劇本，複製給我」）：標題（20 字內）、內文、最多 5 個標籤。
+    不放網址（小紅書外部連結會被降觸及），不提佛、不新增數字或承諾。"""
+    title = hook if len(hook) <= 20 else re.split(r'[；。，,]', theme)[0].strip()[:20]
+    body = [theme, ''] + ['・' + b for b in bullets] + ['', '你最近有沒有這樣的時刻？留言跟我說說。']
+    tag_line = ' '.join(t if t.startswith('#') else '#' + t for t in tags[:5])
+    out = '\n'.join([title, ''] + body + ['', tag_line])
+    assert not BAD.search(out), '小紅書'
+    return out
+
 PL_LINE = '心經播放清單：' + PL
 
 
-def section(ig, fb, th, thr, tk):
+def section(ig, fb, th, thr, tk, xhs=''):
     return '\n'.join([MARK, '', '每一集都有各平台各自的寫法，發文時直接複製。', '',
         '### Instagram', '```', ig, '```', '',
         '### Facebook', '```', fb, '```', '',
         '### Facebook（第一則留言，貼出後立刻留）', '```', fb_comment(PL_LINE), '```', '',
         '### Threads（主串）', '```', th, '```', '',
         '### Threads（第一則回覆）', '```', thr, '```', '',
-        '### TikTok', '```', tk, '```', ''])
+        '### TikTok', '```', tk, '```', '',
+        '### 小紅書', '```', xhs, '```', ''])
 
 
 def parse_desc(text):
@@ -88,7 +99,8 @@ def main():
         head = text.split(MARK)[0].rstrip() + '\n'
         hook, theme, bullets, closing, tags, pl_line = parse_desc(head)
         ig, fb, th, thr, tk = build(hook, theme, bullets, closing, tags, pl_line)
-        open(f, 'w', encoding='utf-8').write(head + '\n---\n\n' + section(ig, fb, th, thr, tk))
+        xhs = xhs_copy(hook, theme, bullets, tags)
+        open(f, 'w', encoding='utf-8').write(head + '\n---\n\n' + section(ig, fb, th, thr, tk, xhs))
         n += 1
     print('神對話各平台貼文：', n, '集')
 
