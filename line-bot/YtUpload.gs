@@ -1447,7 +1447,7 @@ function ytScheduleExisting() {
 // 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
 // 之後要重換，把旗標版本字串改掉即可。
 function ytCoversBackfillOnce_() {
-  const VER = 'cover-2026-12-19i';
+  const VER = 'cover-2026-12-19j';
   if (prop_('COVERS_BACKFILL') === VER) return;
   ytSetCoversExisting();
   setProp_('COVERS_BACKFILL', VER);
@@ -1489,9 +1489,12 @@ function ytCoverExportBytes_(seriesDir, key) {
 }
 // 雲端硬碟「影片封面」資料夾（找不到就在根目錄建立）
 function ytCoverFolder_() {
+  const saved = prop_('COVER_DRIVE_FOLDER_ID');
+  if (saved) { try { return DriveApp.getFolderById(saved); } catch (e) { console.error('記下的封面資料夾讀不到，重新找：' + e); } }
   const it = DriveApp.getFoldersByName('影片封面');
-  if (it.hasNext()) return it.next();
-  return DriveApp.createFolder('影片封面');
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder('影片封面');
+  setProp_('COVER_DRIVE_FOLDER_ID', folder.getId());
+  return folder;
 }
 function ytCoverFileName_(seriesDir, key) { return seriesDir + '-' + key + '.png'; }
 function ytCoverSaveToDrive_(seriesDir, key, bytes) {
