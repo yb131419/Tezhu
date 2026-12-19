@@ -766,9 +766,10 @@ function ytPlanFromScript_(key) {
     const fb = md.match(/### Facebook\n```\n([\s\S]*?)\n```/);   // FB 貼文
     const th = md.match(/### Threads（主串）\n```\n([\s\S]*?)\n```/);   // Threads 主串
     const thr = md.match(/### Threads（第一則回覆）\n```\n([\s\S]*?)\n```/);   // Threads 第一則回覆（放網址與補充）
+    const xh = md.match(/### 小紅書\n```\n([\s\S]*?)\n```/);   // 2026-12-19 小紅書文案（手動上傳用）
     const pin = md.match(/\*\*置頂留言\*\*：([^\n]+)/);   // 置頂留言（一行，發布後由頻道留言，彥彬再手動置頂）
     return { title: t[1].trim(), desc: desc, tags: tags, tk: k ? k[1].trim() : '', ig: ig ? ig[1].trim() : '',
-      th: th ? th[1].trim() : '', thr: thr ? thr[1].trim() : '', fb: fb ? fb[1].trim() : '', pin: pin ? pin[1].trim() : '' };
+      th: th ? th[1].trim() : '', thr: thr ? thr[1].trim() : '', fb: fb ? fb[1].trim() : '', xhs: xh ? xh[1].trim() : '', pin: pin ? pin[1].trim() : '' };
   } catch (e) { console.error('讀取劇本檔失敗：' + e); return null; }
 }
 
@@ -951,11 +952,11 @@ function ytIgPush_(q, item) {
 }
 // 這一集、這個平台要發的文案（IG 用 ### Instagram；Threads 主串用 ### Threads（主串），回覆用 ### Threads（第一則回覆））
 function ytSocCaps_(st) {
-  const out = { ig: '', th: '', thr: '', fb: '' };
+  const out = { ig: '', th: '', thr: '', fb: '', xhs: '' };
   try {
-    if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; out.fb = s.fb || ''; }
-    if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; out.fb = z.fb || ''; }
-    if (st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit/plans.json') || {}; out.ig = a.ig || ''; out.th = a.th || ''; out.thr = a.thr || ''; out.fb = a.fb || ''; }   // 外星人版（2026-12-13）
+    if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; out.fb = s.fb || ''; out.xhs = s.xhs || ''; }
+    if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; out.fb = z.fb || ''; out.xhs = z.xhs || ''; }
+    if (st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit/plans.json') || {}; out.ig = a.ig || ''; out.th = a.th || ''; out.thr = a.thr || ''; out.fb = a.fb || ''; out.xhs = a.xhs || ''; }   // 外星人版（2026-12-13）
   } catch (e) { console.error('讀取社群文案失敗：' + e); }
   const fallback = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
   if (!out.ig) out.ig = fallback;
@@ -972,7 +973,7 @@ function ytXhsNotice_(st, caps) {
     if (done.indexOf(st.fileId) >= 0) return;
     const tags = (st.tags || []).slice(0, 5).map(t => '#' + String(t).replace(/^#/, '')).join(' ');
     const body = String((caps && caps.ig) || st.title || '').replace(/\n{3,}/g, '\n\n').trim();
-    const copy = [String(st.title || '').trim(), body, tags].filter(Boolean).join('\n\n').slice(0, 1000);
+    const copy = ((caps && caps.xhs) || [String(st.title || '').trim(), body, tags].filter(Boolean).join('\n\n')).slice(0, 1000);
     ytNotify_('📕 小紅書待手動上傳：' + (st.name || st.title || '') + '\n'
       + '影片：https://drive.google.com/file/d/' + st.fileId + '/view\n'
       + '發佈時間：' + Utilities.formatDate(new Date(st.publishAt), TZ, 'MM/dd HH:mm') + '（排定）\n\n'
