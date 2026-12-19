@@ -1446,7 +1446,7 @@ function ytScheduleExisting() {
 // 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
 // 之後要重換，把旗標版本字串改掉即可。
 function ytCoversBackfillOnce_() {
-  const VER = 'cover-2026-12-19f';
+  const VER = 'cover-2026-12-19g';
   if (prop_('COVERS_BACKFILL') === VER) return;
   ytSetCoversExisting();
   setProp_('COVERS_BACKFILL', VER);
@@ -1650,7 +1650,7 @@ function ytSetThumb_(videoId, bytes) {
 // 一次性：替頻道上已經上傳的神對話、真誠同行影片補上封面（只改封面）。在編輯器選「ytSetCoversExisting」按「執行」一次，結果傳到 LINE／Telegram。
 // 2026-12-19：這些集數沒有設計封面（舊的 covers 已移除），補換時略過，保留原本的封面。
 // 2026-12-19：目前只換 shen EP44 樣張（使用者指示「先換上來看看」）；EP50–53、真誠同行 EP07–09 等批次確認後再加回。
-const CANVA_COVER_KEYS_ = ['shen:EP44'];
+const CANVA_COVER_KEYS_ = ['shen:EP44', 'shen:EP50'];
 function ytSetCoversExisting() {
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
   const ids = [];
