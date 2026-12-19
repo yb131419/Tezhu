@@ -511,6 +511,7 @@ function shenDailyRun_(resend) {
     catch (e) { ytNote = '📺 YouTube 自動更新沒有完成：' + String(e && e.message || e).slice(0, 80); }
     console.log(ytNote);
   }
+  try { museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }
   const gasNote = gasUpdateNote_();
   const sysUp = sysUpgradeChanges_();
   const gasChanges = gasRecentChanges_(sysUp ? sysUp.nums : null);
