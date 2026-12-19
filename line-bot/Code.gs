@@ -46,8 +46,8 @@ const WALL_BTN = '🔎 見證庫';   // 見證庫網頁按鈕（LINE／Telegram 
 const CHAN_BTN = '📺 頻道數據', CHAN_ADV_BTN = '💡 改善建議', CHAN_DIAG_BTN = '🧪 頻道診斷', CHAN_PL_BTN = '🎵 播放清單';   // YouTube 頻道：查數據、依數據給改善建議
 const MENU_CARDS = [
   { en: 'XIAOGUAI', title: '小乖', sub: '你的專屬特助，語音對話、使用說明', items: [['🐾 小乖', '語音・選照片'], ['📈 下單', '智能下單・持倉・平倉'], ['📅 行程', '今天・接下來・新增'], ['⏰ 每日更新', '每天早上自動更新'], ['🔄 手動更新', '立刻更新一次頻道數據'], ['❓ 說明', '使用方式']] },
-  { en: 'CHANNEL', title: 'YT頻道', sub: '數據、改標題與說明、診斷，都先預覽再確認', items: [[CHAN_BTN, '訂閱・觀看・各集數據'], ['✏️ 更改全部', '標題、說明、標記一起改'], ['🏷️ 只改標題', '只改影片標題'], ['📝 只改說明', '只改影片說明'], ['🔖 只改標記', '觀眾看不到的搜尋關鍵字'], [CHAN_PL_BTN, '檢查並建立外星人版等播放清單'], [CHAN_ADV_BTN, '依數據給改善方向'], [CHAN_DIAG_BTN, '分析為什麼沒出來'], ['⏰ 每日更新', '每天早上自動更新']] },   // 放在軍師卡片前面；TITLE_* 常數在後面才宣告，所以這裡直接寫字串
-  { en: 'REPLY', title: '回覆', sub: '貼上別人的留言，照與神對話的角度寫溫和回覆', items: [['📨 回覆留言', '貼上留言，寫溫和回覆'], ['📷 上傳截圖', '傳留言的截圖，讀出後回覆'], ['🔎 Threads 搜尋', '搜別人的公開貼文，列出前 10 則']] },   // 獨立卡片，放在頻道後面（字串直接寫，因為 RP_BTN 在後面才宣告）
+  { en: 'PLATFORMS', title: '全平台經營', sub: 'YouTube、IG、Threads、FB、TikTok、小紅書，一張卡全管', items: [[CHAN_BTN, '訂閱・觀看・各集數據'], ['✏️ 更改全部', '標題、說明、標記一起改'], ['🏷️ 只改標題', '只改影片標題'], ['📝 只改說明', '只改影片說明'], ['🔖 只改標記', '觀眾看不到的搜尋關鍵字'], [CHAN_PL_BTN, '檢查並建立外星人版等播放清單'], [CHAN_ADV_BTN, '依數據給改善方向'], [CHAN_DIAG_BTN, '分析為什麼沒出來'], ['⏰ 每日更新', '每天早上自動更新'], ['📤 發社群', 'IG・Threads・FB 一次發'], ['🔎 Threads 搜尋', '搜別人的公開貼文'], ['🎵 TikTok', '連結與狀態'], ['📕 小紅書', '手動上傳提醒'] ] },   // 放在軍師卡片前面；TITLE_* 常數在後面才宣告，所以這裡直接寫字串
+  { en: 'REPLY', title: '回覆', sub: '貼上別人的留言，照與神對話的角度寫溫和回覆', items: [['📨 回覆留言', '貼上留言，寫溫和回覆'], ['📷 上傳截圖', '傳留言的截圖，讀出後回覆']] },   // 獨立卡片，放在頻道後面（字串直接寫，因為 RP_BTN 在後面才宣告）
   { en: 'CONCIERGE', title: '軍師', sub: '經營文案與個人化設定', items: [['🪶 智囊軍師', '經營文案'], ['✍️ 貼文案改寫', '貼上文案，照主題改寫'], ['🧘 修行', '修行分享・彥彬與佛祖的對話'], ['📕 7張＋PDF', '輪播圖卡＋PDF'], ['⚙️ 圖卡設定', '署名・標題'], ['👤 設定主角', '短劇的主角・一步步設定'], ['👤 設定第二主角', '短劇的第二位主角（一男一女）'], ['💬 自動留言', '按一下開／關'], ['🕗 自動發文', '看狀態・開關在快速回覆']] },
   { en: 'VIDEO', title: '剪輯', sub: '傳影片給小乖，自動剪接、上字幕、動畫、配樂', items: [[REELS_BTN, '直式短影音'], [REELS_LONG_BTN, '完整長片'], [WM_BTN, '去掉固定位置的浮水印']] },
   { en: 'TESTIMONY', title: '見證', sub: '好見證整理好，隨時轉傳分享', items: [['💬 見證案例', '看見證・轉傳'], ['➕ 新增見證', '圖片影片文字'], ['🔍 查詢案例', '關鍵字找見證'], ['🗂️ 案例分類', '全部分類'], [WALL_BTN, '網頁找・一鍵分享']] },
@@ -828,6 +828,8 @@ function setVersionAlertKey() {
 const CHAN_ID_DEFAULT = 'UCE4E-lnj5eEvFy2l-Ut-NHQ';
 function chanReply_(t) {
   const flat = String(t || '').replace(/\s+/g, '');
+  if (/^(🎵)?(TikTok|TK)$/i.test(flat)) return tkLink_();   // 全平台經營卡片的 🎵 TikTok：連結與狀態
+  if (/^(📕)?小紅書$/.test(flat)) return { text: '📕 小紅書目前沒有自動上傳，請在小紅書 App 手動上傳影片。\n影片可以到雲端硬碟「全平台自動上傳」資料夾取得。', buttons: [[CHAN_BTN, MENU_BTN]] };   // 全平台經營卡片：只提醒，不自動發
   if (/^(查頻道數據|頻道數據|YT數據|YouTube數據|油管數據)$/i.test(flat)) return chanSafe_(chanData_);
   if (/^(改善建議|頻道改善建議|YT改善建議|頻道建議)$/.test(flat)) return chanSafe_(chanAdvice_);
   if (/^(金鑰狀態|權限查詢|YT金鑰|YT權限)$/.test(flat)) return chanSafe_(chanKeyStatus_);
@@ -844,7 +846,7 @@ function chanReply_(t) {
   if (/^(更改全部標記|只改標記|更改標記|標記更改)$/.test(cmd)) return chanSafe_(() => titlePreview_('tags'));
   if (/^(更改全部|全部更改|更改全部標題說明|更改全部標題和說明|更改全部說明標題|更改全部標題說明標記|更改全部標題說明和標記)$/.test(cmd)) return chanSafe_(() => titlePreview_('all'));   // 更改全部＝標題＋說明＋標記三項一起
   if (/^(更改全部說明|更改說明|說明更改|只改說明)$/.test(cmd)) return chanSafe_(() => titlePreview_('desc'));
-  if (/^(頻道|頻道管理|YT頻道)$/i.test(cmd)) return chanSafe_(channelHub_);
+  if (/^(頻道|頻道管理|YT頻道|全平台經營|全平台)$/i.test(cmd)) return chanSafe_(channelHub_);
   if (/^(確認修改|全部套用|全部套用標題|全部套用說明)$/.test(cmd)) return chanSafe_(titleApply_);
   if (/^(不要修改|取消更改標題)$/.test(cmd)) { setProp_('TITLE_PENDING', ''); return { text: '好，標題和說明都不改。', buttons: [[CHAN_BTN, MENU_BTN]] }; }
   if (/^還原標題$/.test(cmd)) return chanSafe_(titleRestore_);
@@ -1390,9 +1392,9 @@ function channelHub_() {
     btn('📺 頻道數據', CHAN_BTN, false),
     btn('📜 傳送與神對話劇本', SHEN_SCRIPT_CMD, false),
   ];
-  return { text: '📺 YT頻道\n' + note + '\n\n' + menu.map(m => m[0] + '：' + m[1]).join('\n'),
-    flex: chanPair_(chanHead_('小乖 · CHANNEL', 'YT頻道', '改標題、改說明、查數據，都先預覽再確認'), content, buttons.concat([chanDailyBtn_()])),
-    alt: '📺 YT頻道',
+  return { text: '🌐 全平台經營\n' + note + '\n\n' + menu.map(m => m[0] + '：' + m[1]).join('\n'),
+    flex: chanPair_(chanHead_('小乖 · PLATFORMS', '全平台經營', 'YouTube 改標題說明、查數據；社群發文與 TikTok、小紅書狀態'), content, buttons.concat([chanDailyBtn_()])),
+    alt: '🌐 全平台經營',
     buttons: [['更改全部'], ['只改標題', '只改說明', '只改標記'], [CHAN_BTN, CHAN_ADV_BTN, CHAN_DIAG_BTN], [SHEN_SCRIPT_CMD, chanDailyTxt_()], [MENU_BTN]] };
 }
 // 只為了讓使用者在編輯器執行一次，跳出「管理 YouTube 帳號」的授權（改標題與說明要用到這個權限）
@@ -1406,7 +1408,7 @@ function 授權YouTube改標題() {
 // 神對話劇本（最新版）的網址：LINE／Telegram 傳出、每日更新與「傳送神對話劇本」一律用神劇本頁（免登入、會自動更新）
 const SHEN_PAGE_URL = 'https://yb131419.github.io/Tezhu/ShenScripts.html';
 const SHEN_SCRIPT_CMD = '傳送與神對話劇本';
-const CHAN_VERSION = 'title-12｜2026-11-25｜修改確認統一為「確認修改／不要修改」，卡片說明與過期文字更新';
+const CHAN_VERSION = 'platform-1｜2026-12-19｜YT頻道卡片改為全平台經營（YouTube、IG、Threads、FB、TikTok、小紅書）';
 // 低調的版本小字（只做標示）：取版本字串前兩段，例如「版本 version-tag-1｜2026-11-19」
 function verTag_() { return '版本 ' + String(CHAN_VERSION).split('｜').slice(0, 2).join('｜'); }
 function verLine_() { return { type: 'text', text: verTag_(), size: 'xxs', color: CHCARD_.SOFT, align: 'end', margin: 'lg' }; }
@@ -8494,4 +8496,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '7e6251f'; }
+function gasStampCode_() { return '06bd807'; }

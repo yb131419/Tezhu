@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: ['line-bot/**', 'tools/gas_deploy.py', '.github/workflows/gas-deploy.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 concurrency:
   group: gas-deploy
   cancel-in-progress: false
@@ -12,6 +14,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      # 2026-12-19：先更新 GS 版本短碼（小乖每日回報用來判斷 Apps Script 是不是最新版），有變動才推回 main。
+      # 推回的 commit 由 GITHUB_TOKEN 產生，不會再觸發本流程，不會循環。
+      - name: 更新 GS 版本短碼
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/stamp_gas.py
+          git add line-bot/*.gs
+          if git diff --cached --quiet; then echo "版本短碼沒有變動"; else git commit -q -m "GS 檔版本短碼自動更新（部署前）" && git push -q origin HEAD:main; fi
       - name: 更新 Apps Script 並切換網頁部署
         env:
           CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}
