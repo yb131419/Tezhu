@@ -516,6 +516,7 @@ function shenDailyRun_(resend) {
   const gasChanges = gasRecentChanges_(sysUp ? sysUp.nums : null);
   const zcStatus = zhenchenStatus_();
   const tpStatus = threadsPatrolStatus_();
+  const museStatus = museStatusLines_();   // 2026-12-19：小莫（原 Muse）交接狀態，來自雲端硬碟「Muse交接」
   tpStatus.items = tpStatus.items.concat(thDailyStatusLines_());   // 2026-12-15：每晚 19:00 原創串也放進 Threads 分類
   threadsPatrolEnsureTrigger_();
   const extraNote = [ytNote, gasNote].filter(Boolean).join('\n\n');
@@ -577,11 +578,12 @@ function shenDailyRun_(resend) {
     if (!byLabel['真誠同行'] && zcStatus.length) add('真誠同行', zcStatus.map(x => ({ num: '・', text: clip(x, 60) })));
     // Threads 海巡（2026-12-10）：摘要沒寫就讀海巡資料庫「每日回報」最後一列
     if (!byLabel['Threads 海巡／發文'] && tpStatus.items.length) add('Threads 海巡／發文', tpStatus.items.map(x => ({ num: '・', text: x })));
-    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', 'GAS 更新', '系統升級', '頻道改善建議'];
+    if (!byLabel['小莫任務'] && museStatus.length) add('小莫任務', museStatus);
+    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', '小莫任務', 'GAS 更新', '系統升級', '頻道改善建議'];
     Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
-    if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
+    if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文' && l !== '小莫任務')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
     const pages = scPages_(chanSt, sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
@@ -651,6 +653,47 @@ function shenDailyRun_(resend) {
 // 跟 GitHub main 上的短碼不一樣，就在每日回報加一則「需要更改 GAS」，附檔名、要貼的分頁、行數、開頭文字與固定 commit 的連結。
 // Trade.gs、PriceSync.gs 只有在這個專案裡有用到（找得到該檔的函式）時才檢查。
 const GAS_REPO_ = 'yb131419/Tezhu';
+// 小莫（原 Muse）任務狀態（2026-12-19）：讀雲端硬碟「Muse交接（任務單與回報）」的三個子資料夾。
+// 任務單/ 每個檔一件任務；有「驗收」檔就看最後一次寫的是「通過」或「退回」；只有「回報」沒有驗收＝待驗收；都沒有＝新任務。
+const MUSE_HANDOFF_FOLDER_ID_ = '1QTvuoCKHLFKtc2uiMbmSKruvD9JMa60M';
+function museStatusLines_() {
+  try {
+    const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
+    const listOf_ = name => {
+      const it = root.getFoldersByName(name);
+      if (!it.hasNext()) return [];
+      const out = [];
+      const fi = it.next().getFiles();
+      while (fi.hasNext()) { const f = fi.next(); out.push({ base: f.getName().replace(/\.md$/i, '').replace(/_(回報|驗收)$/, ''), file: f }); }
+      return out;
+    };
+    const tasks = listOf_('任務單'), reps = listOf_('回報'), accs = listOf_('驗收');
+    const repSet = new Set(reps.map(r => r.base));
+    const accResult = {};
+    accs.forEach(a => {
+      const txt = a.file.getBlob().getDataAsString('UTF-8');
+      accResult[a.base] = txt.lastIndexOf('通過') > txt.lastIndexOf('退回') ? '已完成' : '退回';
+    });
+    const st = { 新任務: [], 待驗收: [], 已完成: [], 退回: [] };
+    tasks.forEach(t => {
+      const r = accResult[t.base];
+      if (r === '已完成') st.已完成.push(t.base);
+      else if (r === '退回') st.退回.push(t.base);
+      else if (repSet.has(t.base)) st.待驗收.push(t.base);
+      else st.新任務.push(t.base);
+    });
+    if (!tasks.length) return [];
+    const clip_ = t => { const a = Array.from(String(t)); return a.length > 45 ? a.slice(0, 44).join('') + '…' : a.join(''); };
+    const lines = [{ num: '・', text: `新任務 ${st.新任務.length}｜待驗收 ${st.待驗收.length}｜已完成 ${st.已完成.length}｜退回 ${st.退回.length}` }];
+    const open = [].concat(st.退回.map(x => '退回：' + x), st.待驗收.map(x => '待驗收：' + x), st.新任務.map(x => '新任務：' + x));
+    if (open.length) lines.push({ num: '・', text: clip_(open[0]) });
+    return lines;
+  } catch (e) {
+    console.error('小莫任務狀態讀取失敗：' + e);
+    return [{ num: '・', text: '查不到小莫的交接資料夾。' }];
+  }
+}
+
 function gasFiles_() {
   return [
     { file: 'Code.gs', mine: typeof gasStampCode_ === 'function' ? gasStampCode_() : '', on: true },
