@@ -878,29 +878,54 @@ function ytTkLog_(item, mode, result) {
       mode === 'draft' ? '草稿匣' : mode === 'publish' ? '直接發佈（僅自己可見）' : '', result]);
   } catch (e) { console.error('TikTok 紀錄寫入失敗：' + e); }
 }
+// 2026-12-19 彥彬指示「TikTok 改成跟小紅書一樣」：程式不再直接呼叫 TikTok 發佈 API，改開小莫任務單（存草稿、不發布），
+// 小莫存好草稿後回報，發佈由彥彬自己在 TikTok 按。
 function ytTikTokSendOne_(item) {
-  if (!item.redo && ytTkDone_().indexOf(item.id) >= 0) return;   // 已經送過，不重複
-  TK_LAST_MODE_ = '';
+  if (!item.redo && ytTkDone_().indexOf(item.id) >= 0) return;   // 已經開過單，不重複
   try {
-    tkPost_({ media: [{ t: 'video', id: item.id }], cap: item.cap, ai: true });   // 神對話、真誠同行都是 AI 生成：直接發佈時標 is_aigc
-    ytTkLog_(item, TK_LAST_MODE_, '成功');
+    museTkTaskCard_({ fileId: item.id, name: item.name, caption: item.cap });
     const d = ytTkDone_(); if (d.indexOf(item.id) < 0) { d.push(item.id); setProp_(YT_TK_DONE_KEY_, JSON.stringify(d.slice(-100))); }
-    socLog_('tk', item.name, 'ok', TK_LAST_MODE_ === 'draft' ? '已送草稿匣' : tkModeText_());
+    socLog_('tk', item.name, 'wait', '待小莫處理');
   } catch (e) {
     const why = String(e && e.message || e).slice(0, 200);
-    ytTkLog_(item, TK_LAST_MODE_, '失敗：' + why);
-    const limit = /spam_risk|too_many|rate_limit|user_cap|上限/i.test(why);
-    const tries = (item.tries || 0) + 1, max = limit ? 4 : 3;
-    if (tries < max) {
-      const wait = (limit ? 6 * 60 : 30) * 60 * 1000;
-      let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (x) { q = []; }
-      q.push(Object.assign({}, item, { tries: tries, after: Date.now() + wait }));
-      setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
-    } else {
-      socLog_('tk', item.name, 'fail', '試了 ' + tries + ' 次沒成功');
-      ytNotify_('⚠️ ' + item.name + ' 送 TikTok 試了 ' + tries + ' 次都沒成功：' + why + '\n可以傳影片給小乖，打「TK影片」手動送。（YouTube 已正常上傳）');
-    }
+    ytNotify_('⚠️ ' + item.name + ' 的 TikTok 小莫任務單開單失敗：' + why + '\n（YouTube 已正常上傳）');
   }
+}
+// TikTok 小莫任務單（2026-12-19，比照 museXhsTaskCard_）：在雲端硬碟「Muse交接／任務單」開一張【待執行】單，
+// 內含影片連結與 TikTok 文案；小莫到 TikTok 網頁版上傳成草稿（不發布），附草稿截圖回報。
+function museTkTaskCard_(st) {
+  const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
+  const it = root.getFoldersByName('任務單');
+  if (!it.hasNext()) throw new Error('找不到「任務單」資料夾');
+  const tasks = it.next();
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
+  const label = String(st.name || st.fileId).replace(/[\\\/:*?"<>|]/g, '');
+  const title = '【待執行】' + today + '-TikTok-' + label + '.md';
+  const cap = String(st.caption || '').trim() || '（沒有 TikTok 文案，請先補劇本裡的 TikTok 段落）';
+  const body = [
+    '# 任務單：' + (st.name || st.fileId) + ' TikTok 存草稿',
+    '',
+    '狀態：【待執行】（由小乖自動開單，' + (st.videoId ? '影片已上傳 YouTube' : '影片來源見下方') + '）',
+    '',
+    '- 目標：到 TikTok 網頁版，把這支影片上傳成草稿（不發布），附草稿截圖回報。',
+    '- 影片檔（雲端硬碟）：https://drive.google.com/file/d/' + st.fileId + '/view',
+    st.videoId ? '- YouTube 連結（公開時間前是私人）：https://youtu.be/' + st.videoId : '',
+    '',
+    '## TikTok 文案（直接複製貼上）',
+    '```',
+    cap,
+    '```',
+    '',
+    '- 限制：',
+    '  1. 只存草稿，不按「發布」。發布由彥彬在 TikTok 檢查後自己按。',
+    '  2. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
+    '  3. 不提佛。',
+    '- 驗收：草稿存好後，附草稿頁截圖存進「回報」資料夾，寫明檔名與時間。',
+    '- 回報格式：已存草稿（是／否）、截圖檔名、遇到的問題（沒有就寫沒有）。',
+    ''
+  ].filter(x => x !== '').join('\n');
+  tasks.createFile(title, body, 'text/markdown');
+  console.log('已開 TikTok 任務單：' + title);
 }
 // 每次檢查時把排隊中、時間到了的 TikTok 送出（一次最多 3 支，避免超時）
 function ytTikTokRunQueue_() {
@@ -1903,7 +1928,7 @@ function socCardLayout_(rows, title) {
       const pl = PILL[r.st];
       const PW = 156;
       d.rect(W - P - 24 - PW, y + 14, PW, 40, pl.fill, pl.line || null, 1.5);
-      d.text(W - P - 24 - PW, y + 14, PW, 40, p === 'xhs' && r.st === 'wait' ? '待小莫處理' : word[r.st], { size: 23, color: pl.text });
+      d.text(W - P - 24 - PW, y + 14, PW, 40, (p === 'xhs' || p === 'tk') && r.st === 'wait' ? '待小莫處理' : word[r.st], { size: 23, color: pl.text });
       lines.forEach((l, i) => d.text(P + 82, y + 50 + i * 32, W - P * 2 - 110, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : l.s === 'sched' ? '#8A7A60' : K.SOFT, align: 'START' }));
       y += h;
     });
