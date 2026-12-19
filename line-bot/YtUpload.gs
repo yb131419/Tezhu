@@ -193,6 +193,7 @@ function ytUploadNow() {
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
     const folder = ytFolder_();
     ytEnsureCatFolders_(folder);
+    try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 10 集失敗：' + e); }
     try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); }
     const out = [];
     for (let i = 0; i < 50; i++) {          // 50 只是保險上限，正常用不到
@@ -1829,3 +1830,28 @@ function socCardEnsure_() {
   [13, 22].forEach(h => ScriptApp.newTrigger('socCardReport').timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Taipei').create());
 }
 
+// 2026-12-19 彥彬指示「不要全部保留，只保留最近 10 集」：每個分類的「已上傳」資料夾只留集數最大的 10 支，其餘移到垃圾桶（30 天內可還原）。
+// 只動「已上傳」裡已經上傳到 YouTube 的 EPxx 影片；分類資料夾本身、一念之間、還沒上傳的檔案都不動。
+const YT_KEEP_LATEST_ = 10;
+function ytKeepLatest_(folder) {
+  const out = [];
+  const subs = folder.getFolders();
+  while (subs.hasNext()) {
+    const cat = subs.next();
+    if (!ytCatOf_(cat.getName())) continue;
+    const done = cat.getFoldersByName(YT_UP_DONE_NAME_);
+    if (!done.hasNext()) continue;
+    const fit = done.next().getFiles();
+    const list = [];
+    while (fit.hasNext()) {
+      const f = fit.next();
+      const m = /^EP(\d+)$/.exec(ytEpKey_(f.getName()));
+      if (m) list.push({ f: f, n: parseInt(m[1], 10) });
+    }
+    if (list.length <= YT_KEEP_LATEST_) continue;
+    list.sort((a, b) => b.n - a.n);
+    list.slice(YT_KEEP_LATEST_).forEach(x => { x.f.setTrashed(true); out.push(x.f.getName()); });
+  }
+  if (out.length) ytNotify_('🗑️ 只保留最近 10 集，已移到垃圾桶（30 天內可還原）：' + out.join('、'));
+  return out;
+}
