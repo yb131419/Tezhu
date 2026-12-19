@@ -232,7 +232,8 @@ function ytStep_(folder, started) {
     st.videoId = r.videoId;
     ytSaveState_(st);
     // 封面：用雲端硬碟為影片產生的預覽畫面（接近首幀），排入佇列設定；預覽還沒產生就稍後再試。
-    if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); ytQueueThumb_(st.fileId, st.videoId); }
+    // 2026-12-19 使用者指示：神對話、真誠同行的封面自動換上。先用 GitHub covers/ 的設計封面；沒有才用預覽畫面排隊。
+    if (!st.thumbDone) { st.thumbDone = true; ytSaveState_(st); if (!ytSetRepoCover_(st)) ytQueueThumb_(st.fileId, st.videoId); }
     if (!st.plDone) {
       try { ytAddToPlaylist_(st.plId, st.videoId); }
       catch (e) {
@@ -1436,6 +1437,13 @@ function ytScheduleExisting() {
   return text;
 }
 
+// 上傳後直接設成 covers/<系列>/EPnn.jpg（設計封面）；沒有這一集的封面圖回傳 false，改走預覽畫面。
+function ytSetRepoCover_(st) {
+  const series = st.coverDir === 'shen' ? 'shen' : st.coverDir === 'zhenchen' ? 'zhenchen' : '';
+  if (!series || !st.epKey || !st.videoId || st.epKey === 'LONG') return false;
+  try { ytSetThumb_(st.videoId, ytCoverBytes_(series, st.epKey)); return true; }
+  catch (e) { console.error('設計封面失敗，改用預覽畫面：' + e); return false; }
+}
 // 封面圖：從 GitHub（固定最新 commit）讀取 covers/<系列>/EPnn.jpg，再上傳到影片的縮圖
 function ytCoverBytes_(seriesDir, key) {
   const sha = gitMainSha_();
