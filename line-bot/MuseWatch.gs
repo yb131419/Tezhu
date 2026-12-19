@@ -30,6 +30,7 @@ function museWatch() {
     if (f.getLastUpdated().getTime() > seen) newOnes.push(f);
   }
   if (!newOnes.length) return 'nothing_new';
+  try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
   newOnes.sort((a, b) => a.getLastUpdated() - b.getLastUpdated());
   const latest = newOnes[newOnes.length - 1].getLastUpdated().getTime();
   const lines = newOnes.slice(0, 5).map(f => '・' + f.getName()).join('\n');
@@ -42,4 +43,17 @@ function museWatch() {
   // 有送出才往前記；都沒送出（沒設定或失敗）就保留，下一輪再試
   if (sent) setProp_('MUSE_REPORT_SEEN', String(latest));
   return sent ? 'notified' : 'send_failed';
+}
+
+// 2026-12-19 小紅書狀態：小莫的回報若提到「小紅書」，依內容記進全平台回報圖卡
+// 草稿（含「草稿」）＝已存草稿（成功）；含「失敗」＝失敗；其餘＝待小莫處理
+function socXhsFromMuse_(files) {
+  files.forEach(f => {
+    let body = '';
+    try { body = f.getBlob().getDataAsString('UTF-8'); } catch (e) { body = ''; }
+    const name = f.getName();
+    if (name.indexOf('小紅書') < 0 && body.indexOf('小紅書') < 0) return;
+    const s = /失敗|fail/i.test(body) ? 'fail' : /草稿/.test(body) ? 'ok' : 'wait';
+    socLog_('xhs', name, s, s === 'ok' ? '已存草稿' : s === 'fail' ? '沒成功' : '待小莫處理');
+  });
 }
