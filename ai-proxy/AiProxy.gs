@@ -1,5 +1,5 @@
 /**
- * 小乖 AI 代理：網頁（Work.html、trade.html、Assistant.html）透過這裡呼叫 OpenAI。
+ * 小乖 AI 代理：網頁（Work.html、Assistant.html）透過這裡呼叫 OpenAI。
  * OpenAI 金鑰只放在指令碼屬性 OPENAI_API_KEY，不會出現在瀏覽器。
  *
  * 網頁送來：{ action: 'openai', key: 通行碼, body: { model, messages, ... } }

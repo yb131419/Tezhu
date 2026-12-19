@@ -794,7 +794,7 @@
     <div class="field">
       <label>AI 代理網址（Google Apps Script）</label>
       <input type="text" id="aiUrl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
-      <div class="hint">OpenAI 金鑰放在你的 Apps Script，不在瀏覽器。架設方式請看 GitHub 上的 ai-proxy/README.md。AI 集團、交易助手、小乖共用這組設定，填一次就好。</div>
+      <div class="hint">OpenAI 金鑰放在你的 Apps Script，不在瀏覽器。架設方式請看 GitHub 上的 ai-proxy/README.md。AI 集團、小乖共用這組設定，填一次就好。</div>
     </div>
 
     <div class="field">
@@ -873,7 +873,7 @@ const DEFAULTS = {
 };
 
 /* ============ AI 代理：OpenAI 金鑰放在 Google Apps Script，不在瀏覽器 ============ */
-// AI 集團、交易助手、小乖三個頁面共用這組設定（同一個網站，填一次就好）
+// AI 集團、小乖兩個頁面共用這組設定（同一個網站，填一次就好）
 const AI_PROXY_STORE = "xiaoguai_ai_proxy";
 function aiProxy(){
   try{ const p=JSON.parse(localStorage.getItem(AI_PROXY_STORE)||"{}"); return {url:String(p.url||"").trim(), pass:String(p.pass||"").trim()}; }

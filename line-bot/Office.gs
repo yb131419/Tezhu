@@ -59,13 +59,6 @@ function officePing_() {
     ] };
   }]);
 
-  // 交易部：持倉數（紙上模式不查 IG）
-  OFFICE_DEPTS_.push(['trade', '交易部', () => {
-    const paper = typeof tradeMode_ === 'function' && tradeMode_() === 'paper';
-    const virt = typeof tradeVirtOpen_ === 'function' ? tradeVirtOpen_() : [];
-    return { lines: [(paper ? '紙上模式' : '模擬／真實帳戶') + '｜虛擬持倉 ' + virt.length + ' 筆', 'IG 持倉請點交易部查看'] };
-  }]);
-
   // 與神對話：最新一次每日迭代摘要
   OFFICE_DEPTS_.push(['shen', '與神對話', () => {
     const sh = ss_().getSheetByName(SHEN_DAILY_SHEET);

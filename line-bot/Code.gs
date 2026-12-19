@@ -80,7 +80,7 @@ function menuFlex_() {
   const act = t => isTalkBtn_(t)
     ? { type: 'uri', label: '小乖', uri: talkUrl_() + (talkUrl_().indexOf('?') >= 0 ? '&' : '?') + 'openExternalBrowser=1' }
     : t === WALL_BTN ? { type: 'uri', label: '見證庫', uri: wallUrl_() }
-    : t === TRADE_QUICK_BTN || t === SCHED_QUICK_BTN ? { type: 'uri', label: t.slice(0, 20), uri: talkMenuUrl_() }
+    : t === SCHED_QUICK_BTN ? { type: 'uri', label: t.slice(0, 20), uri: talkMenuUrl_() }
     : { type: 'message', label: t.slice(0, 20), text: t };
   const name = t => t.replace(/^[^\p{L}\p{N}]+/u, '').trim();
   const row = (it, first) => ({
@@ -338,21 +338,21 @@ function talkLink_() {
 const TALK_BTN = '🐾 小乖';
 const TALK_BTN_OLD_ = '🐾 對話頁';   // 舊按鈕文字（舊的鍵盤還在手機上時仍然要能用）
 function isTalkBtn_(t) { return t === TALK_BTN || t === TALK_BTN_OLD_; }
-const TRADE_QUICK_BTN = '📈 下單', SCHED_QUICK_BTN = '📅 行程';   // 快速回覆的智能下單、行程：直接打開對話頁的 ☰ 選單（#menu）
+const SCHED_QUICK_BTN = '📅 行程';   // 快速回覆的行程：直接打開對話頁的 ☰ 選單（#menu）
 function talkMenuUrl_() { return talkUrl_() + (talkUrl_().indexOf('?') >= 0 ? '&' : '?') + 'openExternalBrowser=1#menu'; }
 const SCHED_BTN = '📅 行程頁';   // 「行程」回覆的第一個快速回覆：直接打開 Assistant.html#sched（行程面板）
 function lineQuick_(t) {
   if (t === PHOTO_BTNS[0]) return { type: 'action', action: { type: 'cameraRoll', label: t } };
   if (t === PHOTO_BTNS[1]) return { type: 'action', action: { type: 'camera', label: t } };
   if (isTalkBtn_(t)) return { type: 'action', action: { type: 'uri', label: t, uri: talkUrl_() + (talkUrl_().indexOf('?') >= 0 ? '&' : '?') + 'openExternalBrowser=1' } };
-  if (t === TRADE_QUICK_BTN || t === SCHED_QUICK_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: talkMenuUrl_() } };
+  if (t === SCHED_QUICK_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: talkMenuUrl_() } };
   if (t === SCHED_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: SCHEDULE_URL } };
   if (t === WALL_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: wallUrl_() } };
   return { type: 'action', action: { type: 'message', label: t.slice(0, 20), text: t } };
 }
 // 試算要照片時給的按鈕：LINE 直接打開相簿／相機，對話頁打開選照片；Telegram 沒有這種按鈕，改成文字提示
 const PHOTO_BTNS = ['📷 選照片', '📸 拍照'];
-function tgKey_(t) { return t === SCHED_BTN ? { text: t, web_app: { url: SCHEDULE_URL } } : isTalkBtn_(t) ? { text: t, web_app: { url: talkUrl_() } } : t === TRADE_QUICK_BTN || t === SCHED_QUICK_BTN ? { text: t, web_app: { url: talkUrl_() + '#menu' } } : t === WALL_BTN ? { text: t, web_app: { url: wallUrl_().replace(/[?&]openExternalBrowser=1$/, '') } } : { text: t }; }
+function tgKey_(t) { return t === SCHED_BTN ? { text: t, web_app: { url: SCHEDULE_URL } } : isTalkBtn_(t) ? { text: t, web_app: { url: talkUrl_() } } : t === SCHED_QUICK_BTN ? { text: t, web_app: { url: talkUrl_() + '#menu' } } : t === WALL_BTN ? { text: t, web_app: { url: wallUrl_().replace(/[?&]openExternalBrowser=1$/, '') } } : { text: t }; }
 // 「🔎 見證庫」網頁（Cases.html）：跟對話頁一樣把小乖網址放 ?u=，密碼不放網址
 const WALL_PAGE = 'https://yb131419.github.io/Tezhu/Cases.html';
 function wallUrl_() { const t = talkUrl_(), i = t.indexOf('?'); return WALL_PAGE + (i >= 0 ? t.slice(i) + '&' : '?') + 'openExternalBrowser=1'; }
@@ -389,7 +389,7 @@ function talk(key, q, image, voice, audio64, audioType, spoken) {
   return { say: say, show: String(ASK_SHOW_ || say).replace(/\*\*/g, ''), buttons: ASK_BTNS_, audio: audio, heard: heard, img: ASK_IMG_, imgs: ASK_IMGS_, cases: TALK_CASES_ };
 }
 let ASK_SHOW_ = '', ASK_BTNS_ = [], ASK_IMG_ = '', ASK_IMGS_ = [], TALK_MODE_ = false, VOICE_ONLY_ = false;
-let VOICE_IN_ = false;   // 這句話是用講的來的（語音、捷徑）：交易的買賣、確認只能在卡片按鈕上做，語音不直接下單（Trade.gs 會擋）
+let VOICE_IN_ = false;   // 這句話是用講的來的（語音、捷徑）：交易的買賣、確認只能在卡片按鈕上做，語音不直接下單
 const TALK_PAGE = 'https://yb131419.github.io/Tezhu/Assistant.html';
 // 回覆帶的按鈕（例如試算問「現金／刷卡」）給對話頁當快速回覆；一般選單就不用
 function askButtons_(ans) {
@@ -578,13 +578,6 @@ function doPost(e) {
     return json_(cardApi_(String(body.ask || '')));
   }
 
-  // 小乖主頁「今天」下方的自動模擬持倉卡片（AutoTrade.gs）：只讀，不下單
-  if (body.action === 'autoPos') {
-    if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
-    try { return json_(typeof tradeAutoPosApi_ === 'function' ? tradeAutoPosApi_() : { ok: false, error: '還沒有自動模擬功能' }); }
-    catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
-  }
-
   // 小乖主頁「🏢 系統辦公室」開會回報（Office.gs）：各部門進度，只讀
   if (body.action === 'officeReport') {
     if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
@@ -710,7 +703,6 @@ function handleLineGroup_(ev, gid, type) {
   const answering = st && !called && text.length <= 15 && (/^(取消|改|加|刪|删)/.test(text) || Object.keys(quoteOpts_(text)).length);
   if (!called && !answering) return;
   if (!text) return reply_(ev.replyToken, '主人叫我嗎？在「小乖」後面接著打要我做的事喔。');
-  if (tradeAskWord_(text)) return;   // 交易指令不在群組執行，避免持倉、下單內容被群組其他人看到
   const ans = answer_(text);
   const rp = reportLine_();
   reply_(ev.replyToken, rp.short || ans, rp.msgs);
@@ -2124,8 +2116,6 @@ function answer_(text) {
   if (ia) return ia;
   const rl = reelsAsk_(t2);   // 「🎬 剪 Reels」：接下來 10 分鐘內傳的影片拿去剪
   if (rl) return rl;
-  const tr = typeof tradeAsk_ === 'function' ? tradeAsk_(t2) : null;   // 「📈 智能下單」卡片：要按「✅ 確認下單」才送單（Trade.gs，確定性指令，AI 不會觸發）
-  if (tr) return tr;
   if (/^見證(案例)?$/.test(t2.replace(/\s+/g, ''))) return browseCat_(caseCats_().indexOf('見證案例') >= 0 ? '見證案例' : '其他');
   if (/^新增見證$/.test(t2.replace(/\s+/g, ''))) {
     setProp_('CASE_PENDING', caseCats_().indexOf('見證案例') >= 0 ? '見證案例' : '其他');
@@ -5037,11 +5027,8 @@ function handleTelegram_(update) {
     setProp_('TG_LAST_UPDATE_ID', String(update.update_id));
   }
 
-  // 智能下單提醒的按鈕（Trade.gs）：只有主人的按鈕會處理
-  if (update.callback_query) {
-    if (typeof tradeTgCallback_ === 'function') tradeTgCallback_(update.callback_query);
-    return;
-  }
+  // 目前沒有需要處理的按鈕回傳
+  if (update.callback_query) return;
 
   const msg = update.message;
   if (!msg || !msg.chat || msg.chat.type !== 'private') return;

@@ -1,6 +1,6 @@
 # 小乖 AI 代理（把 OpenAI 金鑰放到後台）
 
-Work.html（AI 集團）、trade.html（交易助手）、Assistant.html（小乖）不再把 OpenAI 金鑰存在瀏覽器，
+Work.html（AI 集團）、Assistant.html（小乖）不再把 OpenAI 金鑰存在瀏覽器，
 而是把請求送到你自己的 Google Apps Script，由 Apps Script 帶著金鑰去呼叫 OpenAI。
 網頁上只需要填「代理網址」和「通行碼」，三個頁面共用同一組設定，填一次就好。
 
