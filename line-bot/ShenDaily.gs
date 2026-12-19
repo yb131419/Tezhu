@@ -730,4 +730,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '71cfb6b'; }
+function gasStampShenDaily_() { return 'a93d60c'; }
