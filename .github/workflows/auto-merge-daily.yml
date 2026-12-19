@@ -6,6 +6,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write   # 合併後呼叫「自動部署 GAS」（workflow_dispatch）
 jobs:
   auto-merge:
     # 只處理本倉庫自己的分支，外部 fork 的 PR 一律不自動合併（資安巡檢 2026-12-15）
@@ -29,3 +30,27 @@ jobs:
             sleep $((i * 15))
           done
           exit 1
+
+      # 2026-12-19：自動合併是 GitHub 代為 merge（GITHUB_TOKEN），推上 main 的事件不會觸發任何工作流程，
+      # 所以這裡等 PR 真的合併後，若這個 PR 動到 line-bot/，就自己呼叫「自動部署 GAS」。
+      # 等不到合併（例如檢查沒過）就結束、不變紅；最多等 110 分鐘。
+      - name: 等合併後部署 GAS（有動到 line-bot/ 才部署）
+        timeout-minutes: 120
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          state=OPEN
+          for i in $(seq 1 220); do
+            state=$(gh pr view "$PR_URL" --json state -q .state)
+            [ "$state" != OPEN ] && break
+            sleep 30
+          done
+          if [ "$state" != MERGED ]; then echo "PR 還沒有合併（$state），略過部署"; exit 0; fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUM/files" --jq '.[].filename')
+          if echo "$files" | grep -q '^line-bot/'; then
+            gh workflow run gas-deploy.yml --ref main && echo "已呼叫自動部署 GAS"
+          else
+            echo "沒有動到 line-bot/，不用部署"
+          fi
