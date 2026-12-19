@@ -293,6 +293,7 @@ function ytCandidates_(folder) {
   subs.forEach(sub => {
     const sname = sub.getName();
     if (sname === YT_UP_DONE_NAME_ || sname === YT_UP_FAIL_NAME_) return;
+    if (sname === '影片封面') return;   // 封面存放資料夾（不是影片分類），靜默略過
     const cname = YT_UP_ALIAS_[sname] || sname;   // 舊資料夾名稱照常上傳到對應分類
     const cat = YT_UP_CATS_[cname];
     if (!cat) {
