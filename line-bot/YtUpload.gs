@@ -1507,7 +1507,8 @@ const YT_BACKFILL_ONLY_ = ['shen:EP41', 'zhenchen:EP03'];
 // 2026-12-19：改回原本封面。把先前換成文字版的集數（shen EP01–44、真誠同行 EP01–05）改回雲端硬碟的預覽畫面；不含 Canva 絲絨版的集數。
 const YT_RESTORE_ONLY_ = (() => {
   const out = [];
-  for (let i = 1; i <= 43; i++) out.push('shen:EP' + ('0' + i).slice(-2));   // EP44 改用 Canva 樣張，不還原
+  // EP01–09 雲端硬碟已找不到影片檔（自動清理丟掉），沒有預覽畫面，不再重試；EP44 改用 Canva 樣張，不還原
+  for (let i = 10; i <= 43; i++) out.push('shen:EP' + ('0' + i).slice(-2));
   for (let i = 1; i <= 5; i++) out.push('zhenchen:EP' + ('0' + i).slice(-2));
   return out;
 })();
