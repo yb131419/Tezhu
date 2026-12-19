@@ -464,12 +464,16 @@ PIN = {
 }
 
 
-PCP_JS = ("<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;"
-  "var t=b.hasAttribute('data-text')?b.getAttribute('data-text'):((document.getElementById(b.getAttribute('data-copy'))||{}).textContent||'');if(!t)return;var old=b.textContent;"
-  "function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}"
-  "if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},function(){fb();});}else{fb();}"
-  "function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}"
-  "});})();</script>")
+# 2026-12-19 使用者回報「真誠同行 置頂留言 沒有複製」：剪貼簿 API 失敗（手機常見）時改用 textarea 備援；
+# 仍失敗就選取置頂留言文字，讓使用者長按複製，不再只顯示「複製失敗」。
+PCP_JS = """<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;e.preventDefault();
+var t=b.hasAttribute('data-text')?b.getAttribute('data-text'):((document.getElementById(b.getAttribute('data-copy'))||{}).textContent||'');if(!t)return;
+var old=b.getAttribute('data-label')||b.textContent;b.setAttribute('data-label',old);
+function selectPre(){var card=b.closest('.card');var pre=card&&card.querySelector('pre');if(!pre)return;var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
+function done(ok){b.textContent=ok?'已複製 ✓':'請長按文字複製';if(!ok)selectPre();setTimeout(function(){b.textContent=old;},ok?1600:3000);}
+function fb(){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
+if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}
+});})();</script>"""
 COPY_JS = "<script>\n(function(){\n  // 複製全文：純文字照舊，另附格式文字（標題、灰色區塊），貼到 Mac 備忘錄可用。\n  var b = document.getElementById('copyall'); if (!b) return;\n  b.addEventListener('click', function(e){\n    e.preventDefault();\n    var txt = document.getElementById('fulltxt').value;\n    var rich = document.getElementById('fullrich').innerHTML.replace(/<div><button[^>]*pcp[^>]*>[^<]*<\\/button><\\/div>/g, '');  // 備忘錄裡不要出現「複製這段」\n    var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };\n    var set = false;\n    var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };\n    document.addEventListener('copy', onCopy);\n    var ta = document.createElement('textarea');\n    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';\n    document.body.appendChild(ta); ta.select();\n    try { document.execCommand('copy'); } catch (err) {}\n    document.removeEventListener('copy', onCopy); document.body.removeChild(ta);\n    if (set) return done();\n    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ b.textContent = '請手動長按複製'; });\n    else b.textContent = '請手動長按複製';\n  });\n})();\n</script>\n"
 
 def quote(text):
