@@ -1472,6 +1472,20 @@ function ytCoverExportBytes_(seriesDir, key) {
   }
   return null;
 }
+// 找「封面匯出」分頁 F 欄的 Canva 設計連結（小紅書任務單用）。找不到回傳空字串。
+function ytCoverLink_(st) {
+  const series = st.coverDir === 'shen' ? 'shen' : st.coverDir === 'zhenchen' ? 'zhenchen' : '';
+  if (!series || !st.epKey) return '';
+  try {
+    const sh = SpreadsheetApp.openById(COVER_EXPORT_SHEET_ID_).getSheetByName('封面匯出');
+    if (!sh) return '';
+    const rows = sh.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]).trim() === series && String(rows[i][1]).trim().toUpperCase() === st.epKey) return String(rows[i][5] || '').trim();
+    }
+  } catch (e) { console.error('找封面連結失敗：' + e); }
+  return '';
+}
 function ytCoverExportOrRepo_(seriesDir, key) {
   const exp = ytCoverExportBytes_(seriesDir, key);
   if (exp) return exp;
@@ -1930,7 +1944,7 @@ function museXhsTaskCard_(st) {
     '- 目標：到小紅書網頁版，把這支影片存進草稿（不發布），附草稿截圖回報。',
     '- 影片檔（雲端硬碟）：https://drive.google.com/file/d/' + st.fileId + '/view',
     '- YouTube 連結（公開時間前是私人）：https://youtu.be/' + st.videoId,
-    '- 封面：待補（新版封面到位後會補上連結）',
+    '- 封面（Canva 設計，可下載 PNG）：' + (ytCoverLink_(st) || '待補（新版封面到位後會補上連結）'),
     '',
     '## 小紅書文案（直接複製貼上）',
     '```',
