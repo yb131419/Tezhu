@@ -25,12 +25,16 @@ jobs:
         id: check
         run: |
           latest=$(git log -1 --format=%H -- line-bot/)
-          deployed=$(git ls-remote origin refs/tags/gas-deployed | cut -f1 || true)
+          git fetch -q origin 'refs/tags/gas-deployed:refs/tags/gas-deployed' 2>/dev/null || true
+          deployed=$(git rev-parse -q --verify 'refs/tags/gas-deployed^{commit}' || true)
           echo "最新 line-bot 版本：$latest"
           echo "已部署版本：${deployed:-（尚未記錄）}"
-          if [ -n "$deployed" ] && [ "$latest" = "$deployed" ]; then echo "need=false" >> "$GITHUB_OUTPUT"; else echo "need=true" >> "$GITHUB_OUTPUT"; fi
-          git fetch -q origin 'refs/tags/*:refs/tags/*' 2>/dev/null || true
-          if [ "$(git rev-parse -q --verify refs/tags/gas-deployed^{commit} 2>/dev/null)" = "$latest" ]; then echo "need=false" >> "$GITHUB_OUTPUT"; fi
+          # 最新的 line-bot 版本已經包含在已部署的版本裡，就不用再部署
+          if [ -n "$deployed" ] && git merge-base --is-ancestor "$latest" "$deployed"; then
+            echo "need=false" >> "$GITHUB_OUTPUT"; echo "已是最新，略過"
+          else
+            echo "need=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 更新 GS 版本短碼
         if: steps.check.outputs.need == 'true'
