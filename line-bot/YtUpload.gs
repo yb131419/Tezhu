@@ -190,7 +190,7 @@ function ytUploadNow() {
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
     // 2026-12-19 暫停：使用者判定文字版封面不行，補換與上傳換封面都先停止，等決定方向後再開。
     // 2026-12-19 暫停：絲絨版封面要重做，等確認後再開。
-    // try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }
+    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }
     try { ytRestoreDriveOnce_(); } catch (e) { console.error('封面還原失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
@@ -1446,7 +1446,7 @@ function ytScheduleExisting() {
 // 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
 // 之後要重換，把旗標版本字串改掉即可。
 function ytCoversBackfillOnce_() {
-  const VER = 'cover-2026-12-19d';
+  const VER = 'cover-2026-12-19e';
   if (prop_('COVERS_BACKFILL') === VER) return;
   ytSetCoversExisting();
   setProp_('COVERS_BACKFILL', VER);
@@ -1507,7 +1507,7 @@ const YT_BACKFILL_ONLY_ = ['shen:EP41', 'zhenchen:EP03'];
 // 2026-12-19：改回原本封面。把先前換成文字版的集數（shen EP01–44、真誠同行 EP01–05）改回雲端硬碟的預覽畫面；不含 Canva 絲絨版的集數。
 const YT_RESTORE_ONLY_ = (() => {
   const out = [];
-  for (let i = 1; i <= 44; i++) out.push('shen:EP' + ('0' + i).slice(-2));
+  for (let i = 1; i <= 43; i++) out.push('shen:EP' + ('0' + i).slice(-2));   // EP44 改用 Canva 樣張，不還原
   for (let i = 1; i <= 5; i++) out.push('zhenchen:EP' + ('0' + i).slice(-2));
   return out;
 })();
@@ -1649,7 +1649,8 @@ function ytSetThumb_(videoId, bytes) {
 
 // 一次性：替頻道上已經上傳的神對話、真誠同行影片補上封面（只改封面）。在編輯器選「ytSetCoversExisting」按「執行」一次，結果傳到 LINE／Telegram。
 // 2026-12-19：這些集數沒有設計封面（舊的 covers 已移除），補換時略過，保留原本的封面。
-const CANVA_COVER_KEYS_ = ['shen:EP50', 'shen:EP51', 'shen:EP52', 'shen:EP53', 'zhenchen:EP07', 'zhenchen:EP08', 'zhenchen:EP09'];
+// 2026-12-19：目前只換 shen EP44 樣張（使用者指示「先換上來看看」）；EP50–53、真誠同行 EP07–09 等批次確認後再加回。
+const CANVA_COVER_KEYS_ = ['shen:EP44'];
 function ytSetCoversExisting() {
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
   const ids = [];
