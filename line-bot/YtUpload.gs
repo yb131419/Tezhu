@@ -189,7 +189,8 @@ function ytUploadNow() {
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
     // 2026-12-19 暫停：使用者判定文字版封面不行，補換與上傳換封面都先停止，等決定方向後再開。
-    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
+    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }
+    try { ytRestoreDriveOnce_(); } catch (e) { console.error('封面還原失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
     try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
@@ -1501,6 +1502,21 @@ function ytCoverBytes_(seriesDir, key) {
 }
 // 批次只會換這幾支（系列:集數）：2026-12-08 自動設成文字封面、還不是首幀的影片。其他集數已正確，不動。
 const YT_BACKFILL_ONLY_ = ['shen:EP41', 'zhenchen:EP03'];
+// 2026-12-19：改回原本封面。把先前換成文字版的集數（shen EP01–44、真誠同行 EP01–05）改回雲端硬碟的預覽畫面；不含 Canva 絲絨版的集數。
+const YT_RESTORE_ONLY_ = (() => {
+  const out = [];
+  for (let i = 1; i <= 44; i++) out.push('shen:EP' + ('0' + i).slice(-2));
+  for (let i = 1; i <= 5; i++) out.push('zhenchen:EP' + ('0' + i).slice(-2));
+  return out;
+})();
+// 自動執行（不用人工執行）：沒有「未處理」才記下版本，否則下一輪再接著做。
+function ytRestoreDriveOnce_() {
+  const VER = 'restore-2026-12-19';
+  if (prop_('COVERS_RESTORE') === VER) return;
+  YT_BACKFILL_ONLY_.splice(0, YT_BACKFILL_ONLY_.length, ...YT_RESTORE_ONLY_);
+  const text = ytBackfillDriveThumbs();
+  if (String(text).indexOf('未處理') < 0) setProp_('COVERS_RESTORE', VER);
+}
 // 一次性：用雲端硬碟為每支影片產生的預覽畫面，替頻道上舊的神對話、真誠同行影片換封面（只改封面，不改影片）。
 // 在編輯器選「ytBackfillDriveThumbs」按「執行」一次，結果傳到 LINE／Telegram。沒做完就再執行一次。
 function ytBackfillDriveThumbs(e) {
