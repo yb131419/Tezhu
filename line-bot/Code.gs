@@ -7631,7 +7631,7 @@ function igPreview_(post) {
   return { text: '📤 準備發文\n發到：' + on.map(k => SOC[k].name + ' ' + SOC[k].who()).join('、') + '\n內容：' + igWhat_(post.items)
     + '\n\n文案：\n' + (cap ? (cap.length > 600 ? cap.slice(0, 600) + '…（共 ' + cap.length + ' 字）' : cap) : '（沒有文案）')
     + (on.indexOf('th') >= 0 && cap.length > TH_MAX ? '\n\n（Threads 一則最多 500 字，會自動截短）' : '')
-    + (on.indexOf('tk') >= 0 ? '\n\n（TikTok 會送到草稿匣：打開 TikTok 的通知，加音樂、貼文案再發佈）'
+    + (on.indexOf('tk') >= 0 ? '\n\n（TikTok 由小莫存成草稿，小莫回報後你再到 TikTok 發佈）'
       : socOn_().indexOf('tk') >= 0 ? '\n\n（TikTok 的圖卡還沒設定，這次不會送 TikTok；打「TK圖卡」看怎麼設）' : '')
     + '\n\n要發到哪裡？要換文案就打「發文文案 」加上新的文案。', buttons: btns };
 }
@@ -7753,7 +7753,13 @@ function igJob() {
     if (r.link !== undefined || r.err) continue;
     try {
       if (t === 'fb') { r.link = fbPost_(job); save(); continue; }
-      if (t === 'tk') { tkPost_(job); r.link = tkModeText_(); save(); continue; }
+      if (t === 'tk') {   // 2026-12-19：TikTok 改交小莫存草稿
+        const v = job.media.filter(x => x.t === 'video')[0];
+        if (!v) { r.err = 'TikTok 需要影片，這次沒有影片'; save(); continue; }
+        museTkTaskCard_({ fileId: v.id, name: '發社群影片', caption: String(socCap_(job, 'tk')).trim() });
+        socLog_('tk', '發社群影片', 'wait', '待小莫處理');
+        r.link = '已交給小莫存草稿'; save(); continue;
+      }
       if (!r.c) { r.c = t === 'ig' ? igCreate_(job) : thCreate_(job); save(); }
       let st = '';
       while (Date.now() - start < 4 * 60 * 1000) {
@@ -8028,12 +8034,13 @@ function tkSendLast_() {
     const raw = String(last.fid || '');
     if (/^drive:/.test(raw) || raw.indexOf('|') >= 0) id = raw.replace(/^drive:/, '').split('|')[0].trim();   // LINE 存的是雲端硬碟編號（可能帶「|」後面的附加資料，只取前半）
     else { tmp = DriveApp.createFile(igTgBlob_(raw, '影片').setName('TK_' + Date.now() + '.mp4')); id = tmp.getId(); }
-    tkPost_({ media: [{ t: 'video', id: id }], cap: '' });
-    return '🎵 ' + tkModeText_() + '。';
+    museTkTaskCard_({ fileId: id, name: '手動傳來的影片', caption: '' });   // 2026-12-19：改交小莫存草稿，不直接送 TikTok
+    socLog_('tk', '手動傳來的影片', 'wait', '待小莫處理');
+    return '🎵 已開小莫任務單，小莫會到 TikTok 存成草稿，完成後回報。';
   } catch (e) {
     return '⚠️ 沒送到 TikTok：' + String(e && e.message || e).slice(0, 200);
   } finally {
-    if (tmp) { try { tmp.setTrashed(true); } catch (e) { console.error(e); } }
+    // 2026-12-19：不再刪暫存影片，小莫任務單要用它的連結
   }
 }
 // 影片直接發佈（2026-12-09 使用者選「直接發佈（先私人）」）：權限 video.publish，未審核的應用程式只能發成僅自己可見（SELF_ONLY）

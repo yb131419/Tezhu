@@ -47,13 +47,16 @@ function museWatch() {
 
 // 2026-12-19 小紅書狀態：小莫的回報若提到「小紅書」，依內容記進全平台回報圖卡
 // 草稿（含「草稿」）＝已存草稿（成功）；含「失敗」＝失敗；其餘＝待小莫處理
-function socXhsFromMuse_(files) {
+function socXhsFromMuse_(files) {   // 2026-12-19 也讀小莫的 TikTok 回報（TikTok 同樣由小莫存草稿）
   files.forEach(f => {
     let body = '';
     try { body = f.getBlob().getDataAsString('UTF-8'); } catch (e) { body = ''; }
     const name = f.getName();
-    if (name.indexOf('小紅書') < 0 && body.indexOf('小紅書') < 0) return;
+    const isXhs = name.indexOf('小紅書') >= 0 || body.indexOf('小紅書') >= 0;
+    const isTk = /tiktok/i.test(name) || /tiktok/i.test(body);
+    if (!isXhs && !isTk) return;
+    const p = isXhs ? 'xhs' : 'tk';
     const s = /失敗|fail/i.test(body) ? 'fail' : /草稿/.test(body) ? 'ok' : 'wait';
-    socLog_('xhs', name, s, s === 'ok' ? '已存草稿' : s === 'fail' ? '沒成功' : '待小莫處理');
+    socLog_(p, name, s, s === 'ok' ? '已存草稿' : s === 'fail' ? '沒成功' : '待小莫處理');
   });
 }
