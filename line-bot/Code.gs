@@ -5330,7 +5330,8 @@ function listDays_(a, b, label) {
   // 已經過了時間的不顯示（今天稍早的行程、提醒）
   const nowAt = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm");
   const past = (ds, t) => !!t && ds + 'T' + t < nowAt;
-  const evs = d.events.filter(e => inR(e.date) && !past(e.date, hm_(e.time))).sort(evCmp_);
+  // 合併 Google 日曆上「不是小乖建立」的行程（例如在手機日曆直接加的）
+  const evs = d.events.filter(e => inR(e.date) && !past(e.date, hm_(e.time))).concat(calExtra_(from, to)).sort(evCmp_);
   const rms = d.reminders.filter(r => !r.fired && inR(String(r.at).slice(0, 10)) && !past(String(r.at).slice(0, 10), hm_(String(r.at).slice(11, 16))))
     .sort((x, y) => String(x.at).localeCompare(String(y.at)));
   const one = from === to;
@@ -6994,6 +6995,22 @@ function canon_(d) {
   return JSON.stringify(o);
 }
 function hm_(t) { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }   // 「9:00」補成「09:00」才排得對
+// 讀取 Google 日曆（預設日曆）在範圍內的行程，排除小乖自己同步出去的（GCAL_MAP 記的事件 id）；只讀，不寫入
+function calExtra_(from, to) {
+  try {
+    if (prop_('GCAL') === 'off' || typeof CalendarApp === 'undefined') return [];
+    const map = JSON.parse(prop_('GCAL_MAP') || '{}');
+    const ours = new Set(Object.keys(map).map(k => map[k][0]));
+    const start = new Date(from + 'T00:00:00+08:00'), end = new Date(to + 'T23:59:59+08:00');
+    return CalendarApp.getDefaultCalendar().getEvents(start, end)
+      .filter(ev => !ours.has(ev.getId()))
+      .map(ev => {
+        const s = ev.getStartTime(), allDay = ev.isAllDayEvent();
+        return { date: Utilities.formatDate(s, TZ, 'yyyy-MM-dd'), time: allDay ? '' : Utilities.formatDate(s, TZ, 'HH:mm'),
+          title: ev.getTitle(), place: ev.getLocation() || '', fromCal: true };
+      });
+  } catch (e) { console.error('讀取日曆失敗：' + e.message); return []; }
+}
 function evSig_(e) { return e.date + '|' + hm_(e.time) + '|' + String(e.title || '').trim(); }   // 判斷是不是同一筆行程（防重複新增）
 function evCmp_(a, b) { return (a.date + (hm_(a.time) || '00:00')).localeCompare(b.date + (hm_(b.time) || '00:00')); }
 function parseAt_(s) {
@@ -8496,4 +8513,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '955c97c'; }
+function gasStampCode_() { return '03aab10'; }

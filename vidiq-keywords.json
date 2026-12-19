@@ -1,0 +1,14 @@
+{
+  "updated": "2026-12-19",
+  "source": "vidIQ 查詢（keyword_research 內耗；outliers 內耗 想太多 為英文結果，僅供參考）",
+  "seedKeywords": [
+    { "keyword": "內耗", "estimatedMonthlySearch": 16537, "competition": 63 },
+    { "keyword": "心理學", "estimatedMonthlySearch": 25448, "competition": 40 },
+    { "keyword": "情緒", "estimatedMonthlySearch": 20125, "competition": 64 },
+    { "keyword": "焦慮", "estimatedMonthlySearch": 16309, "competition": 54, "growthPct": -31.9 },
+    { "keyword": "高敏感", "estimatedMonthlySearch": 3205, "competition": 42 },
+    { "keyword": "完美主義", "estimatedMonthlySearch": 3503, "competition": 64 },
+    { "keyword": "讀心術", "estimatedMonthlySearch": 3930, "competition": 43 }
+  ],
+  "note": "搜尋量為 vidIQ 估計值，「內耗」查不到國家分布，部分相關詞的主要市場是日本、越南，不代表台灣。標記只用與劇本內容相符的詞；不提佛。"
+}
