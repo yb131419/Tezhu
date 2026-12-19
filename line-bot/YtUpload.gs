@@ -1444,7 +1444,7 @@ function ytScheduleExisting() {
 // 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
 // 之後要重換，把旗標版本字串改掉即可。
 function ytCoversBackfillOnce_() {
-  const VER = 'cover-2026-12-19c';
+  const VER = 'cover-2026-12-19d';
   if (prop_('COVERS_BACKFILL') === VER) return;
   ytSetCoversExisting();
   setProp_('COVERS_BACKFILL', VER);
@@ -1454,7 +1454,7 @@ function ytSetRepoCover_(st) {
   return false; // 2026-12-19 暫停：不再用 repo／Canva 封面換上 YouTube（改走預覽畫面）。
   const series = st.coverDir === 'shen' ? 'shen' : st.coverDir === 'zhenchen' ? 'zhenchen' : '';
   if (!series || !st.epKey || !st.videoId || st.epKey === 'LONG') return false;
-  try { ytSetThumb_(st.videoId, ytCoverExportOrRepo_(series, st.epKey)); return true; }
+  try { const b = ytCoverExportBytes_(series, st.epKey); if (!b) return false; ytSetThumb_(st.videoId, b); return true; }
   catch (e) { console.error('設計封面失敗，改用預覽畫面：' + e); return false; }
 }
 // 2026-12-19：Canva 封面匯出網址寫在試算表「封面匯出」分頁（A 系列、B 集數、C 網址）。先抓這個 PNG；沒有或抓不到才用 GitHub 的文字版封面。
@@ -1632,7 +1632,7 @@ function ytSetThumb_(videoId, bytes) {
 
 // 一次性：替頻道上已經上傳的神對話、真誠同行影片補上封面（只改封面）。在編輯器選「ytSetCoversExisting」按「執行」一次，結果傳到 LINE／Telegram。
 // 2026-12-19：這些集數沒有設計封面（舊的 covers 已移除），補換時略過，保留原本的封面。
-const YT_COVER_SKIP_ = ['shen:EP45', 'shen:EP46', 'shen:EP47', 'shen:EP48', 'shen:EP49', 'zhenchen:EP06'];
+const CANVA_COVER_KEYS_ = ['shen:EP50', 'shen:EP51', 'shen:EP52', 'shen:EP53', 'zhenchen:EP07', 'zhenchen:EP08', 'zhenchen:EP09'];
 function ytSetCoversExisting() {
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
   const ids = [];
@@ -1657,8 +1657,8 @@ function ytSetCoversExisting() {
       const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
       if (!m || !series) return;
       const key = 'EP' + ('0' + m[1]).slice(-2);
-      if (YT_COVER_SKIP_.indexOf(series + ':' + key) >= 0) return;   // 沒有設計封面的舊集數，保留原封面
-      try { ytSetThumb_(v.id, ytCoverExportOrRepo_(series, key)); ok++; }
+      if (CANVA_COVER_KEYS_.indexOf(series + ':' + key) < 0) return;   // 只換 Canva 絲絨版封面的集數，其他集數不動
+      try { const b = ytCoverExportBytes_(series, key); if (!b) throw new Error('封面匯出分頁沒有這一集的網址'); ytSetThumb_(v.id, b); ok++; }
       catch (e) { fail++; lines.push('❌ ' + key + '（' + series + '）：' + String((e && e.message) || e).slice(0, 120)); }
     });
   }
