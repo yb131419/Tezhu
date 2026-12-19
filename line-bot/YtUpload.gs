@@ -189,7 +189,7 @@ function ytUploadNow() {
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
     // 2026-12-19 暫停：使用者判定文字版封面不行，補換與上傳換封面都先停止，等決定方向後再開。
-    // try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
+    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
     try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
@@ -1451,7 +1451,6 @@ function ytCoversBackfillOnce_() {
 }
 // 上傳後直接設成 covers/<系列>/EPnn.jpg（設計封面）；沒有這一集的封面圖回傳 false，改走預覽畫面。
 function ytSetRepoCover_(st) {
-  return false; // 2026-12-19 暫停：不再用 repo／Canva 封面換上 YouTube（改走預覽畫面）。
   const series = st.coverDir === 'shen' ? 'shen' : st.coverDir === 'zhenchen' ? 'zhenchen' : '';
   if (!series || !st.epKey || !st.videoId || st.epKey === 'LONG') return false;
   try { const b = ytCoverExportBytes_(series, st.epKey); if (!b) return false; ytSetThumb_(st.videoId, b); return true; }
