@@ -1761,21 +1761,33 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   // ② 換 YouTube 封面：已存雲端、還沒換成功、失敗未滿 3 次的
   const todo = data.rows.filter(r => r.g.indexOf(r.ver + '｜已存雲端') === 0 && r.g.indexOf('已換封面') < 0 && !/失敗×[3-9]/.test(r.g));
   let thumbOk = 0, thumbFail = 0, waiting = 0;
-  if (todo.length) {
+  // YouTube 有「短時間換太多封面」的上限：碰到就暫停 6 小時再自動接著換，不算失敗次數、只通知一次
+  const pauseUntil = Number(prop_('COVER_THUMB_PAUSE_UNTIL') || 0);
+  const paused = Date.now() < pauseUntil;
+  let hitLimit = false;
+  if (todo.length && !paused) {
     const vids = ytMyVideoKeys_();   // { 'shen:EP01': videoId }
     todo.forEach(r => {
       const vid = vids[r.series + ':' + r.key];
       if (!vid) { waiting++; return; }          // 影片還沒上傳，之後上傳了再換
-      if (thumbOk + thumbFail >= thumbLimit) return;
-      const base = r.g.replace(/｜(已換封面|換封面失敗).*$/, '');
+      if (hitLimit || thumbOk + thumbFail >= thumbLimit) return;
+      const base = r.g.replace(/｜(已換封面|換封面失敗|等 YouTube 上限).*$/, '');
       try {
         const b = ytCoverReadFromDrive_(r.series, r.key);
         if (!b) throw new Error('雲端硬碟找不到 ' + ytCoverFileName_(r.series, r.key));
         ytSetThumb_(vid, b);
         r.g = base + '｜已換封面 ' + now; thumbOk++; okLines.push(r.key);
       } catch (e) {
-        const n = ((r.g.match(/換封面失敗×(\d)/) || [])[1] | 0) + 1;
         const msg = String((e && e.message) || e).slice(0, 100);
+        if (/too many thumbnails/i.test(msg)) {
+          hitLimit = true;
+          const until = Date.now() + 6 * 3600 * 1000;
+          setProp_('COVER_THUMB_PAUSE_UNTIL', String(until));
+          r.g = base + '｜等 YouTube 上限解除，' + Utilities.formatDate(new Date(until), 'Asia/Taipei', 'MM/dd HH:mm') + ' 後自動再換';
+          sh.getRange(r.row, 7).setValue(r.g);
+          return;
+        }
+        const n = ((r.g.match(/換封面失敗×(\d)/) || [])[1] | 0) + 1;
         r.g = base + '｜換封面失敗×' + n + '：' + msg; thumbFail++;
         failLines.push('❌ 換封面 ' + r.key + '（第 ' + n + ' 次）：' + msg);
       }
@@ -1791,15 +1803,17 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
     c.saved += saved; c.saveFail += saveFail; c.ok += thumbOk; c.fail += thumbFail;
     setProp_('COVER_DAY_STAT', JSON.stringify(c));
   } catch (e) {}
-  const did = saved + saveFail + thumbOk + thumbFail;
+  const limitNote = hitLimit ? '\n⏸️ YouTube 短時間內換太多封面被擋，' + Utilities.formatDate(new Date(Number(prop_('COVER_THUMB_PAUSE_UNTIL'))), 'Asia/Taipei', 'MM/dd HH:mm') + ' 後自動接著換（不算失敗）' : '';
+  const did = saved + saveFail + thumbOk + thumbFail + (hitLimit ? 1 : 0);
   if (!did) return manual ? '封面沒有需要處理的集數' : '';
   let text = '🖼️ 影片封面：存雲端成功 ' + saved + '、失敗 ' + saveFail + '；換 YouTube 封面成功 ' + thumbOk + '、失敗 ' + thumbFail;
   if (okLines.length) text += '\n✅ 已換：' + okLines.join('、');
   if (failLines.length) text += '\n' + failLines.slice(0, 15).join('\n');
-  if (remain > 0) text += '\n⏳ 還有 ' + remain + ' 集，15 分鐘後自動接著做';
+  text += limitNote;
+  if (remain > 0 && !hitLimit) text += '\n⏳ 還有 ' + remain + ' 集，15 分鐘後自動接著做';
   if (waiting > 0) text += '\n（' + waiting + ' 集影片還沒上傳，上傳後自動換）';
   // 有失敗一定馬上通知；全部成功時只在這一批做完（沒有剩下的）才通知一次，避免洗版
-  if (failLines.length || remain <= 0 || manual) ytNotify_(text);
+  if (failLines.length || hitLimit || remain <= 0 || manual) ytNotify_(text);
   return text;
 }
 // 自己頻道的影片 → { '系列:EPnn': videoId }（用上傳清單，每頁只花 1 單位配額）
