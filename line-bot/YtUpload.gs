@@ -188,7 +188,7 @@ function ytUploadNow() {
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
-    // try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成設計封面（只跑一次，不用人工執行）
+    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
     try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
@@ -1443,7 +1443,7 @@ function ytScheduleExisting() {
 // 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
 // 之後要重換，把旗標版本字串改掉即可。
 function ytCoversBackfillOnce_() {
-  const VER = 'cover-2026-12-19';
+  const VER = 'cover-2026-12-19b';
   if (prop_('COVERS_BACKFILL') === VER) return;
   ytSetCoversExisting();
   setProp_('COVERS_BACKFILL', VER);
@@ -1452,8 +1452,30 @@ function ytCoversBackfillOnce_() {
 function ytSetRepoCover_(st) {
   const series = st.coverDir === 'shen' ? 'shen' : st.coverDir === 'zhenchen' ? 'zhenchen' : '';
   if (!series || !st.epKey || !st.videoId || st.epKey === 'LONG') return false;
-  try { ytSetThumb_(st.videoId, ytCoverBytes_(series, st.epKey)); return true; }
+  try { ytSetThumb_(st.videoId, ytCoverExportOrRepo_(series, st.epKey)); return true; }
   catch (e) { console.error('設計封面失敗，改用預覽畫面：' + e); return false; }
+}
+// 2026-12-19：Canva 封面匯出網址寫在試算表「封面匯出」分頁（A 系列、B 集數、C 網址）。先抓這個 PNG；沒有或抓不到才用 GitHub 的文字版封面。
+const COVER_EXPORT_SHEET_ID_ = '1SUDSmq_wZcLG67HsK9WgYm620hj224lGkFQY1GCP9Cw';
+function ytCoverExportBytes_(seriesDir, key) {
+  const sh = SpreadsheetApp.openById(COVER_EXPORT_SHEET_ID_).getSheetByName('封面匯出');
+  if (!sh) return null;
+  const rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (String(r[0]).trim() !== seriesDir || String(r[1]).trim().toUpperCase() !== key) continue;
+    const url = String(r[2] || '').trim();
+    if (!/^https:\/\//.test(url)) return null;
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('封面匯出網址失效 HTTP ' + res.getResponseCode() + '（可能已過期，需重新匯出）');
+    return res.getContent();
+  }
+  return null;
+}
+function ytCoverExportOrRepo_(seriesDir, key) {
+  const exp = ytCoverExportBytes_(seriesDir, key);
+  if (exp) return exp;
+  return ytCoverBytes_(seriesDir, key);
 }
 // 封面圖：從 GitHub（固定最新 commit）讀取 covers/<系列>/EPnn.jpg，再上傳到影片的縮圖
 function ytCoverBytes_(seriesDir, key) {
@@ -1617,7 +1639,7 @@ function ytSetCoversExisting() {
       const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
       if (!m || !series) return;
       const key = 'EP' + ('0' + m[1]).slice(-2);
-      try { ytSetThumb_(v.id, ytCoverBytes_(series, key)); ok++; }
+      try { ytSetThumb_(v.id, ytCoverExportOrRepo_(series, key)); ok++; }
       catch (e) { fail++; lines.push('❌ ' + key + '（' + series + '）：' + String((e && e.message) || e).slice(0, 120)); }
     });
   }
