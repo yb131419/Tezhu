@@ -200,6 +200,7 @@ function ytUploadNow() {
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
+    try { socTokenEnsure_(); } catch (e) { console.error('權杖檢查觸發器失敗：' + e); }
     try { thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
     try { srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
     try { smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
@@ -977,6 +978,14 @@ function ytIgMarkDone_(p, id) {
   const d = ytIgDone_(), k = ytIgKey_(p, id);
   if (d.indexOf(k) < 0) { d.push(k); setProp_(YT_IG_DONE_KEY_, JSON.stringify(d.slice(-100))); }
 }
+// 2026-12-19 修正（A）：失敗的重試插到佇列最前面（原本排最後，會等前面全部發完才輪到，今晚 EP50 IG 因此拖到 22:55）
+function ytIgPushFront_(q, item) {
+  const k = ytIgKey_(item.p, item.id);
+  if (ytIgDone_().indexOf(k) >= 0) return false;
+  if (q.some(x => ytIgKey_(x.p, x.id) === k)) return false;
+  q.unshift(item);
+  return true;
+}
 // 放進佇列前檢查：已發過、或佇列裡已經有同一支同一平台，就不放
 function ytIgPush_(q, item) {
   const k = ytIgKey_(item.p, item.id);
@@ -1249,7 +1258,7 @@ function ytIgRequeueFailed_(job) {
   try {
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     const p = job.targets[0], c = job.caps || {};
-    ytIgPush_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1, err: String((job.res[p] || {}).err || '').slice(0, 60), fbc: job.fbc || '' });
+    ytIgPushFront_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1, err: String((job.res[p] || {}).err || '').slice(0, 60), fbc: job.fbc || '' });
     setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   } catch (e) { console.error('重排失敗：' + e); }
 }
@@ -1262,7 +1271,7 @@ function ytIgRequeueStuck_(busy, q) {
   try { igCleanup_(busy); } catch (e) { console.error(e); }   // 公開的暫存複本要收回
   if (!p || !busy.items || !busy.items[0] || n > 2) { if (p) socLog_(p, name, 'fail', '一直卡住，已停止重試'); ytNotify_('⚠️ ' + name + ' 的 ' + (p ? SOC[p].name : '') + ' 發文一直卡住，已停止重試，請告訴我。'); return false; }
   const c = busy.caps || {};
-  const added = ytIgPush_(q, { p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: name, n: n, fbc: busy.fbc || '' });
+  const added = ytIgPushFront_(q, { p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: name, n: n, fbc: busy.fbc || '' });
   return added;
 }
 // 社群發文每一次的結果寫進試算表「社群發佈紀錄」分頁（含失敗原因），查原因不用看執行紀錄（2026-12-14）
@@ -2078,6 +2087,38 @@ function socCardEnsure_() {
   if (have >= 2) return;
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'socCardReport').forEach(t => ScriptApp.deleteTrigger(t));
   [13, 22].forEach(h => ScriptApp.newTrigger('socCardReport').timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Taipei').create());
+}
+
+// 2026-12-19 修正（C）：每天 20:00 先檢查 IG、Threads、FB 權杖。失效或 14 天內到期就馬上通知，不等到發文時才發現。正常時不通知。
+function socTokenEnsure_() {
+  if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'socTokenCheck')) return;
+  ScriptApp.newTrigger('socTokenCheck').timeBased().atHour(20).nearMinute(0).everyDays(1).inTimezone('Asia/Taipei').create();
+}
+// 權杖到期時間（秒）；0 代表不會到期，抓不到就回傳 null
+function socTokenExpiry_(tok) {
+  try {
+    const r = UrlFetchApp.fetch('https://graph.facebook.com/' + IG_VER + '/debug_token?input_token=' + encodeURIComponent(tok) + '&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
+    const d = (JSON.parse(r.getContentText() || '{}').data) || {};
+    return typeof d.expires_at === 'number' ? d.expires_at : null;
+  } catch (e) { return null; }
+}
+function socTokenCheck() {
+  const bad = [], soon = [];
+  const WARN_MS = 14 * 86400000;
+  const check = (name, fn, tok) => {
+    try { fn(); } catch (e) { bad.push(name + '：' + String((e && e.message) || e).slice(0, 120)); return; }
+    const exp = tok ? socTokenExpiry_(tok) : null;
+    if (exp && exp * 1000 - Date.now() < WARN_MS) soon.push(name + '：約 ' + Utilities.formatDate(new Date(exp * 1000), 'Asia/Taipei', 'MM/dd') + ' 到期');
+  };
+  if (SOC.ig.ok()) check('IG', () => igCall_('get', prop_('IG_USER'), { fields: 'id' }), prop_('IG_TOKEN'));
+  if (SOC.th.ok()) check('Threads', () => thCall_('get', 'me', { fields: 'id' }), null);
+  if (SOC.fb.ok()) check('FB 粉專', () => fbCall_('get', prop_('FB_PAGE'), { fields: 'id' }), prop_('FB_TOKEN'));
+  if (!bad.length && !soon.length) return 'ok';
+  const lines = [];
+  if (bad.length) lines.push('❌ 權杖已失效（今晚的發文會失敗）：\n' + bad.join('\n') + '\n請重新產生權杖，傳「設定 IG金鑰」「設定 Threads金鑰」「設定 FB金鑰」再設定一次。');
+  if (soon.length) lines.push('⏳ 權杖快到期，請提前延長：\n' + soon.join('\n'));
+  ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'));
+  return lines.join('\n');
 }
 
 // 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 7 支，其餘移到垃圾桶（30 天內可還原）。
