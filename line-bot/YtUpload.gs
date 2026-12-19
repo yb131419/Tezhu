@@ -1447,7 +1447,7 @@ function ytScheduleExisting() {
 // 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
 // 之後要重換，把旗標版本字串改掉即可。
 function ytCoversBackfillOnce_() {
-  const VER = 'cover-2026-12-19h';
+  const VER = 'cover-2026-12-19i';
   if (prop_('COVERS_BACKFILL') === VER) return;
   ytSetCoversExisting();
   setProp_('COVERS_BACKFILL', VER);
@@ -1470,12 +1470,40 @@ function ytCoverExportBytes_(seriesDir, key) {
     const r = rows[i];
     if (String(r[0]).trim() !== seriesDir || String(r[1]).trim().toUpperCase() !== key) continue;
     const url = String(r[2] || '').trim();
-    if (!/^https:\/\//.test(url)) return null;
-    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) throw new Error('封面匯出網址失效 HTTP ' + res.getResponseCode() + '（可能已過期，需重新匯出）');
-    return res.getContent();
+    // 網址有效：抓下來，順便存進雲端硬碟「影片封面」資料夾（之後網址過期也能讀）
+    if (/^https:\/\//.test(url)) {
+      const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (res.getResponseCode() === 200) {
+        const bytes = res.getContent();
+        try { ytCoverSaveToDrive_(seriesDir, key, bytes); } catch (e) { console.error('封面存雲端失敗：' + e); }
+        return bytes;
+      }
+      console.error('封面匯出網址失效 HTTP ' + res.getResponseCode() + '，改讀雲端硬碟');
+    }
+    // 網址失效或沒有網址：讀雲端硬碟已存的 PNG
+    const cached = ytCoverReadFromDrive_(seriesDir, key);
+    if (cached) return cached;
+    throw new Error('封面匯出網址失效且雲端沒有備份（需重新匯出）');
   }
   return null;
+}
+// 雲端硬碟「影片封面」資料夾（找不到就在根目錄建立）
+function ytCoverFolder_() {
+  const it = DriveApp.getFoldersByName('影片封面');
+  if (it.hasNext()) return it.next();
+  return DriveApp.createFolder('影片封面');
+}
+function ytCoverFileName_(seriesDir, key) { return seriesDir + '-' + key + '.png'; }
+function ytCoverSaveToDrive_(seriesDir, key, bytes) {
+  const folder = ytCoverFolder_();
+  const name = ytCoverFileName_(seriesDir, key);
+  const old = folder.getFilesByName(name);
+  while (old.hasNext()) old.next().setTrashed(true);
+  folder.createFile(Utilities.newBlob(bytes, 'image/png', name));
+}
+function ytCoverReadFromDrive_(seriesDir, key) {
+  const it = ytCoverFolder_().getFilesByName(ytCoverFileName_(seriesDir, key));
+  return it.hasNext() ? it.next().getBlob().getBytes() : null;
 }
 // 找「封面匯出」分頁 F 欄的 Canva 設計連結（小紅書任務單用）。找不到回傳空字串。
 function ytCoverLink_(st) {
