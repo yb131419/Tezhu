@@ -176,6 +176,7 @@ function tradeTriggersCleanupOnce_() {
 }
 // 入口：每小時的排程與手動執行都用這個。LockService 避免手動與排程同時跑。
 function ytUploadNow() {
+  try { museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-19：每 15 分鐘確認監看還在（沒有才裝），不用人工執行
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
