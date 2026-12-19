@@ -500,73 +500,11 @@
   .build-tag{font-family:var(--num);letter-spacing:3px;color:var(--ink-faint);}
   .t-time,.count,.le-no,.build-tag,.brand-tag{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1;}
 
-  /* ---------- 自動模擬持倉（今天下方）：象牙紙卡＋香檳金細線，數字用襯線等寬 ---------- */
   :root{--up:#2F7D57;--dn:#B4513A;}
   html[data-theme=dark]{--up:#6FD3A0;--dn:#F08E7A;}
-  .pos-card{position:relative;overflow:hidden;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:var(--shadow);padding:20px 20px 16px;margin-bottom:20px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s var(--spring);}
-  .pos-card:active{transform:scale(.985);}
-  .pos-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.7;}
-  .pos-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;}
-  .pos-k{font-size:11.5px;letter-spacing:3px;color:var(--ink-faint);}
-  .pos-big{font-family:var(--num);font-size:34px;font-weight:600;line-height:1.1;margin-top:4px;font-variant-numeric:lining-nums tabular-nums;}
-  .pos-big small{font-size:16px;margin-left:6px;opacity:.85;}
-  .pos-st{font-size:12px;letter-spacing:1px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--gold-deep);white-space:nowrap;}
-  .pos-st.off{color:var(--ink-faint);}
-  .pos-sub{margin-top:8px;font-size:12.5px;color:var(--ink-soft);line-height:1.7;font-variant-numeric:lining-nums tabular-nums;}
-  .pos-row{padding:14px 0 12px;border-top:1px solid var(--line-2);}
-  .pos-row:first-of-type{margin-top:14px;}
-  .pos-l1{display:flex;align-items:center;gap:10px;}
-  .pos-dir{font-family:var(--serif);font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid currentColor;}
-  .pos-name{flex:1;min-width:0;font-family:var(--serif);font-size:16px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .pos-upl{font-family:var(--num);font-size:20px;font-weight:600;font-variant-numeric:lining-nums tabular-nums;}
-  .pos-l2{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:12.5px;color:var(--ink-soft);font-variant-numeric:lining-nums tabular-nums;}
-  .pos-l3{margin-top:3px;font-size:12px;color:var(--ink-faint);font-variant-numeric:lining-nums tabular-nums;}
   .up{color:var(--up);} .dn{color:var(--dn);}
-  .pos-none{padding:14px 0 6px;border-top:1px solid var(--line-2);margin-top:14px;font-size:13px;color:var(--ink-faint);text-align:center;}
-  .pos-chk{margin-top:10px;padding:10px 12px;border-radius:14px;font-size:12.5px;line-height:1.7;background:var(--gold-wash);color:var(--ink-soft);}
-  .pos-chk.bad{background:rgba(180,81,58,.08);color:var(--dn);}
-  .pos-foot{margin-top:10px;font-size:11px;letter-spacing:1px;color:var(--ink-faint);text-align:right;}
 
-  /* ---------- 交易訊號卡（自動模擬單每個商品一張）：方向、條件完成幾格、觸發價、停損、目標價 ---------- */
-  .sig-card{position:relative;overflow:hidden;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
-    box-shadow:var(--shadow);padding:18px 18px 14px;margin-bottom:14px;}
-  .sig-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.55;}
-  .sig-top{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent;}
-  .sig-top::-webkit-details-marker{display:none;}
-  .sig-top::marker{content:"";}
-  .sig-arw{flex:none;width:22px;text-align:center;color:var(--ink-faint);transition:transform .25s var(--spring);}
-  .sig-card[open] .sig-arw{transform:rotate(180deg);}
-  .sig-body{animation:sigIn .25s ease;}
-  @keyframes sigIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
-  .sig-hint{font-size:11.5px;color:var(--ink-faint);margin-top:4px;}
-  .sig-card[open] .sig-hint{display:none;}
-  .sig-name{font-family:var(--serif);font-size:16px;font-weight:700;color:var(--ink);}
-  .sig-time{font-family:var(--num);font-size:12px;font-weight:400;color:var(--ink-faint);margin-left:6px;font-variant-numeric:lining-nums tabular-nums;}
-  .sig-big{margin-top:6px;font-family:var(--num);font-size:36px;font-weight:600;line-height:1;color:var(--ink);font-variant-numeric:lining-nums tabular-nums;}
-  .sig-big small{font-size:18px;color:var(--ink-faint);margin-left:2px;}
-  .sig-cap{font-size:12.5px;font-weight:400;color:var(--ink-soft);margin-left:8px;letter-spacing:1px;}
-  .sig-badge{flex:none;min-width:84px;padding:10px 14px;border-radius:16px;text-align:center;font-family:var(--serif);font-size:15px;font-weight:700;letter-spacing:2px;border:1px solid currentColor;}
-  .sig-badge i{display:block;font-style:normal;font-size:20px;line-height:1.1;margin-bottom:2px;letter-spacing:0;}
-  .sig-badge.up{background:color-mix(in srgb,var(--up) 10%,transparent);}
-  .sig-badge.dn{background:color-mix(in srgb,var(--dn) 10%,transparent);}
-  .sig-badge.mid{color:var(--gold-deep);background:var(--gold-wash);}
-  .sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
-  .sig-box{border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0;}
-  .sig-box b{display:block;font-size:12px;font-weight:400;letter-spacing:1px;color:var(--ink-faint);}
-  .sig-box span{display:block;margin-top:3px;font-family:var(--num);font-size:19px;font-weight:600;color:var(--ink);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .sig-box em{font-style:normal;font-size:12.5px;font-weight:500;margin-left:4px;}
-  .sig-steps{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:12.5px;color:var(--ink-faint);}
-  .sig-steps .on{color:var(--ink);} .sig-steps .on::before{content:"✓ ";color:var(--up);font-weight:700;}
-  .sig-steps .off::before{content:"○ ";}
-  .sig-more{margin-top:12px;border-radius:14px;background:var(--gold-wash);padding:10px 12px;}
-  .sig-note{margin-top:12px;border-radius:14px;background:var(--gold-wash);padding:10px 12px;font-size:12.5px;line-height:1.75;color:var(--ink-soft);font-variant-numeric:lining-nums tabular-nums;}
-  .sig-more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);list-style:none;display:flex;justify-content:space-between;}
-  .sig-more summary::-webkit-details-marker{display:none;}
-  .sig-more summary::after{content:"⌃";transform:rotate(180deg);transition:transform .2s;color:var(--ink-faint);}
-  .sig-more[open] summary::after{transform:none;}
-  .sig-more p{margin:8px 0 0;font-size:12.5px;line-height:1.75;color:var(--ink-soft);font-variant-numeric:lining-nums tabular-nums;}
-  .sig-foot{margin-top:8px;font-size:11px;color:var(--ink-faint);}
 
   /* ================= 黑色系列（右上 ☾／☀ 切換，記在這支手機） ================= */
   html[data-theme=dark]{color-scheme:dark;
@@ -601,169 +539,6 @@
   html[data-theme=dark] .tag.hot{background:rgba(224,97,59,.2);color:#F0A285;}
   html[data-theme=dark] .lightbox{background:rgba(0,0,0,.92);}
 
-#xtr .xtr-rec{margin-top:12px;border-radius:18px;border:1px solid rgba(220,195,148,.28);background:linear-gradient(180deg,rgba(241,223,180,.07),rgba(255,255,255,.015));box-shadow:inset 0 1px 0 rgba(241,223,180,.08);overflow:hidden;}
-#xtr .xtr-rec>summary{list-style:none;cursor:pointer;padding:16px 42px 14px 18px;position:relative;}
-#xtr .xtr-rec>summary::-webkit-details-marker{display:none;}
-#xtr .xtr-rec>summary:after{content:"";position:absolute;right:20px;top:24px;width:9px;height:9px;border-right:2px solid #C9A56A;border-bottom:2px solid #C9A56A;transform:rotate(45deg);transition:transform .2s ease;}
-#xtr .xtr-rec[open]>summary:after{transform:rotate(-135deg);top:28px;}
-#xtr .xtr-rh{font-family:"Noto Serif TC","Songti TC",serif;font-size:17px;line-height:1.5;color:#F3EEE5;letter-spacing:.3px;}
-#xtr .xtr-rpnl{margin-top:8px;font:600 15px "Cormorant Garamond","Noto Serif TC",serif;color:#5BE39A;font-variant-numeric:tabular-nums;}
-#xtr .xtr-rpnl.neg{color:#FF7A7A;}
-#xtr .xtr-rbody{padding:0 18px 16px;border-top:1px solid rgba(220,195,148,.18);margin:0 18px;padding-left:0;padding-right:0;}
-#xtr .xtr-rsec{margin-top:20px;}
-#xtr .xtr-rbody .xtr-line{padding-top:10px;font-size:14px;color:rgba(243,238,229,.72);line-height:1.7;}
-html:not([data-theme=dark]) #xtr .xtr-rec{border-color:rgba(176,141,87,.28);background:rgba(255,255,255,.75);box-shadow:0 14px 30px -22px rgba(30,25,18,.25),inset 0 1px 0 rgba(255,255,255,.9);}
-html:not([data-theme=dark]) #xtr .xtr-rec>summary:after{border-color:#B08D57;}
-html:not([data-theme=dark]) #xtr .xtr-rh{color:#1E1A14;}
-html:not([data-theme=dark]) #xtr .xtr-rbody{border-top-color:rgba(176,141,87,.22);}
-html:not([data-theme=dark]) #xtr .xtr-rbody .xtr-line{color:#6F6253;}
-</style>
-<style>
-/* 交易（2026-11-18）：小乖主頁快速功能；黑曜石＋香檳金（與對話頁一致）。只做外觀與入口，買賣仍只能按按鈕，按下先出提案，確認後才送出 */
-#xtr{position:fixed;inset:0;z-index:200;display:none;align-items:flex-end;justify-content:center;background:rgba(5,4,3,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}
-#xtr.open{display:flex;}
-#xtr{font-variant-numeric:lining-nums tabular-nums;}
-#xtr .xtr-box{width:100%;max-width:560px;max-height:90vh;overflow:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:calc(22px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));background:radial-gradient(ellipse 110% 45% at 50% -5%,rgba(201,165,106,.16),transparent 60%),linear-gradient(180deg,#221E18 0%,#120F0C 100%);border:1px solid rgba(220,195,148,.28);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -30px 80px -24px #000,inset 0 1px 0 rgba(241,223,180,.12);color:#F3EEE5;font-family:-apple-system,"PingFang TC",sans-serif;}
-#xtr .xtr-sh{display:flex;align-items:center;justify-content:space-between;padding:4px 0 14px;margin-bottom:12px;border-bottom:1px solid rgba(220,195,148,.2);}
-#xtr .xtr-sh b{font-family:"Noto Serif TC","Songti TC",serif;font-size:22px;letter-spacing:3px;background:linear-gradient(135deg,#F1DFB4 0%,#C9A56A 48%,#E9D3A2 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
-#xtr .xtr-x{width:44px;height:44px;border-radius:50%;background:transparent;border:1px solid rgba(220,195,148,.22);color:#DCC394;font-size:22px;line-height:1;padding:0;}
-#xtr .xtr-btn{display:flex;flex-direction:column;justify-content:center;width:100%;min-height:70px;margin:10px 0 0;padding:12px 18px;text-align:left;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01));border:1px solid rgba(220,195,148,.22);color:#F3EEE5;font-family:"Noto Serif TC","Songti TC",serif;font-size:18px;letter-spacing:.5px;}
-#xtr .xtr-btn small{display:block;margin-top:4px;font-family:-apple-system,"PingFang TC",sans-serif;font-size:14px;letter-spacing:.3px;color:rgba(243,238,229,.55);line-height:1.6;}
-#xtr .xtr-btn:active{background:rgba(201,165,106,.14);}
-#xtr .xtr-back{background:transparent;border:0;color:#DCC394;font-family:"Noto Serif TC","Songti TC",serif;font-size:16px;letter-spacing:1px;padding:8px 2px 14px;}
-#xtr .xtr-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border-radius:999px;border:1px solid rgba(220,195,148,.2);margin:0 0 14px;}
-#xtr .xtr-seg button{height:44px;border:0;border-radius:999px;background:transparent;color:#DCC394;font:600 16px "Noto Serif TC",serif;letter-spacing:2px;}
-#xtr .xtr-seg button.on{background:linear-gradient(135deg,#F1DFB4 0%,#C9A56A 48%,#E9D3A2 100%);color:#1A150D;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 22px -12px rgba(201,165,106,.7);}
-#xtr .xtr-note{font-size:13px;color:rgba(243,238,229,.55);text-align:center;line-height:1.7;margin:10px 0;}
-#xtr .xtr-warn{font-size:15px;line-height:1.7;color:#F2998A;padding:12px 14px;border-radius:14px;border:1px solid rgba(242,153,138,.35);margin-bottom:12px;}
-#xtr .xtr-warn.soft{color:#E9D3A2;border-color:rgba(220,195,148,.35);}
-#xtr .xtr-card{margin-bottom:12px;padding:16px;border-radius:20px;border:1px solid rgba(220,195,148,.2);background:rgba(255,255,255,.02);box-shadow:inset 0 1px 0 rgba(241,223,180,.08);}
-#xtr .xtr-hero{text-align:center;padding:14px 16px;}
-#xtr .xtr-lb{font-size:13px;color:rgba(243,238,229,.55);letter-spacing:2px;}
-#xtr .xtr-px{font:600 42px/1.1 "Cormorant Garamond","Noto Serif TC",Georgia,serif;letter-spacing:1px;margin-top:4px;color:#F3EEE5;font-variant-numeric:lining-nums tabular-nums;}
-#xtr .xtr-sec{font-family:"Noto Serif TC","Songti TC",serif;font-size:16px;letter-spacing:2px;color:#DCC394;margin-bottom:10px;}
-#xtr .xtr-sub{font-size:12px;color:rgba(243,238,229,.55);margin-top:6px;line-height:1.6;}
-#xtr .xtr-lad{display:grid;gap:6px;}
-#xtr .xtr-lv{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;height:36px;padding:0 12px;border-radius:12px;border:1px solid rgba(220,195,148,.2);font-variant-numeric:tabular-nums;}
-#xtr .xtr-lv.near{border-color:rgba(220,195,148,.6);background:linear-gradient(90deg,rgba(241,223,180,.14),rgba(241,223,180,.02));}
-#xtr .xtr-r{font:600 13px "Cormorant Garamond",serif;color:rgba(243,238,229,.55);letter-spacing:1px;}
-#xtr .xtr-lv.near .xtr-r{color:#DCC394;}
-#xtr .xtr-vv{font:600 17px "Cormorant Garamond",serif;color:#F3EEE5;}
-#xtr .xtr-d{font-size:12px;color:rgba(243,238,229,.55);}
-#xtr .xtr-pxl{display:flex;align-items:center;gap:10px;margin:2px 0;}
-#xtr .xtr-pxl:before,#xtr .xtr-pxl:after{content:"";flex:1;height:2px;background:linear-gradient(135deg,#F1DFB4,#C9A56A);border-radius:2px;}
-#xtr .xtr-pxl:after{opacity:.35;}
-#xtr .xtr-pxt{font:700 13px "Cormorant Garamond",serif;letter-spacing:1px;color:#1A150D;background:linear-gradient(135deg,#F1DFB4 0%,#C9A56A 48%,#E9D3A2 100%);border-radius:999px;padding:3px 12px;}
-#xtr .xtr-emas{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;}
-#xtr .xtr-em{border:1px solid rgba(220,195,148,.2);border-radius:14px;padding:8px 2px;text-align:center;}
-#xtr .xtr-ep{font:600 11px "Cormorant Garamond",serif;color:rgba(243,238,229,.55);letter-spacing:.3px;}
-#xtr .xtr-ev{font:600 14px "Cormorant Garamond",serif;margin-top:2px;font-variant-numeric:tabular-nums;color:#F3EEE5;}
-#xtr .xtr-em.up .xtr-ev{color:#DCC394;}
-#xtr .xtr-rule{margin-top:10px;}
-#xtr .xtr-k{font-size:12px;color:rgba(243,238,229,.55);letter-spacing:1px;}
-#xtr .xtr-t{font-size:14px;line-height:1.6;color:#F3EEE5;margin-top:2px;}
-#xtr .xtr-st{margin-top:4px;font-size:14px;color:rgba(243,238,229,.55);}
-#xtr .xtr-st.on{color:#E9D3A2;font-weight:600;}
-#xtr .xtr-qty{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
-#xtr .xtr-qty button{width:48px;height:48px;border-radius:50%;border:1px solid rgba(220,195,148,.3);background:transparent;color:#DCC394;font-size:24px;padding:0;}
-#xtr .xtr-qn{font:600 22px "Cormorant Garamond",serif;color:#F1DFB4;}
-#xtr .xtr-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-#xtr .xtr-tk{height:64px;border-radius:16px;border:0;font-size:18px;font-weight:700;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.2);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;}
-#xtr .xtr-tk.buy{background:linear-gradient(135deg,#2F9E72,#1F7A56);}
-#xtr .xtr-tk.sell{background:linear-gradient(135deg,#D9624A,#B5523A);}
-#xtr .xtr-tk small{font-size:12px;font-weight:400;opacity:.85;margin-top:2px;}
-#xtr .xtr-col{display:flex;flex-direction:column;gap:8px;}
-#xtr .xtr-slt{font-size:13px;color:rgba(243,238,229,.72);text-align:center;font-variant-numeric:tabular-nums;}
-#xtr .xtr-lamp{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px;color:rgba(243,238,229,.45);}
-#xtr .xtr-dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px;background:rgba(232,160,70,.28);box-shadow:inset 0 0 0 1px rgba(232,160,70,.55);}
-#xtr .xtr-lamp.on{color:#F3EEE5;font-weight:600;}
-#xtr .xtr-lamp.on.bull .xtr-dot{background:#E5484D;box-shadow:0 0 0 3px rgba(229,72,77,.22),0 0 12px 2px rgba(229,72,77,.7);}
-#xtr .xtr-lamp.on.bear .xtr-dot{background:#2FB36B;box-shadow:0 0 0 3px rgba(47,179,107,.22),0 0 12px 2px rgba(47,179,107,.7);}
-#xtr .xtr-em.bull{border-color:#E5484D;} #xtr .xtr-em.bull .xtr-ev{color:#FF7A7A;}
-#xtr .xtr-em.bear{border-color:#2FB36B;} #xtr .xtr-em.bear .xtr-ev{color:#5BE39A;}
-#xtr .xtr-em.neu{border-color:#E8A046;} #xtr .xtr-em.neu .xtr-ev{color:#F0B25C;}
-#xtr .xtr-out{margin-top:12px;}
-#xtr .xtr-line{font-size:15px;line-height:1.8;color:#F3EEE5;margin:6px 2px;}
-#xtr .xtr-pos{position:relative;margin-top:12px;padding:16px 18px 14px 22px;border-radius:18px;overflow:hidden;border:1px solid rgba(220,195,148,.28);background:linear-gradient(180deg,rgba(241,223,180,.07),rgba(255,255,255,.015));box-shadow:0 14px 30px -22px rgba(0,0,0,.7),inset 0 1px 0 rgba(241,223,180,.12);}
-#xtr .xtr-pos:before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(135deg,#F1DFB4,#C9A56A);}
-#xtr .xtr-posh{font-family:"Noto Serif TC","Songti TC",serif;font-size:18px;line-height:1.5;color:#F3EEE5;margin-bottom:8px;}
-#xtr .xtr-posd{font-size:15px;line-height:1.8;color:rgba(243,238,229,.72);}
-#xtr .xtr-posd.pos{color:#8FDBB2;font-weight:700;}
-#xtr .xtr-posd.neg{color:#F2998A;font-weight:700;}
-#xtr .xtr-pcard{margin-top:12px;padding:16px 18px;border-radius:18px;border:1px solid rgba(220,195,148,.28);background:linear-gradient(180deg,rgba(241,223,180,.07),rgba(255,255,255,.015));}
-#xtr .xtr-phead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-#xtr .xtr-dir{font-size:12px;font-weight:700;letter-spacing:1px;padding:3px 10px;border-radius:999px;border:1px solid rgba(220,195,148,.4);color:#E9D3A2;}
-#xtr .xtr-dir.dn{color:#F2998A;border-color:rgba(242,153,138,.45);}
-#xtr .xtr-pname{font-family:"Noto Serif TC","Songti TC",serif;font-size:18px;color:#F3EEE5;}
-#xtr .xtr-psize{font-size:13px;color:rgba(243,238,229,.55);margin-left:auto;}
-#xtr .xtr-pflow{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font:600 22px "Cormorant Garamond",serif;color:rgba(243,238,229,.75);font-variant-numeric:tabular-nums;}
-#xtr .xtr-pflow .xtr-arr{color:#C9A56A;font-size:16px;}
-#xtr .xtr-pflow .xtr-now{color:#F1DFB4;}
-#xtr .xtr-pnl{padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(220,195,148,.18);}
-#xtr .xtr-pnl .xtr-big{font:700 24px "Cormorant Garamond",serif;font-variant-numeric:tabular-nums;}
-#xtr .xtr-pnl.pos .xtr-big{color:#8FDBB2;}
-#xtr .xtr-pnl.neg .xtr-big{color:#F2998A;}
-#xtr .xtr-pnl.nt .xtr-big{color:rgba(243,238,229,.6);}
-#xtr .xtr-prow{display:flex;justify-content:space-between;font-size:14px;margin-top:8px;color:rgba(243,238,229,.72);}
-#xtr .xtr-pn{font-size:13px;color:rgba(243,238,229,.55);margin-top:8px;line-height:1.6;}
-#xtr .xtr-act{display:grid;gap:10px;margin-top:14px;}
-#xtr .xtr-act .xtr-abtn{width:100%;min-height:54px;border-radius:14px;border:1px solid rgba(220,195,148,.3);background:transparent;color:#F3EEE5;font-size:16px;font-family:"Noto Serif TC","Songti TC",serif;letter-spacing:1px;padding:10px 12px;}
-#xtr .xtr-act .xtr-abtn.main{background:linear-gradient(135deg,#F1DFB4 0%,#C9A56A 48%,#E9D3A2 100%);color:#1A150D;border-color:transparent;font-weight:700;box-shadow:0 14px 30px -14px rgba(201,165,106,.6),inset 0 1px 0 rgba(255,255,255,.5);}
-#xtr .xtr-out .xtr-act{margin-top:12px;}
-#xtr .xtr-hint{font-size:12px;color:rgba(243,238,229,.45);text-align:center;margin-top:10px;}
-@media (min-width:640px){#xtr .xtr-box{border-radius:22px;border-bottom:1px solid rgba(220,195,148,.28);margin-bottom:24px;}#xtr{align-items:center;}}
-/* 交易面板：白色模式（與主頁淺色一致）；黑色模式不受影響 */
-html:not([data-theme=dark]) #xtr{background:rgba(60,48,30,.32);}
-html:not([data-theme=dark]) #xtr .xtr-box{background:radial-gradient(ellipse 110% 45% at 50% -5%,rgba(176,141,87,.14),transparent 60%),linear-gradient(180deg,#FFFDF8 0%,#F3EBDA 100%);border-color:rgba(176,141,87,.3);color:#1E1A14;box-shadow:0 -30px 80px -24px rgba(30,25,18,.22),inset 0 1px 0 rgba(255,255,255,.8);}
-html:not([data-theme=dark]) #xtr .xtr-sh{border-bottom-color:rgba(176,141,87,.28);}
-html:not([data-theme=dark]) #xtr .xtr-sh b{background:linear-gradient(135deg,#8A6A37 0%,#B08D57 55%,#6E5426 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
-html:not([data-theme=dark]) #xtr .xtr-x{border-color:rgba(176,141,87,.34);color:#8A6A37;background:rgba(255,255,255,.7);}
-html:not([data-theme=dark]) #xtr .xtr-btn{background:rgba(255,255,255,.75);border-color:rgba(176,141,87,.3);color:#1E1A14;}
-html:not([data-theme=dark]) #xtr .xtr-btn small{color:#6F6253;}
-html:not([data-theme=dark]) #xtr .xtr-btn:active{background:rgba(176,141,87,.14);}
-html:not([data-theme=dark]) #xtr .xtr-back{color:#8A6A37;}
-html:not([data-theme=dark]) #xtr .xtr-seg{border-color:rgba(176,141,87,.3);}
-html:not([data-theme=dark]) #xtr .xtr-seg button{color:#8A6A37;}
-html:not([data-theme=dark]) #xtr .xtr-seg button.on{color:#1A150D;}
-html:not([data-theme=dark]) #xtr .xtr-note{color:#6F6253;}
-html:not([data-theme=dark]) #xtr .xtr-warn{color:#B4472F;border-color:rgba(180,71,47,.35);background:rgba(255,255,255,.6);}
-html:not([data-theme=dark]) #xtr .xtr-warn.soft{color:#8A6A37;border-color:rgba(176,141,87,.35);}
-html:not([data-theme=dark]) #xtr .xtr-card{border-color:rgba(176,141,87,.22);background:rgba(255,255,255,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.9);}
-html:not([data-theme=dark]) #xtr .xtr-lb,html:not([data-theme=dark]) #xtr .xtr-sub,html:not([data-theme=dark]) #xtr .xtr-d,html:not([data-theme=dark]) #xtr .xtr-k,html:not([data-theme=dark]) #xtr .xtr-psize,html:not([data-theme=dark]) #xtr .xtr-st,html:not([data-theme=dark]) #xtr .xtr-pn{color:#6F6253;}
-html:not([data-theme=dark]) #xtr .xtr-px,html:not([data-theme=dark]) #xtr .xtr-vv,html:not([data-theme=dark]) #xtr .xtr-t,html:not([data-theme=dark]) #xtr .xtr-line,html:not([data-theme=dark]) #xtr .xtr-pname,html:not([data-theme=dark]) #xtr .xtr-posh,html:not([data-theme=dark]) #xtr .xtr-ev,html:not([data-theme=dark]) #xtr .xtr-prow{color:#1E1A14;}
-html:not([data-theme=dark]) #xtr .xtr-sec{color:#8A6A37;}
-html:not([data-theme=dark]) #xtr .xtr-lv{border-color:rgba(176,141,87,.25);background:rgba(255,255,255,.6);}
-html:not([data-theme=dark]) #xtr .xtr-lv.near{border-color:rgba(176,141,87,.6);background:linear-gradient(90deg,rgba(176,141,87,.16),rgba(255,255,255,.4));}
-html:not([data-theme=dark]) #xtr .xtr-r{color:#6F6253;}
-html:not([data-theme=dark]) #xtr .xtr-lv.near .xtr-r{color:#8A6A37;}
-html:not([data-theme=dark]) #xtr .xtr-ep{color:#6F6253;}
-html:not([data-theme=dark]) #xtr .xtr-em{border-color:rgba(176,141,87,.25);background:rgba(255,255,255,.6);}
-html:not([data-theme=dark]) #xtr .xtr-em.up .xtr-ev{color:#8A6A37;}
-html:not([data-theme=dark]) #xtr .xtr-em.bull{border-color:#D6383D;} html:not([data-theme=dark]) #xtr .xtr-em.bull .xtr-ev{color:#C7282D;}
-html:not([data-theme=dark]) #xtr .xtr-em.bear{border-color:#23A05C;} html:not([data-theme=dark]) #xtr .xtr-em.bear .xtr-ev{color:#1B8A4E;}
-html:not([data-theme=dark]) #xtr .xtr-em.neu{border-color:#D98A2B;} html:not([data-theme=dark]) #xtr .xtr-em.neu .xtr-ev{color:#B26E17;}
-html:not([data-theme=dark]) #xtr .xtr-qty button{border-color:rgba(176,141,87,.35);color:#8A6A37;}
-html:not([data-theme=dark]) #xtr .xtr-qn{color:#1E1A14;}
-html:not([data-theme=dark]) #xtr .xtr-slt{color:#4A4034;}
-html:not([data-theme=dark]) #xtr .xtr-lamp{color:#8A7F70;}
-html:not([data-theme=dark]) #xtr .xtr-lamp.on{color:#1E1A14;}
-html:not([data-theme=dark]) #xtr .xtr-lamp.on.bull .xtr-dot{background:#D6383D;box-shadow:0 0 0 3px rgba(214,56,61,.2),0 0 10px 2px rgba(214,56,61,.5);}
-html:not([data-theme=dark]) #xtr .xtr-lamp.on.bear .xtr-dot{background:#23A05C;box-shadow:0 0 0 3px rgba(35,160,92,.2),0 0 10px 2px rgba(35,160,92,.5);}
-html:not([data-theme=dark]) #xtr .xtr-st.on{color:#8A6A37;}
-html:not([data-theme=dark]) #xtr .xtr-dir{color:#8A6A37;border-color:rgba(176,141,87,.45);}
-html:not([data-theme=dark]) #xtr .xtr-dir.dn{color:#B4472F;border-color:rgba(180,71,47,.4);}
-html:not([data-theme=dark]) #xtr .xtr-pos,html:not([data-theme=dark]) #xtr .xtr-pcard{border-color:rgba(176,141,87,.28);background:rgba(255,255,255,.75);box-shadow:0 14px 30px -22px rgba(30,25,18,.25),inset 0 1px 0 rgba(255,255,255,.9);}
-html:not([data-theme=dark]) #xtr .xtr-posd{color:#4A4034;}
-html:not([data-theme=dark]) #xtr .xtr-posd.pos,html:not([data-theme=dark]) #xtr .xtr-pnl.pos .xtr-big{color:#1B8A4E;}
-html:not([data-theme=dark]) #xtr .xtr-posd.neg,html:not([data-theme=dark]) #xtr .xtr-pnl.neg .xtr-big{color:#C7282D;}
-html:not([data-theme=dark]) #xtr .xtr-pflow{color:#6F6253;}
-html:not([data-theme=dark]) #xtr .xtr-pflow .xtr-now{color:#1E1A14;}
-html:not([data-theme=dark]) #xtr .xtr-pnl{background:rgba(255,255,255,.7);border-color:rgba(176,141,87,.25);}
-html:not([data-theme=dark]) #xtr .xtr-pnl.nt .xtr-big{color:#6F6253;}
-html:not([data-theme=dark]) #xtr .xtr-act .xtr-abtn{border-color:rgba(176,141,87,.4);color:#1E1A14;background:rgba(255,255,255,.6);}
-html:not([data-theme=dark]) #xtr .xtr-act .xtr-abtn.main{color:#1A150D;}
-html:not([data-theme=dark]) #xtr .xtr-out .xtr-act{margin-top:12px;}
-html:not([data-theme=dark]) #xtr .xtr-hint{color:#6F6253;}
 </style>
 
 <style id="talk-chat-css">
@@ -1141,13 +916,6 @@ html:not([data-theme=dark]) #view-chat .prow, html:not([data-theme=dark]) #view-
 #view-chat .tkc.on{background:var(--champ);color:#1A150D;border-color:transparent}
 #view-chat .tkn{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--num);font-size:24px;color:#F1DFB4;font-variant-numeric:lining-nums tabular-nums}
 #view-chat .tkn button{width:50px;height:50px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--gold);font-size:24px;padding:0}
-#view-chat .tkb{flex:1;height:62px;border-radius:16px;border:none;font-size:18px;font-weight:700;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
-#view-chat .tkb.buy{background:linear-gradient(135deg,#2F9E72,#1F7A56)}
-#view-chat .tkb.sell{background:linear-gradient(135deg,#D9624A,#B5523A)}
-#view-chat .tkb:disabled{opacity:.35}
-#view-chat .tktout{margin-top:6px}
-#view-chat #tres #tktout .tbtn{width:100%;margin-top:8px;flex-direction:row;align-items:center;justify-content:center;text-align:center;min-height:52px;white-space:nowrap;font-size:16px}
-#view-chat #tres #tktout .tbtn.main{background:var(--champ);color:#1A150D;border-color:transparent;font-weight:700;box-shadow:0 14px 30px -14px rgba(201,165,106,.6),inset 0 1px 0 rgba(255,255,255,.5)}
 #view-chat .rpc{max-width:100%;}
 #view-chat .rpc .rp-h{font-size:15px;font-weight:700;letter-spacing:.2px;color:#B8893A;margin:2px 0 6px;}
 #view-chat .rp-lb{font-size:13px;letter-spacing:1px;color:#7A6A4F;font-weight:600;margin:12px 0 5px;}
@@ -1328,7 +1096,6 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       <textarea id="heroInput" placeholder="跟小乖說說話，例如：明天下午三點提醒我打電話給媽媽"></textarea>
       <button class="hero-run" onclick="heroSend()">💬 交給小乖</button>
       <div class="quick-row">
-        <button class="quick" onclick="xtrOpen()">📈 交易</button>
         <button class="quick" onclick="openView('reminders')">🔔 提醒</button>
         <button class="quick" onclick="openView('office')">🏢 辦公室</button>
         <button class="quick" onclick="location.href='ShenScripts.html'">📜 劇本</button>
@@ -1339,14 +1106,6 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     <div class="section-label">今天</div>
     <div class="today" id="todayBox"></div>
 
-    <div id="posWrap" hidden>
-      <div class="section-label">自動模擬持倉</div>
-      <div class="pos-card" id="posBox" role="button" onclick="xtrOpen();xtrRun('🤖 自動模擬','🤖 自動模擬單')"></div>
-    </div>
-    <div id="sigWrap" hidden>
-      <div class="section-label">交易訊號</div>
-      <div id="sigBox"></div>
-    </div>
 
     <div class="section-label">小乖幫你管</div>
     <div id="entryList"></div>
@@ -1664,7 +1423,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 <p>💡 不想另外做捷徑也可以：說「嘿 小乖」，再說「寫文案」或「寫一篇火山草本的文案」，智囊軍師就會寫好，文案和圖卡傳到 Telegram（沒說主題就由軍師判定）。</p>
 <p>⚠️ 語音口令不要用「嘿 小乖」開頭：手機一聽到「嘿 小乖」就先跑「小乖」那個捷徑，後面的「試算」「寫文案」就被吃掉了。也可以直接說「嘿 Siri，小乖寫文案」，不用另外設口令。</p>
 <button class="x" id="vsx" type="button">關閉</button></div></div>
-<div id="tmenu"><div class="box"><div class="sh"><b>☰ 選單</b><div class="sr"><button id="tmx" type="button" class="sx" aria-label="關閉">×</button></div></div><details class="mgrp"><summary class="mgh">🐾 小乖<i>▾</i></summary><button type="button" class="tbtn" data-t="❓ 說明">❓ 說明<small>小乖能做什麼、怎麼用，結果只在網頁顯示</small></button></details><details class="mgrp"><summary class="mgh">📜 與神對話<i>▾</i></summary><button type="button" class="tbtn" data-shen="1" id="shenBtn">📜 與神對話劇本<small id="shenSub">最新劇本，點一下在網頁開啟</small></button></details><details class="mgrp"><summary class="mgh">📅 行程<i>▾</i></summary><button type="button" class="tbtn" data-web="sched">📅 查看行程<small>接下來與過去的行程，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-web="add">➕ 新增行程<small>填名稱、日期與時間</small></button><button type="button" class="tbtn" data-web="paste">📋 貼上行程<small>一次貼多行，先預覽勾選再儲存</small></button></details><details class="mgrp" id="mgTrade"><summary class="mgh">📈 交易<i>▾</i></summary><button type="button" class="tbtn" data-ticket="1">⚡ 下單<small>選商品、數量與買賣，同一畫面看提案，確認後才送出</small></button><button type="button" class="tbtn" data-t="📊 查看持倉">📊 查看持倉<small>持倉、停損、停利與未實現損益</small></button><button type="button" class="tbtn" data-t="📊 查看持倉" data-title="💰 獲利查詢">💰 獲利查詢<small>持倉的開倉成本、未實現損益，與停損停利碰到的損益，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="📉 平倉">📉 平倉<small>先看平倉提案，確認後才平倉</small></button><button type="button" class="tbtn" data-t="📜 下單紀錄">📜 下單紀錄<small>最近 10 筆，含獲利與虧損</small></button><button type="button" class="tbtn" data-t="🔔 交易提醒">🔔 交易提醒<small>有交易訊號時推送提案，只推提案不自動下單</small></button><button type="button" class="tbtn" data-remind="1">🔔 適合交易提醒<small>看提醒狀態，點確認只做記錄，不會送出下單</small></button></details><details class="mgrp"><summary class="mgh">📺 YT頻道<i>▾</i></summary><button type="button" class="tbtn" data-t="📺 頻道數據">📺 頻道數據<small>訂閱、觀看與最近影片，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="💡 改善建議">💡 改善建議<small>依頻道數據給出改善方向</small></button><button type="button" class="tbtn" data-t="🧪 頻道診斷">🧪 頻道診斷<small>檢查分析數據為什麼沒有出來，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="⏰ 每日更新">⏰ 每日更新<small>每天早上自動更新，按一下看狀態與切換</small></button><button type="button" class="tbtn" data-t="📺 頻道管理">📺 頻道管理<small>改標題、改說明、查數據與還原，都先預覽再確認</small></button><button type="button" class="tbtn" data-t="✏️ 更改全部標題和說明">✏️ 更改全部標題和說明<small>標題與說明一起改，先看預覽，按確認才會改</small></button><button type="button" class="tbtn" data-t="🏷️ 只改標題">🏷️ 只改標題<small>只改影片標題，說明保持不變</small></button><button type="button" class="tbtn" data-t="📝 只改說明">📝 只改說明<small>只改影片說明，標題保持不變</small></button><button type="button" class="tbtn" data-t="🔖 只改標記">🔖 只改標記<small>只改影片標記（搜尋關鍵字），標題與說明保持不變</small></button><button type="button" class="tbtn" data-t="↩️ 還原標題">↩️ 還原標題<small>把最近一次的改動寫回去</small></button></details><details class="mgrp"><summary class="mgh">🎙️ 語音<i>▾</i></summary><button type="button" class="tbtn" data-web="sched">📅 說「今天行程」<small>說「今天行程」或「明天有什麼行程」，也能點這裡在網頁看</small></button><button type="button" class="tbtn" data-web="add">➕ 說「幫我記…」<small>說「幫我記明天下午三點開會」，小乖會記進行程（點這裡改用表單）</small></button><button type="button" class="tbtn" data-t="📊 查看持倉">📊 說「查看持倉」<small>語音只會打開卡片與查詢，買賣仍要在卡片按鈕上按</small></button><button type="button" class="tbtn" data-f="查詢案例 ">🔍 說「查詢案例 ○○」<small>點一下帶入輸入列，接著打關鍵字送出，也能直接講</small></button><p style="margin:12px 4px 4px;font-size:15px;line-height:1.7;color:var(--soft)">說「打開 LINE／Telegram／YouTube／IG／FB」直接開 App；說「導航到 ○○」開地圖；說「打電話給 ○○」撥號。</p></details><details class="mgrp"><summary class="mgh">📜 劇本<i>▾</i></summary><button type="button" class="tbtn" data-f="新增與神對話劇本：主題是 ">🎬 新增劇本<small>點一下帶入輸入列，接著打上這一集的主題送出，小乖照與神對話的寫法草擬</small></button><button type="button" class="tbtn" data-web="shen">📜 劇本全集<small>看全部與神對話劇本（點檔名展開、一鍵複製）</small></button></details><details class="mgrp"><summary class="mgh">📨 回覆<i>▾</i></summary><button type="button" class="tbtn" data-chat="📨 回覆留言">📨 回覆留言<small>貼上別人的留言，照與神對話的角度寫一段溫和的回覆，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-rp-img="1">📷 上傳截圖回覆<small>選一張留言的截圖，小乖讀出留言後照同樣的角度寫回覆</small></button><button type="button" class="tbtn" data-chat="🔎 Threads 搜尋">🔎 Threads 搜尋<small>搜別人的公開貼文，列出前 10 則（需 Meta 審核通過）</small></button></details><details class="mgrp"><summary class="mgh">🪶 軍師<i>▾</i></summary><button type="button" class="tbtn" data-f="智囊軍師 ">🪶 智囊軍師<small>點一下帶入輸入列，接著打問題送出</small></button><button type="button" class="tbtn" data-t="🧘 修行">🧘 修行<small>選主題，寫一篇修行文案，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="✍️ 貼文案改寫">✍️ 貼文案改寫<small>貼上一段文案，選主題照模板改寫成貼文與圖卡</small></button><button type="button" class="tbtn" data-t="💬 自動留言">💬 自動留言<small>按一下開啟或關閉，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="📕 7張＋PDF">📕 7張＋PDF<small>選主題，做成 7 張輪播圖卡與 PDF（約 1～2 分鐘）</small></button><button type="button" class="tbtn" data-t="👤 設定主角">👤 設定主角<small>短劇主角，一步步設定</small></button><button type="button" class="tbtn" data-t="👤 設定第二主角">👤 設定第二主角<small>短劇第二位主角（一男一女）</small></button><button type="button" class="tbtn" data-t="⚙️ 圖卡設定">⚙️ 圖卡設定<small>圖卡署名與文案標題</small></button><button type="button" class="tbtn" data-t="🕗 自動發文開關">🕗 自動發文<small>每天晚上自動發智囊軍師圖卡，按一下開啟或關閉</small></button></details><details class="mgrp"><summary class="mgh">💬 見證<i>▾</i></summary><button type="button" class="tbtn" data-t="💬 見證案例">💬 見證案例<small>看見證與分類，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="🗂️ 案例分類">🗂️ 案例分類<small>全部分類一覽</small></button><button type="button" class="tbtn" data-f="查詢案例 ">🔍 查詢案例<small>點一下帶入輸入列，接著打關鍵字送出</small></button><button type="button" class="tbtn" data-t="🔎 見證庫">🔎 見證庫<small>網頁找見證，一鍵分享</small></button></details><details class="mgrp"><summary class="mgh">📋 試算<i>▾</i></summary><button type="button" class="tbtn" data-cam="1">📋 傳明細表照片<small>選照片後，小乖會算出金額與 PV（結果在對話串）</small></button></details><details class="mgrp"><summary class="mgh">🔍 搜尋<i>▾</i></summary><button type="button" class="tbtn" data-t="📁 本機找">📁 本機找<small>存過的資料，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-f="上網找 ">🌐 上網找<small>點一下帶入輸入列，接著打要找的內容送出</small></button></details><details class="mgrp"><summary class="mgh">⚙ 設定<i>▾</i></summary><button type="button" class="tbtn" data-web="set">🔗 連線與同步<small>小乖網址、同步密碼</small></button><button type="button" class="tbtn" data-web="set">🔊 聲音<small>念出來、真人語音、連續對話</small></button><button type="button" class="tbtn" data-web="theme">☀︎ 外觀<small>白色／黑色系列切換</small></button></details></div></div>
+<div id="tmenu"><div class="box"><div class="sh"><b>☰ 選單</b><div class="sr"><button id="tmx" type="button" class="sx" aria-label="關閉">×</button></div></div><details class="mgrp"><summary class="mgh">🐾 小乖<i>▾</i></summary><button type="button" class="tbtn" data-t="❓ 說明">❓ 說明<small>小乖能做什麼、怎麼用，結果只在網頁顯示</small></button></details><details class="mgrp"><summary class="mgh">📜 與神對話<i>▾</i></summary><button type="button" class="tbtn" data-shen="1" id="shenBtn">📜 與神對話劇本<small id="shenSub">最新劇本，點一下在網頁開啟</small></button></details><details class="mgrp"><summary class="mgh">📅 行程<i>▾</i></summary><button type="button" class="tbtn" data-web="sched">📅 查看行程<small>接下來與過去的行程，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-web="add">➕ 新增行程<small>填名稱、日期與時間</small></button><button type="button" class="tbtn" data-web="paste">📋 貼上行程<small>一次貼多行，先預覽勾選再儲存</small></button></details><details class="mgrp"><summary class="mgh">📺 YT頻道<i>▾</i></summary><button type="button" class="tbtn" data-t="📺 頻道數據">📺 頻道數據<small>訂閱、觀看與最近影片，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="💡 改善建議">💡 改善建議<small>依頻道數據給出改善方向</small></button><button type="button" class="tbtn" data-t="🧪 頻道診斷">🧪 頻道診斷<small>檢查分析數據為什麼沒有出來，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="⏰ 每日更新">⏰ 每日更新<small>每天早上自動更新，按一下看狀態與切換</small></button><button type="button" class="tbtn" data-t="📺 頻道管理">📺 頻道管理<small>改標題、改說明、查數據與還原，都先預覽再確認</small></button><button type="button" class="tbtn" data-t="✏️ 更改全部標題和說明">✏️ 更改全部標題和說明<small>標題與說明一起改，先看預覽，按確認才會改</small></button><button type="button" class="tbtn" data-t="🏷️ 只改標題">🏷️ 只改標題<small>只改影片標題，說明保持不變</small></button><button type="button" class="tbtn" data-t="📝 只改說明">📝 只改說明<small>只改影片說明，標題保持不變</small></button><button type="button" class="tbtn" data-t="🔖 只改標記">🔖 只改標記<small>只改影片標記（搜尋關鍵字），標題與說明保持不變</small></button><button type="button" class="tbtn" data-t="↩️ 還原標題">↩️ 還原標題<small>把最近一次的改動寫回去</small></button></details><details class="mgrp"><summary class="mgh">🎙️ 語音<i>▾</i></summary><button type="button" class="tbtn" data-web="sched">📅 說「今天行程」<small>說「今天行程」或「明天有什麼行程」，也能點這裡在網頁看</small></button><button type="button" class="tbtn" data-web="add">➕ 說「幫我記…」<small>說「幫我記明天下午三點開會」，小乖會記進行程（點這裡改用表單）</small></button><button type="button" class="tbtn" data-f="查詢案例 ">🔍 說「查詢案例 ○○」<small>點一下帶入輸入列，接著打關鍵字送出，也能直接講</small></button><p style="margin:12px 4px 4px;font-size:15px;line-height:1.7;color:var(--soft)">說「打開 LINE／Telegram／YouTube／IG／FB」直接開 App；說「導航到 ○○」開地圖；說「打電話給 ○○」撥號。</p></details><details class="mgrp"><summary class="mgh">📜 劇本<i>▾</i></summary><button type="button" class="tbtn" data-f="新增與神對話劇本：主題是 ">🎬 新增劇本<small>點一下帶入輸入列，接著打上這一集的主題送出，小乖照與神對話的寫法草擬</small></button><button type="button" class="tbtn" data-web="shen">📜 劇本全集<small>看全部與神對話劇本（點檔名展開、一鍵複製）</small></button></details><details class="mgrp"><summary class="mgh">📨 回覆<i>▾</i></summary><button type="button" class="tbtn" data-chat="📨 回覆留言">📨 回覆留言<small>貼上別人的留言，照與神對話的角度寫一段溫和的回覆，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-rp-img="1">📷 上傳截圖回覆<small>選一張留言的截圖，小乖讀出留言後照同樣的角度寫回覆</small></button><button type="button" class="tbtn" data-chat="🔎 Threads 搜尋">🔎 Threads 搜尋<small>搜別人的公開貼文，列出前 10 則（需 Meta 審核通過）</small></button></details><details class="mgrp"><summary class="mgh">🪶 軍師<i>▾</i></summary><button type="button" class="tbtn" data-f="智囊軍師 ">🪶 智囊軍師<small>點一下帶入輸入列，接著打問題送出</small></button><button type="button" class="tbtn" data-t="🧘 修行">🧘 修行<small>選主題，寫一篇修行文案，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="✍️ 貼文案改寫">✍️ 貼文案改寫<small>貼上一段文案，選主題照模板改寫成貼文與圖卡</small></button><button type="button" class="tbtn" data-t="💬 自動留言">💬 自動留言<small>按一下開啟或關閉，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="📕 7張＋PDF">📕 7張＋PDF<small>選主題，做成 7 張輪播圖卡與 PDF（約 1～2 分鐘）</small></button><button type="button" class="tbtn" data-t="👤 設定主角">👤 設定主角<small>短劇主角，一步步設定</small></button><button type="button" class="tbtn" data-t="👤 設定第二主角">👤 設定第二主角<small>短劇第二位主角（一男一女）</small></button><button type="button" class="tbtn" data-t="⚙️ 圖卡設定">⚙️ 圖卡設定<small>圖卡署名與文案標題</small></button><button type="button" class="tbtn" data-t="🕗 自動發文開關">🕗 自動發文<small>每天晚上自動發智囊軍師圖卡，按一下開啟或關閉</small></button></details><details class="mgrp"><summary class="mgh">💬 見證<i>▾</i></summary><button type="button" class="tbtn" data-t="💬 見證案例">💬 見證案例<small>看見證與分類，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-t="🗂️ 案例分類">🗂️ 案例分類<small>全部分類一覽</small></button><button type="button" class="tbtn" data-f="查詢案例 ">🔍 查詢案例<small>點一下帶入輸入列，接著打關鍵字送出</small></button><button type="button" class="tbtn" data-t="🔎 見證庫">🔎 見證庫<small>網頁找見證，一鍵分享</small></button></details><details class="mgrp"><summary class="mgh">📋 試算<i>▾</i></summary><button type="button" class="tbtn" data-cam="1">📋 傳明細表照片<small>選照片後，小乖會算出金額與 PV（結果在對話串）</small></button></details><details class="mgrp"><summary class="mgh">🔍 搜尋<i>▾</i></summary><button type="button" class="tbtn" data-t="📁 本機找">📁 本機找<small>存過的資料，結果只在網頁顯示</small></button><button type="button" class="tbtn" data-f="上網找 ">🌐 上網找<small>點一下帶入輸入列，接著打要找的內容送出</small></button></details><details class="mgrp"><summary class="mgh">⚙ 設定<i>▾</i></summary><button type="button" class="tbtn" data-web="set">🔗 連線與同步<small>小乖網址、同步密碼</small></button><button type="button" class="tbtn" data-web="set">🔊 聲音<small>念出來、真人語音、連續對話</small></button><button type="button" class="tbtn" data-web="theme">☀︎ 外觀<small>白色／黑色系列切換</small></button></details></div></div>
 <div id="tres"><div class="box"><div class="sh"><b id="trt">📈 小乖</b><div class="sr"><button id="trx" type="button" class="sx" aria-label="關閉">×</button></div></div><div id="trbtn"></div><div id="trb"></div></div></div>
 <div id="sched"><div class="box">
  <div class="sh"><b>📅 行程</b><div class="sr"><button id="sSel" type="button" class="stxt">選取</button><button id="schedx" type="button" class="sx" aria-label="關閉">×</button></div></div>
@@ -1692,7 +1451,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     <div class="field">
       <label>AI 代理網址（Google Apps Script）</label>
       <input type="text" id="aiUrl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
-      <div class="hint">OpenAI 金鑰放在你的 Apps Script，不在瀏覽器。架設方式請看 GitHub 上的 ai-proxy/README.md。AI 集團、交易助手、小乖共用這組設定，填一次就好。</div>
+      <div class="hint">OpenAI 金鑰放在你的 Apps Script，不在瀏覽器。架設方式請看 GitHub 上的 ai-proxy/README.md。AI 集團、小乖共用這組設定，填一次就好。</div>
     </div>
 
     <div class="field">
@@ -1784,7 +1543,7 @@ const DEFAULTS = {
 const SYNC_COLS = ["todos","events","reminders","notes"];
 
 /* ============ AI 代理：OpenAI 金鑰放在 Google Apps Script，不在瀏覽器 ============ */
-// AI 集團、交易助手、小乖三個頁面共用這組設定（同一個網站，填一次就好）
+// AI 集團、小乖兩個頁面共用這組設定（同一個網站，填一次就好）
 const AI_PROXY_STORE = "xiaoguai_ai_proxy";
 function aiProxy(){
   try{ const p=JSON.parse(localStorage.getItem(AI_PROXY_STORE)||"{}"); return {url:String(p.url||"").trim(), pass:String(p.pass||"").trim()}; }
@@ -2021,90 +1780,8 @@ function todayDone(ty,id){
   else { const x=state.todos.find(y=>y.id===id); if(!x) return; x.done=on=!x.done; x.doneAt=on?Date.now():null; if(on) x.doneDay=t; else delete x.doneDay; }
   save(); renderHome(); toast(on?"已完成 ✓":"已取消完成");
 }
-/* 自動模擬持倉卡片：讀小乖網址的 autoPos（只讀）。先顯示上次的結果，再背景更新；沒設定或從沒開過就不顯示 */
-let POS_T=0;
-function posLoad(force){
-  if(!state.syncUrl||!state.syncKey) return;
-  if(!force&&Date.now()-POS_T<60000) return; POS_T=Date.now();
-  fetch(state.syncUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"autoPos",key:state.syncKey})})
-    .then(r=>r.json()).then(d=>{ if(!d||!d.ok) return; try{localStorage.setItem("xg_autopos",JSON.stringify(d));}catch(e){} posRender(d); }).catch(()=>{});
-}
-function posRender(d){
-  const wrap=document.getElementById("posWrap"), box=document.getElementById("posBox");
-  if(!wrap||!box) return;
-  if(!d||(!d.on&&!d.since&&!(d.positions||[]).length)){wrap.hidden=true;return;}
-  wrap.hidden=false;
-  const sg=v=>(v>=0?"+":"")+Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
-  const cls=v=>v>0?"up":v<0?"dn":"";
-  let h=`<div class="pos-head"><div><div class="pos-k">累積損益</div>`;
-  h+= d.pnl!=null ? `<div class="pos-big ${cls(d.pnl)}">${sg(d.pnl)}<small>${sg(d.ret)}%</small></div>` : `<div class="pos-big">—</div>`;
-  h+=`</div><span class="pos-st ${d.on?"":"off"}">${d.on?"● 執行中":"○ 已關閉"}</span></div>`;
-  const sub=[];
-  if(d.runFor) sub.push("已運行 "+esc(d.runFor));
-  if(d.perDay!=null) sub.push("日均 "+sg(d.perDay));
-  if(d.month!=null) sub.push("30 天推估 "+sg(d.month)+(d.days<7?"（未滿 7 天）":""));
-  if(sub.length) h+=`<div class="pos-sub">${sub.join("　·　")}</div>`;
-  const ps=d.positions||[];
-  if(!ps.length) h+=`<div class="pos-none">目前沒有持倉</div>`;
-  ps.forEach(x=>{
-    const f=v=>v==null?"—":Number(v).toFixed(x.prec);
-    h+=`<div class="pos-row"><div class="pos-l1"><span class="pos-dir ${x.dir==="buy"?"up":"dn"}">${x.dir==="buy"?"多":"空"}</span>`+
-       `<span class="pos-name">${esc(x.label)}　${esc(x.size)} 單位</span><span class="pos-upl ${cls(x.upl)}">${x.upl==null?"—":sg(x.upl)}</span></div>`+
-       `<div class="pos-l2"><span>${f(x.open)} → ${f(x.now)}</span><span>持續 ${esc(x.dur)}</span></div>`+
-       `<div class="pos-l3">停損 ${x.sl==null?"未設定":f(x.sl)}　停利 ${x.tp==null?"未設定":f(x.tp)}${x.since?"　·　"+esc(x.since)+" 開倉":""}</div></div>`;
-  });
-  const w=d.warn||[];
-  h+= w.length ? `<div class="pos-chk bad">${w.map(t=>"⚠️ "+esc(t)).join("<br>")}</div>` : `<div class="pos-chk">✅ 異常檢查：一切正常</div>`;
-  h+=`<div class="pos-foot">更新於 ${esc(d.at||"")}　·　點一下看完整回報</div>`;
-  box.innerHTML=h;
-  sigRender(d);
-}
-/* 交易訊號卡：每個商品一張，方向、條件完成幾格（碰到支撐區、15 分 K 掃停損、走出 123）、觸發價、停損、目標價 */
-function sigRender(d){
-  const wrap=document.getElementById("sigWrap"), box=document.getElementById("sigBox");
-  if(!wrap||!box) return;
-  const list=(d&&d.signals)||[];
-  if(!list.length){wrap.hidden=true;return;}
-  wrap.hidden=false;
-  box.innerHTML=list.map(x=>{
-    const f=v=>v==null?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:x.prec||0,maximumFractionDigits:x.prec||0});
-    const pct=v=>(v==null||!x.price)?"":(()=>{const r=(v/x.price-1)*100;return `<em class="${r>=0?"up":"dn"}">${r>=0?"+":""}${r.toFixed(2)}%</em>`;})();
-    const up=x.side==="buy";
-    const badge=x.hold?`<div class="sig-badge mid"><i>◉</i>持倉中</div>`
-      :x.side?`<div class="sig-badge ${up?"up":"dn"}"><i>${up?"↗":"↘"}</i>${up?"看漲":"看跌"}</div>`:`<div class="sig-badge mid"><i>…</i>觀望</div>`;
-    const step=x.hold?3:(x.step||0);
-    let grid="";
-    if(!x.hold){
-      grid= x.trig!=null
-        ? `<div class="sig-box"><b>觸發價</b><span>${f(x.trig)}${pct(x.trig)}</span></div><div class="sig-box"><b>停損價</b><span>${f(x.stop)}${pct(x.stop)}</span></div>`+
-          `<div class="sig-box"><b>目標價 1</b><span>${f(x.tp1)}${pct(x.tp1)}</span></div><div class="sig-box"><b>目標價 2</b><span>${f(x.tp2)}${pct(x.tp2)}</span></div>`
-        : `<div class="sig-box"><b>現價</b><span>${f(x.price)}</span></div><div class="sig-box"><b>${up?"支撐":"壓力"}</b><span>${f(x.level!=null?x.level:(up?x.sup:x.res))}${pct(x.level!=null?x.level:(up?x.sup:x.res))}</span></div>`+
-          `<div class="sig-box"><b>近 2 天低點</b><span>${f(x.sup)}</span></div><div class="sig-box"><b>近 2 天高點</b><span>${f(x.res)}</span></div>`;
-      grid=`<div class="sig-grid">${grid}</div>`;
-    }
-    const st=["碰到"+(up?"支撐":"壓力")+"區","15 分 K 掃停損","走出 123"].map((t,i)=>`<span class="${step>i?"on":"off"}">${t}</span>`).join("");
-    const key=String(x.name||x.label);
-    return `<details class="sig-card" data-k="${esc(key)}"${SIG_OPEN[key]?" open":""}><summary class="sig-top"><div><div class="sig-name">${esc(x.label)}<span class="sig-time">${esc(x.upd||"")}${sigNext(x.at)}</span></div>`+
-      `<div class="sig-big">${step}<small>/3</small><span class="sig-cap">進場條件</span></div><div class="sig-hint">點一下展開</div></div>${badge}<span class="sig-arw">⌄</span></summary>`+
-      `<div class="sig-body">`+grid+`<div class="sig-steps">${st}</div>`+
-      `<div class="sig-note">${esc(x.note||"")}</div>`+
-      `<div class="sig-foot">只在 IG 模擬帳戶自動下單；數字是依目前 K 線推算，不保證獲利。</div></div></details>`;
-  }).join("");
-  box.querySelectorAll(".sig-card").forEach(el=>el.addEventListener("toggle",()=>{
-    SIG_OPEN[el.dataset.k]=el.open; try{localStorage.setItem("xg_sigopen",JSON.stringify(SIG_OPEN));}catch(e){}
-  }));
-}
-/* 訊號每 15 分鐘由小乖重算一次：顯示下次大約幾點；超過 30 分鐘沒更新就提醒 */
-function sigNext(at){
-  const t=Number(at); if(!(t>0)) return "";
-  const nx=new Date(t+15*60000), hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
-  return Date.now()-t>30*60000 ? "　⚠️ 超過 30 分鐘沒更新" : "　下次約 "+hm(nx);
-}
-/* 交易訊號卡預設收合，點開才顯示；記住這支手機上哪幾張是打開的 */
-let SIG_OPEN={}; try{SIG_OPEN=JSON.parse(localStorage.getItem("xg_sigopen")||"{}")||{};}catch(e){SIG_OPEN={};}
 function renderHome(){
-  try{const c=JSON.parse(localStorage.getItem("xg_autopos")||"null");if(c)posRender(c);}catch(e){} posLoad(false);
-  renderHeader();
+    renderHeader();
   const now=new Date();
   document.getElementById("heroHi").textContent=greet();
   document.getElementById("heroDate").textContent=
@@ -2824,202 +2501,6 @@ checkReminders();
 setInterval(checkReminders,20000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ syncNow(); checkReminders(); if(document.getElementById("view-home").classList.contains("active")) renderHome(); } });
 </script>
-<!-- 交易面板（2026-11-18）：快速功能的「📈 交易」，結果只顯示在這個面板，不進聊天 -->
-<div id="xtr" onclick="if(event.target.id==='xtr')xtrClose()">
-  <div class="xtr-box" role="dialog" aria-modal="true" aria-labelledby="xtrT">
-    <div class="xtr-sh"><b id="xtrT">📈 交易</b><button type="button" class="xtr-x" onclick="xtrClose()" aria-label="關閉">×</button></div>
-    <div id="xtrMenu">
-      <div class="xtr-sec" style="margin-top:6px">🇺🇸 美股（IG）</div>
-      <button type="button" class="xtr-btn" onclick="xtrTicket()">⚡ 下單<small>選商品、數量與買賣，同一畫面看提案，確認後才送出</small></button>
-      <button type="button" class="xtr-btn" onclick="xtrRun('📊 查看持倉','📊 查看持倉')">📊 查看持倉<small>持倉、停損、停利與未實現損益</small></button>
-      <button type="button" class="xtr-btn" onclick="xtrRun('📊 查看持倉','💰 獲利查詢')">💰 獲利查詢<small>持倉的開倉成本、未實現損益，結果只在這裡顯示</small></button>
-      <button type="button" class="xtr-btn" onclick="xtrRun('📉 平倉','📉 平倉')">📉 平倉<small>先看平倉提案，確認後才平倉</small></button>
-      <button type="button" class="xtr-btn" onclick="xtrRun('📜 下單紀錄','📜 下單紀錄')">📜 下單紀錄<small>最近 10 筆，含獲利與虧損</small></button>
-      <button type="button" class="xtr-btn" onclick="xtrRun('🔔 交易提醒','🔔 交易提醒')">🔔 交易提醒<small>有交易訊號時推送提案，只推提案不自動下單</small></button>
-      <button type="button" class="xtr-btn" onclick="xtrRun('🤖 自動模擬','🤖 自動模擬單')">🤖 自動模擬單<small>只在 IG 模擬帳戶自動下單，看報酬率與開關；真實帳戶不會動</small></button>
-      <div class="xtr-sec" style="margin-top:22px">🇹🇼 台股（富邦）</div>
-      <button type="button" class="xtr-btn" onclick="xtrTW('行情與持倉')">📊 行情與持倉<small>台股查看，富邦 API 尚未接上，目前只顯示接上前的說明</small></button>
-      <button type="button" class="xtr-btn" onclick="xtrTW('連線狀態')">🔌 連線狀態<small>看富邦 API 接上到哪一步，以及還需要你做什麼</small></button>
-    </div>
-    <div id="xtrView" hidden>
-      <button type="button" class="xtr-back" onclick="xtrBack()">‹ 返回交易選單</button>
-      <div id="xtrBody"></div>
-      <div id="xtrAct" class="xtr-act"></div>
-    </div>
-  </div>
-</div>
-
-<script>
-/* 交易（2026-11-18）：沿用對話頁的交易邏輯，資料透過同一個小乖網址（Apps Script）的 talk 指令取得。
-   買賣與平倉只能按按鈕：按下先出提案，提案上的確認按鈕才會送出；語音不執行任何交易。 */
-const XT={p:'',n:1,look:null};
-function xtrOpen(){document.getElementById('xtr').classList.add('open');xtrBack();}
-function xtrClose(){document.getElementById('xtr').classList.remove('open');}
-function xtrBack(){document.getElementById('xtrMenu').hidden=false;document.getElementById('xtrView').hidden=true;document.getElementById('xtrT').textContent='📈 交易';}
-function xtrEl(p,cls,text){const d=document.createElement('div');if(cls)d.className=cls;if(text!==undefined)d.textContent=text;p.appendChild(d);return d;}
-function xtrBtn(p,label,fn,cls){const b=document.createElement('button');b.type='button';b.className=cls||'xtr-abtn';b.textContent=label;b.onclick=fn;p.appendChild(b);return b;}
-function xtrCfgOK(){return !!(state.syncUrl&&state.syncKey);}
-function xtrSetupMsg(){return '請先到「設定」填入小乖網址與同步密碼，才能使用交易。';}
-function xtrPost(ask,ms){
-  const ac=new AbortController();setTimeout(()=>ac.abort(),ms||60000);
-  return fetch(state.syncUrl,{method:'POST',signal:ac.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify({action:'talk',key:state.syncKey,ask:ask,image:'',voice:false,audio:'',audioType:''})})
-    .then(r=>r.text()).then(x=>{try{return JSON.parse(x);}catch(e){throw new Error('回應格式不對');}});
-}
-function xtrShowView(title){
-  document.getElementById('xtrMenu').hidden=true;document.getElementById('xtrView').hidden=false;
-  document.getElementById('xtrT').textContent=title;
-  const b=document.getElementById('xtrBody');b.textContent='';document.getElementById('xtrAct').textContent='';return b;
-}
-/* 一般查詢（持倉、平倉、紀錄、提醒）：結果只在面板顯示；按鈕（例如平倉的確認）照原樣帶回 */
-function xtrRun(q,title){
-  const body=xtrShowView(title||q);
-  if(!xtrCfgOK()){body.textContent=xtrSetupMsg();return;}
-  body.textContent='小乖想一下…';
-  xtrPost(q,120000).then(r=>{
-    if(/同步密碼不對/.test(r.say||'')){body.textContent='同步密碼不對，請到「設定」重新輸入。';return;}
-    body.textContent='';
-    if(/停損停利紀錄/.test(title||q))xtrRecs(body,r.show||r.say);else if(/持倉/.test(q)||/獲利/.test(title||''))xtrProfit(body,r.show||r.say);else xtrTrade(body,r.show||r.say);
-    xtrActs(document.getElementById('xtrAct'),r.buttons||[]);
-  }).catch(e=>{body.textContent='連線有問題，請再試一次（'+e.message+'）';});
-}
-function xtrActs(p,list){p.textContent='';list.forEach((l,i)=>xtrBtn(p,l,()=>xtrRun(l,l),i===0?'xtr-abtn main':'xtr-abtn'));}
-/* 台股（富邦證券）：目前只做查看說明，尚未連線；不提供下單按鈕，也不呼叫任何富邦服務 */
-function xtrTW(title){
-  const body=xtrShowView('🇹🇼 台股・'+title);
-  xtrEl(body,'xtr-warn soft','富邦證券 API 尚未接上。目前還看不到台股即時行情與持倉，也不能下單。');
-  xtrEl(body,'xtr-sec','接上前還需要完成的步驟');
-  const steps=[
-    '1. 向富邦證券申請新一代 API，取得憑證（.pfx）與憑證密碼。',
-    '2. 富邦的 SDK 需要 Python 等環境，要在一台可以長時間開著的電腦或伺服器上執行，Apps Script 無法直接呼叫。',
-    '3. 在那台電腦上架一個只讀的行情與持倉服務，並限定可連線的 IP。',
-    '4. 小乖的 Apps Script 再透過同步密碼呼叫這個服務，取回行情與持倉。',
-    '5. 下單功能要等安全機制確認後才做；屆時仍只能按按鈕、先出提案，確認後才送出。'
-  ];
-  steps.forEach(t=>xtrEl(body,'xtr-card xtr-t',t));
-  xtrEl(body,'xtr-note','帳號、密碼與憑證只放在伺服器或 Apps Script 的指令碼屬性，不會寫進程式碼或 GitHub。');
-}
-/* 交易結果：以「・」開頭的行是一筆持倉，做成獨立卡片；空行結束一張卡片；停損停利碰到的損益不顯示 */
-function xtrTrade(el,text){let card=null;
-  String(text||'').split('\n').forEach(l=>{const t=l.trim();
-    if(!t){card=null;return;}
-    if(/^(停損|停利)\s+\S+，碰到損益/.test(t))return;
-    if(/^・/.test(t)){card=xtrEl(el,'xtr-pos');xtrEl(card,'xtr-posh',t.slice(1).trim());return;}
-    const d=xtrEl(card||el,card?'xtr-posd':'xtr-line',t);
-    if(card&&/損益/.test(t))d.classList.add(/-\d/.test(t.replace(/[（(].*?[）)]/g,''))?'neg':'pos');
-  });}
-/* 停損停利紀錄：每筆一張可收合卡片，預設收合，只顯示標題與損益；點開看開倉、成本等細節 */
-function xtrRecs(el,text){let rec=null;
-  String(text||'').split('\n').forEach(l=>{const t=l.trim();
-    if(!t){rec=null;return;}
-    if(/^(停損|停利)\s+\S+，碰到損益/.test(t))return;
-    if(/^【/.test(t)){rec=null;xtrEl(el,'xtr-sec xtr-rsec',t.replace(/^【|】$/g,''));return;}
-    if(/^・目前沒有紀錄$/.test(t)){rec=null;xtrEl(el,'xtr-line',t.slice(1));return;}
-    if(/^・/.test(t)){
-      const d=document.createElement('details');d.className='xtr-rec';
-      const sm=document.createElement('summary');const h=xtrEl(sm,'xtr-rh',t.slice(1).trim());d.appendChild(sm);
-      rec={d:d,sm:sm,body:xtrEl(d,'xtr-rbody')};el.appendChild(d);return;}
-    if(rec){
-      if(/損益/.test(t)){const p=xtrEl(rec.sm,'xtr-rpnl '+(/-\d/.test(t.replace(/[（(].*?[）)]/g,''))?'neg':'pos'),t);return;}
-      xtrEl(rec.body,'xtr-line',t);return;}
-    xtrEl(el,'xtr-line',t);});}
-/* 獲利查詢：每筆持倉一張卡，方向與商品在上，開倉→現價在中間，未實現損益與投入成本在下 */
-function xtrTone(v){if(/未/.test(v))return'nt';return/-\d/.test(String(v).replace(/[（(].*?[）)]/g,''))?'neg':'pos';}
-function xtrPct(v){const m=String(v).match(/[（(]([+-]?[\d.]+%)[）)]/);return m?m[1]:'';}
-function xtrMoney(v){return String(v).replace(/[（(].*?[）)]/g,'').trim();}
-function xtrProfit(el,text){let card=null;
-  String(text||'').split('\n').forEach(l=>{const t=l.trim();
-    if(!t){card=null;return;}
-    if(/^・/.test(t)){card=xtrEl(el,'xtr-pcard');
-      const h=t.match(/^・(.+?)\s+(\S+?)\s*(?:📈|📉)\s*([\d.]+)\s*單位，開倉\s*([\d.]+)，現價\s*(\S+)$/);
-      if(!h){xtrEl(card,'xtr-pname',t.slice(1).trim());return;}
-      const top=xtrEl(card,'xtr-phead');xtrEl(top,'xtr-dir'+(/📈/.test(t)?'':' dn'),h[2]);xtrEl(top,'xtr-pname',h[1]);xtrEl(top,'xtr-psize',h[3]+' 單位');
-      const flow=xtrEl(card,'xtr-pflow');xtrEl(flow,'',h[4]);xtrEl(flow,'xtr-arr','→');xtrEl(flow,'xtr-now',h[5]);
-      return;}
-    if(card){let m;
-      if(/^開倉成本\s/.test(t))return;
-      if((m=t.match(/^投入成本\s+(.+)$/))){const r=xtrEl(card,'xtr-prow');xtrEl(r,'','投入成本');xtrEl(r,'',m[1]);return;}
-      if((m=t.match(/^未實現損益\s+(.+)$/))){const b=xtrEl(card,'xtr-pnl '+xtrTone(m[1]));xtrEl(b,'xtr-lb','未實現損益');const big=xtrEl(b,'xtr-big',xtrMoney(m[1]));const pc=xtrPct(m[1]);if(pc)xtrEl(big,'',' '+pc);return;}
-      if(/^(停損|停利)\s+\S+，碰到損益/.test(t))return;
-      xtrEl(card,'xtr-pn',t);return;}
-    xtrEl(el,'xtr-line',t);});}
-/* ---- 快速下單：選商品 → 讀看盤（唯讀）→ 按買進或賣出出提案 → 提案上的確認才送出 ---- */
-function xtrTicket(){xtrShowView('⚡ 下單');XT.look=null;xtrTktDraw();if(XT.p)xtrTktLoad();}
-function xtrParse(text){const o={raw:String(text||''),price:'',hi:'',lo:'',fib:[],ema:[],buySl:'',sellSl:'',entry:'',exit:''};
-  o.raw.split('\n').map(s=>s.trim()).forEach(t=>{let m;
-    if(!o.price&&(m=t.match(/^現價：(\S+)/)))o.price=m[1];
-    else if((m=t.match(/^・(\d\.\d+)：(\S+)$/)))o.fib.push([m[1],m[2]]);
-    else if((m=t.match(/高 (\d+(?:\.\d+)?)、低 (\d+(?:\.\d+)?)/)))o.hi=m[1],o.lo=m[2];
-    else if((m=t.match(/^EMA(\d+)：(\S+)$/)))o.ema.push([m[1],m[2]]);
-    else if((m=t.match(/^買進停損：(.+)$/)))o.buySl=m[1];
-    else if((m=t.match(/^賣出停損：(.+)$/)))o.sellSl=m[1];
-    else if(/^燈號：/.test(t)){try{o.lamps=JSON.parse(t.replace(/^燈號：/,''));}catch(e){}}
-    else if(/IG 歷史資料額度用完/.test(t))o.stale=t;
-    else if(/模式：/.test(t)){o.entry=t.replace(/^.*模式：/,'').replace(/（出場參考.*$/,'');const x=t.match(/出場參考：([^）]+)/);if(x)o.exit=x[1];}});
-  return o;}
-function xtrSl(s){return s?'停損 '+s.replace(/ ／.*/,'')+' ／ 停利 '+s.replace(/.*停利：/,''):'';}
-function xtrSlLines(p,s){if(!s)return;xtrEl(p,'xtr-slt','停損 '+s.replace(/ ／.*/,''));xtrEl(p,'xtr-slt','停利 '+s.replace(/.*停利：/,''));}
-function xtrTktDraw(){const bx=document.getElementById('xtrBody');bx.textContent='';
-  const seg=xtrEl(bx,'xtr-seg');
-  ['黃金','原油','納指'].forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;if(XT.p===n)b.className='on';
-    b.onclick=()=>{XT.p=n;XT.look=null;xtrTktDraw();xtrTktLoad();};seg.appendChild(b);});
-  const body=xtrEl(bx,'','');body.id='xtrTkBody';
-  if(!XT.p)xtrEl(body,'xtr-note','請先選商品，會顯示現價、費波那契與 EMA 進出場。');
-  else if(XT.look)xtrCards(body,XT.look);
-  else xtrEl(body,'xtr-note','小乖讀取看盤中…');
-  const out=xtrEl(bx,'xtr-out');out.id='xtrOut';}
-function xtrTktBody(){return document.getElementById('xtrTkBody');}
-function xtrTktLoad(){const p=XT.p;if(!p)return;
-  if(!xtrCfgOK()){const b=xtrTktBody();if(b){b.textContent='';xtrEl(b,'xtr-warn',xtrSetupMsg());}return;}
-  xtrPost('看盤'+p,60000).then(r=>{
-    if(XT.p!==p)return;
-    if(/同步密碼不對/.test(r.say||'')){const b=xtrTktBody();if(b){b.textContent='';xtrEl(b,'xtr-warn','同步密碼不對，請到「設定」重新輸入。');}return;}
-    XT.look=xtrParse(r.show||r.say);xtrTktDraw();
-  }).catch(e=>{if(XT.p!==p)return;const b=xtrTktBody();if(b){b.textContent='';xtrEl(b,'xtr-warn','連線有問題，請再試一次（'+e.message+'）');}});}
-function xtrPxLine(p){const w=xtrEl(p,'xtr-pxl');xtrEl(w,'xtr-pxt','現價');}
-function xtrCards(body,o){body.textContent='';
-  if(!o.price){xtrEl(body,'xtr-warn',o.raw||'看盤資料取不到');return;}
-  if(o.stale)xtrEl(body,'xtr-warn soft',o.stale);
-  const px=Number(o.price);
-  let c=xtrEl(body,'xtr-card xtr-hero');xtrEl(c,'xtr-lb',XT.p+' 現價');xtrEl(c,'xtr-px',o.price);
-  c=xtrEl(body,'xtr-card');xtrEl(c,'xtr-sec','費波那契回檔');xtrEl(c,'xtr-sub','自動抓 4 小時線近 30 根已收盤 K 線的高低點');
-  let near=-1,best=Infinity;o.fib.forEach((f,i)=>{const d=Math.abs(Number(f[1])-px);if(d<best){best=d;near=i;}});
-  const lad=xtrEl(c,'xtr-lad');let pxDone=false;
-  o.fib.forEach((f,i)=>{
-    if(!pxDone&&Number(f[1])<px){xtrPxLine(lad);pxDone=true;}
-    const r=xtrEl(lad,'xtr-lv'+(i===near?' near':''));xtrEl(r,'xtr-r',f[0]);xtrEl(r,'xtr-vv',f[1]);xtrEl(r,'xtr-d',i===near?'最近':(Number(f[1])>px?'上方':'下方'));});
-  if(!pxDone)xtrPxLine(lad);
-  if(o.hi)xtrEl(c,'xtr-sub','高點 '+o.hi+'　低點 '+o.lo);
-  c=xtrEl(body,'xtr-card');xtrEl(c,'xtr-sec','EMA 進場與出場');
-  const eg=xtrEl(c,'xtr-emas');o.ema.forEach(e=>{const v=Number(e[1]);const cl=(isNaN(v)||v===px)?'neu':(px>v?'bull':'bear');const d=xtrEl(eg,'xtr-em '+cl);xtrEl(d,'xtr-ep','EMA'+e[0]);xtrEl(d,'xtr-ev',e[1]);});
-  const L=o.lamps||{};const lp=(p,k,t,kind)=>{const r=xtrEl(p,'xtr-lamp'+(L[k]?' on '+kind:''));xtrEl(r,'xtr-dot','');xtrEl(r,'xtr-lt',t);};
-  const entryOn=/進場點/.test(o.entry);
-  const r1=xtrEl(c,'xtr-rule');xtrEl(r1,'xtr-k','進場點');
-  lp(r1,'up','做多：EMA6 上穿 EMA21','bull');lp(r1,'above','做多：現價在 EMA200 之上','bull');
-  lp(r1,'down','做空：EMA6 下穿 EMA21','bear');lp(r1,'below','做空：現價在 EMA200 之下','bear');
-  xtrEl(r1,'xtr-st'+(entryOn?' on':''),entryOn?o.entry:'目前無新進場訊號');
-  const r2=xtrEl(c,'xtr-rule');xtrEl(r2,'xtr-k','出場點');
-  lp(r2,'exDn','EMA6 下穿 EMA12（多單出場參考）','bear');lp(r2,'exUp','EMA6 上穿 EMA12（空單出場參考）','bull');
-  xtrEl(r2,'xtr-st'+(o.exit?' on':''),o.exit?'已出現：'+o.exit:'尚未出現');
-  c=xtrEl(body,'xtr-card');xtrEl(c,'xtr-sec','下單');
-  const q=xtrEl(c,'xtr-qty');
-  xtrBtn(q,'−',()=>{if(XT.n>1){XT.n--;xtrTktDraw();}},'');
-  xtrEl(q,'xtr-qn',XT.n+' 單位');
-  xtrBtn(q,'＋',()=>{if(XT.n<5){XT.n++;xtrTktDraw();}},'');
-  const pair=xtrEl(c,'xtr-pair');
-  const cb=xtrEl(pair,'xtr-col');xtrSlLines(cb,o.buySl);xtrBtn(cb,'買進',()=>xtrSend('buy'),'xtr-tk buy');
-  const cs=xtrEl(pair,'xtr-col');xtrSlLines(cs,o.sellSl);xtrBtn(cs,'賣出',()=>xtrSend('sell'),'xtr-tk sell');
-  xtrEl(c,'xtr-hint','買進與賣出只能按按鈕，按下後先出提案，確認後才送出。費波那契與 EMA 只是參考，不保證獲利。');
-}
-function xtrSend(side){if(!XT.p)return;const out=document.getElementById('xtrOut');if(!out)return;
-  if(!xtrCfgOK()){out.textContent=xtrSetupMsg();return;}
-  out.textContent='小乖送出提案中…';
-  xtrPost((side==='buy'?'買進':'賣出')+XT.p+' '+XT.n,60000).then(r=>{
-    if(/同步密碼不對/.test(r.say||'')){out.textContent='同步密碼不對，請到「設定」重新輸入。';return;}
-    out.textContent='';xtrTrade(out,r.show||r.say);
-    const a=xtrEl(out,'xtr-act');xtrActs(a,r.buttons||[]);
-  }).catch(e=>{out.textContent='連線有問題，請再試一次（'+e.message+'）';});}
-</script>
 
 <script>
 /* 對話引擎（併入自原本的 Talk.html）*/
@@ -3065,12 +2546,12 @@ function optSave(){$('real').disabled=!$('spk').checked;try{localStorage.setItem
 $('pwshow').onclick=()=>{$('pw').type=$('pw').type==='password'?'text':'password';};
 if(!KEY||!TURL)login();const log=$('log'),hint=$('hint');
 let busy=false,trec=null,photo=null;const Q=[];setInterval(()=>{if(!busy&&Q.length){const a=Q.shift();send(a[0],a[1],a[2]);}},300);
-const QCATS=[['常用',['💎 選單','📋 試算','🛒 下單','🪶 智囊軍師','⏰ 今天行程','✅ 我的待辦']],['交易',['📈 交易','📊 查看持倉','📉 平倉','📜 下單紀錄','🔔 交易提醒']],['影片與案例',['🎬 剪 Reels','🎞️ 剪大片','📕 7張＋PDF','🗂️ 案例分類','💬 見證案例','🔍 查詢案例']],['找東西',['📁 本機找','🌐 上網找']],['行程',['➕ 新增行程','🗑️ 刪除行程']],['設定與其他',['👤 設定主角','💬 自動留言','🎤 換聲音','⚙️ 圖卡設定','🎙️ 語音快捷指令','❓ 說明']]];
+const QCATS=[['常用',['💎 選單','📋 試算','🛒 下單','🪶 智囊軍師','⏰ 今天行程','✅ 我的待辦']],['影片與案例',['🎬 剪 Reels','🎞️ 剪大片','📕 7張＋PDF','🗂️ 案例分類','💬 見證案例','🔍 查詢案例']],['找東西',['📁 本機找','🌐 上網找']],['行程',['➕ 新增行程','🗑️ 刪除行程']],['設定與其他',['👤 設定主角','💬 自動留言','🎤 換聲音','⚙️ 圖卡設定','🎙️ 語音快捷指令','❓ 說明']]];
 const MENU=[].concat(...QCATS.map(c=>c[1]));
 // 「⚡ 最新一張」：網頁讀不到相簿，改叫 iPhone 捷徑「試算報表」自動抓最新照片
 const LATEST='⚡ 最新一張';
 // 點一下 ⚡ 快速功能展開，從類別下拉選單選一個就送出（使用者 2026-10-24：按鈕太多）
-function runChip(t){if(t==='📈 交易'){openTradeMenu();return;}if(t==='📋 試算'){$('q').value='試算';pickPhoto(false);return;}if(t===LATEST){location.href='shortcuts://run-shortcut?name='+encodeURIComponent('試算報表');return;}if(t==='📷 選照片'){pickPhoto(false);return;}if(t==='📸 拍照'){pickPhoto(true);return;}if(t==='🎙️ 語音快捷指令'){vsOpen();return;}send(t);}
+function runChip(t){if(t==='📋 試算'){$('q').value='試算';pickPhoto(false);return;}if(t===LATEST){location.href='shortcuts://run-shortcut?name='+encodeURIComponent('試算報表');return;}if(t==='📷 選照片'){pickPhoto(false);return;}if(t==='📸 拍照'){pickPhoto(true);return;}if(t==='🎙️ 語音快捷指令'){vsOpen();return;}send(t);}
 function chips(list){const c=$('chips');c.innerHTML='';const ask=list&&list.length;if(ask)list=[LATEST].concat(list.filter(t=>t!==LATEST));
  if(!ask){const tg=document.createElement('button');tg.className='chip';tg.id='qtog';tg.setAttribute('aria-expanded','false');tg.textContent='⚡ 快速功能 ▾';
   const sel=document.createElement('select');sel.id='qsel';sel.hidden=true;sel.setAttribute('aria-label','快速功能');
@@ -3206,7 +2687,7 @@ function sendReplyPhoto(du){if(!KEY||!TURL){login();return;}add('📷 截圖','m
 function send(q,img,aud){q=(q||'').trim();if(/回覆留言|上傳截圖/.test(q)){rpOpen();}else if(/^(取消|不用|算了)$/.test(q)){rpClose();}if(busy){if(q||img||aud){Q.push([q,img,aud]);if(q&&$('q').value.trim()===q)$('q').value='';}return;}if(!q&&!img&&!aud)return;
  if(!img&&!aud){const ap=appOf(q);if(ap){add(q,'me');$('q').value='';openApp(ap);return;}const la=localAct(q);if(la){add(q,'me');$('q').value='';localOpen(la);return;}}busy=true;const tm={s:Date.now()};const me=add(aud?'🎤 …':q,'me',img);$('q').value='';const w=add(aud?'小乖在聽你說的話…':'小乖想一下…','xg');hint.textContent='';
  if(!KEY||!TURL){busy=false;w.textContent='請先完成連線設定';login();return;}
- P(aud?{action:'transcribe',key:KEY,audio:aud.b64,audioType:aud.mime}:{action:'talk',key:KEY,ask:q,image:img?img.split(',')[1]:'',voice:$('spk').checked&&$('real').checked,audio:'',audioType:''}).then(t=>{if(!aud)return t;tm.t1=Date.now();const h=toTW(t.heard||'');if(!h){me.textContent='🎤 （沒聽清楚）';busy=false;return {say:'抱歉，我沒聽清楚，請再說一次。',show:'抱歉，我沒聽清楚，請再說一次。',buttons:[]};}const cs=h.replace(/[\s。．.！!？?，,、]+/g,'');if(tradeVoice(cs)){me.remove();w.remove();busy=false;convOff('買賣與平倉不能用語音，請在卡片按鈕上確認');add('🔒 「'+h+'」是買賣或平倉，不能用語音執行。請到卡片上按按鈕，確認後才會送出。','xg');return null;}   // 買賣與平倉一律不經語音執行，只能用卡片按鈕
+ P(aud?{action:'transcribe',key:KEY,audio:aud.b64,audioType:aud.mime}:{action:'talk',key:KEY,ask:q,image:img?img.split(',')[1]:'',voice:$('spk').checked&&$('real').checked,audio:'',audioType:''}).then(t=>{if(!aud)return t;tm.t1=Date.now();const h=toTW(t.heard||'');if(!h){me.textContent='🎤 （沒聽清楚）';busy=false;return {say:'抱歉，我沒聽清楚，請再說一次。',show:'抱歉，我沒聽清楚，請再說一次。',buttons:[]};}const cs=h.replace(/[\s。．.！!？?，,、]+/g,'');
 me.remove();w.remove();busy=false;send(h);return null;})   // 辨識完成的內容一律直接送出執行（買賣與平倉已在上面擋下），不再留在輸入框
  .then(r=>{if(!r)return;busy=false;if(aud)console.info('[小乖計時] 轉文字 '+(tm.t1-tm.s)+'ms、小乖回答＋語音 '+(Date.now()-tm.t1)+'ms');if(/同步密碼不對/.test(r.say)){login('同步密碼不對，請重新輸入');}const ap=aud&&appOf(r.heard);if(ap)return openApp(ap,w);if(!rpCard(w,r.show||r.say)){w.textContent='';lk(w,r.show||r.say);}caseCards(w,r.cases);if(aud){const tt=document.createElement('div');tt.style.cssText='font-size:12px;opacity:.6;margin-top:6px';tt.textContent='⏱ 轉文字 '+((tm.t1-tm.s)/1000).toFixed(1)+' 秒｜回答＋語音 '+((Date.now()-tm.t1)/1000).toFixed(1)+' 秒';w.appendChild(tt);}(r.imgs&&r.imgs.length?r.imgs:(r.img?[r.img]:[])).slice().reverse().forEach(src=>{const i=new Image();i.className='card';i.alt='智囊軍師圖卡';i.onload=()=>{log.scrollTop=1e9;};i.src=src;thumb(src,th=>{i.dataset.th=th;saveLog();});w.insertBefore(i,w.firstChild);});saveLog();chips(r.buttons);if((r.buttons||[]).indexOf('📷 選照片')>=0){convOff('按「⚡ 最新一張」用相簿最新的照片試算，或按「📷 選照片」自己選');}else if(/有事再叫我/.test(r.say))convOff('好，有事再按麥克風叫我');if(aud&&$('spk').checked&&$('real').checked&&r.say)speakReal(r.say);else speak(r.say,/碰到損益/.test(r.say)?'':r.audio);})
  .catch(e=>{busy=false;w.textContent='連線有問題，請確認網址，再試一次（'+(e.name==='AbortError'?'小乖回應太久，請再說一次':e.message)+'）';});}
@@ -3252,7 +2733,7 @@ async function micStart(){
 }
 function micStop(){if(mr&&mr.state!=='inactive'){try{mr.stop();}catch(e){micCleanup();return;}stopT=setTimeout(micCleanup,1500);}else micCleanup();}
 // 邊聽邊執行（只限唯讀指令）：錄音中每 2.5 秒取出這一段聲音，直接從錄音用的音訊路徑取樣（不另開錄音器、不另開即時辨識），
-// 有聲音才送去辨識；比對到「查看持倉」「今天行程」「查詢案例 ○○」就直接執行。完整錄音與輸入框的結果不變。
+// 有聲音才送去辨識；比對到「今天行程」「查詢案例 ○○」就直接執行。完整錄音與輸入框的結果不變。
 let rtNode=null,rtGain=null,rtBusy=false,rtBuf=[],rtN=0,rtText='',rtFired=new Set();
 const RT_SEC=2.5;
 function rtTap(ac){
@@ -3294,13 +2775,10 @@ function rtSend(x,rate){
  fr.onerror=()=>{rtBusy=false;};
  fr.readAsDataURL(rtWav(x,rate));
 }
-// 買賣與平倉：語音一律不執行（不論整句或句中），免得誤下單；提示改用卡片按鈕確認（2026-10-29）
-function tradeVoice(t){return /(買進|買入|賣出|平倉|平掉)/.test(t)||/^(幫我|請|小乖)?[買賣]/.test(t);}
 // 唯讀指令判斷：邊聽邊執行用句尾比對（exact=false）；整段錄音要整句就是指令才自動執行（exact=true），免得「我想看查看持倉」誤觸
 function roCmd(t,exact){
  const e=exact?'^':'';let m;
- if(new RegExp(e+'(查看持倉|看持倉|查持倉|看看持倉)'+'$').test(t))return '查看持倉';
- if(new RegExp(e+'(今天行程|今日行程|今天的行程|今天有什麼行程)'+'$').test(t))return '今天行程';
+  if(new RegExp(e+'(今天行程|今日行程|今天的行程|今天有什麼行程)'+'$').test(t))return '今天行程';
  if((m=t.match(new RegExp(e+'(查詢案例|查案例|找案例)(\\S{1,8})'+'$'))))return '查詢案例 '+m[2];
  return null;
 }
@@ -3573,42 +3051,8 @@ $('schedx').onclick=closeSched;
 // 右上角 ☰ 選單：對齊 LINE 的大項目（小乖、行程、交易、軍師、見證、試算、搜尋、頻道）再加 ⚙ 設定。交易等結果只顯示在網頁面板，不送進對話串（下單仍要按提案的確認）；data-f 只帶入輸入列，data-cam 開照片選擇
 function openT(){if(!KEY||!TURL){login();return;}$('tmenu').style.display='flex';}
 function closeT(){$('tmenu').style.display='none';}
-// 快速功能的「📈 交易」（使用者 2026-11-18：首頁同步小乖主頁）：打開 ☰ 選單並展開交易群組，按鈕與面板沿用原本的交易功能
-function openTradeMenu(){if(!KEY||!TURL){login();return;}openT();const g=$('mgTrade');if(g){g.open=true;setTimeout(()=>g.scrollIntoView({block:'start'}),0);}}
 $('ham').onclick=openT;$('tmx').onclick=closeT;
 $('tmenu').onclick=e=>{if(e.target.id==='tmenu')closeT();};
-// 交易結果：以「・」開頭的每一行是一筆持倉，做成獨立卡片；空行結束一張卡片
-function tradeView(el,text){let card=null;
- String(text||'').split('\n').forEach(l=>{const t=l.trim();
-  if(!t){card=null;return;}
-  if(/^(停損|停利)\s+\S+，碰到損益/.test(t))return;
-  if(/^・/.test(t)){card=document.createElement('div');card.className='tpos';const h=document.createElement('div');h.className='tposh';h.textContent=t.slice(1).trim();card.appendChild(h);el.appendChild(card);return;}
-  const d=document.createElement('div');d.className=card?'tposd':'tline';
-  if(card&&/損益/.test(t))d.classList.add(/-\d/.test(t.replace(/[（(].*?[）)]/g,''))?'pos':'neg');
-  lk(d,t);(card||el).appendChild(d);});}
-// 獲利查詢（交易 App 列表版面）：每筆持倉一張卡，上方方向與商品，中間開倉→現價與未實現損益，下方開倉成本與投入成本（停損停利碰到損益不顯示）；未取得或未設定的行照原樣顯示
-function pEl(p,cls,text){const d=document.createElement('div');d.className=cls;d.textContent=text;p.appendChild(d);return d;}
-function pTone(v){if(/未/.test(v))return'tn-nt';return/-\d/.test(String(v).replace(/[（(].*?[）)]/g,''))?'tn-pos':'tn-neg';}
-function pPct(v){const m=String(v).match(/[（(]([+-]?[\d.]+%)[）)]/);return m?m[1]:'';}
-function pMoney(v){return String(v).replace(/[（(].*?[）)]/g,'').trim();}
-function profitView(el,text){let card=null;
- String(text||'').split('\n').forEach(l=>{const t=l.trim();
-  if(!t){card=null;return;}
-  if(/^・/.test(t)){card=pEl(el,'pcard','');
-    const h=t.match(/^・(.+?)\s+(\S+?)\s*(?:📈|📉)\s*([\d.]+)\s*單位，開倉\s*([\d.]+)，現價\s*(\S+)$/);
-    if(!h){pEl(card,'pname',t.slice(1).trim());return;}
-    const top=pEl(card,'phead','');pEl(top,'pdir '+(/📈/.test(t)?'up':'dn'),h[2]);pEl(top,'pname',h[1]);pEl(top,'psize',h[3]+' 單位');
-    const main=pEl(card,'pmain','');const flow=pEl(main,'pflow','');
-    pEl(flow,'pv',h[4]);pEl(flow,'parr','→');pEl(flow,'pv pv-now',h[5]);
-    card.pmain=main;return;}
-  if(card){let m;
-    if(/^開倉成本\s/.test(t))return;
-    if((m=t.match(/^投入成本\s+(.+)$/))){const r=pEl(card,'prow','');pEl(r,'plb','投入成本');pEl(r,'pv',m[1]);return;}
-    if((m=t.match(/^未實現損益\s+(.+)$/))){const b=pEl(card.pmain||card,'pbig '+pTone(m[1]),'');pEl(b,'plb','未實現損益');const r=pEl(b,'pbrow','');pEl(r,'pbv',pMoney(m[1]));const pc=pPct(m[1]);if(pc)pEl(r,'ppc',pc);return;}
-    if(/^(停損|停利)\s+\S+，碰到損益/.test(t))return;
-    pEl(card,'pnote',t);return;}
-  chanAdd(el,'tline',t);});}
-// 交易的結果只顯示在這個網頁面板，不送進對話串（按鈕也都留在面板裡）
 // 頻道數據卡片的按鈕：兩欄一組、等寬，跟 LINE 的卡片排法一樣
 function chanGrid(bs){
   bs.style.display='grid';bs.style.gridTemplateColumns='1fr 1fr';bs.style.gap='8px';
@@ -3623,89 +3067,6 @@ function chanGrid(bs){
   bs.appendChild(mk('🔗 開啟頻道',true,false,null,'https://www.youtube.com/channel/UCE4E-lnj5eEvFy2l-Ut-NHQ'));
 }
 function webAsk(q,title){const bx=$('trb'),bs=$('trbtn');$('trt').textContent=title||q;bx.textContent='小乖想一下…';bs.innerHTML='';$('tres').style.display='flex';P({action:'talk',key:KEY,ask:q,image:'',voice:false,audio:'',audioType:''},120000).then(r=>{if(/同步密碼不對/.test(r.say)){closeWeb();login('同步密碼不對，請重新輸入');return;}bx.textContent='';chanRender(bx,r.show||r.say,q,title);if(/頻道數據/.test(q))chanGrid(bs);else{bs.style.display='';bs.style.gridTemplateColumns='';bs.style.gap='';(r.buttons||[]).forEach(l=>{const b=document.createElement('button');b.type='button';b.className='tbtn';b.textContent=l;b.onclick=()=>webAsk(l);bs.appendChild(b);});}}).catch(e=>{const slow=e.name==='AbortError'||/Load failed|aborted/i.test(e.message);bx.textContent=slow?'小乖這次想太久了（頻道改善建議要查 YouTube 再請 AI 寫，通常要半分鐘以上），請再按一次。':'連線有問題，請再試一次（'+e.message+'）';});}
-// 快速下單（2026-11-18 依預覽重做）：選商品後先讀看盤（唯讀：現價、費波那契、EMA 進出場），再按買進或賣出出提案；提案的確認按鈕照舊，買賣只能按按鈕
-const TKT={p:'',n:1,look:null};
-function openTicket(){$('trt').textContent='⚡ 快速下單';$('trbtn').innerHTML='';$('tres').style.display='flex';TKT.look=null;tktDraw();if(TKT.p)tktLoad();}
-function tktParse(text){const o={raw:String(text||''),price:'',hi:'',lo:'',fib:[],ema:[],buySl:'',sellSl:'',entry:'',exit:''};
- o.raw.split('\n').map(s=>s.trim()).forEach(t=>{let m;
-  if(!o.price&&(m=t.match(/^現價：(\S+)/)))o.price=m[1];
-  else if((m=t.match(/^・(\d\.\d+)：(\S+)$/)))o.fib.push([m[1],m[2]]);
-  else if((m=t.match(/高 (\d+(?:\.\d+)?)、低 (\d+(?:\.\d+)?)/)))o.hi=m[1],o.lo=m[2];
-  else if((m=t.match(/^EMA(\d+)：(\S+)$/)))o.ema.push([m[1],m[2]]);
-  else if((m=t.match(/^買進停損：(.+)$/)))o.buySl=m[1];
-  else if((m=t.match(/^賣出停損：(.+)$/)))o.sellSl=m[1];
-  else if(/^燈號：/.test(t)){try{o.lamps=JSON.parse(t.replace(/^燈號：/,''));}catch(e){}}
-  else if(/IG 歷史資料額度用完/.test(t))o.stale=t;
-  else if(/模式：/.test(t)){o.entry=t.replace(/^.*模式：/,'').replace(/（出場參考.*$/,'');const x=t.match(/出場參考：([^）]+)/);if(x)o.exit=x[1];}});
- return o;}
-function tktEl(p,cls,text){const d=document.createElement('div');if(cls)d.className=cls;if(text!==undefined)d.textContent=text;p.appendChild(d);return d;}
-function tktDraw(){const bx=$('trb');bx.innerHTML='';$('trbtn').innerHTML='';
- const seg=tktEl(bx,'qseg');
- ['黃金','原油','納指'].forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;if(TKT.p===n)b.className='on';b.onclick=()=>{TKT.p=n;TKT.look=null;tktDraw();tktLoad();};seg.appendChild(b);});
- const body=tktEl(bx,'qbody');
- if(!TKT.p)tktEl(body,'qnote','請先選商品，會顯示現價、費波那契與 EMA 進出場。');
- else if(TKT.look)tktCards(body,TKT.look);
- else tktEl(body,'qnote','小乖讀取看盤中…');
- tktEl(bx,'',undefined).id='tktout';}
-function tktLoad(){const p=TKT.p;if(!p)return;
- P({action:'talk',key:KEY,ask:'看盤'+p,image:'',voice:false,audio:'',audioType:''}).then(r=>{
-  if(/同步密碼不對/.test(r.say)){closeWeb();login('同步密碼不對，請重新輸入');return;}
-  if(TKT.p!==p)return;
-  TKT.look=tktParse(r.show||r.say);tktDraw();
- }).catch(e=>{if(TKT.p!==p)return;const body=document.querySelector('#trb .qbody');if(body){body.innerHTML='';tktEl(body,'qnote','連線有問題，請再試一次（'+e.message+'）');}});}
-function tktSlLines(p,s){if(!s)return;tktEl(p,'qslt','停損 '+s.replace(/ ／.*/,''));tktEl(p,'qslt','停利 '+s.replace(/.*停利：/,''));}
-function tktCards(body,o){body.innerHTML='';
- if(!o.price){tktEl(body,'qwarn',o.raw||'看盤資料取不到');return;}
- if(o.stale)tktEl(body,'qwarn qwarn-soft',o.stale);
- const px=Number(o.price);
- // 現價
- let c=tktEl(body,'qcard qhero');tktEl(c,'qlb',TKT.p+' 現價');tktEl(c,'qpx',o.price);
- // 費波那契階梯（高到低），現價插在正確位置，最近的一檔標示
- c=tktEl(body,'qcard');tktEl(c,'qsec','費波那契回檔');tktEl(c,'qsub','自動抓 4 小時線近 30 根已收盤 K 線的高低點');
- let near=-1,best=Infinity;o.fib.forEach((f,i)=>{const d=Math.abs(Number(f[1])-px);if(d<best){best=d;near=i;}});
- const lad=tktEl(c,'qlad');let pxDone=false;
- o.fib.forEach((f,i)=>{
-  if(!pxDone&&Number(f[1])<px){tktEl(tktEl(lad,'qpxl'),'qpxt','現價');pxDone=true;}
-  const r=tktEl(lad,'qlv'+(i===near?' near':''));tktEl(r,'qr',f[0]);tktEl(r,'qv',f[1]);tktEl(r,'qd',i===near?'最近':(Number(f[1])>px?'上方':'下方'));});
- if(!pxDone)tktEl(tktEl(lad,'qpxl'),'qpxt','現價');
- if(o.hi)tktEl(c,'qhl','高點 '+o.hi+'　低點 '+o.lo);
- // EMA 與進出場
- c=tktEl(body,'qcard');tktEl(c,'qsec','EMA 進場與出場');
- const eg=tktEl(c,'qemas');o.ema.forEach(e=>{const v=Number(e[1]);const cl=(isNaN(v)||v===px)?'neu':(px>v?'bull':'bear');const d=tktEl(eg,'qem '+cl);tktEl(d,'qp','EMA'+e[0]);tktEl(d,'qev',e[1]);});
- const tL=o.lamps||{};const tlp=(p,k,t,kind)=>{const r=tktEl(p,'qlamp'+(tL[k]?' on '+kind:''));tktEl(r,'qdot','');tktEl(r,'qlt',t);};
- const entryOn=/進場點/.test(o.entry);
- const r1=tktEl(c,'qrule');tktEl(r1,'qk','進場點');
- tlp(r1,'up','做多：EMA6 上穿 EMA21','bull');tlp(r1,'above','做多：現價在 EMA200 之上','bull');
- tlp(r1,'down','做空：EMA6 下穿 EMA21','bear');tlp(r1,'below','做空：現價在 EMA200 之下','bear');
- tktEl(r1,'qst'+(entryOn?' on':''),entryOn?o.entry:'目前無新進場訊號');
- const r2=tktEl(c,'qrule');tktEl(r2,'qk','出場點');
- tlp(r2,'exDn','EMA6 下穿 EMA12（多單出場參考）','bear');tlp(r2,'exUp','EMA6 上穿 EMA12（空單出場參考）','bull');
- tktEl(r2,'qst'+(o.exit?' on':''),o.exit?'已出現：'+o.exit:'尚未出現');
- // 下單（數量、按鈕；提案的確認仍在提案卡片上按）
- c=tktEl(body,'qcard');tktEl(c,'qsec','下單');
- const q=tktEl(c,'qqty');
- const bt=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;return b;};
- q.appendChild(bt('−',()=>{if(TKT.n>1){TKT.n--;tktDraw();}}));
- tktEl(q,'qn',TKT.n+' 單位');
- q.appendChild(bt('＋',()=>{if(TKT.n<5){TKT.n++;tktDraw();}}));
- const pair=tktEl(c,'qpair');
- const cb=tktEl(pair,'qcol');tktSlLines(cb,o.buySl);const buy=bt('買進',()=>tktSend('buy'));buy.className='buy';cb.appendChild(buy);
- const cs=tktEl(pair,'qcol');tktSlLines(cs,o.sellSl);const sell=bt('賣出',()=>tktSend('sell'));sell.className='sell';cs.appendChild(sell);
- tktEl(c,'qnote','買進與賣出只能按按鈕，按下後先出提案，確認後才送出。費波那契與 EMA 只是參考，不保證獲利。');
-}
-function tktSend(side){if(!TKT.p)return;const out=$('tktout');out.innerHTML='';out.textContent='小乖送出提案中…';
- P({action:'talk',key:KEY,ask:(side==='buy'?'買進':'賣出')+TKT.p+' '+TKT.n,image:'',voice:false,audio:'',audioType:''}).then(r=>{if(/同步密碼不對/.test(r.say)){closeWeb();login('同步密碼不對，請重新輸入');return;}
-  out.innerHTML='';tradeView(out,r.show||r.say);(r.buttons||[]).forEach((l,i)=>{const b=document.createElement('button');b.type='button';b.className='tbtn'+(i===0?' main':'');b.textContent=l;b.onclick=()=>webAsk(l);out.appendChild(b);});})
-  .catch(e=>{out.textContent='連線有問題，請再試一次（'+e.message+'）';});}
-// 適合交易提醒：只讀取提醒狀態（不帶任何下單指令），「確認」只在本機記錄時間，不送出任何下單，也不會接到確認下單的流程
-function remindAckText(){try{const t=localStorage.getItem('xg_remind_ack');return t?'上次確認：'+new Date(t).toLocaleString('zh-TW'):'尚未確認';}catch(e){return'';}}
-function openRemind(){const bx=$('trb'),bs=$('trbtn');$('trt').textContent='🔔 適合交易提醒';bx.textContent='小乖想一下…';bs.innerHTML='';$('tres').style.display='flex';
- const note=document.createElement('div');note.className='pnote';
- const draw=()=>{bs.innerHTML='';const b=document.createElement('button');b.type='button';b.className='tbtn';b.textContent='✅ 確認提醒（不下單）';
-  b.onclick=()=>{try{localStorage.setItem('xg_remind_ack',new Date().toISOString());}catch(e){}note.textContent='已記錄確認，沒有送出任何下單。'+remindAckText();};
-  bs.appendChild(b);note.textContent=remindAckText();};
- P({action:'talk',key:KEY,ask:'交易提醒',image:'',voice:false,audio:'',audioType:''}).then(r=>{if(/同步密碼不對/.test(r.say)){closeWeb();login('同步密碼不對，請重新輸入');return;}
-  bx.textContent='';tradeView(bx,r.show||r.say);bx.appendChild(note);draw();}).catch(e=>{bx.textContent='連線有問題，請再試一次（'+e.message+'）';});}
 // 頻道面板（萬元質感）：數據做成數據卡與影片卡，改善建議做成編號卡；文字仍來自既有的對話端點，不進對話串
 function chanAdd(el,cls,t){const d=document.createElement('div');d.className=cls;d.textContent=t;el.appendChild(d);return d;}
 function chanData(el,text){const lines=String(text||'').split('\n').map(s=>s.trim()).filter(Boolean);let stats=null,list=null;
@@ -3724,7 +3085,7 @@ function chanAdvice(el,text){const lines=String(text||'').split('\n').map(s=>s.t
   if(n){const card=document.createElement('div');card.className='cadv';chanAdd(card,'cadvn',n[1]);cur=document.createElement('div');cur.className='cadvi';chanAdd(cur,'cadvh',n[2]);card.appendChild(cur);el.appendChild(card);return;}
   if(cur)chanAdd(cur,'cadvb',t);else chanAdd(el,'tline',t);});}
 function plainView(el,text){String(text||'').split('\n').forEach(l=>{if(!l.trim())return;const d=document.createElement('div');d.className='tline';d.textContent=l;el.appendChild(d);});}
-function chanRender(el,text,q,title){if(/頻道數據|頻道診斷|每日更新/.test(q))chanData(el,text);else if(/改善建議/.test(q))chanAdvice(el,text);else if(/更改|只改|還原|頻道管理/.test(q))plainView(el,text);else if(/持倉/.test(q)||/獲利/.test(title||''))profitView(el,text);else tradeView(el,text);}
+function chanRender(el,text,q,title){if(/頻道數據|頻道診斷|每日更新/.test(q))chanData(el,text);else if(/改善建議/.test(q))chanAdvice(el,text);else if(/更改|只改|還原|頻道管理/.test(q))plainView(el,text);else plainView(el,text);}
 function closeWeb(){$('tres').style.display='none';}
 $('trx').onclick=closeWeb;$('tres').onclick=e=>{if(e.target.id==='tres')closeWeb();};
 document.querySelectorAll('#tmenu .tbtn').forEach(b=>b.onclick=()=>{
@@ -3740,10 +3101,8 @@ document.querySelectorAll('#tmenu .tbtn').forEach(b=>b.onclick=()=>{
  if(b.dataset.cam!==undefined){$('q').value='試算';pickPhoto(false);return;}
  if(b.dataset.rpImg!==undefined){closeT();rpOpen();send('📷 上傳截圖');pickPhoto(false);return;}
  if(b.dataset.chat!==undefined){closeT();send(b.dataset.chat);return;}
- if(b.dataset.remind!==undefined){openRemind();return;}
- if(b.dataset.shen!==undefined){closeT();window.open('https://yb131419.github.io/Tezhu/ShenScripts.html','_blank');return;}
- if(b.dataset.ticket!==undefined){openTicket();return;}
- webAsk(b.dataset.t,b.dataset.title);});
+  if(b.dataset.shen!==undefined){closeT();window.open('https://yb131419.github.io/Tezhu/ShenScripts.html','_blank');return;}
+  webAsk(b.dataset.t,b.dataset.title);});
 $('sadd').onclick=()=>sOpenForm(null);
 $('stN').onclick=()=>{sTab='next';sPicked.clear();sRender();sSelUI();};
 $('stP').onclick=()=>{sTab='past';sPicked.clear();sRender();sSelUI();};
@@ -3859,7 +3218,7 @@ const OFF_FLOORS=[
  {f:12,t:'A',n:'會議室',av:'ceo',a:'meet',k:'ping'},
  {f:11,t:'B',n:'特助小乖',av:'muse',a:'view:chat',k:'ping'},
  {f:10,t:'A',n:'行程部',av:'patrol',a:'view:schedule',k:'sched'},
- {f:9,t:'B',n:'交易部',av:'biz',a:'trade',k:'trade'},
+ {f:9,t:'B',n:'空層',av:'',a:'',k:''},
  {f:8,t:'A',n:'與神對話',av:'shen',a:'shen',k:'shen'},
  {f:7,t:'B',n:'真誠同行',av:'zhen',a:'ask:zhen',k:'zhen'},
  {f:6,t:'A',n:'社群行銷',av:'ig',a:'ask:social',k:'social'},
@@ -3879,7 +3238,6 @@ function offPct(x1,y1,x2,y2){return `left:${(x1/OFF_W*100).toFixed(2)}%;top:${(y
 function offRun(a,fi){
   const [k,v]=a.split(':');
   if(k==='view'){ openView(v); return; }
-  if(a==='trade'){ xtrOpen(); return; }
   // 選單與登入畫面放在對話分頁裡，先切到對話分頁再打開
   if(a==='menu'){ openView('chat'); setTimeout(()=>openT(),60); return; }
   if(a==='shen'){ window.open('ShenScripts.html','_blank'); return; }
