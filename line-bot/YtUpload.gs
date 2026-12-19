@@ -1016,15 +1016,25 @@ function ytXhsNotice_(st, caps) {
     setProp_(XHS_NOTED_KEY_, JSON.stringify(done.slice(-300)));
   } catch (e) { console.error('小紅書通知失敗：' + e); }
 }
+// 2026-12-19 彥彬指示：FB 第一則留言放播放清單網址（神對話用心經清單，其他用該系列自己的清單）
+function ytFbCommentText_(st) {
+  try {
+    if (st.coverDir === 'shen') return '心經播放清單：https://youtube.com/playlist?list=PLNKdwy1idVEM';
+    const cat = socCatName_(st);
+    const pl = (YT_UP_CATS_[cat] || {}).playlist;
+    if (!pl) return '';
+    const id = ytPlaylistId_(cat, pl);
+    return id ? '播放清單：https://youtube.com/playlist?list=' + id : '';
+  } catch (e) { console.error('FB 留言播放清單失敗：' + e); return ''; }
+}
 function ytIgQueue_(st, only) {
   if (!st.publishAt) return;   // 沒有排定時間（不是神對話／真誠同行）就不發
   const caps = ytSocCaps_(st);
-  if (!only) ytXhsNotice_(st, caps);   // 2026-12-19 小紅書：不走 API，改通知彥彬手動上傳
   const at = Date.parse(st.publishAt);
   const plats = [];
   if (SOC.ig.ok() && (!only || only === 'ig')) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: socCatName_(st) });
   if (SOC.th.ok() && (!only || only === 'th')) plats.push({ p: 'th', id: st.fileId, cap: caps.th, thr: caps.thr, at: at, name: socCatName_(st) });
-  if (SOC.fb.ok() && (!only || only === 'fb')) plats.push({ p: 'fb', id: st.fileId, cap: caps.fb || caps.ig, at: at, name: socCatName_(st) });
+  if (SOC.fb.ok() && (!only || only === 'fb')) plats.push({ p: 'fb', id: st.fileId, cap: caps.fb || caps.ig, at: at, name: socCatName_(st), fbc: ytFbCommentText_(st) });
   if (!plats.length) { ytNotify_('ℹ️ IG、Threads、FB 都還沒設定好，' + st.name + ' 這支先不發社群（YouTube 正常上傳）。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const added = plats.filter(x => ytIgPush_(q, x));
@@ -1238,7 +1248,7 @@ function ytIgRequeueFailed_(job) {
   try {
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     const p = job.targets[0], c = job.caps || {};
-    ytIgPush_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1, err: String((job.res[p] || {}).err || '').slice(0, 60) });
+    ytIgPush_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1, err: String((job.res[p] || {}).err || '').slice(0, 60), fbc: job.fbc || '' });
     setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   } catch (e) { console.error('重排失敗：' + e); }
 }
@@ -1251,7 +1261,7 @@ function ytIgRequeueStuck_(busy, q) {
   try { igCleanup_(busy); } catch (e) { console.error(e); }   // 公開的暫存複本要收回
   if (!p || !busy.items || !busy.items[0] || n > 2) { if (p) socLog_(p, name, 'fail', '一直卡住，已停止重試'); ytNotify_('⚠️ ' + name + ' 的 ' + (p ? SOC[p].name : '') + ' 發文一直卡住，已停止重試，請告訴我。'); return false; }
   const c = busy.caps || {};
-  const added = ytIgPush_(q, { p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: name, n: n });
+  const added = ytIgPush_(q, { p: p, id: busy.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() - 1000, name: name, n: n, fbc: busy.fbc || '' });
   return added;
 }
 // 社群發文每一次的結果寫進試算表「社群發佈紀錄」分頁（含失敗原因），查原因不用看執行紀錄（2026-12-14）
@@ -1370,7 +1380,7 @@ function ytIgRunQueue_() {
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
   const job = Object.assign({ tries: 0, res: {}, targets: [item.p], items: [{ t: 'video', drive: item.id }],
-    cap: item.cap, caps: { ig: item.cap, th: item.cap, fb: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0, name: item.name || '' }, to);
+    cap: item.cap, caps: { ig: item.cap, th: item.cap, fb: item.cap, thr: item.thr || '' }, at: now, auto: true, n: item.n || 0, name: item.name || '', fbc: item.fbc || '' }, to);
   setProp_('IG_JOB', JSON.stringify(job));
   igSchedule_(1000);
 }
