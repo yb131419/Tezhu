@@ -154,8 +154,8 @@
     box-shadow:0 10px 26px rgba(0,0,0,.28), inset 0 1.5px 0 rgba(255,255,255,.6);
     border:1px solid var(--gold-soft);transition:transform .18s var(--spring);}
   .hero-run:active{transform:scale(.98);}
-  .quick-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;justify-content:center;}
-  .quick{font-size:12.5px;font-weight:700;color:rgba(255,255,255,.82);padding:7px 12px;border-radius:20px;
+  .quick-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;justify-content:center;}
+  .quick{font-size:14px;font-weight:700;color:rgba(255,255,255,.82);min-height:44px;padding:10px 16px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;
     background:rgba(255,255,255,.07);border:1px solid rgba(217,184,115,.22);}
   .quick:active{background:rgba(217,184,115,.22);}
 
@@ -366,7 +366,7 @@
     opacity:0;pointer-events:none;transition:.28s var(--spring);z-index:200;box-shadow:0 8px 30px rgba(0,0,0,.3);
     border:1px solid rgba(217,184,115,.25);max-width:calc(100% - 32px);text-align:center;}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
-  .build-tag{text-align:center;font-size:11.5px;color:var(--ink-faint);margin-top:16px;letter-spacing:.5px;}
+  .build-tag{text-align:center;font-size:12.5px;color:var(--ink-soft);margin-top:16px;letter-spacing:.5px;}
 
   /* ================= 精品質感層（Maison）：只改外觀，功能不變 ================= */
   :root{
@@ -396,7 +396,7 @@
   .topbar{background:rgba(255,253,248,.9);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);
     border-radius:0 0 26px 26px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6);padding:18px 20px 18px;}
   .topbar::after{left:28px;right:28px;background:linear-gradient(90deg,transparent,rgba(220,195,148,.7),transparent);}
-  .brand-tag{font-family:var(--num);font-size:11px;letter-spacing:6px;font-weight:600;color:var(--gold-deep);}
+  .brand-tag{font-family:var(--num);font-size:12px;letter-spacing:6px;font-weight:600;color:var(--gold-deep);}
   .brand-tag::before{width:22px;background:linear-gradient(90deg,transparent,var(--gold-soft));}
   .title-edit,.mini-title{font-family:var(--serif);font-weight:700;letter-spacing:3px;}
   .title-edit{font-size:26px;background:none;color:var(--ink);caret-color:var(--gold-deep);}
@@ -1024,7 +1024,7 @@ html[data-theme=dark] #view-chat.active{--bg:#0F0D0B;--card:#1A1713;--ink:#F3EEE
 #view-chat #ham{margin-left:auto;}
 #view-chat #ham svg{width:20px;height:20px;}
 #view-chat .ch-title{flex:1;min-width:0;}
-#view-chat .ch-eb{display:block;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);font-weight:700;}
+#view-chat .ch-eb{display:block;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);font-weight:700;}
 #view-chat .ch-title b{display:block;font-family:var(--serif);font-size:26px;color:var(--ink);letter-spacing:.12em;line-height:1.2;}
 #view-chat #chips{padding:12px 16px 10px;}
 #view-chat #chips button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 14px;box-shadow:var(--shadow);}
@@ -1111,13 +1111,13 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     <div id="entryList"></div>
     <a class="lib-entry" href="ShenScripts.html" style="text-decoration:none;color:inherit;">
       <span class="bar" style="background:var(--gold)"></span>
-      <div class="le-ic" style="background:rgba(168,120,46,.14);color:var(--gold)">📜</div>
+      <div class="le-ic" style="background:rgba(168,120,46,.14);color:var(--gold)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7"/><path d="M7 4a2 2 0 0 0-2 2v1h2"/><path d="M9 9h6M9 13h6"/></svg></div>
       <div class="le-meta"><div class="le-no">與神對話</div><div class="le-name">與神對話劇本</div><div class="le-sub">9:16、16:9 與一念之間長影片，最新排最上面</div></div>
       <span class="chev">›</span>
     </a>
     <a class="lib-entry" href="recruit/index.html" style="text-decoration:none;color:inherit;">
       <span class="bar" style="background:var(--gold)"></span>
-      <div class="le-ic" style="background:rgba(168,120,46,.14);color:var(--gold)">🤝</div>
+      <div class="le-ic" style="background:rgba(168,120,46,.14);color:var(--gold)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="16.5" cy="9" r="2.5"/><path d="M15.5 14.4c2.4.2 4.2 1.8 4.8 4.6"/></svg></div>
       <div class="le-meta"><div class="le-no">真誠同行</div><div class="le-name">真誠同行劇本</div><div class="le-sub">外星人問、彥彬答的陪伴短劇，最新排最上面</div></div>
       <span class="chev">›</span>
     </a>
