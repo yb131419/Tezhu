@@ -1276,7 +1276,7 @@ function socSheetLog_(p, name, n, result) {
 // 2026-12-14 一次性補發：最近 3 天上傳、YouTube 已公開時間已過，但 IG 還沒發成功（重試用完被停掉）的影片，重新排 IG
 // 2026-12-14 彥彬「全平台檢查外星人 EP02」：擴大成 IG、Threads、FB 都檢查；先把每支影片各平台的狀態寫進「社群發佈紀錄」
 // 2026-12-14 14:00 DriveApp.searchFiles 一直回「下列引數無效：q」：改成直接走「全平台自動上傳」各分類資料夾（含已上傳），不再用搜尋語法
-const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-14f';   // f：FB 改網址上傳後，再補一次 EP02 的 FB
+const YT_IG_RESCUE_TAG_ = 'soc-rescue-2026-12-19a';   // f：FB 改網址上傳後，再補一次 EP02 的 FB
 function ytIgRescueOnce_() {
   if (prop_('IG_RESCUE_ONCE') === YT_IG_RESCUE_TAG_) return;
   setProp_('IG_RESCUE_ONCE', YT_IG_RESCUE_TAG_);
