@@ -8130,22 +8130,32 @@ function fbPostVideoChunked_(pg, cap, fileId) {
   metaCall_(host, 'post', pg + '/videos', { upload_phase: 'finish', upload_session_id: sid, description: cap }, tok);
   return st.video_id || sid;
 }
+// 2026-12-19：發完貼文後在第一則留言放播放清單網址（失敗只記錄，不影響貼文）
+function fbFirstComment_(pid, text) {
+  if (!pid || !text) return;
+  try { fbCall_('post', pid + '/comments', { message: text }); }
+  catch (e) { console.error('FB 第一則留言失敗：' + e.message); }
+}
 function fbPost_(job) {
   const pg = prop_('FB_PAGE'), cap = socAiAdd_(job, socCap_(job, 'fb'), 63206), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
   if (md[0].t === 'video') {
     const r = fbPostVideo_(pg, cap, md[0].id, !!job.auto);
+    fbFirstComment_(r && r.reel ? r.id : r, job.fbc);
     return r && r.reel ? 'https://www.facebook.com/reel/' + r.id : 'https://www.facebook.com/' + r;
   }
   if (md.length === 1) {
     const p = fbCall_('post', pg + '/photos', { source: blob(md[0]), message: cap });
+    fbFirstComment_(p.post_id || p.id, job.fbc);
     return 'https://www.facebook.com/' + (p.post_id || p.id);
   }
   // FB 的相片會照上傳時間「新的在上」排：從最後一張先傳，第 1 張最後傳，看起來才是 1 在最上面；貼文本身仍照 attached_media 的順序
   const ids = md.slice().reverse().map(m => fbCall_('post', pg + '/photos', { source: blob(m), published: 'false' }).id).reverse();
   const params = { message: cap };
   ids.forEach((id, i) => { params['attached_media[' + i + ']'] = JSON.stringify({ media_fbid: id }); });
-  return 'https://www.facebook.com/' + fbCall_('post', pg + '/feed', params).id;
+  const fid = fbCall_('post', pg + '/feed', params).id;
+  fbFirstComment_(fid, job.fbc);
+  return 'https://www.facebook.com/' + fid;
 }
 function igTgBlob_(fileId, what) {
   const info = JSON.parse(tgApi_('getFile', { file_id: fileId }));
