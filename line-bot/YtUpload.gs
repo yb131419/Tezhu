@@ -1469,13 +1469,11 @@ function ytScheduleExisting() {
   return text;
 }
 
-// 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
-// 之後要重換，把旗標版本字串改掉即可。
+// 2026-12-19：封面自動處理（每 15 分鐘，跟著 ytUploadNow 跑），不再是一次性旗標：
+// 「封面匯出」分頁 E 欄含「新版」的列 → ① 先存進雲端硬碟「影片封面」（同名覆蓋）② 再換到 YouTube 影片。
+// 每一集的結果寫在 G 欄；存檔或換封面失敗會馬上通知 LINE／Telegram。每天 9:15 新增的集數也會自動接著做。
 function ytCoversBackfillOnce_() {
-  const VER = 'cover-2026-12-19k';
-  if (prop_('COVERS_BACKFILL') === VER) return;
-  ytSetCoversExisting();
-  setProp_('COVERS_BACKFILL', VER);
+  ytCoverAutoRun_(30, 15);
 }
 // 上傳後直接設成 covers/<系列>/EPnn.jpg（設計封面）；沒有這一集的封面圖回傳 false，改走預覽畫面。
 function ytSetRepoCover_(st) {
@@ -1500,7 +1498,8 @@ function ytCoverExportBytes_(seriesDir, key) {
       const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
       if (res.getResponseCode() === 200) {
         const bytes = res.getContent();
-        try { ytCoverSaveToDrive_(seriesDir, key, bytes); } catch (e) { console.error('封面存雲端失敗：' + e); }
+        try { ytCoverSaveToDrive_(seriesDir, key, bytes); }
+        catch (e) { console.error('封面存雲端失敗：' + e); ytNotify_('⚠️ 封面存雲端硬碟失敗：' + seriesDir + ' ' + key + '\n' + String((e && e.message) || e).slice(0, 150)); }
         return bytes;
       }
       console.error('封面匯出網址失效 HTTP ' + res.getResponseCode() + '，改讀雲端硬碟');
@@ -1697,50 +1696,127 @@ function ytRetryThumbs() {
   ytThumbPendingSave_(rest);
   if (rest.length) ytThumbTrigger_(5);
 }
+function ytIsPng_(bytes) { return !!bytes && bytes.length > 3 && (bytes[0] & 0xff) === 0x89 && (bytes[1] & 0xff) === 0x50 && (bytes[2] & 0xff) === 0x4e && (bytes[3] & 0xff) === 0x47; }
 function ytSetThumb_(videoId, bytes) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
-    method: 'post', contentType: 'image/jpeg', muteHttpExceptions: true,
+    // 2026-12-19：Canva 匯出的是 PNG，原本一律標成 image/jpeg，YouTube 可能拒收；依檔頭判斷格式。
+    method: 'post', contentType: ytIsPng_(bytes) ? 'image/png' : 'image/jpeg', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: bytes,
   });
   if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
 }
 
-// 一次性：替頻道上已經上傳的神對話、真誠同行影片補上封面（只改封面）。在編輯器選「ytSetCoversExisting」按「執行」一次，結果傳到 LINE／Telegram。
-// 2026-12-19：這些集數沒有設計封面（舊的 covers 已移除），補換時略過，保留原本的封面。
-// 2026-12-19：目前只換 shen EP44 樣張（使用者指示「先換上來看看」）；EP50–53、真誠同行 EP07–09 等批次確認後再加回。
-const CANVA_COVER_KEYS_ = ['shen:EP01', 'shen:EP44', 'shen:EP50'];
-function ytSetCoversExisting() {
+// 「封面匯出」分頁要處理的列：E 欄含「新版」、B 欄是 EPnn。回傳 [{row, series, key, url, ver, g}]（row 從 1 起算）。
+function ytCoverRows_() {
+  const out = [];
+  const sh = SpreadsheetApp.openById(COVER_EXPORT_SHEET_ID_).getSheetByName('封面匯出');
+  if (!sh) return { sh: null, rows: out };
+  sh.getDataRange().getValues().forEach((r, i) => {
+    if (i === 0) return;
+    const s = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase();
+    if (!s || !/^EP\d{2}$/.test(k) || String(r[4]).indexOf('新版') < 0) return;
+    out.push({ row: i + 1, series: s, key: k, url: String(r[2] || '').trim(), ver: String(r[3] || '').trim(), g: String(r[6] || '') });
+  });
+  return { sh: sh, rows: out };
+}
+// 相容舊名：編輯器手動執行＝全部重做一輪（存雲端＋換封面），結果傳到 LINE／Telegram。
+function ytSetCoversExisting() { return ytCoverAutoRun_(1e9, 1e9, true); }
+// G 欄格式：「<匯出時間>｜已存雲端 時間｜已換封面 時間」或「…｜換封面失敗×n：原因」。匯出時間變了（重新匯出）就重新處理。
+function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
+  const data = ytCoverRows_();
+  if (!data.sh || !data.rows.length) return manual ? '封面匯出分頁沒有標「新版」的集數' : '';
+  const sh = data.sh;
+  const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm');
+  const okLines = [], failLines = [];
+  let saved = 0, saveFail = 0;
+  // ① 存雲端：G 欄還沒有「這次匯出時間｜已存雲端」的先存（網址只有幾小時效期，所以先做這一步）
+  data.rows.forEach(r => {
+    if (r.g.indexOf(r.ver + '｜已存雲端') === 0) return;
+    if (saved + saveFail >= saveLimit) return;
+    try {
+      if (!/^https:\/\//.test(r.url)) throw new Error('沒有匯出網址');
+      const res = UrlFetchApp.fetch(r.url, { muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) throw new Error('匯出網址失效（HTTP ' + res.getResponseCode() + '），需要重新匯出');
+      ytCoverSaveToDrive_(r.series, r.key, res.getContent());
+      r.g = r.ver + '｜已存雲端 ' + now;
+      saved++;
+    } catch (e) {
+      const msg = String((e && e.message) || e).slice(0, 100);
+      // 雲端已經有同名檔就不算失敗（之前存過），照樣往下換封面
+      if (ytCoverReadFromDrive_(r.series, r.key)) { r.g = r.ver + '｜已存雲端（沿用舊檔）' + now; saved++; }
+      else { saveFail++; r.g = r.ver + '｜存雲端失敗：' + msg; failLines.push('❌ 存雲端 ' + r.key + '：' + msg); }
+    }
+    sh.getRange(r.row, 7).setValue(r.g);
+  });
+  // ② 換 YouTube 封面：已存雲端、還沒換成功、失敗未滿 3 次的
+  const todo = data.rows.filter(r => r.g.indexOf(r.ver + '｜已存雲端') === 0 && r.g.indexOf('已換封面') < 0 && !/失敗×[3-9]/.test(r.g));
+  let thumbOk = 0, thumbFail = 0, waiting = 0;
+  if (todo.length) {
+    const vids = ytMyVideoKeys_();   // { 'shen:EP01': videoId }
+    todo.forEach(r => {
+      const vid = vids[r.series + ':' + r.key];
+      if (!vid) { waiting++; return; }          // 影片還沒上傳，之後上傳了再換
+      if (thumbOk + thumbFail >= thumbLimit) return;
+      const base = r.g.replace(/｜(已換封面|換封面失敗).*$/, '');
+      try {
+        const b = ytCoverReadFromDrive_(r.series, r.key);
+        if (!b) throw new Error('雲端硬碟找不到 ' + ytCoverFileName_(r.series, r.key));
+        ytSetThumb_(vid, b);
+        r.g = base + '｜已換封面 ' + now; thumbOk++; okLines.push(r.key);
+      } catch (e) {
+        const n = ((r.g.match(/換封面失敗×(\d)/) || [])[1] | 0) + 1;
+        const msg = String((e && e.message) || e).slice(0, 100);
+        r.g = base + '｜換封面失敗×' + n + '：' + msg; thumbFail++;
+        failLines.push('❌ 換封面 ' + r.key + '（第 ' + n + ' 次）：' + msg);
+      }
+      sh.getRange(r.row, 7).setValue(r.g);
+    });
+  }
+  const remain = data.rows.filter(r => r.g.indexOf('已換封面') < 0 && !/失敗×[3-9]/.test(r.g) && r.g.indexOf('存雲端失敗') < 0).length - waiting;
+  // 每日回報用：累計今天的成功／失敗數
+  try {
+    const day = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+    let c = {}; try { c = JSON.parse(prop_('COVER_DAY_STAT') || '{}'); } catch (e) {}
+    if (c.day !== day) c = { day: day, saved: 0, saveFail: 0, ok: 0, fail: 0 };
+    c.saved += saved; c.saveFail += saveFail; c.ok += thumbOk; c.fail += thumbFail;
+    setProp_('COVER_DAY_STAT', JSON.stringify(c));
+  } catch (e) {}
+  const did = saved + saveFail + thumbOk + thumbFail;
+  if (!did) return manual ? '封面沒有需要處理的集數' : '';
+  let text = '🖼️ 影片封面：存雲端成功 ' + saved + '、失敗 ' + saveFail + '；換 YouTube 封面成功 ' + thumbOk + '、失敗 ' + thumbFail;
+  if (okLines.length) text += '\n✅ 已換：' + okLines.join('、');
+  if (failLines.length) text += '\n' + failLines.slice(0, 15).join('\n');
+  if (remain > 0) text += '\n⏳ 還有 ' + remain + ' 集，15 分鐘後自動接著做';
+  if (waiting > 0) text += '\n（' + waiting + ' 集影片還沒上傳，上傳後自動換）';
+  // 有失敗一定馬上通知；全部成功時只在這一批做完（沒有剩下的）才通知一次，避免洗版
+  if (failLines.length || remain <= 0 || manual) ytNotify_(text);
+  return text;
+}
+// 自己頻道的影片 → { '系列:EPnn': videoId }（用上傳清單，每頁只花 1 單位配額）
+function ytMyVideoKeys_() {
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
-  const ids = [];
+  const cr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true', { muteHttpExceptions: true, headers: auth });
+  if (cr.getResponseCode() !== 200) throw new Error('查詢頻道失敗：' + ytUpErr_(cr));
+  const up = (((JSON.parse(cr.getContentText()).items || [])[0] || {}).contentDetails || {}).relatedPlaylists;
+  const map = {};
+  if (!up || !up.uploads) return map;
   let token = '';
-  for (let i = 0; i < 4; i++) {
-    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
-    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
-    if (sr.getResponseCode() !== 200) throw new Error('查詢影片失敗：' + ytUpErr_(sr));
-    const j = JSON.parse(sr.getContentText() || '{}');
-    (j.items || []).forEach(x => { if (x.id && x.id.videoId) ids.push(x.id.videoId); });
+  for (let i = 0; i < 6; i++) {
+    const r = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=' + up.uploads + (token ? '&pageToken=' + token : ''), { muteHttpExceptions: true, headers: auth });
+    if (r.getResponseCode() !== 200) throw new Error('查詢影片清單失敗：' + ytUpErr_(r));
+    const j = JSON.parse(r.getContentText() || '{}');
+    (j.items || []).forEach(x => {
+      const sn = x.snippet || {}, title = String(sn.title || ''), vid = sn.resourceId && sn.resourceId.videoId;
+      const m = title.match(/EP\s*(\d{1,2})/i);
+      const series = /#?真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
+      if (!vid || !m || !series) return;
+      const k = series + ':EP' + ('0' + m[1]).slice(-2);
+      if (!map[k]) map[k] = vid;   // 清單由新到舊，同集只取最新上傳的那支
+    });
     token = j.nextPageToken || '';
     if (!token) break;
   }
-  const lines = [];
-  let ok = 0, fail = 0;
-  for (let i = 0; i < ids.length; i += 50) {
-    const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + ids.slice(i, i + 50).join(','), { muteHttpExceptions: true, headers: auth });
-    if (vr.getResponseCode() !== 200) throw new Error('查詢影片標題失敗：' + ytUpErr_(vr));
-    (JSON.parse(vr.getContentText() || '{}').items || []).forEach(v => {
-      const title = String((v.snippet && v.snippet.title) || '');
-      const m = title.match(/EP\s*(\d{1,2})/i);
-      const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
-      if (!m || !series) return;
-      const key = 'EP' + ('0' + m[1]).slice(-2);
-      if (CANVA_COVER_KEYS_.indexOf(series + ':' + key) < 0) return;   // 只換 Canva 絲絨版封面的集數，其他集數不動
-      try { const b = ytCoverExportBytes_(series, key); if (!b) throw new Error('封面匯出分頁沒有這一集的網址'); ytSetThumb_(v.id, b); ok++; }
-      catch (e) { fail++; lines.push('❌ ' + key + '（' + series + '）：' + String((e && e.message) || e).slice(0, 120)); }
-    });
-  }
-  const text = '🖼️ 補上影片封面：成功 ' + ok + ' 支、失敗 ' + fail + ' 支' + (lines.length ? '\n' + lines.join('\n') : '');
-  ytNotify_(text);
-  return text;
+  return map;
 }
 
 // 只為了讓使用者在編輯器執行一次，跳出上傳影片的授權（新權限第一次要按一次）
