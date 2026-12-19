@@ -169,6 +169,7 @@ function ytApplyOnceCheck_() {
 // 入口：每小時的排程與手動執行都用這個。LockService 避免手動與排程同時跑。
 function ytUploadNow() {
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
+  try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
