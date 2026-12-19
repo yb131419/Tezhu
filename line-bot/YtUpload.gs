@@ -950,9 +950,29 @@ function ytSocCaps_(st) {
   if (!out.th) out.th = st.title || fallback;
   return out;
 }
+/* ---- 小紅書（2026-12-19 使用者選「先做文案加手動上傳」）：不碰小紅書 API。
+   影片已在雲端硬碟，這裡把小紅書版文案（沿用 IG 寫法，加標籤）與影片連結通知彥彬，由他手動上傳。
+   每支影片只通知一次（XHS_NOTED 記已通知的檔案 ID）。 */
+const XHS_NOTED_KEY_ = 'XHS_NOTED';
+function ytXhsNotice_(st, caps) {
+  try {
+    const done = JSON.parse(prop_(XHS_NOTED_KEY_) || '[]');
+    if (done.indexOf(st.fileId) >= 0) return;
+    const tags = (st.tags || []).slice(0, 5).map(t => '#' + String(t).replace(/^#/, '')).join(' ');
+    const body = String((caps && caps.ig) || st.title || '').replace(/\n{3,}/g, '\n\n').trim();
+    const copy = [String(st.title || '').trim(), body, tags].filter(Boolean).join('\n\n').slice(0, 1000);
+    ytNotify_('📕 小紅書待手動上傳：' + (st.name || st.title || '') + '\n'
+      + '影片：https://drive.google.com/file/d/' + st.fileId + '/view\n'
+      + '發佈時間：' + Utilities.formatDate(new Date(st.publishAt), TZ, 'MM/dd HH:mm') + '（排定）\n\n'
+      + '文案（可複製）：\n' + copy);
+    done.push(st.fileId);
+    setProp_(XHS_NOTED_KEY_, JSON.stringify(done.slice(-300)));
+  } catch (e) { console.error('小紅書通知失敗：' + e); }
+}
 function ytIgQueue_(st, only) {
   if (!st.publishAt) return;   // 沒有排定時間（不是神對話／真誠同行）就不發
   const caps = ytSocCaps_(st);
+  if (!only) ytXhsNotice_(st, caps);   // 2026-12-19 小紅書：不走 API，改通知彥彬手動上傳
   const at = Date.parse(st.publishAt);
   const plats = [];
   if (SOC.ig.ok() && (!only || only === 'ig')) plats.push({ p: 'ig', id: st.fileId, cap: caps.ig, at: at, name: socCatName_(st) });
