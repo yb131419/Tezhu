@@ -1830,7 +1830,7 @@ function socCardEnsure_() {
   [13, 22].forEach(h => ScriptApp.newTrigger('socCardReport').timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Taipei').create());
 }
 
-// 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 10 支，其餘移到垃圾桶（30 天內可還原）。
+// 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 7 支，其餘移到垃圾桶（30 天內可還原）。
 // 只動「已上傳」裡已經上傳到 YouTube 的 EPxx 影片；分類資料夾本身、一念之間、還沒上傳的檔案都不動。
 const YT_KEEP_LATEST_ = 7;
 function ytKeepLatest_(folder) {
