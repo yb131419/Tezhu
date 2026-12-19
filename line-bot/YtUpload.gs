@@ -187,6 +187,7 @@ function ytUploadNow() {
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
+    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
     try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
@@ -1437,6 +1438,14 @@ function ytScheduleExisting() {
   return text;
 }
 
+// 一次性：已上架的神對話、真誠同行影片自動換成 covers/ 的設計封面（ytSetCoversExisting），跑過就記旗標。
+// 之後要重換，把旗標版本字串改掉即可。
+function ytCoversBackfillOnce_() {
+  const VER = 'cover-2026-12-19';
+  if (prop_('COVERS_BACKFILL') === VER) return;
+  ytSetCoversExisting();
+  setProp_('COVERS_BACKFILL', VER);
+}
 // 上傳後直接設成 covers/<系列>/EPnn.jpg（設計封面）；沒有這一集的封面圖回傳 false，改走預覽畫面。
 function ytSetRepoCover_(st) {
   const series = st.coverDir === 'shen' ? 'shen' : st.coverDir === 'zhenchen' ? 'zhenchen' : '';
