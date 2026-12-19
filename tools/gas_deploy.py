@@ -98,6 +98,15 @@ def main():
     if dups:
         raise SystemExit('取消部署：下列名稱在多個檔案重複宣告，請先到編輯器刪掉多餘的檔案（例如舊的副本）：' + '；'.join(f'{k}（{"、".join(v)}）' for k, v in dups.items()))
 
+    # 2026-12-19：版本數上限是 200，滿了就建立不了新版本（PR 部署會卡住）。先檢查：接近上限就警告，滿了就停在這裡說清楚。
+    try:
+        nver = count_versions(base, tok)
+        if nver >= 200: raise SystemExit('取消部署：Apps Script 版本已滿 200 個，請到編輯器「專案歷程」刪除舊版本（保留最近 20 版即可），刪完再重新部署。')
+        if nver >= 180: print(f'::warning::Apps Script 版本已有 {nver} 個（上限 200），請盡快到「專案歷程」清理舊版本。')
+    except SystemExit:
+        raise
+    except Exception as e:
+        print('版本數檢查略過：', e)
     http('PUT', base + '/content', tok, {'files': files})                       # ① 更新程式檔
     ver = http('POST', base + '/versions', tok, {'description': 'auto ' + os.environ.get('GITHUB_SHA', '')[:7]})   # ② 新版本
     cfg = http('GET', base + '/deployments/' + did, tok).get('deploymentConfig', {})
@@ -153,7 +162,7 @@ def count_versions(base, tok):
 
 
 def notify_versions(base, tok, did):
-    """版本數超過 100 就通知小乖（LINE／Telegram）提醒清理；未設定 GAS_ALERT_KEY 或失敗都不影響部署。"""
+    """版本數到 180 以上就通知小乖（LINE／Telegram）提醒清理；未設定 GAS_ALERT_KEY 或失敗都不影響部署。"""
     key = os.environ.get('GAS_ALERT_KEY', '').strip()
     try:
         n = count_versions(base, tok)
@@ -161,10 +170,10 @@ def notify_versions(base, tok, did):
         print('版本數檢查略過：', e)
         return
     print(f'目前 Apps Script 版本數：{n}')
-    if n <= 100:
+    if n < 180:
         return
     if not key:
-        print('版本超過 100，但尚未設定 GAS_ALERT_KEY，略過通知。')
+        print('版本已達 180 以上，但尚未設定 GAS_ALERT_KEY，略過通知。')
         return
     url = f'https://script.google.com/macros/s/{did}/exec'
     body = json.dumps({'action': 'gasVersionAlert', 'key': key, 'count': n}).encode()
