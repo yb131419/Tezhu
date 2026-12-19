@@ -1,0 +1,58 @@
+name: 合併後自動部署 GAS
+# 2026-12-19：自動合併（GitHub 代為 squash）的 PR，推上 main 時不會觸發「自動部署 GAS」，
+# 所以改由「PR 合併事件」觸發：只要這個 PR 動到 line-bot/，就先更新版本短碼，再部署到 Apps Script。
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: read
+concurrency:
+  group: gas-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: 檢查這個 PR 有沒有動到 line-bot/
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUM/files" --jq '.[].filename')
+          if echo "$files" | grep -q '^line-bot/'; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; echo "沒有動到 line-bot/，略過"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.changed == 'true'
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 更新 GS 版本短碼並推回 main
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/stamp_gas.py
+          git add line-bot/*.gs
+          if git diff --cached --quiet; then echo "版本短碼沒有變動"; exit 0; fi
+          git commit -q -m "GS 檔版本短碼自動更新（合併後）"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((i * 5)); git fetch -q origin main; git reset -q --hard origin/main
+            python3 tools/stamp_gas.py; git add line-bot/*.gs
+            git diff --cached --quiet || git commit -q -m "GS 檔版本短碼自動更新（合併後）"
+          done
+          echo "推送短碼失敗"; exit 1
+
+      - name: 部署到 Apps Script（網址不變）
+        if: steps.check.outputs.changed == 'true'
+        env:
+          CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_DEPLOY_ID: ${{ secrets.GAS_DEPLOY_ID }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python3 tools/gas_deploy.py
