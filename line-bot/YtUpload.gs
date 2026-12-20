@@ -205,6 +205,7 @@ function ytUploadNow() {
     try { thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
     try { srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
     try { smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
+    try { cpiSync_(); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }   // CloudPdfIndex.gs：雲端 PDF 每日整理到「雲端PDF每日」分頁
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }

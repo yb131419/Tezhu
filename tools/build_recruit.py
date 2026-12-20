@@ -228,6 +228,17 @@ ALIEN_DATA = {
   (8,"line","彥彬","「上次我生病，就是他們幫我把事情扛下來的。」"),
   (4,"line","外星人","「現在，還覺得是壞話嗎？」"),
   (7,"line","彥彬","「不回頭了。說不定，他們在幫我準備生日。」"),
+ ]), "EP11": ("外星人問我滿不滿足", [
+  (4,"line","外星人","「你的手機，為什麼一直往下拉？」"),
+  (6,"line","彥彬","「我貼了一張照片，想看多少人按讚。」"),
+  (6,"line","外星人","「已經有好多讚了，還不夠嗎？」"),
+  (5,"line","彥彬","「不夠，別人的都比我多。」"),
+  (6,"line","外星人","「多一個讚，你會開心多久？」"),
+  (5,"line","彥彬","「幾秒鐘吧，然後又想再刷。」"),
+  (6,"line","外星人","「第一個按讚的人，是誰？」"),
+  (8,"line","彥彬","「是我媽。她不太會用手機，每次都第一個按。」"),
+  (4,"line","外星人","「她還留了什麼話？」"),
+  (7,"line","彥彬","「她說：吃飯了沒。這一個讚，就夠了。」"),
  ]),
 }
 ALIEN_META = {
@@ -250,7 +261,8 @@ ALIEN_META = {
  "EP09": {"story": ("外星人問我認不認錯", "彥彬錯怪孩子弄壞東西，罵完才知道不是他，卻站在孩子門外開不了口；外星人問當爸爸就不能說對不起嗎，又問他小時候被冤枉最想聽到什麼，彥彬想起自己等了好多年的那句道歉，不想讓孩子也等那麼久。", "錯怪了家人，你開得了口道歉嗎？", "一句對不起，不會讓你變小。", ["知道錯了，卻開不了口", "想起自己也被冤枉過", "門外站夠了，敲門說錯了"]),
           "tags": ["外星人", "道歉", "認錯", "親子", "面子"], "pin": "有沒有一句對不起，你一直沒說出口？留言告訴我。"},
  "EP10": {"story": ("外星人問我在猜什麼", "彥彬看見同事在講悄悄話、他一走近就停了，便認定是在說他壞話，一直回頭看；外星人問他有沒有聽到一個字，又問心裡卡著的時候還看不看得到他們的好，彥彬想起上次生病是同事幫他把事情扛下來，決定不再回頭猜。", "一句悄悄話，你會猜成什麼？", "沒聽到的話，別替別人說完。", ["沒聽到一個字，卻猜了一整天", "卡著的時候，看不到別人的好", "想起他們扛過的事，就不回頭了"]),
-          "tags": ["外星人", "懷疑", "想太多", "同事", "信任"], "pin": "你有沒有因為一句悄悄話，就猜了好久？留言告訴我。"},
+          "tags": ["外星人", "懷疑", "想太多", "同事", "信任"], "pin": "你有沒有因為一句悄悄話，就猜了好久？留言告訴我。"}, "EP11": {"story": ("外星人問我滿不滿足", "彥彬貼了一張照片，一直往下拉手機看按讚數，覺得別人的都比他多；外星人問多一個讚能開心多久，又問第一個按讚的人是誰，彥彬才發現每次第一個按的，都是不太會用手機的媽媽，她還留言問他吃飯了沒。", "你貼的照片，第一個按讚的是誰？", "最在乎你的人，一個讚就夠了。", ["讚再多，開心只有幾秒", "刷著別人的數字，忘了自己的", "第一個按讚的，一直是媽媽"]),
+          "tags": ["外星人", "按讚", "比較", "想念媽媽", "知足"], "pin": "你貼的照片，第一個按讚的通常是誰？留言告訴我。"},
 }
 ALIEN_SETTING = "夜晚城市天台，玻璃欄杆外是城市燈火，一艘銀色蛋形飛船停在一旁、艙門微開，小圓桌上兩杯冒煙的熱飲，兩張椅子"
 # 2026-12-18 使用者「真誠同行也是 取消咖啡」（接在與神對話「不要像圖一，一樣離很遠」之後）：EP06 起拿掉小圓桌與熱飲，
@@ -482,7 +494,7 @@ PIN = {
 PCP_JS = """<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;e.preventDefault();
 var t=b.hasAttribute('data-text')?b.getAttribute('data-text'):((document.getElementById(b.getAttribute('data-copy'))||{}).textContent||'');if(!t)return;
 var old=b.getAttribute('data-label')||b.textContent;b.setAttribute('data-label',old);
-function selectPre(){var card=b.closest('.card');var pre=card&&card.querySelector('pre');if(!pre)return;var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
+function selectPre(){var card=b.closest('.card');var pre=(card&&card.querySelector('pre'))||(b.parentNode&&b.parentNode.previousElementSibling);if(!pre)return;var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
 function done(ok){b.textContent=ok?'已複製 ✓':'請長按文字複製';if(!ok)selectPre();setTimeout(function(){b.textContent=old;},ok?1600:3000);}
 function fb(){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
 if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}
@@ -757,8 +769,20 @@ def plain_segments_html(plain):
     文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
     out, buf, seg, plat, in_plat = [], [], None, None, False
     def flush_plain():
-        if buf and any(x.strip() for x in buf):
-            out.append('<div class="segbody">' + esc_plain("\n".join(buf)) + '</div>')
+        # 2026-12-20 使用者「手機還是無法複製」：總頁展開後的「置頂留言」原本只有文字、沒有按鈕（按鈕只在隱藏的格式文字裡），
+        # 比照與神對話劇本頁，在置頂留言文字下面切開、加「複製置頂留言」按鈕。
+        chunk = []
+        def emit():
+            if chunk and any(x.strip() for x in chunk):
+                out.append('<div class="segbody">' + esc_plain("\n".join(chunk)) + '</div>')
+            chunk.clear()
+        for i, x in enumerate(buf):
+            chunk.append(x)
+            if i > 0 and buf[i - 1].strip() == "置頂留言" and x.strip():
+                emit()
+                out.append('<div class="bar pinbar"><button type="button" class="cp pcp" data-text="'
+                           + html.escape(x.strip(), quote=True) + '">複製置頂留言</button></div>')
+        emit()
         buf.clear()
     def close_seg():
         nonlocal seg

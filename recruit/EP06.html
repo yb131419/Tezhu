@@ -73,7 +73,7 @@
 </head>
 <body>
 <main>
-<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/20 09:18</span></div>
+<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/20 16:22</span></div>
 <header><p class="kicker">真誠同行</p>
 <h1>真誠同行 EP06｜外星人問我夠不夠了</h1>
 <p class="sub">約 57 秒｜9:16｜固定角色：彥彬、外星人｜場景：夜晚頂樓天台、飛船旁</p></header>
@@ -552,7 +552,7 @@ TikTok
 <script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;e.preventDefault();
 var t=b.hasAttribute('data-text')?b.getAttribute('data-text'):((document.getElementById(b.getAttribute('data-copy'))||{}).textContent||'');if(!t)return;
 var old=b.getAttribute('data-label')||b.textContent;b.setAttribute('data-label',old);
-function selectPre(){var card=b.closest('.card');var pre=card&&card.querySelector('pre');if(!pre)return;var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
+function selectPre(){var card=b.closest('.card');var pre=(card&&card.querySelector('pre'))||(b.parentNode&&b.parentNode.previousElementSibling);if(!pre)return;var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
 function done(ok){b.textContent=ok?'已複製 ✓':'請長按文字複製';if(!ok)selectPre();setTimeout(function(){b.textContent=old;},ok?1600:3000);}
 function fb(){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
 if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}

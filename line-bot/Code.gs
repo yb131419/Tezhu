@@ -41,7 +41,7 @@ const PASTE_EV_BTN = '📋 貼上行程';   // 快速回覆：按了之後貼上
 const AUTO_TOGGLE_BTN = '🕗 自動發文開關';   // 快速回覆上的自動發文開關（按一下切換）；軍師卡片只留「自動發文」一項
 const HERO_BTN = '👤 設定主角';   // 短劇主角：按了一步步問名字、性別、年齡、外型
 const HERO2_BTN = '👤 設定第二主角';   // 短劇第二位主角（需一男一女）
-const QUICK = [['🐾 小乖', MENU_BTN, '🪶軍師'],['📋 試算', AUTO_TOGGLE_BTN, PASTE_EV_BTN, HERO_BTN, HERO2_BTN]];   // 「🪶軍師」不加空格：「🪶 軍師」是軍師卡片裡的「軍師判定」主題按鈕
+const QUICK = [['🐾 小乖', MUSE_BTN, MENU_BTN, '🪶軍師'],['📋 試算', AUTO_TOGGLE_BTN, PASTE_EV_BTN, HERO_BTN, HERO2_BTN]];   // 「🪶軍師」不加空格：「🪶 軍師」是軍師卡片裡的「軍師判定」主題按鈕
 const WALL_BTN = '🔎 見證庫';   // 見證庫網頁按鈕（LINE／Telegram 直接打開網頁）
 const CHAN_BTN = '📺 頻道數據', CHAN_ADV_BTN = '💡 改善建議', CHAN_DIAG_BTN = '🧪 頻道診斷', CHAN_PL_BTN = '🎵 播放清單';   // YouTube 頻道：查數據、依數據給改善建議
 const MENU_CARDS = [
@@ -340,6 +340,7 @@ const TALK_BTN_OLD_ = '🐾 對話頁';   // 舊按鈕文字（舊的鍵盤還�
 function isTalkBtn_(t) { return t === TALK_BTN || t === TALK_BTN_OLD_; }
 const SCHED_QUICK_BTN = '📅 行程';   // 快速回覆的行程：直接打開對話頁的 ☰ 選單（#menu）
 function talkMenuUrl_() { return talkUrl_() + (talkUrl_().indexOf('?') >= 0 ? '&' : '?') + 'openExternalBrowser=1#menu'; }
+const MUSE_BTN = '📥 小莫';   // 快速回覆的小莫：直接打開小乖主頁的「小莫回報」（#muse）
 const SCHED_BTN = '📅 行程頁';   // 「行程」回覆的第一個快速回覆：直接打開 Assistant.html#sched（行程面板）
 function lineQuick_(t) {
   if (t === PHOTO_BTNS[0]) return { type: 'action', action: { type: 'cameraRoll', label: t } };
@@ -347,12 +348,13 @@ function lineQuick_(t) {
   if (isTalkBtn_(t)) return { type: 'action', action: { type: 'uri', label: t, uri: talkUrl_() + (talkUrl_().indexOf('?') >= 0 ? '&' : '?') + 'openExternalBrowser=1' } };
   if (t === SCHED_QUICK_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: talkMenuUrl_() } };
   if (t === SCHED_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: SCHEDULE_URL } };
+  if (t === MUSE_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: TALK_PAGE + '#muse' } };
   if (t === WALL_BTN) return { type: 'action', action: { type: 'uri', label: t, uri: wallUrl_() } };
   return { type: 'action', action: { type: 'message', label: t.slice(0, 20), text: t } };
 }
 // 試算要照片時給的按鈕：LINE 直接打開相簿／相機，對話頁打開選照片；Telegram 沒有這種按鈕，改成文字提示
 const PHOTO_BTNS = ['📷 選照片', '📸 拍照'];
-function tgKey_(t) { return t === SCHED_BTN ? { text: t, web_app: { url: SCHEDULE_URL } } : isTalkBtn_(t) ? { text: t, web_app: { url: talkUrl_() } } : t === SCHED_QUICK_BTN ? { text: t, web_app: { url: talkUrl_() + '#menu' } } : t === WALL_BTN ? { text: t, web_app: { url: wallUrl_().replace(/[?&]openExternalBrowser=1$/, '') } } : { text: t }; }
+function tgKey_(t) { return t === MUSE_BTN ? { text: t, web_app: { url: TALK_PAGE + '#muse' } } : t === SCHED_BTN ? { text: t, web_app: { url: SCHEDULE_URL } } : isTalkBtn_(t) ? { text: t, web_app: { url: talkUrl_() } } : t === SCHED_QUICK_BTN ? { text: t, web_app: { url: talkUrl_() + '#menu' } } : t === WALL_BTN ? { text: t, web_app: { url: wallUrl_().replace(/[?&]openExternalBrowser=1$/, '') } } : { text: t }; }
 // 「🔎 見證庫」網頁（Cases.html）：跟對話頁一樣把小乖網址放 ?u=，密碼不放網址
 const WALL_PAGE = 'https://yb131419.github.io/Tezhu/Cases.html';
 function wallUrl_() { const t = talkUrl_(), i = t.indexOf('?'); return WALL_PAGE + (i >= 0 ? t.slice(i) + '&' : '?') + 'openExternalBrowser=1'; }
@@ -588,6 +590,12 @@ function doPost(e) {
   if (body.action === 'officeDept') {
     if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
     try { return json_(officeDept_(String(body.dept || ''))); }
+    catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
+  }
+  // 小乖主頁「📥 小莫回報」：直接在頁面看回報內容（MuseWatch.gs 的 museReportsApi_，只讀）
+  if (body.action === 'museReports') {
+    if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
+    try { return json_(museReportsApi_()); }
     catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
   }
   // GitHub Actions 檢查用：不回傳內容，只回傳每個部門花的時間（不用密碼）
@@ -4072,7 +4080,7 @@ function kitWatch_() {
   if (!run || Date.now() - run.at < 7 * 60 * 1000) return;
   setProp_('KIT_RUN', '');
   const text = '📕 剛剛的 7張＋PDF 做太久被系統中斷了，沒有做出來。請再按一次主題試試看。';
-  if (run.p === 'line') lineApi_('push', { to: run.to, messages: [{ type: 'text', text: text }] });
+  if (run.p === 'line') lineApi_('push', { to: run.to, messages: withQuick_([{ type: 'text', text: text }]) });
   else tgSend_(run.to, text);
 }
 // LINE：按下去先回「製作中」，做好再推播（圖卡、文案、PDF 連結），避免回覆逾時
@@ -8394,7 +8402,7 @@ function autoPostJob() {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (prop_('AUTO_DAY') === today) return;   // 一天只發一篇（重試的那次也不會重複）
   const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
-  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: [{ type: 'text', text: text }] });
+  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) });
   // 上一次排的「5 分鐘後再試」觸發條件用完就刪掉（每天那個不動）
   const rid = prop_('AUTO_RETRY_ID');
   if (rid) { autoTriggers_().filter(x => x.getUniqueId() === rid).forEach(x => ScriptApp.deleteTrigger(x)); setProp_('AUTO_RETRY_ID', ''); }
@@ -8541,4 +8549,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '8c35196'; }
+function gasStampCode_() { return '5392800'; }
