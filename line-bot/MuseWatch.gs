@@ -39,20 +39,10 @@ function museWatch() {
   const fresh = newOnes.filter(f => pushed.indexOf(museKey_(f)) < 0);
   if (!fresh.length) { setProp_('MUSE_REPORT_SEEN', String(latest)); return 'duplicate_skipped'; }
   newOnes.length = 0; fresh.forEach(f => newOnes.push(f));
-  // 2026-12-20 彥彬指示：線上連結回報（訊息附上檔名、重點與連結，點開就能看內容）；圖卡改為每天一次，併入每日回報
-  // 2026-12-20 彥彬指示「雲端連結的 Google 文件網址全部拿掉」：訊息不再附 docs.google.com 連結，改指向小乖主頁「📥 小莫回報」
-  const items = newOnes.slice(0, MUSE_LINK_MAX_FILES_).map(f => ({ name: f.getName(), lines: museSummaryLines_(f) }));
-  const msg = museLinkMsg_(items, newOnes.length);
-  const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
-  let sent = false;
-  if (owner) { try { shenLinePush_(owner, [{ type: 'text', text: msg }]); sent = true; } catch (e) { console.error('小莫回報 LINE 失敗：' + e); } }
-  if (tgOwner) { try { shenTgSend_(tgOwner, { text: msg }); sent = true; } catch (e) { console.error('小莫回報 Telegram 失敗：' + e); } }
-  // 有送出才往前記；都沒送出（沒設定或失敗）就保留，下一輪再試
-  if (sent) {
-    setProp_('MUSE_REPORT_SEEN', String(latest));
-    museRememberKeys_(newOnes.map(museKey_));
-  }
-  return sent ? 'notified' : 'send_failed';
+  // 2026-12-20 彥彬指示「回報訊息太頻繁」：不再即時推 LINE／Telegram，只記錄；內容整理在小乖主頁「小莫回報」與每日回報
+  setProp_('MUSE_REPORT_SEEN', String(latest));
+  museRememberKeys_(newOnes.map(museKey_));
+  return 'recorded';
 }
 
 // 2026-12-20 小莫回報格式：先給整體整理的重點（各件摘要合併去重，最多 6 行）；不附 Google 文件連結，改指向小乖主頁「📥 小莫回報」
