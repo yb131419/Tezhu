@@ -8549,4 +8549,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '5d84dab'; }
+function gasStampCode_() { return '5392800'; }
