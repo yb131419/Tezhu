@@ -582,13 +582,16 @@ function shenDailyRun_(resend) {
     // Threads 海巡（2026-12-10）：摘要沒寫就讀海巡資料庫「每日回報」最後一列
     if (!byLabel['Threads 海巡／發文'] && tpStatus.items.length) add('Threads 海巡／發文', tpStatus.items.map(x => ({ num: '・', text: x })));
     if (!byLabel['小莫任務'] && museStatus.length) add('小莫任務', museStatus);
+    // 2026-12-20：小莫回報一天一次，併入每日回報（不再每則推圖卡）
+    const museRep = museDailyLines_();
+    if (museRep.length) add('小莫回報', museRep);
     // 2026-12-20：數據區第一行放每天實際的頻道總觀看（與 EP 數據並列）
     if (chanSt && chanSt.views && chanSt.views !== '—') byLabel['數據'] = [{ num: '・', text: '頻道總觀看 ' + chanSt.views + ' 次' }].concat(byLabel['數據'] || []);
-    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', '小莫任務', 'GAS 更新', '系統升級', '頻道改善建議'];
+    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', '小莫任務', '小莫回報', 'GAS 更新', '系統升級', '頻道改善建議'];
     Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
-    if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文' && l !== '小莫任務')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
+    if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文' && l !== '小莫任務' && l !== '小莫回報')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
     const pages = scPages_(chanSt, sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
