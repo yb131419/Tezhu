@@ -1147,6 +1147,12 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     #view-muse .mz-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 2px 22px;font-size:13px;color:var(--ink-soft);}
     #view-muse .mz-bar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;}
     #view-muse .mz-sec{font-family:var(--serif);font-size:12px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:30px 2px 10px;}
+    #view-muse .mz-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 4px;padding:4px 20px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+    #view-muse .mz-chips::-webkit-scrollbar{display:none;}
+    #view-muse .mz-chip{flex:none;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink-soft);border-radius:999px;padding:9px 15px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    #view-muse .mz-chip b{font-family:var(--num);font-weight:600;color:var(--gold-deep);margin-left:4px;}
+    #view-muse .mz-chip.on{background:var(--ink);border-color:var(--ink);color:var(--paper-2);}
+    #view-muse .mz-chip.on b{color:var(--gold-soft);}
     #view-muse .mz-grp{background:var(--paper-2);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden;}
     #view-muse .mz-grp[open]{box-shadow:inset 3px 0 0 var(--gold),var(--shadow);}
     #view-muse summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:18px 18px;-webkit-tap-highlight-color:transparent;}
@@ -1791,18 +1797,34 @@ function paintMuse(d){
   document.getElementById('mzTime').textContent='更新於 '+(d.at||'');
   const groups={}, order=[];
   reps.forEach(r=>{ const c=mzCat(r.name); if(!groups[c]){groups[c]=[];order.push(c);} groups[c].push(r); });
-  let h='<div class="mz-sec">項目回報</div>';
+  let h='<div class="mz-sec">最新回報</div>';
   if(!reps.length) h+='<div class="mz-empty">還沒有回報</div>';
+  else {
+    h+='<div class="mz-chips" id="mzChips"><button class="mz-chip on" data-c="">全部<b>'+reps.length+'</b></button>'
+      +order.map(c=>'<button class="mz-chip" data-c="'+esc(c)+'">'+esc(c)+'<b>'+groups[c].length+'</b></button>').join('')+'</div>';
+  }
   order.forEach(c=>{
     const list=groups[c];
-    h+='<details class="mz-grp"><summary><span class="mz-gname">'+esc(c)+'</span><span class="mz-count">'+list.length+'</span><span class="mz-chev" aria-hidden="true"></span></summary><div class="mz-list">'
+    h+='<details class="mz-grp" data-cat="'+esc(c)+'"><summary><span class="mz-gname">'+esc(c)+'</span><span class="mz-count">'+list.length+'</span><span class="mz-chev" aria-hidden="true"></span></summary><div class="mz-list">'
       +list.map(r=>mzCard(r.name, r.at, '', r.text, r.url)).join('')+'</div></details>';
   });
   h+='<div class="mz-sec">每日 PDF</div>';
   h+= daily.length? daily.map(r=>'<details class="mz-grp"><summary><span class="mz-gname">'+esc(r.kind||'')+'</span><span class="mz-count">1</span><span class="mz-chev" aria-hidden="true"></span></summary><div class="mz-list">'
       +mzCard(r.name||r.kind||'', '', r.status||'', r.text, '')+'</div></details>').join('')
     : '<div class="mz-empty">還沒有每日 PDF</div>';
-  document.getElementById('mzBody').innerHTML=h;
+  const body=document.getElementById('mzBody');
+  body.innerHTML=h;
+  const chips=document.getElementById('mzChips');
+  if(chips) chips.addEventListener('click',e=>{
+    const b=e.target.closest('.mz-chip'); if(!b) return;
+    const c=b.dataset.c;
+    chips.querySelectorAll('.mz-chip').forEach(x=>x.classList.toggle('on',x===b));
+    body.querySelectorAll('.mz-grp').forEach(g=>{
+      const show=!c||g.dataset.cat===c;
+      g.style.display=show?'':'none';
+      if(c&&show) g.open=true;
+    });
+  });
 }
 async function renderMuse(force){
   const body=document.getElementById('mzBody'), sum=document.getElementById('mzSum');
@@ -1825,7 +1847,7 @@ function openView(v){
 }
 function toggleHeader(){ document.getElementById("topbar").classList.toggle("min"); }
 // 2026-12-20：LINE／Telegram 快速回覆的「📥 小莫」打開主頁時，直接進「小莫回報」
-if(location.hash==="#muse") setTimeout(()=>openView("muse"),300);
+if(location.hash==="#muse"){ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",()=>openView("muse")); else openView("muse"); }
 // 白色／黑色系列：記在這支手機，小乖主頁和對話頁共用
 const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
 const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
