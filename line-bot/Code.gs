@@ -34,6 +34,7 @@ const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const MENU = [['🐾 小乖', '📋 試算'], ['🪶 智囊軍師', '⏰ 今天行程'], ['✅ 我的待辦', '📝 我的筆記'], ['📁 本機找', '🌐 上網找'], ['🗂️ 案例分類', '⚙️ 圖卡設定'], ['❓ 說明']];
 // 快速回覆只留最常用的 5 個，其他收進「💎 選單」精品卡片（LINE 輪播卡片；Telegram／對話頁用分組按鈕）
 const MENU_BTN = '💎 選單';
+const MUSE_BTN = '📥 小莫';   // 快速回覆的小莫：直接打開小乖主頁的「小莫回報」（#muse）
 const REELS_BTN = '🎬 剪 Reels';
 const REELS_LONG_BTN = '🎞️ 剪大片';
 const WM_BTN = '🧽 去浮水印';   // 去除浮水印（獨立功能，不經過剪 Reels）
@@ -340,7 +341,6 @@ const TALK_BTN_OLD_ = '🐾 對話頁';   // 舊按鈕文字（舊的鍵盤還�
 function isTalkBtn_(t) { return t === TALK_BTN || t === TALK_BTN_OLD_; }
 const SCHED_QUICK_BTN = '📅 行程';   // 快速回覆的行程：直接打開對話頁的 ☰ 選單（#menu）
 function talkMenuUrl_() { return talkUrl_() + (talkUrl_().indexOf('?') >= 0 ? '&' : '?') + 'openExternalBrowser=1#menu'; }
-const MUSE_BTN = '📥 小莫';   // 快速回覆的小莫：直接打開小乖主頁的「小莫回報」（#muse）
 const SCHED_BTN = '📅 行程頁';   // 「行程」回覆的第一個快速回覆：直接打開 Assistant.html#sched（行程面板）
 function lineQuick_(t) {
   if (t === PHOTO_BTNS[0]) return { type: 'action', action: { type: 'cameraRoll', label: t } };
