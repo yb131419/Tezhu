@@ -40,7 +40,8 @@ function museWatch() {
   if (!fresh.length) { setProp_('MUSE_REPORT_SEEN', String(latest)); return 'duplicate_skipped'; }
   newOnes.length = 0; fresh.forEach(f => newOnes.push(f));
   // 2026-12-20 彥彬指示：線上連結回報（訊息附上檔名、重點與連結，點開就能看內容）；圖卡改為每天一次，併入每日回報
-  const items = newOnes.slice(0, MUSE_LINK_MAX_FILES_).map(f => ({ name: f.getName(), lines: museSummaryLines_(f), url: f.getUrl() }));
+  // 2026-12-20 彥彬指示「雲端連結的 Google 文件網址全部拿掉」：訊息不再附 docs.google.com 連結，改指向小乖主頁「📥 小莫回報」
+  const items = newOnes.slice(0, MUSE_LINK_MAX_FILES_).map(f => ({ name: f.getName(), lines: museSummaryLines_(f) }));
   const msg = museLinkMsg_(items, newOnes.length);
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   let sent = false;
@@ -54,7 +55,7 @@ function museWatch() {
   return sent ? 'notified' : 'send_failed';
 }
 
-// 2026-12-20 小莫回報格式：先給整體整理的重點（各件摘要合併去重，最多 6 行），雲端連結只放在最後附上
+// 2026-12-20 小莫回報格式：先給整體整理的重點（各件摘要合併去重，最多 6 行）；不附 Google 文件連結，改指向小乖主頁「📥 小莫回報」
 const MUSE_LINK_MAX_FILES_ = 5;
 function museLinkMsg_(items, total) {
   const seen = {};
@@ -63,10 +64,10 @@ function museLinkMsg_(items, total) {
     if (!seen[s] && summary.length < 6) { seen[s] = true; summary.push('・' + s); }
   }));
   const head = '📥 小莫交來新回報（' + total + ' 件）';
-  const body = summary.length ? summary.join('\n') : '（各件沒有可摘要的文字，請點下方連結看）';
-  const links = items.map(f => '・' + f.name + '\n　' + f.url).join('\n');
-  const more = total > items.length ? '\n（另有 ' + (total - items.length) + ' 件，請到雲端硬碟「回報」資料夾看）' : '';
-  return head + '\n\n' + body + '\n\n📎 雲端連結：\n' + links + more + '\n\n需要驗收時，把檔名告訴小乖。';
+  const body = summary.length ? summary.join('\n') : '（各件沒有可摘要的文字）';
+  const names = items.map(f => '・' + f.name).join('\n');
+  const more = total > items.length ? '\n（另有 ' + (total - items.length) + ' 件）' : '';
+  return head + '\n\n' + body + '\n\n📄 檔案：\n' + names + more + '\n\n完整內容請到小乖主頁「📥 小莫回報」看：\n' + TALK_PAGE + '\n\n需要驗收時，把檔名告訴小乖。';
 }
 
 // 2026-12-20 每日回報用：過去 24 小時小莫交來的回報（檔名），併入 9:30 每日回報，一天一次
