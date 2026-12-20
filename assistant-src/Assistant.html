@@ -1099,7 +1099,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
         <button class="quick" onclick="openView('reminders')">🔔 提醒</button>
         <button class="quick" onclick="openView('office')">🏢 辦公室</button>
         <button class="quick" onclick="location.href='ShenScripts.html'">📜 劇本</button>
-        <button class="quick" onclick="window.open('https://drive.google.com/drive/folders/1mpL8eQ0GLq9nHajQBxWPBPTLRppkWicr','_blank')">📥 小莫回報</button>
+        <button class="quick" onclick="openView('muse')">📥 小莫回報</button>
       </div>
     </div>
 
@@ -1136,6 +1136,28 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       <button class="o" onclick="openView('home')">‹ 回主頁</button>
     </div>
     <div class="off-note">一層一個部門，點樓層或左側樓層欄就打開。燈號連動小乖的真實資料（亮燈＝運行中、黃＝要注意、灰＝已關閉），讀不到會標「未提供」，不會捏造數字。</div>
+  </section>
+
+<section id="view-muse" class="view">
+    <style>
+    #view-muse .mz-top{display:flex;justify-content:space-between;align-items:flex-end;padding:0 2px 10px;}
+    #view-muse h2{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:3px;margin:0;color:var(--ink);}
+    #view-muse .mz-sub{font-size:12px;color:var(--ink-faint);letter-spacing:1px;}
+    #view-muse .mz-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 4px;font-size:13px;color:var(--ink-soft);}
+    #view-muse button{font:inherit;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;box-shadow:var(--shadow);}
+    #view-muse .mz-sec{font-family:var(--serif);font-size:13px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:24px 2px 12px;}
+    #view-muse .mz-card{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px 18px 16px;margin-bottom:14px;}
+    #view-muse .mz-card h3{font-family:var(--serif);font-size:16px;font-weight:600;margin:0 0 4px;color:var(--ink);word-break:break-all;}
+    #view-muse .mz-meta{font-size:12px;color:var(--gold-deep);letter-spacing:1px;margin-bottom:10px;}
+    #view-muse .mz-body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.75;color:var(--ink-soft);max-height:380px;overflow:auto;}
+    #view-muse .mz-link{display:inline-block;margin-top:12px;font-size:13px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);}
+    #view-muse .mz-empty{text-align:center;color:var(--ink-faint);padding:36px 0;font-size:14px;}
+    #view-muse .mz-dock{display:flex;justify-content:center;margin:18px 0 8px;}
+    </style>
+    <div class="mz-top"><h2>小莫回報</h2><div class="mz-sub" id="mzTime"></div></div>
+    <div class="mz-bar"><span id="mzSum">讀取中…</span><button onclick="renderMuse(true)">立即刷新</button></div>
+    <div id="mzBody"></div>
+    <div class="mz-dock"><button onclick="openView('home')">‹ 回主頁</button></div>
   </section>
 
   <!-- 待辦 -->
@@ -1730,13 +1752,41 @@ function dtLabel(s){
 function timeStr(t){ const d=new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 
 /* ============ 視圖切換 ============ */
+/* 小莫回報：主頁直接讀取（資料來自 MuseWatch.gs 的 museReportsApi_，只讀；雲端連結只當「開啟檔案」） */
+let mzCache=null;
+function mzCard(title,meta,text,url){
+  return '<div class="mz-card"><h3>'+esc(title)+'</h3><div class="mz-meta">'+esc(meta)+'</div>'
+    +'<div class="mz-body">'+esc(text||'（沒有內容）')+'</div>'
+    +(url?'<a class="mz-link" href="'+esc(url)+'" target="_blank" rel="noopener">開啟原檔 ›</a>':'')+'</div>';
+}
+function paintMuse(d){
+  const reps=d.reports||[], daily=d.daily||[];
+  document.getElementById('mzSum').textContent='最新回報 '+reps.length+' 則・每日 PDF '+daily.length+' 份';
+  document.getElementById('mzTime').textContent='更新於 '+(d.at||'');
+  let h='<div class="mz-sec">最新回報</div>';
+  h+= reps.length? reps.map(r=>mzCard(r.name, r.at, r.text, r.url)).join('') : '<div class="mz-empty">還沒有回報</div>';
+  h+='<div class="mz-sec">每日 PDF</div>';
+  h+= daily.length? daily.map(r=>mzCard(r.name||r.kind, (r.kind||'')+'｜'+(r.status||''), r.text, '')).join('') : '<div class="mz-empty">還沒有每日 PDF</div>';
+  document.getElementById('mzBody').innerHTML=h;
+}
+async function renderMuse(force){
+  const body=document.getElementById('mzBody'), sum=document.getElementById('mzSum');
+  if(!KEY||!TURL){ sum.textContent='尚未設定'; body.innerHTML='<div class="mz-empty">請先到設定填入小乖網址與同步密碼</div>'; return; }
+  if(mzCache && !force){ paintMuse(mzCache); return; }
+  sum.textContent='讀取中…';
+  try{
+    const d=await P({action:'museReports',key:KEY},45000);
+    if(!d||!d.ok) throw new Error((d&&d.error)||'讀取失敗');
+    mzCache=d; paintMuse(d);
+  }catch(e){ sum.textContent='讀取失敗'; body.innerHTML='<div class="mz-empty">'+esc(e.message||String(e))+'</div>'; }
+}
 function openView(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   document.getElementById("view-"+v).classList.add("active");
   window.scrollTo(0,0);
   document.body.classList.toggle("chat-mode",v==="chat");
   ({home:renderHome, todos:renderTodos, schedule:renderEvents, reminders:renderReminders,
-    notes:renderNotes, chat:()=>{}, settings:fillSettings, office:renderOffice})[v]?.();
+    notes:renderNotes, chat:()=>{}, settings:fillSettings, office:renderOffice, muse:renderMuse})[v]?.();
 }
 function toggleHeader(){ document.getElementById("topbar").classList.toggle("min"); }
 // 白色／黑色系列：記在這支手機，小乖主頁和對話頁共用

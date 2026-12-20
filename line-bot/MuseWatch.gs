@@ -173,3 +173,45 @@ function museXhsBackfillOnce() {
   setProp_('MUSE_XHS_BACKFILL_20261220', String(Date.now()));
   return 'backfilled_' + list.length;
 }
+
+// 2026-12-20 小乖主頁「📥 小莫回報」：回傳「回報」資料夾最新 12 則內容，以及試算表「小莫每日PDF」的兩份每日 PDF 內容。只讀，不改檔案。
+function museReportsApi_() {
+  const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
+  if (!it.hasNext()) return { ok: false, error: '找不到小莫的「回報」資料夾' };
+  const files = [];
+  const fi = it.next().getFiles();
+  while (fi.hasNext()) files.push(fi.next());
+  files.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
+  const reports = files.slice(0, 12).map(f => ({
+    name: f.getName(), at: museFmt_(f.getLastUpdated()), text: museFileText_(f), url: f.getUrl(),
+  }));
+  const daily = [];
+  try {
+    const sh = ss_().getSheetByName(SM_SHEET_);
+    if (sh) {
+      SM_KINDS_.forEach(k => {
+        const name = String(sh.getRange(k.nameRow, k.nameCol).getValue() || '');
+        const status = String(sh.getRange(k.statusRow, k.statusCol).getValue() || '');
+        const rows = sh.getRange(SM_FIRST_ROW_, k.textCol, 400, 1).getValues().map(r => String(r[0] || '')).filter(Boolean);
+        daily.push({ kind: k.name, name: name, status: status, text: rows.join('\n').slice(0, 20000) });
+      });
+    }
+  } catch (e) { console.error('小莫每日PDF讀取失敗：' + e); }
+  return { ok: true, at: museFmt_(new Date()), reports: reports, daily: daily };
+}
+
+function museFmt_(d) { return Utilities.formatDate(d, 'Asia/Taipei', 'yyyy/MM/dd HH:mm'); }
+
+function museFileText_(f) {
+  const mt = f.getMimeType() || '', name = f.getName();
+  const isDoc = mt === 'application/vnd.google-apps.document';
+  const isText = isDoc || /text|json/.test(mt) || /\.(md|txt|json|csv)$/i.test(name);
+  if (!isText) return '（非文字檔，請按「開啟原檔」看）';
+  try {
+    const body = (isDoc ? f.getAs('text/plain') : f.getBlob()).getDataAsString('UTF-8');
+    return body.replace(/^\uFEFF/, '').trim().slice(0, 12000) || '（內容是空的）';
+  } catch (e) {
+    console.error('小莫回報內容讀取失敗：' + e);
+    return '（讀取失敗，請按「開啟原檔」看）';
+  }
+}
