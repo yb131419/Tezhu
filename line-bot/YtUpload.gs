@@ -185,6 +185,7 @@ function ytUploadNow() {
   try {
     ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
+    try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
@@ -262,7 +263,7 @@ function ytStep_(folder, started) {
       st.plDone = true; ytSaveState_(st);
     }
     ytTikTokQueue_(st, started);   // 同一支影片也送 TikTok 草稿匣（失敗不影響 YouTube 結果）
-    try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); }   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
+    try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); ['ig', 'th', 'fb'].forEach(p => socLog_(p, st.name, 'fail', '排程失敗：' + String(e && e.message || e).slice(0, 24))); }   // 2026-12-20：失敗也記進回報，不再靜悄悄沒發   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
     try { ytPinQueue_(st); } catch (e) { console.error('置頂留言排程失敗：' + e); }   // 公開時間到了，頻道自動留言（置頂由彥彬手動按）
     ytFinish_(folder, st);
     try { museXhsTaskCard_(st); } catch (e) { console.error('小紅書任務單開單失敗：' + e); }   // 2026-12-19：小紅書由小莫用網頁版存草稿
@@ -2185,4 +2186,16 @@ function museXhsTaskCard_(st) {
   ].join('\n');
   tasks.createFile(title, body, 'text/markdown');
   console.log('已開小紅書任務單：' + title);
+}
+
+// 一次性（2026-12-20）：EP51 上傳後 IG／Threads／FB 沒有排進佇列、也沒有任何結果紀錄，YouTube 已於 21:00 公開。
+// 這裡把這支影片的三個平台立即排進佇列（由 ytIgRunQueue_ 發出），只跑一次。已成功發過的會被 IG_YT_DONE 擋掉。
+const SOC_EP51_FILE_ID_ = '13ModMAuvaYv1zZjHj-j-i-yBYybQsxMY';
+function ytSocEp51Once_() {
+  if (prop_('SOC_EP51_FIX') === 'v1-2026-12-20') return;
+  setProp_('SOC_EP51_FIX', 'v1-2026-12-20');
+  const f = DriveApp.getFileById(SOC_EP51_FILE_ID_);
+  const st = { fileId: f.getId(), name: f.getName(), epKey: 'EP51', coverDir: 'shen', title: '', tags: [],
+    publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
+  ytIgQueue_(st);
 }
