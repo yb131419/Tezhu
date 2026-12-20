@@ -494,7 +494,7 @@ PIN = {
 PCP_JS = """<script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;e.preventDefault();
 var t=b.hasAttribute('data-text')?b.getAttribute('data-text'):((document.getElementById(b.getAttribute('data-copy'))||{}).textContent||'');if(!t)return;
 var old=b.getAttribute('data-label')||b.textContent;b.setAttribute('data-label',old);
-function selectPre(){var card=b.closest('.card');var pre=card&&card.querySelector('pre');if(!pre)return;var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
+function selectPre(){var card=b.closest('.card');var pre=(card&&card.querySelector('pre'))||(b.parentNode&&b.parentNode.previousElementSibling);if(!pre)return;var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
 function done(ok){b.textContent=ok?'已複製 ✓':'請長按文字複製';if(!ok)selectPre();setTimeout(function(){b.textContent=old;},ok?1600:3000);}
 function fb(){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
 if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}
@@ -769,8 +769,20 @@ def plain_segments_html(plain):
     文字不變（複製與搜尋用隱藏的 textarea 原文）。"""
     out, buf, seg, plat, in_plat = [], [], None, None, False
     def flush_plain():
-        if buf and any(x.strip() for x in buf):
-            out.append('<div class="segbody">' + esc_plain("\n".join(buf)) + '</div>')
+        # 2026-12-20 使用者「手機還是無法複製」：總頁展開後的「置頂留言」原本只有文字、沒有按鈕（按鈕只在隱藏的格式文字裡），
+        # 比照與神對話劇本頁，在置頂留言文字下面切開、加「複製置頂留言」按鈕。
+        chunk = []
+        def emit():
+            if chunk and any(x.strip() for x in chunk):
+                out.append('<div class="segbody">' + esc_plain("\n".join(chunk)) + '</div>')
+            chunk.clear()
+        for i, x in enumerate(buf):
+            chunk.append(x)
+            if i > 0 and buf[i - 1].strip() == "置頂留言" and x.strip():
+                emit()
+                out.append('<div class="bar pinbar"><button type="button" class="cp pcp" data-text="'
+                           + html.escape(x.strip(), quote=True) + '">複製置頂留言</button></div>')
+        emit()
         buf.clear()
     def close_seg():
         nonlocal seg
