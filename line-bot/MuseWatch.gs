@@ -33,6 +33,11 @@ function museWatch() {
   try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
   newOnes.sort((a, b) => a.getLastUpdated() - b.getLastUpdated());
   const latest = newOnes[newOnes.length - 1].getLastUpdated().getTime();
+  // 2026-12-20 彥彬確認：同一則回報只推一次。以「檔名＋內容雜湊」去重，內容沒變就不重推。
+  const pushed = museSentKeys_();
+  const fresh = newOnes.filter(f => pushed.indexOf(museKey_(f)) < 0);
+  if (!fresh.length) { setProp_('MUSE_REPORT_SEEN', String(latest)); return 'duplicate_skipped'; }
+  newOnes.length = 0; fresh.forEach(f => newOnes.push(f));
   // 2026-12-20 彥彬指示：通知直接附上每個檔案的重點摘要，不用再去雲端硬碟開檔
   const lines = newOnes.slice(0, 5).map(f => '・' + f.getName() + '\n' + museSummaryLines_(f).map(s => '　' + s).join('\n')).join('\n');
   const text = '📥 小莫交來新回報（' + newOnes.length + ' 件）：\n' + lines +
@@ -42,8 +47,26 @@ function museWatch() {
   if (owner) { try { shenLinePush_(owner, [{ type: 'text', text: text }]); sent = true; } catch (e) { console.error('小莫回報 LINE 失敗：' + e); } }
   if (tgOwner) { try { tgApi_('sendMessage', { chat_id: tgOwner, text: text }); sent = true; } catch (e) { console.error('小莫回報 Telegram 失敗：' + e); } }
   // 有送出才往前記；都沒送出（沒設定或失敗）就保留，下一輪再試
-  if (sent) setProp_('MUSE_REPORT_SEEN', String(latest));
+  if (sent) {
+    setProp_('MUSE_REPORT_SEEN', String(latest));
+    museRememberKeys_(newOnes.map(museKey_));
+  }
   return sent ? 'notified' : 'send_failed';
+}
+
+// 2026-12-20 去重用：記下已推送的「檔名|內容雜湊」，只留最近 80 筆（指令碼屬性上限約 9KB）
+function museKey_(f) {
+  let h = '';
+  try { h = f.getMd5Checksum(); } catch (e) { h = 't' + f.getLastUpdated().getTime(); } // Google 文件等沒有雜湊時退回更新時間
+  return f.getName() + '|' + h;
+}
+function museSentKeys_() {
+  try { const a = JSON.parse(prop_('MUSE_REPORT_SENT') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function museRememberKeys_(keys) {
+  const all = museSentKeys_().concat(keys);
+  const uniq = all.filter((k, i) => all.indexOf(k) === i);
+  setProp_('MUSE_REPORT_SENT', JSON.stringify(uniq.slice(-80)));
 }
 
 // 2026-12-20 回報摘要：取檔案裡「摘要／結論／重點／總結」標題底下的前幾行；沒有就取開頭幾行有字的內容。
