@@ -39,26 +39,13 @@ function museWatch() {
   const fresh = newOnes.filter(f => pushed.indexOf(museKey_(f)) < 0);
   if (!fresh.length) { setProp_('MUSE_REPORT_SEEN', String(latest)); return 'duplicate_skipped'; }
   newOnes.length = 0; fresh.forEach(f => newOnes.push(f));
-  // 2026-12-20 彥彬指示：通知改成質感圖卡（沿用每日回報的米白金框樣式），附上每個檔案的重點摘要
-  // 2026-12-20 彥彬再指示：一次回報只送一張整張圖片
-  const items = newOnes.slice(0, MUSE_CARD_MAX_FILES_).map(f => ({ name: f.getName(), lines: museSummaryLines_(f) }));
+  // 2026-12-20 彥彬指示：線上連結回報（訊息附上檔名、重點與連結，點開就能看內容）；圖卡改為每天一次，併入每日回報
+  const items = newOnes.slice(0, MUSE_LINK_MAX_FILES_).map(f => ({ name: f.getName(), lines: museSummaryLines_(f), url: f.getUrl() }));
+  const msg = museLinkMsg_(items, newOnes.length);
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
-  const png = museCardPng_(items, newOnes.length);   // 圖卡失敗回傳 null，改送文字
   let sent = false;
-  if (owner) {
-    try {
-      if (png) { const u = shenCardUrl_(png); shenLinePush_(owner, [{ type: 'image', originalContentUrl: u, previewImageUrl: u }]); }
-      else shenLinePush_(owner, [{ type: 'text', text: museTextMsg_(items, newOnes.length) }]);
-      sent = true;
-    } catch (e) { console.error('小莫回報 LINE 失敗：' + e); }
-  }
-  if (tgOwner) {
-    try {
-      if (png) shenTgSend_(tgOwner, { text: museCaption_(newOnes.length), png: png });
-      else shenTgSend_(tgOwner, { text: museTextMsg_(items, newOnes.length) });
-      sent = true;
-    } catch (e) { console.error('小莫回報 Telegram 失敗：' + e); }
-  }
+  if (owner) { try { shenLinePush_(owner, [{ type: 'text', text: msg }]); sent = true; } catch (e) { console.error('小莫回報 LINE 失敗：' + e); } }
+  if (tgOwner) { try { shenTgSend_(tgOwner, { text: msg }); sent = true; } catch (e) { console.error('小莫回報 Telegram 失敗：' + e); } }
   // 有送出才往前記；都沒送出（沒設定或失敗）就保留，下一輪再試
   if (sent) {
     setProp_('MUSE_REPORT_SEEN', String(latest));
@@ -67,56 +54,30 @@ function museWatch() {
   return sent ? 'notified' : 'send_failed';
 }
 
-// 2026-12-20 小莫回報圖卡：沿用每日回報的米白底、金色細框與字級（SC_ 配色、shenCardPage_ 外框）
-// 一次回報畫成一張整張圖（高度依內容伸縮）；最多 6 件，其餘件數列在圖卡底部，請到雲端硬碟看
-const MUSE_CARD_MAX_FILES_ = 6;
-const MUSE_CARD_W_ = SC_PW, MUSE_CARD_IN_PAD_ = 28;
+// 2026-12-20 線上連結回報：每件檔名＋最多 2 行重點＋連結，點連結看完整內容；超過上限的件數只寫數量
+const MUSE_LINK_MAX_FILES_ = 5;
+function museLinkMsg_(items, total) {
+  const body = items.map(f => '・' + f.name + '\n' + f.lines.slice(0, 2).map(s => '　' + s).join('\n') + '\n　🔗 ' + f.url).join('\n');
+  const more = total > items.length ? '\n（另有 ' + (total - items.length) + ' 件，請到雲端硬碟「回報」資料夾看）' : '';
+  return '📥 小莫交來新回報（' + total + ' 件）：\n' + body + more + '\n\n點連結就能線上開啟；需要驗收時，把檔名告訴小乖。';
+}
 
-function museCardPng_(items, total) {
+// 2026-12-20 每日回報用：過去 24 小時小莫交來的回報（檔名），併入 9:30 每日回報，一天一次
+function museDailyLines_() {
   try {
-    const stamp = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd_HHmmss');
-    return layoutPng_(museCardLayout_(items, total), '小莫回報_' + stamp + '.png') || null;
-  } catch (e) { console.error('小莫回報圖卡失敗：' + e); return null; }
-}
-
-function museCardLayout_(files, total) {
-  const W = MUSE_CARD_W_, IN_PAD = MUSE_CARD_IN_PAD_, INNER_W = W - SC_PAD * 2 - IN_PAD * 2;
-  const HEAD = 306, FOOT = 150;
-  // 先算每件的高度，整張圖卡的高度依內容伸縮（至少與每日回報同高）
-  const blocks = files.map(f => {
-    const nameH = scLines_(f.name, 30, INNER_W) * 46;
-    const sumH = f.lines.reduce((n, s) => n + scLines_('・' + s, 26, INNER_W), 0) * 40 + 8;
-    return { f: f, nameH: nameH, sumH: sumH, h: 24 + nameH + 10 + sumH + 24 };
-  });
-  const more = total - files.length;
-  const H = Math.max(SC_PH, HEAD + blocks.reduce((n, b) => n + b.h, 0) + Math.max(0, blocks.length - 1) * 20 + FOOT + (more > 0 ? 50 : 0));
-  const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 共 ' + total + ' 件';
-  return shenCardPage_(W, H, d => {
-    d.text(40, 50, W - 80, 40, 'XIAOGUAI · 小莫回報', { font: 'Noto Sans TC', size: 26, bold: true, color: SC_.BRAND });
-    d.text(40, 100, W - 80, 110, '小莫回報', { font: 'Noto Serif TC', size: 72, bold: true, color: SC_.INK, middle: true });
-    d.text(40, 212, W - 80, 50, dateLine, { font: 'Noto Sans TC', size: 30, color: SC_.SOFT });
-    d.rect(SC_PAD, 276, W - SC_PAD * 2, 1, SC_.GOLD, null);
-    let y = HEAD;
-    blocks.forEach((b, i) => {
-      d.rect(SC_PAD, y, W - SC_PAD * 2, b.h, SC_.BOX, SC_.FRAME);
-      d.text(SC_PAD + IN_PAD, y + 24, INNER_W, b.nameH, b.f.name, { font: 'Noto Sans TC', size: 30, bold: true, color: SC_.BRAND, align: 'START' });
-      d.text(SC_PAD + IN_PAD, y + 24 + b.nameH + 10, INNER_W, b.sumH, b.f.lines.map(s => '・' + s).join('\n'),
-        { font: 'Noto Sans TC', size: 26, color: SC_.INK, align: 'START' });
-      y += b.h + (i < blocks.length - 1 ? 20 : 0);
-    });
-    if (more > 0) d.text(SC_PAD, H - 150 - 50, W - SC_PAD * 2, 40, '另有 ' + more + ' 件，請到雲端硬碟「回報」資料夾看', { font: 'Noto Sans TC', size: 24, color: SC_.SOFT, align: 'START' });
-    d.text(40, H - 110, W - 80, 40, '請到雲端硬碟「回報」資料夾看內容', { font: 'Noto Sans TC', size: 22, color: SC_.MUTE });
-  });
-}
-
-function museCaption_(total) {
-  return '📥 小莫交來新回報（' + total + ' 件）\n請到雲端硬碟「回報」資料夾看內容；需要驗收時，把檔名告訴小乖。';
-}
-
-// 圖卡送不出去時的文字備援（與改版前相同的格式）
-function museTextMsg_(items, total) {
-  const lines = items.slice(0, 5).map(f => '・' + f.name + '\n' + f.lines.map(s => '　' + s).join('\n')).join('\n');
-  return '📥 小莫交來新回報（' + total + ' 件）：\n' + lines + '\n\n請到雲端硬碟「回報」資料夾看內容；需要驗收時，把檔名告訴小乖。';
+    const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
+    if (!it.hasNext()) return [];
+    const since = Date.now() - 24 * 3600 * 1000;
+    const names = [];
+    const fi = it.next().getFiles();
+    while (fi.hasNext()) { const f = fi.next(); if (f.getLastUpdated().getTime() > since) names.push(f.getName()); }
+    if (!names.length) return [];
+    const clip_ = t => { const a = Array.from(String(t)); return a.length > 30 ? a.slice(0, 29).join('') + '…' : a.join(''); };
+    return [{ num: '・', text: '過去 24 小時小莫交來 ' + names.length + ' 件：' + names.slice(0, 3).map(clip_).join('、') + (names.length > 3 ? ' 等' : '') }];
+  } catch (e) {
+    console.error('小莫回報每日摘要失敗：' + e);
+    return [];
+  }
 }
 
 // 2026-12-20 去重用：記下已推送的「檔名|內容雜湊」，只留最近 80 筆（指令碼屬性上限約 9KB）
