@@ -33,7 +33,7 @@ function thPad_(n) { return (n < 10 ? '0' : '') + n; }
 function thNum_(v) { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s ? Number(s) : 0; }
 function thTell_(text) {
   const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
-  try { tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: [{ type: 'text', text: text }] }); } catch (e) { console.error('通知失敗：' + e); }
+  try { tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) }); } catch (e) { console.error('通知失敗：' + e); }
 }
 
 // ytUploadNow 每 15 分鐘呼叫：確保 thTick 觸發器存在；第一次換版時清掉舊的 thDailyRun／thDailyPlan 觸發器
