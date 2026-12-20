@@ -9,7 +9,11 @@
  * 設定步驟請看同資料夾的 README.md。
  */
 
-const AI_ALLOWED_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-5-mini'];
+// 2026-12-20：舊模型（gpt-4o、gpt-4o-mini 2027/1/14 停用；gpt-5-mini 2026/12/11 已停用）全部改用 gpt-6-luna。
+// 網頁若還送舊模型名（舊快取），這裡自動換成新模型，不會出錯。
+const AI_ALLOWED_MODELS = ['gpt-6-luna'];
+const AI_OLD_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-5-mini'];
+const AI_EFFORTS = ['none', 'low', 'medium'];
 const AI_MAX_TOKENS = 4000;     // 單次回覆上限
 const AI_DAILY_LIMIT = 500;     // 每日呼叫上限，通行碼外洩時也不會被刷爆
 
@@ -20,9 +24,16 @@ function handleAiProxy_(req) {
   if (!props.getProperty('OPENAI_API_KEY')) return aiJson_({ ok: false, status: 400, error: 'Apps Script 尚未設定 OPENAI_API_KEY' });
 
   const body = req.body || {};
+  if (AI_OLD_MODELS.indexOf(body.model) >= 0) body.model = AI_ALLOWED_MODELS[0];
   if (AI_ALLOWED_MODELS.indexOf(body.model) < 0) return aiJson_({ ok: false, status: 400, error: '不允許的模型：' + body.model });
   if (!Array.isArray(body.messages) || !body.messages.length) return aiJson_({ ok: false, status: 400, error: '缺少對話內容' });
   delete body.stream;
+  // gpt-6 系列是推理型模型：不收 temperature，字數上限用 max_completion_tokens
+  if (/^gpt-6/.test(body.model)) {
+    delete body.temperature; delete body.top_p;
+    if (body.max_tokens !== undefined) { body.max_completion_tokens = body.max_completion_tokens || body.max_tokens; delete body.max_tokens; }
+    if (AI_EFFORTS.indexOf(body.reasoning_effort) < 0) body.reasoning_effort = 'low';
+  }
   ['max_tokens', 'max_completion_tokens'].forEach(k => {
     if (body[k] !== undefined) body[k] = Math.min(Number(body[k]) || AI_MAX_TOKENS, AI_MAX_TOKENS);
   });

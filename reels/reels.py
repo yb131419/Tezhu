@@ -44,7 +44,10 @@ CARDS = None     # 卡片特效（環繞／標題牆）：(截圖路徑清單, o
 FRAME = None     # 教學框：(框寬, 框高, 左, 上, 底圖 png)，由 make() 設定；None 是滿版
 OUTRO = 3.0      # 教學框結尾「重點整理」停留秒數
 FONT = os.environ.get('REELS_FONT') or 'Noto Sans CJK TC'
-MODEL = os.environ.get('OPENAI_MODEL') or 'gpt-4.1-mini'
+# 2026-12-20：GPT-4o／4o mini／4.1／4.1 mini 在 2027/1/14 停用，改用 gpt-6-luna；repo 變數 REELS_MODEL 若還是舊名也自動換掉
+MODEL = os.environ.get('OPENAI_MODEL') or 'gpt-6-luna'
+if re.fullmatch(r'(gpt-4o|gpt-4o-mini|gpt-4\.1|gpt-4\.1-mini|gpt-5|gpt-5-mini|gpt-5-nano)(-\d{4}-\d{2}-\d{2})?', MODEL):
+    MODEL = 'gpt-6-luna'
 MAX_SOURCE_SEC = 20 * 60          # 原始影片最長 20 分鐘
 # 中間步驟（切段、拼接、照片、運鏡）用接近無損的 CRF 12，只有最後 finish() 壓一次給 Telegram，避免畫質一層層變差
 TG_LIMIT = 48 * 1024 * 1024       # Telegram 機器人傳影片上限 50MB，留一點空間
@@ -358,6 +361,8 @@ def ask_ai(system, user, images=None):
             {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + b, 'detail': 'low'}} for b in images]
     body = {'model': MODEL, 'response_format': {'type': 'json_object'},
             'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}]}
+    if MODEL.startswith('gpt-6'):   # 推理型模型：推理程度放低，回得快
+        body['reasoning_effort'] = 'low'
     req = urllib.request.Request('https://api.openai.com/v1/chat/completions', data=json.dumps(body).encode(),
                                  headers={'Content-Type': 'application/json',
                                           'Authorization': 'Bearer %s' % os.environ['OPENAI_API_KEY']})
