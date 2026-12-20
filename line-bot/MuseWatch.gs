@@ -33,7 +33,8 @@ function museWatch() {
   try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
   newOnes.sort((a, b) => a.getLastUpdated() - b.getLastUpdated());
   const latest = newOnes[newOnes.length - 1].getLastUpdated().getTime();
-  const lines = newOnes.slice(0, 5).map(f => '・' + f.getName()).join('\n');
+  // 2026-12-20 彥彬指示：通知直接附上每個檔案的重點摘要，不用再去雲端硬碟開檔
+  const lines = newOnes.slice(0, 5).map(f => '・' + f.getName() + '\n' + museSummaryLines_(f).map(s => '　' + s).join('\n')).join('\n');
   const text = '📥 小莫交來新回報（' + newOnes.length + ' 件）：\n' + lines +
     '\n\n請到雲端硬碟「回報」資料夾看內容；需要驗收時，把檔名告訴小乖。';
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
@@ -43,6 +44,42 @@ function museWatch() {
   // 有送出才往前記；都沒送出（沒設定或失敗）就保留，下一輪再試
   if (sent) setProp_('MUSE_REPORT_SEEN', String(latest));
   return sent ? 'notified' : 'send_failed';
+}
+
+// 2026-12-20 回報摘要：取檔案裡「摘要／結論／重點／總結」標題底下的前幾行；沒有就取開頭幾行有字的內容。
+// 最多 3 行、每行約 60 字；非文字檔（PDF、圖片等）只提示開檔看。細節仍留在檔案裡。
+function museSummaryLines_(f) {
+  const MAX_LINES = 3, MAX_CHARS = 60;
+  const clip_ = s => s.length > MAX_CHARS ? s.slice(0, MAX_CHARS) + '…' : s;
+  const clean_ = s => s.replace(/^[#>\-\*\s]+/, '').replace(/\*\*|__|`/g, '').trim();
+  const usable_ = s => s && !/^[|`]/.test(s) && !/^[-=*_]{3,}$/.test(s);
+  try {
+    const mt = f.getMimeType() || '', name = f.getName();
+    const isDoc = mt === 'application/vnd.google-apps.document';
+    const isText = isDoc || /text|json/.test(mt) || /\.(md|txt|json|csv)$/i.test(name);
+    if (!isText) return ['（非文字檔，請開檔看）'];
+    const body = (isDoc ? f.getAs('text/plain') : f.getBlob()).getDataAsString('UTF-8').slice(0, 20000);
+    const raw = body.split(/\r?\n/);
+    let picked = [];
+    const h = raw.findIndex(l => /^\s*#+\s*.*(摘要|結論|重點|總結|做了什麼)/.test(l));
+    if (h >= 0) {
+      for (let i = h + 1; i < raw.length && picked.length < MAX_LINES; i++) {
+        if (/^\s*#+\s/.test(raw[i])) break;
+        const s = clean_(raw[i]);
+        if (usable_(s)) picked.push(clip_(s));
+      }
+    }
+    if (!picked.length) {
+      for (let i = 0; i < raw.length && picked.length < MAX_LINES; i++) {
+        const s = clean_(raw[i]);
+        if (usable_(s)) picked.push(clip_(s));
+      }
+    }
+    return picked.length ? picked : ['（內容是空的，請開檔看）'];
+  } catch (e) {
+    console.error('小莫回報摘要失敗：' + e);
+    return ['（無法讀取摘要，請開檔看）'];
+  }
 }
 
 // 2026-12-19 小紅書狀態：小莫的回報若提到「小紅書」，依內容記進全平台回報圖卡
