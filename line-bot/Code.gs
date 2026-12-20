@@ -4072,7 +4072,7 @@ function kitWatch_() {
   if (!run || Date.now() - run.at < 7 * 60 * 1000) return;
   setProp_('KIT_RUN', '');
   const text = '📕 剛剛的 7張＋PDF 做太久被系統中斷了，沒有做出來。請再按一次主題試試看。';
-  if (run.p === 'line') lineApi_('push', { to: run.to, messages: [{ type: 'text', text: text }] });
+  if (run.p === 'line') lineApi_('push', { to: run.to, messages: withQuick_([{ type: 'text', text: text }]) });
   else tgSend_(run.to, text);
 }
 // LINE：按下去先回「製作中」，做好再推播（圖卡、文案、PDF 連結），避免回覆逾時
@@ -8394,7 +8394,7 @@ function autoPostJob() {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (prop_('AUTO_DAY') === today) return;   // 一天只發一篇（重試的那次也不會重複）
   const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
-  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: [{ type: 'text', text: text }] });
+  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) });
   // 上一次排的「5 分鐘後再試」觸發條件用完就刪掉（每天那個不動）
   const rid = prop_('AUTO_RETRY_ID');
   if (rid) { autoTriggers_().filter(x => x.getUniqueId() === rid).forEach(x => ScriptApp.deleteTrigger(x)); setProp_('AUTO_RETRY_ID', ''); }
