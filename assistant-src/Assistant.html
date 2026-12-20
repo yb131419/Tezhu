@@ -1140,24 +1140,36 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 
 <section id="view-muse" class="view">
     <style>
-    #view-muse .mz-top{display:flex;justify-content:space-between;align-items:flex-end;padding:0 2px 10px;}
-    #view-muse h2{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:3px;margin:0;color:var(--ink);}
-    #view-muse .mz-sub{font-size:12px;color:var(--ink-faint);letter-spacing:1px;}
-    #view-muse .mz-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 4px;font-size:13px;color:var(--ink-soft);}
-    #view-muse button{font:inherit;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;box-shadow:var(--shadow);}
-    #view-muse .mz-sec{font-family:var(--serif);font-size:13px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:24px 2px 12px;}
-    #view-muse .mz-card{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden;}
-    #view-muse .mz-card summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;-webkit-tap-highlight-color:transparent;}
-    #view-muse .mz-card summary::-webkit-details-marker{display:none;}
-    #view-muse .mz-card summary h3{font-family:var(--serif);font-size:15px;font-weight:600;margin:0;color:var(--ink);word-break:break-all;}
-    #view-muse .mz-card summary::after{content:'＋';font-size:18px;color:var(--gold-deep);flex:none;}
-    #view-muse .mz-card[open] summary::after{content:'－';}
-    #view-muse .mz-inner{padding:0 18px 16px;}
-    #view-muse .mz-meta{font-size:12px;color:var(--gold-deep);letter-spacing:1px;margin:0 0 10px;}
-    #view-muse .mz-body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.75;color:var(--ink-soft);max-height:380px;overflow:auto;}
-    #view-muse .mz-link{display:inline-block;margin-top:12px;font-size:13px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);}
+    #view-muse{padding-bottom:28px;}
+    #view-muse .mz-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 2px 4px;}
+    #view-muse h2{font-family:var(--serif);font-size:26px;font-weight:600;letter-spacing:4px;margin:0;color:var(--ink);}
+    #view-muse .mz-sub{font-size:11px;color:var(--ink-faint);letter-spacing:.5px;white-space:nowrap;}
+    #view-muse .mz-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 2px 22px;font-size:13px;color:var(--ink-soft);}
+    #view-muse .mz-bar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;}
+    #view-muse .mz-sec{font-family:var(--serif);font-size:12px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:30px 2px 10px;}
+    #view-muse .mz-grp{background:var(--paper-2);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden;}
+    #view-muse .mz-grp[open]{box-shadow:inset 3px 0 0 var(--gold),var(--shadow);}
+    #view-muse summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:18px 18px;-webkit-tap-highlight-color:transparent;}
+    #view-muse summary::-webkit-details-marker{display:none;}
+    #view-muse .mz-gname{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--ink);flex:1;}
+    #view-muse .mz-count{font-family:var(--num);font-size:15px;color:var(--gold-deep);min-width:24px;text-align:right;}
+    #view-muse .mz-chev{width:8px;height:8px;border-right:1.5px solid var(--gold-deep);border-bottom:1.5px solid var(--gold-deep);transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s var(--spring,ease);flex:none;}
+    #view-muse .mz-grp[open] .mz-chev{transform:rotate(225deg) translate(-2px,-2px);}
+    #view-muse .mz-list{border-top:1px solid var(--line-2);}
+    #view-muse .mz-card{border-bottom:1px solid var(--line-2);}
+    #view-muse .mz-card:last-child{border-bottom:0;}
+    #view-muse .mz-card summary{padding:15px 18px;display:block;}
+    #view-muse .mz-card summary h3{font-size:14.5px;font-weight:500;margin:0;color:var(--ink);word-break:break-all;line-height:1.5;}
+    #view-muse .mz-card summary .mz-when{display:block;font-size:11px;color:var(--ink-faint);letter-spacing:.5px;margin-top:4px;}
+    #view-muse .mz-inner{padding:0 18px 18px;}
+    #view-muse .mz-meta{font-size:11px;color:var(--gold-deep);letter-spacing:.5px;margin:0 0 10px;}
+    #view-muse .mz-body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.8;color:var(--ink-soft);max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch;}
+    #view-muse .mz-link{display:inline-block;margin-top:14px;font-size:13px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);padding-bottom:2px;}
     #view-muse .mz-empty{text-align:center;color:var(--ink-faint);padding:36px 0;font-size:14px;}
-    #view-muse .mz-dock{display:flex;justify-content:center;margin:18px 0 8px;}
+    #view-muse .mz-dock{display:flex;justify-content:center;margin:26px 0 4px;}
+    #view-muse .mz-dock button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:999px;padding:9px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    #view-muse :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+    @media (prefers-reduced-motion:reduce){#view-muse .mz-chev{transition:none;}}
     </style>
     <div class="mz-top"><h2>小莫回報</h2><div class="mz-sub" id="mzTime"></div></div>
     <div class="mz-bar"><span id="mzSum">讀取中…</span><button onclick="renderMuse(true)">立即刷新</button></div>
@@ -1759,19 +1771,37 @@ function timeStr(t){ const d=new Date(t); return `${d.getMonth()+1}/${d.getDate(
 /* ============ 視圖切換 ============ */
 /* 小莫回報：主頁直接讀取（資料來自 MuseWatch.gs 的 museReportsApi_，只讀；雲端連結只當「開啟檔案」） */
 let mzCache=null;
-function mzCard(title,meta,text,url){
-  return '<details class="mz-card"><summary><h3>'+esc(title)+'</h3></summary><div class="mz-inner"><div class="mz-meta">'+esc(meta)+'</div>'
+function mzCat(name){
+  if(/五堂課/.test(name)) return '五堂課';
+  if(/tiktok/i.test(name)) return 'TikTok';
+  if(/小紅書/.test(name)) return '小紅書';
+  if(/橋樑|橋梁/.test(name)) return '橋樑測試';
+  if(/雲端|PDF/i.test(name)) return '雲端 PDF';
+  return '其他';
+}
+function mzCard(title,when,meta,text,url){
+  return '<details class="mz-card"><summary><h3>'+esc(title)+'</h3><span class="mz-when">'+esc(when)+'</span></summary><div class="mz-inner">'
+    +(meta?'<div class="mz-meta">'+esc(meta)+'</div>':'')
     +'<div class="mz-body">'+esc(text||'（沒有內容）')+'</div>'
-    +(url?'<a class="mz-link" href="'+esc(url)+'" target="_blank" rel="noopener">開啟原檔 ›</a>':'')+'</div></details>';
+    +(url?'<a class="mz-link" href="'+esc(url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</div></details>';
 }
 function paintMuse(d){
   const reps=d.reports||[], daily=d.daily||[];
   document.getElementById('mzSum').textContent='最新回報 '+reps.length+' 則・每日 PDF '+daily.length+' 份';
   document.getElementById('mzTime').textContent='更新於 '+(d.at||'');
-  let h='<div class="mz-sec">最新回報</div>';
-  h+= reps.length? reps.map(r=>mzCard(r.name, r.at, r.text, r.url)).join('') : '<div class="mz-empty">還沒有回報</div>';
+  const groups={}, order=[];
+  reps.forEach(r=>{ const c=mzCat(r.name); if(!groups[c]){groups[c]=[];order.push(c);} groups[c].push(r); });
+  let h='<div class="mz-sec">項目回報</div>';
+  if(!reps.length) h+='<div class="mz-empty">還沒有回報</div>';
+  order.forEach(c=>{
+    const list=groups[c];
+    h+='<details class="mz-grp"><summary><span class="mz-gname">'+esc(c)+'</span><span class="mz-count">'+list.length+'</span><span class="mz-chev" aria-hidden="true"></span></summary><div class="mz-list">'
+      +list.map(r=>mzCard(r.name, r.at, '', r.text, r.url)).join('')+'</div></details>';
+  });
   h+='<div class="mz-sec">每日 PDF</div>';
-  h+= daily.length? daily.map(r=>mzCard(r.name||r.kind, (r.kind||'')+'｜'+(r.status||''), r.text, '')).join('') : '<div class="mz-empty">還沒有每日 PDF</div>';
+  h+= daily.length? daily.map(r=>'<details class="mz-grp"><summary><span class="mz-gname">'+esc(r.kind||'')+'</span><span class="mz-count">1</span><span class="mz-chev" aria-hidden="true"></span></summary><div class="mz-list">'
+      +mzCard(r.name||r.kind||'', '', r.status||'', r.text, '')+'</div></details>').join('')
+    : '<div class="mz-empty">還沒有每日 PDF</div>';
   document.getElementById('mzBody').innerHTML=h;
 }
 async function renderMuse(force){
