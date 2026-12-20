@@ -54,12 +54,19 @@ function museWatch() {
   return sent ? 'notified' : 'send_failed';
 }
 
-// 2026-12-20 線上連結回報：每件檔名＋最多 2 行重點＋連結，點連結看完整內容；超過上限的件數只寫數量
+// 2026-12-20 小莫回報格式：先給整體整理的重點（各件摘要合併去重，最多 6 行），雲端連結只放在最後附上
 const MUSE_LINK_MAX_FILES_ = 5;
 function museLinkMsg_(items, total) {
-  const body = items.map(f => '・' + f.name + '\n' + f.lines.slice(0, 2).map(s => '　' + s).join('\n') + '\n　🔗 ' + f.url).join('\n');
+  const seen = {};
+  const summary = [];
+  items.forEach(f => f.lines.slice(0, 2).forEach(s => {
+    if (!seen[s] && summary.length < 6) { seen[s] = true; summary.push('・' + s); }
+  }));
+  const head = '📥 小莫交來新回報（' + total + ' 件）';
+  const body = summary.length ? summary.join('\n') : '（各件沒有可摘要的文字，請點下方連結看）';
+  const links = items.map(f => '・' + f.name + '\n　' + f.url).join('\n');
   const more = total > items.length ? '\n（另有 ' + (total - items.length) + ' 件，請到雲端硬碟「回報」資料夾看）' : '';
-  return '📥 小莫交來新回報（' + total + ' 件）：\n' + body + more + '\n\n點連結就能線上開啟；需要驗收時，把檔名告訴小乖。';
+  return head + '\n\n' + body + '\n\n📎 雲端連結：\n' + links + more + '\n\n需要驗收時，把檔名告訴小乖。';
 }
 
 // 2026-12-20 每日回報用：過去 24 小時小莫交來的回報（檔名），併入 9:30 每日回報，一天一次
