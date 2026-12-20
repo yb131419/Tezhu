@@ -223,7 +223,7 @@ function setup() {
   ScriptApp.newTrigger('checkReminders').timeBased().everyMinutes(5).create();
 
   if (!prop_('SYNC_KEY')) setProp_('SYNC_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 12));
-  if (!prop_('MODEL')) setProp_('MODEL', 'gpt-4o-mini');
+  if (!prop_('MODEL')) setProp_('MODEL', AI_MODEL_);
   Logger.log('安裝完成！你的同步密碼是：' + prop_('SYNC_KEY'));
 }
 
@@ -2476,8 +2476,8 @@ function rpWrite_(comment) {
 function rpActive_() { return !!prop_('RP_STATE') && Number(prop_('RP_UNTIL')) > Date.now(); }
 function rpRead_(image) {
   const sys = '你是讀截圖的助手。請找出這張截圖裡「別人留言」的文字，只輸出留言內容本身；有多則留言就用換行分開，不要寫時間、按鈕、用戶名稱或說明。如果完全看不到留言，只輸出「無」。';
-  // 看圖一定要用看圖的模型（同明細表辨識，預設 gpt-4o）；一般對話的 MODEL 可能不收圖，會回 400
-  const out = callOpenAI_(sys, [{ role: 'user', content: [{ type: 'text', text: '請讀出截圖中的留言' }, { type: 'image_url', image_url: { url: image, detail: 'high' } }] }], false, prop_('QUOTE_MODEL') || 'gpt-4o', { maxTokens: 800, temperature: 0 });
+  // 看圖一定要用看圖的模型（同明細表辨識，預設 gpt-6-luna）；一般對話的 MODEL 可能不收圖，會回 400
+  const out = callOpenAI_(sys, [{ role: 'user', content: [{ type: 'text', text: '請讀出截圖中的留言' }, { type: 'image_url', image_url: { url: image, detail: 'high' } }] }], false, prop_('QUOTE_MODEL') || AI_MODEL_, { maxTokens: 800, temperature: 0 });
   return String(out || '').trim().slice(0, 1000);
 }
 function rpPhoto_(image) {
@@ -3607,7 +3607,7 @@ function kitWrite_(k) {
     '只輸出 JSON：{"pdf":{"kicker":"","title":"","intro":"","before":{"title":"","lead":"","points":[{"h":"","p":""}],"note":{"h":"","p":""}},"actions":[{"step":"動作一","title":"","lead":"","demo":["",""],"demoNote":"","why":"","practice":"","warn":{"h":"","p":""}}],"check":{"title":"","lead":"","items":[""],"note":{"h":"","p":""}},"final":{"title":"今天就開始的三步","steps":[{"h":"","p":""}],"close":""}}}',
   ]).join('\n');
   // 先寫 7 張圖卡＋短貼文，再寫 PDF；格式不對最多重寫，整段寫作最多 2 分鐘，留時間畫圖
-  const model = prop_('KIT_MODEL') || 'gpt-4.1-mini';   // 寫長 JSON 又快又穩的模型（可在指令碼屬性 KIT_MODEL 改）
+  const model = prop_('KIT_MODEL') || AI_MODEL_;   // 寫長 JSON 又快又穩的模型（可在指令碼屬性 KIT_MODEL 改）
   const t0 = Date.now();
   let why = '';
   const ask = (sys, user, ok, fix) => {
@@ -4849,8 +4849,8 @@ function webSearch_(q) {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify({
-      model: prop_('SEARCH_MODEL') || 'gpt-4.1-mini',
-      tools: [{ type: 'web_search_preview', user_location: { type: 'approximate', country: 'TW' } }],
+      model: aiModel_(prop_('SEARCH_MODEL') || AI_MODEL_), reasoning: { effort: 'low' },
+      tools: [{ type: 'web_search', user_location: { type: 'approximate', country: 'TW' } }],
       instructions: '你是小乖，幫使用者上網找資料。用繁體中文（台灣用語）回答，先給一句結論，再條列 3～6 個重點，每點一行、簡短好懂。不要附網址（程式會另外列出來源）。',
       input: q,
     }),
@@ -5616,7 +5616,7 @@ function quote_(text, image, fallbackToChat) {
   let parsed;
   try {
     // 看手寫明細表用比較強的模型（指令碼屬性 QUOTE_MODEL 可改），一般聊天仍用 MODEL
-    const qModel = prop_('QUOTE_MODEL') || 'gpt-4o';
+    const qModel = prop_('QUOTE_MODEL') || AI_MODEL_;
     parsed = JSON.parse(callOpenAI_(sys, [{ role: 'user', content: user }], true, qModel));
     // 明細表再核對一次：拿第一次的結果對照圖片，補漏掉的列、改錯的編號和顆數（失敗就用第一次的結果）
     if (image && (parsed.periods || []).length && prop_('QUOTE_VERIFY') !== 'off') {
@@ -6628,14 +6628,25 @@ function reportErrText_() {
 }
 
 /* ============ OpenAI ============ */
-// opt：{ maxTokens, temperature }，長篇 JSON（名單包）用，避免被截斷
+// 2026-12-20：GPT-4o／4o mini／4.1／4.1 mini 在 2027/1/14 停用、gpt-5-mini 已在 2026/12/11 停用，
+// 全部改用 OpenAI 建議的 gpt-6-luna。指令碼屬性裡如果還存著舊模型名，aiModel_ 會自動換成新模型，不用手動改屬性。
+const AI_MODEL_ = 'gpt-6-luna';
+const AI_RETIRED_ = /^(gpt-4o|gpt-4o-mini|gpt-4\.1|gpt-4\.1-mini|gpt-5|gpt-5-mini|gpt-5-nano)(-\d{4}-\d{2}-\d{2})?$/;
+function aiModel_(m) { m = String(m || '').trim(); return !m || AI_RETIRED_.test(m) ? AI_MODEL_ : m; }
+// 推理型模型（gpt-5、gpt-6 系列）：用 max_completion_tokens、不送 temperature
+function aiReasoning_(m) { return /^gpt-(5|6)/.test(m); }
+
+// opt：{ maxTokens, temperature, effort }，長篇 JSON（名單包）用，避免被截斷
+// effort：推理程度 none／low／medium，預設 low（指令碼屬性 REASONING_EFFORT 可改）；越高越聰明但越慢
 function callOpenAI_(system, messages, asJson, modelOverride, opt) {
   opt = opt || {};
-  const model = modelOverride || prop_('MODEL') || 'gpt-4o-mini';
+  const model = aiModel_(modelOverride || prop_('MODEL'));
   const body = { model: model, messages: [{ role: 'system', content: system }].concat(messages) };
   if (asJson) body.response_format = { type: 'json_object' };
-  if (/^gpt-5/.test(model)) body.max_completion_tokens = Math.max(4000, (opt.maxTokens || 0) + 4000);
-  else {   // 辨識明細表要穩定、不能被截斷
+  if (aiReasoning_(model)) {
+    body.max_completion_tokens = Math.max(4000, (opt.maxTokens || 0) + 4000);
+    if (/^gpt-6/.test(model)) body.reasoning_effort = opt.effort || prop_('REASONING_EFFORT') || 'low';
+  } else {   // 辨識明細表要穩定、不能被截斷
     body.max_tokens = opt.maxTokens || (asJson ? 6000 : 2500);
     body.temperature = opt.temperature != null ? opt.temperature : (asJson ? 0 : 0.6);
   }

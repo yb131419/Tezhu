@@ -808,8 +808,8 @@
     <div class="field">
       <label>使用模型</label>
       <select id="modelSel">
-        <option value="gpt-4o-mini">⚡ 快速（gpt-4o-mini · 便宜快，支援圖片）</option>
-        <option value="gpt-5-mini">🧠 智慧（gpt-5-mini · 更聰明，支援圖片）</option>
+        <option value="luna-fast">⚡ 快速（gpt-6-luna · 便宜快，支援圖片）</option>
+        <option value="luna-smart">🧠 智慧（gpt-6-luna 深度思考 · 比較慢，支援圖片）</option>
       </select>
     </div>
 
@@ -849,7 +849,7 @@ const DEFAULTS = {
   build:"2026.07.11-flow13-g5fix",
   title:"AI 內容集團",
   context:"【行業／領域】（請填，例如：保健、餐飲、美業、房仲、教育、寵物、手作…）\n【品牌／個人定位】（你想被記得的一句話）\n【目標客群】（你最想打到的人）\n【語氣風格】（例如：溫暖像家人／專業俐落／幽默親切）\n【常用素材】到「素材庫」上傳產品資料、見證、文件，AI 會依這些素材產出。\n【禁忌／法規】（你這行不能說的話、要避免的字眼）\n\n內容鐵則（固定）：先破冰（停下滑動、引發共鳴）→ 再講事情（把重點／價值講清楚講到有感）→ 最後邀約（互動＋低門檻行動）。\n小提示：可到設定按「依素材自動產生品牌設定」，讓 AI 依你的素材幫你草擬以上內容。",
-  model:"gpt-4o-mini",
+  model:"luna-fast",
   autoAnalyze:true,
   departments:[
     { id:"icebreak", name:"破冰部", emoji:"🧊", accent:"#C7902B", varName:"--c-collect",
@@ -946,8 +946,9 @@ function load(){
       merged.collections = Array.isArray(s.collections)? s.collections : [];
       merged.collector = {...DEF.collector, ...(s.collector||{})};
       merged.decks = Array.isArray(s.decks)? s.decks : [];
-      if(merged.model!=="gpt-4o-mini" && merged.model!=="gpt-5-mini"){
-        merged.model = (/gpt-4o$|4\.1(?!-)|gpt-5/.test(merged.model||""))? "gpt-5-mini" : "gpt-4o-mini";
+      // 2026-12-20：舊模型停用，改用 gpt-6-luna（快速＝不深想、智慧＝深度思考）
+      if(merged.model!=="luna-fast" && merged.model!=="luna-smart"){
+        merged.model = (/gpt-4o$|4\.1(?!-)|gpt-5/.test(merged.model||""))? "luna-smart" : "luna-fast";
       }
       const defDepts = structuredClone(DEFAULTS.departments);
       const sameStructure = (s.schema===DEFAULTS.schema)
@@ -1322,7 +1323,7 @@ async function handleFiles(e){
       try{
         const buf=await readAs(f,"arrayBuffer");
         const text=await extractPdf(buf);
-        pendingFiles[idx].content=text||"（此 PDF 沒有可擷取的文字，可能是掃描圖檔；若要分析圖檔請改用『圖片』上傳並選 gpt-4o 模型）";
+        pendingFiles[idx].content=text||"（此 PDF 沒有可擷取的文字，可能是掃描圖檔；若要分析圖檔請改用『圖片』上傳）";
       }catch(err){
         pendingFiles[idx].content="（PDF 解析失敗："+err.message+"）";
       }
@@ -1795,11 +1796,9 @@ function buildSys(d){ return `你是「${state.title}」的部門 AI 助理。\n
 async function callOpenAI(sys,userContent,maxTokens){
   let lastErr;
   for(let attempt=0;attempt<4;attempt++){
-    const isG5=/^gpt-5/.test(state.model);
-    const body={ model:state.model,
+    const body={ model:"gpt-6-luna", reasoning_effort: state.model==="luna-smart"? "medium" : "none",
       messages:[ {role:"system",content:sys}, {role:"user",content:userContent} ] };
-    if(isG5){ body.max_completion_tokens=maxTokens||1800; }        // gpt-5 系列：新參數、固定溫度
-    else{ body.max_tokens=maxTokens||1800; body.temperature=0.75; }
+    body.max_completion_tokens=(maxTokens||1800)+(state.model==="luna-smart"? 2000 : 0);   // gpt-6 推理型：新參數、固定溫度
     const res=await callProxy(body);
     if(res.ok) return (res.data?.choices?.[0]?.message?.content||"").trim();
     let m=res.error||("HTTP "+res.status);
@@ -2093,7 +2092,7 @@ function updateKeyStatus(){
   const on=aiOn();
   document.getElementById("keyDot").classList.toggle("on",on);
   document.getElementById("keyStatus").textContent= on
-    ? `已連接 · ${state.model==="gpt-5-mini"?"🧠 智慧模式":"⚡ 快速模式"}（${state.model}）`
+    ? `已連接 · ${state.model==="luna-smart"?"🧠 智慧模式":"⚡ 快速模式"}（gpt-6-luna）`
     : "尚未連接 AI — 請到設定填入 AI 代理網址與通行碼";
 }
 

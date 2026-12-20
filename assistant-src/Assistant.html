@@ -1465,8 +1465,8 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     <div class="field">
       <label>使用模型</label>
       <select id="modelSel">
-        <option value="gpt-4o-mini">⚡ 快速（gpt-4o-mini · 便宜快，支援圖片）</option>
-        <option value="gpt-5-mini">🧠 智慧（gpt-5-mini · 更聰明，支援圖片）</option>
+        <option value="luna-fast">⚡ 快速（gpt-6-luna · 便宜快，支援圖片）</option>
+        <option value="luna-smart">🧠 智慧（gpt-6-luna 深度思考 · 比較慢，支援圖片）</option>
       </select>
     </div>
 
@@ -1519,14 +1519,15 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 <script>
 /* ============ 預設資料 ============ */
 const STORE_KEY = "xiaoguai_v1";
-const MODELS = {"gpt-4o-mini":"gpt-4o-mini","gpt-5-mini":"gpt-5-mini"};
+// 2026-12-20：gpt-4o-mini（2027/1/14 停用）、gpt-5-mini（2026/12/11 已停用）改用 gpt-6-luna；快速＝不深想、智慧＝深度思考
+const MODELS = {"luna-fast":{model:"gpt-6-luna",effort:"none"},"luna-smart":{model:"gpt-6-luna",effort:"medium"}};
 const DEFAULTS = {
   schema:1,
   build:"2026.10.15-v7-theme",
   title:"小乖",
   nick:"",
   about:"",
-  model:"gpt-4o-mini",
+  model:"luna-fast",
   todos:[],     // {id, text, due, pri, done, time, doneAt}
   events:[],    // {id, title, date, time, place, time0}
   reminders:[], // {id, text, at, repeat, fired, src}
@@ -1592,6 +1593,7 @@ function load(){
       const m = {...DEF, ...s};
       ["todos","events","reminders","notes","chat"].forEach(k=>{ if(!Array.isArray(m[k])) m[k]=[]; });
       if(!m.deleted || typeof m.deleted!=="object") m.deleted={};
+      if(m.model==="gpt-5-mini") m.model="luna-smart";   // 舊設定：智慧模式沿用智慧
       if(!MODELS[m.model]) m.model=DEFAULTS.model;
       m.build = DEFAULTS.build;
       delete m.apiKey;
@@ -2415,10 +2417,9 @@ async function callOpenAI(system,messages){
   messages.forEach(m=>{ if(m.role==="assistant") m.content=m.content.map(b=>b.text||"").join("\n\n"); });
   let lastErr;
   for(let attempt=0;attempt<3;attempt++){
-    const isG5=/^gpt-5/.test(state.model);
-    const body={model:state.model,messages:[{role:"system",content:system},...messages]};
-    if(isG5){ body.max_completion_tokens=4000; }   // gpt-5 系列：推理也吃額度、固定溫度
-    else{ body.max_tokens=1500; body.temperature=0.6; }
+    const mm=MODELS[state.model]||MODELS[DEFAULTS.model];
+    const body={model:mm.model,messages:[{role:"system",content:system},...messages]};
+    body.max_completion_tokens=4000; body.reasoning_effort=mm.effort;   // gpt-6 推理型：推理也吃額度、固定溫度
     const res=await callProxy(body);
     if(res.ok) return (res.data?.choices?.[0]?.message?.content||"").trim();
     const m=res.error||("HTTP "+res.status);
