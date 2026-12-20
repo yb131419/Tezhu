@@ -31,6 +31,7 @@ function museWatch() {
   }
   if (!newOnes.length) return 'nothing_new';
   try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
+  try { museXhsBackfillOnce(); } catch (e) { console.error('小紅書補登失敗：' + e); }
   newOnes.sort((a, b) => a.getLastUpdated() - b.getLastUpdated());
   const latest = newOnes[newOnes.length - 1].getLastUpdated().getTime();
   // 2026-12-20 彥彬確認：同一則回報只推一次。以「檔名＋內容雜湊」去重，內容沒變就不重推。
@@ -170,17 +171,37 @@ function museSummaryLines_(f) {
 }
 
 // 2026-12-19 小紅書狀態：小莫的回報若提到「小紅書」，依內容記進全平台回報圖卡
-// 草稿（含「草稿」）＝已存草稿（成功）；含「失敗」＝失敗；其餘＝待小莫處理
-function socXhsFromMuse_(files) {   // 2026-12-19 也讀小莫的 TikTok 回報（TikTok 同樣由小莫存草稿）
+// 2026-12-20 修正：平台只看「檔名」（檔名含小紅書／TikTok 才算該平台的回報），不再看內文，
+//   避免「PDF總整理_回報」這類整理檔因內文提到小紅書、失敗而被誤記成小紅書失敗。
+//   成功＝內文有「已發布／發布成功／已存草稿」；失敗＝有明確「發布失敗／存草稿失敗／未成功」結論；其餘＝待小莫處理。
+//   同一份回報若同時寫 TikTok 與小紅書（檔名兩者都有），兩個平台都記。
+function socXhsFromMuse_(files) {
   files.forEach(f => {
     let body = '';
     try { body = f.getBlob().getDataAsString('UTF-8'); } catch (e) { body = ''; }
     const name = f.getName();
-    const isXhs = name.indexOf('小紅書') >= 0 || body.indexOf('小紅書') >= 0;
-    const isTk = /tiktok/i.test(name) || /tiktok/i.test(body);
-    if (!isXhs && !isTk) return;
-    const p = isXhs ? 'xhs' : 'tk';
-    const s = /失敗|fail/i.test(body) ? 'fail' : /草稿/.test(body) ? 'ok' : 'wait';
-    socLog_(p, name, s, s === 'ok' ? '已存草稿' : s === 'fail' ? '沒成功' : '待小莫處理');
+    const plats = [];
+    if (name.indexOf('小紅書') >= 0) plats.push('xhs');
+    if (/tiktok|tk/i.test(name)) plats.push('tk');
+    if (!plats.length) return;   // 不是平台回報（例如 PDF 總整理、股市、海巡）就不記
+    const fail = /發布失敗|存草稿失敗|未成功|結論[：:][^\n]*失敗/.test(body);
+    const ok = !fail && /已發布|發布成功|已存草稿|存草稿成功/.test(body);
+    const s = fail ? 'fail' : ok ? 'ok' : 'wait';
+    plats.forEach(p => socLog_(p, name, s, s === 'ok' ? (/已發布|發布成功/.test(body) ? '已發布' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理'));
   });
+}
+
+// 2026-12-20 一次性補登：修正前已收到的小莫回報（例如 12/20 EP07 小紅書／TikTok）沒被記進狀態，這裡補登一次。
+// 只看 12/19 之後修改過的回報檔；用 prop 記住已跑過，不會重複。
+function museXhsBackfillOnce() {
+  if (prop_('MUSE_XHS_BACKFILL_20261220')) return 'already_done';
+  const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
+  if (!it.hasNext()) return 'no_folder';
+  const since = new Date('2026-12-19T00:00:00+08:00').getTime();
+  const list = [];
+  const fi = it.next().getFiles();
+  while (fi.hasNext()) { const f = fi.next(); if (f.getLastUpdated().getTime() >= since) list.push(f); }
+  socXhsFromMuse_(list);
+  setProp_('MUSE_XHS_BACKFILL_20261220', String(Date.now()));
+  return 'backfilled_' + list.length;
 }
