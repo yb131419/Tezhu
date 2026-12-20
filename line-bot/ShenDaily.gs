@@ -36,6 +36,7 @@ function chanStats_(d) {
   const pctNum = pv.length ? Math.round(pv.reduce((s, x) => s + x.avgPct, 0) / pv.length) : null;
   return {
     subs: chanNum_(d.subs),
+    views: d.views == null ? '—' : chanNum_(d.views),   // 2026-12-20：頻道總觀看（每天實際數字，來自 YouTube 頻道統計）
     avg: v.length ? chanNum_(Math.round(v.reduce((s, x) => s + x.views, 0) / v.length)) : '—',
     pct: pctNum == null ? '—' : pctNum + '%',
     pctWarn: pctNum != null && pctNum > 100,
@@ -492,7 +493,7 @@ function shenDailyRun_(resend) {
   const pending = [];
   if (sh && sh.getLastRow() >= 2) {
     const all = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().map((r, i) => ({
-      row: i + 2, date: r[0], body: String(r[1] || '').trim(), url: SHEN_PAGE_URL, sent: String(r[3] || '').trim() }))
+      row: i + 2, date: r[0], body: String(r[1] || '').split('\n').filter(l => !/頻道總觀看/.test(l)).join('\n').trim(), url: SHEN_PAGE_URL, sent: String(r[3] || '').trim() }))
       .filter(p => p.body);
     if (resend) { if (all.length) pending.push(all[all.length - 1]); }
     else all.forEach(p => { if (!p.sent) pending.push(p); });
@@ -580,6 +581,8 @@ function shenDailyRun_(resend) {
     // Threads 海巡（2026-12-10）：摘要沒寫就讀海巡資料庫「每日回報」最後一列
     if (!byLabel['Threads 海巡／發文'] && tpStatus.items.length) add('Threads 海巡／發文', tpStatus.items.map(x => ({ num: '・', text: x })));
     if (!byLabel['小莫任務'] && museStatus.length) add('小莫任務', museStatus);
+    // 2026-12-20：數據區第一行放每天實際的頻道總觀看（與 EP 數據並列）
+    if (chanSt && chanSt.views && chanSt.views !== '—') byLabel['數據'] = [{ num: '・', text: '頻道總觀看 ' + chanSt.views + ' 次' }].concat(byLabel['數據'] || []);
     const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', '小莫任務', 'GAS 更新', '系統升級', '頻道改善建議'];
     Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
