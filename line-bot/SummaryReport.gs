@@ -5,6 +5,7 @@
 // 給每天 9:15 的劇本迭代讀取。資料夾用名稱找，ID 不寫進公開倉庫。
 // 版面：B2 影片總結檔名、B3 狀態、B4 視訊筆記檔名、B5 狀態；「影片總結」全文從 A7 起，「視訊筆記」全文從 C7 起。
 const SM_SHEET_ = '小莫每日PDF';
+const SM_VER_ = '版本 v2 · 2026-12-20';   // 右上角（E1）顯示版本號，每次同步都寫入
 const SM_ROOT_NAME_ = '小莫產出（影片總結與視訊筆記）';
 const SM_FIRST_ROW_ = 7;
 const SM_MAX_ROWS_ = 3000;
@@ -40,6 +41,7 @@ function smLatestFile_(folderId, kind) {
 
 function smSync_(force) {
   const sh = smSheet_();
+  sh.getRange(1, 5).setValue(SM_VER_);
   const now = srFmt_(Date.now());
   const rootId = smFolderId_(SM_ROOT_NAME_, '');
   const results = [];

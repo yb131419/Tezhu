@@ -3,6 +3,7 @@
 // 只列出最近 3 天修改過的，寫進試算表「雲端PDF每日」分頁（每份一列：檔名、資料夾、修改時間、連結）。
 // 資料夾用名稱查找，不寫死 ID。只寫入這個分頁，不改其他資料。「小莫產出」的影片總結與視訊筆記已由 SummaryReport.gs 處理，這裡略過。
 const CPI_SHEET_ = '雲端PDF每日';
+const CPI_VER_ = '版本 v2 · 2026-12-20';   // 右上角（E1）顯示版本號，每次整理都寫入
 const CPI_ROOT_NAME_ = '彥彬｜特助小乖';
 const CPI_DAYS_ = 3;
 const CPI_MAX_ROWS_ = 300;
@@ -32,6 +33,7 @@ function cpiListFolder_(folderId, q2) {
 
 function cpiSync_() {
   const sh = cpiSheet_();
+  sh.getRange(1, 5).setValue(CPI_VER_);
   const now = srFmt_(Date.now());
   const rootId = smFolderId_(CPI_ROOT_NAME_, '');
   if (!rootId) { sh.getRange(1, 5).setValue('找不到雲端「' + CPI_ROOT_NAME_ + '」資料夾（' + now + '）'); return '找不到根資料夾'; }
