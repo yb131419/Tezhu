@@ -25,7 +25,7 @@ function smSheet_() {
 }
 
 function smFolderId_(name, parentId) {
-  const q = "title = '" + name.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false" +
+  const q = "name = '" + name.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false" +
     (parentId ? " and '" + parentId + "' in parents" : '');
   const r = Drive.Files.list({ q: q, pageSize: 5, fields: 'files(id,name)', supportsAllDrives: true, includeItemsFromAllDrives: true });
   return r.files && r.files.length ? r.files[0].id : '';
@@ -33,8 +33,8 @@ function smFolderId_(name, parentId) {
 
 // 找子資料夾裡檔名開頭是 kind 的最新一份（檔名含日期，倒序即最新）
 function smLatestFile_(folderId, kind) {
-  const q = "'" + folderId + "' in parents and trashed = false and title contains '" + kind + "_' and mimeType != 'application/vnd.google-apps.folder'";
-  const r = Drive.Files.list({ q: q, orderBy: 'title desc', pageSize: 5, fields: 'files(id,name,mimeType,modifiedTime)', supportsAllDrives: true, includeItemsFromAllDrives: true });
+  const q = "'" + folderId + "' in parents and trashed = false and name contains '" + kind + "_' and mimeType != 'application/vnd.google-apps.folder'";
+  const r = Drive.Files.list({ q: q, orderBy: 'name desc', pageSize: 5, fields: 'files(id,name,mimeType,modifiedTime)', supportsAllDrives: true, includeItemsFromAllDrives: true });
   return r.files && r.files.length ? r.files[0] : null;
 }
 
