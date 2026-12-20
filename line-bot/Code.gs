@@ -590,6 +590,12 @@ function doPost(e) {
     try { return json_(officeDept_(String(body.dept || ''))); }
     catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
   }
+  // 小乖主頁「📥 小莫回報」：直接在頁面看回報內容（MuseWatch.gs 的 museReportsApi_，只讀）
+  if (body.action === 'museReports') {
+    if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
+    try { return json_(museReportsApi_()); }
+    catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
+  }
   // GitHub Actions 檢查用：不回傳內容，只回傳每個部門花的時間（不用密碼）
   if (body.action === 'officePing') {
     try { return json_(officePing_()); } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
