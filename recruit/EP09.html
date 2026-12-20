@@ -12,13 +12,13 @@
   body{font-family:var(--sans);font-size:15px;line-height:1.7;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px));}
   .wrap{max-width:760px;margin:0 auto;}
   .top{display:flex;align-items:center;gap:12px;padding:18px 0 6px;}
-  .back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--gold-deep);font-size:14px;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:6px 14px;}
-  .ver{margin-left:auto;color:var(--ink-faint);font-size:12px;letter-spacing:.5px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-decoration:none;color:var(--gold-deep);font-size:14px;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:6px 14px;}
+  .ver{margin-left:auto;color:var(--ink-soft);font-size:13px;letter-spacing:.5px;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .cats{display:flex;gap:8px;margin:14px 0 4px;}
-  .cat{font:inherit;font-size:14px;text-decoration:none;color:var(--ink-soft);border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:7px 16px;}
+  .cat{font:inherit;font-size:14px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink-soft);border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:10px 18px;}
   .cat.on{color:var(--gold-deep);border-color:rgba(168,120,46,.45);background:var(--gold-wash);font-weight:600;}
   header{padding:14px 0 14px;}
-  .kicker{font-family:var(--serif);font-size:12px;letter-spacing:5px;color:var(--gold);font-weight:600;margin:0 0 6px;}
+  .kicker{font-family:var(--serif);font-size:13px;letter-spacing:5px;color:var(--gold);font-weight:600;margin:0 0 6px;}
   h1{font-family:var(--serif);font-size:26px;letter-spacing:3px;margin:0 0 8px;font-weight:700;}
   .sub{color:var(--ink-soft);font-size:13px;margin:0 0 18px;}
   .sec{font-family:var(--serif);font-size:15px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:26px 2px 12px;}
@@ -36,19 +36,19 @@
   .card.seg[open]>summary::before{transform:rotate(90deg);}
   .card.seg>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
   .card.seg>summary .stitle{flex:1 1 auto;min-width:0;font-family:var(--serif);font-weight:700;color:var(--gold-deep);letter-spacing:1px;margin-left:0;font-size:14px;}
-  .segcp{flex:0 0 auto;font-family:var(--sans);font-size:12px;font-weight:400;letter-spacing:0;line-height:1.4;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:3px 11px;cursor:pointer;}
+  .segcp{flex:0 0 auto;font-family:var(--sans);font-size:13px;min-height:40px;font-weight:400;letter-spacing:0;line-height:1.4;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:8px 13px;cursor:pointer;}
   .segbody{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0 0 10px;}
   details.item>.segbody{padding:0 18px 12px;}
   .line{font-size:17px;}
   .bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
-  .cp{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:6px 16px;cursor:pointer;}
+  .cp{font:inherit;font-size:14px;min-height:44px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:10px 18px;cursor:pointer;}
   .cp.done{color:#1F8A72;}
   .jump{position:sticky;top:0;z-index:5;background:var(--paper);padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:6px;}
   .jtools{display:flex;gap:8px;align-items:center;}
   #q{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);outline:none;}
-  #collapse{font:inherit;font-size:13px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:8px 14px;white-space:nowrap;cursor:pointer;}
+  #collapse{font:inherit;font-size:14px;min-height:44px;color:var(--gold-deep);background:var(--gold-wash);border:1px solid rgba(168,120,46,.3);border-radius:999px;padding:10px 16px;white-space:nowrap;cursor:pointer;}
   .jrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
-  .chip{font-size:13px;color:var(--gold-deep);text-decoration:none;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:4px 11px;}
+  .chip{font-size:14px;min-height:44px;display:inline-flex;align-items:center;color:var(--gold-deep);text-decoration:none;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:10px 15px;}
   .jstat{font-size:13px;color:var(--ink-faint);margin-top:6px;}
   details.item{scroll-margin-top:200px;background:var(--paper-2);border:1px solid var(--line);border-radius:18px;margin:0 0 10px;overflow:hidden;box-shadow:var(--shadow);}
   details.item[open]{border-color:var(--gold-soft);}
@@ -73,7 +73,7 @@
 </head>
 <body>
 <main>
-<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/19 15:51</span></div>
+<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a><span class="ver">更新 2026/12/20 09:18</span></div>
 <header><p class="kicker">真誠同行</p>
 <h1>真誠同行 EP09｜外星人問我認不認錯</h1>
 <p class="sub">約 57 秒｜9:16｜固定角色：彥彬、外星人｜場景：夜晚頂樓天台、飛船旁</p></header>
