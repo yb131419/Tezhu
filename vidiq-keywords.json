@@ -1,14 +1,90 @@
 {
-  "updated": "2026-12-19",
-  "source": "vidIQ 查詢（keyword_research 內耗；outliers 內耗 想太多 為英文結果，僅供參考）",
+  "updated": "2026-12-21",
+  "source": "vidIQ 每週查詢：keyword_research（內耗、想太多、已讀不回、情緒，國家 TW）；outliers（內耗、想太多，近三個月，頻道國家 TW，搜尋語言為英文，結果與劇本關聯低，僅供參考）",
   "seedKeywords": [
-    { "keyword": "內耗", "estimatedMonthlySearch": 16537, "competition": 63 },
-    { "keyword": "心理學", "estimatedMonthlySearch": 25448, "competition": 40 },
-    { "keyword": "情緒", "estimatedMonthlySearch": 20125, "competition": 64 },
-    { "keyword": "焦慮", "estimatedMonthlySearch": 16309, "competition": 54, "growthPct": -31.9 },
-    { "keyword": "高敏感", "estimatedMonthlySearch": 3205, "competition": 42 },
-    { "keyword": "完美主義", "estimatedMonthlySearch": 3503, "competition": 64 },
-    { "keyword": "讀心術", "estimatedMonthlySearch": 3930, "competition": 43 }
+    {
+      "keyword": "內耗",
+      "estimatedMonthlySearch": 16447,
+      "competition": 61
+    },
+    {
+      "keyword": "想太多",
+      "estimatedMonthlySearch": 7642,
+      "competition": 52
+    },
+    {
+      "keyword": "已讀不回",
+      "estimatedMonthlySearch": 0,
+      "competition": 38,
+      "note": "低於 750"
+    },
+    {
+      "keyword": "情緒",
+      "estimatedMonthlySearch": 20015,
+      "competition": 64
+    },
+    {
+      "keyword": "心理學",
+      "estimatedMonthlySearch": 25310,
+      "competition": 40
+    },
+    {
+      "keyword": "焦慮",
+      "estimatedMonthlySearch": 16220,
+      "competition": 54
+    },
+    {
+      "keyword": "高敏感",
+      "estimatedMonthlySearch": 3187,
+      "competition": 42
+    },
+    {
+      "keyword": "完美主義",
+      "estimatedMonthlySearch": 3484,
+      "competition": 64
+    },
+    {
+      "keyword": "讀心術",
+      "estimatedMonthlySearch": 3908,
+      "competition": 43
+    }
   ],
-  "note": "搜尋量為 vidIQ 估計值，「內耗」查不到國家分布，部分相關詞的主要市場是日本、越南，不代表台灣。標記只用與劇本內容相符的詞；不提佛。"
+  "outlierTop": [
+    {
+      "title": "Why a 22-Year-Old Managing 34 YouTube Channels Decided to Quit",
+      "channel": "Inside China Lives",
+      "views": 737500,
+      "breakoutScore": 2.2,
+      "keyword": "內耗"
+    },
+    {
+      "title": "Living Alone at 52 in Taiwan | Alone, But Not Lonely",
+      "channel": "Fana Slow Living",
+      "views": 222000,
+      "breakoutScore": 16,
+      "keyword": "內耗"
+    },
+    {
+      "title": "I'm 30, I Live in My Truck in China — I Finally Paid Off My Loan",
+      "channel": "Jay's Truck Life",
+      "views": 105300,
+      "breakoutScore": 35,
+      "keyword": "內耗"
+    },
+    {
+      "title": "At 52, I Feel Lucky After Divorce",
+      "channel": "Fana Slow Living",
+      "views": 29700,
+      "breakoutScore": 4.3,
+      "keyword": "內耗"
+    },
+    {
+      "title": "Abandoned by Family, Forced to Wed CEO Uncle—She Has Triplets, and He Spoils Her Like a Princess!",
+      "channel": "次元漫遊誌",
+      "views": 52000,
+      "breakoutScore": 32,
+      "keyword": "想太多"
+    }
+  ],
+  "note": "搜尋量為 vidIQ 估計值，「內耗」查不到國家分布，部分相關詞的主要市場是日本、越南，不代表台灣。標記只用與劇本內容相符的詞；不提佛。outlierTop 多為英文內容，與神對話題材關聯低，不直接拿來加標記。"
 }
