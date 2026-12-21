@@ -8,7 +8,8 @@ const PDL_SHEET_ = 'PDF總整理';
 const PDL_VER_ = '版本 v1 · 2026-12-21';
 const PDL_TEXT_MAX_ = 2500;
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
-const PDL_TICK_ = 'pdfLibTick';
+const PDL_TICK = 'pdlTick';   // 觸發器要叫的函式名稱（必須跟下面的 function pdlTick 一樣）
+const PDL_TICK_OLD_ = 'pdfLibTick';   // 2026-12-21 曾用錯名字，清掉這種殘留的觸發器
 
 function pdlSheet_() {
   const ss = ss_();
@@ -145,6 +146,7 @@ function pdlTick() {
 function pdlCheck_() {
   try {
     const r = pdlSync_(0);
+    ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === PDL_TICK_OLD_) ScriptApp.deleteTrigger(t); });
     const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === PDL_TICK);
     if (r.ok && r.pending > 0 && !has) ScriptApp.newTrigger(PDL_TICK).timeBased().everyMinutes(5).create();
   } catch (e) { console.error('PDF 總整理失敗：' + e); }
