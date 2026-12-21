@@ -62,6 +62,7 @@ function ytsumGemini_(parts) {
     const code = res.getResponseCode(), body = res.getContentText();
     if (code === 200) {
       const j = JSON.parse(body);
+      usageAdd_('YouTube逐字稿', 'Gemini次數', 1);
       const ps = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
       const out = ps.map(p => p.text || '').join('').trim();
       if (out) return out;

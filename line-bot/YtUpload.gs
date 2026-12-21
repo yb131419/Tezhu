@@ -633,6 +633,7 @@ function ytNextSlot_(hour, extraDays, refMs) {
 // 頻道上已經排定公開時間的影片，回傳 [{day: yyyy-MM-dd, hour: 台北時間小時}]
 function ytScheduledSlots_() {
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  usageAdd_('YT上傳檢查', 'YouTube配額', 100);
   const sr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50', { muteHttpExceptions: true, headers: auth });
   if (sr.getResponseCode() !== 200) throw new Error('查詢已排定的影片失敗：' + ytUpErr_(sr));
   const ids = (JSON.parse(sr.getContentText() || '{}').items || []).map(i => i.id.videoId).filter(Boolean);
@@ -657,6 +658,7 @@ function ytPubText_(iso) { return ytHourText_(parseInt(iso.slice(11, 13), 10), i
 
 // 建立上傳連線，回傳上傳網址（之後每段都送到這個網址）
 function ytInit_(st) {
+  usageAdd_('YT上傳', 'YouTube配額', 1600);
   const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
     method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': st.mime, 'X-Upload-Content-Length': String(st.size) },
@@ -1433,6 +1435,7 @@ function ytUploadCheck() {
   while (it.hasNext()) names.push(it.next().getName());
   lines.push('待上傳資料夾：' + (names.join('、') || '無'));
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  usageAdd_('YT上傳檢查', 'YouTube配額', 100);
   const sr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=20', { muteHttpExceptions: true, headers: auth });
   if (sr.getResponseCode() !== 200) {
     lines.push('查詢頻道影片失敗：' + ytUpErr_(sr));
@@ -1468,6 +1471,7 @@ function ytScheduleExisting() {
   const ids = [];
   let token = '';
   for (let i = 0; i < 4; i++) {
+    usageAdd_('YT上傳檢查', 'YouTube配額', 100);
     const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
     const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
     if (sr.getResponseCode() !== 200) throw new Error('查詢影片失敗：' + ytUpErr_(sr));
@@ -1655,6 +1659,7 @@ function ytBackfillDriveThumbs(e) {
   const ids = [];
   let token = '';
   for (let i = 0; i < 4; i++) {
+    usageAdd_('YT上傳檢查', 'YouTube配額', 100);
     const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
     const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
     if (sr.getResponseCode() !== 200) throw new Error('查詢影片失敗：' + ytUpErr_(sr));

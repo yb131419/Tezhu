@@ -1,0 +1,67 @@
+/**
+ * 用量與耗損紀錄（2026-12-21）
+ * 每次呼叫 OpenAI、Gemini、YouTube 配額時記一筆；在 LINE 或 Telegram 輸入「用量」看報表。
+ * 全部存在一個指令碼屬性 USAGE_JSON，只留近 10 天，避免超過屬性大小上限。
+ * 注意：這裡記的是「呼叫次數」與「配額單位」，OpenAI 的金額請到 OpenAI 後台帳單看。
+ */
+const USAGE_KEEP_DAYS_ = 10;
+
+function usageToday_() { return Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd'); }
+
+// 記一筆：feature 是功能名稱，svc 是服務（例如 OpenAI次數、YouTube配額），n 是數量
+function usageAdd_(feature, svc, n) {
+  try {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      const props = PropertiesService.getScriptProperties();
+      const all = JSON.parse(props.getProperty('USAGE_JSON') || '{}');
+      const day = usageToday_();
+      const d = all[day] || (all[day] = {});
+      const key = feature + '|' + svc;
+      d[key] = (d[key] || 0) + (Number(n) || 1);
+      Object.keys(all).sort().slice(0, -USAGE_KEEP_DAYS_).forEach(k => delete all[k]);
+      props.setProperty('USAGE_JSON', JSON.stringify(all));
+    } finally { lock.releaseLock(); }
+  } catch (err) { console.error('用量紀錄失敗：' + err.message); }
+}
+
+// OpenAI 回應：記次數，若回應有 usage.total_tokens 也記字數（tokens）
+function usageOpenAI_(feature, data) {
+  usageAdd_(feature, 'OpenAI次數', 1);
+  const tk = data && data.usage && data.usage.total_tokens;
+  if (tk) usageAdd_(feature, 'OpenAI tokens', tk);
+}
+
+// 報表：今天與近 7 天，依功能列出；附改善方案
+function usageReport_() {
+  const all = JSON.parse(prop_('USAGE_JSON') || '{}');
+  const today = usageToday_();
+  const days = Object.keys(all).sort().slice(-7);
+  const sumOf = ds => { const t = {}; ds.forEach(d => Object.keys(all[d] || {}).forEach(k => { t[k] = (t[k] || 0) + all[d][k]; })); return t; };
+  const td = sumOf([today]), wk = sumOf(days);
+  const feats = {};
+  Object.keys(wk).forEach(k => {
+    const [f, s] = k.split('|');
+    (feats[f] = feats[f] || {})[s] = [td[k] || 0, wk[k]];
+  });
+  const names = Object.keys(feats).sort();
+  let out = '📊 小乖用量（台北時間）\n今天／近 7 天\n';
+  if (!names.length) out += '\n還沒有紀錄，之後使用就會開始累計。\n';
+  names.forEach(f => {
+    out += '\n【' + f + '】\n';
+    Object.keys(feats[f]).forEach(s => {
+      const v = feats[f][s];
+      out += '・' + s + '：' + v[0] + ' ／ ' + v[1] + '\n';
+    });
+  });
+  const ytToday = td['YT上傳檢查|YouTube配額'] || 0;
+  out += '\n🎬 YouTube 配額（今天，上限約 10,000）：' + ytToday + ' 單位（只計搜尋與上傳）\n';
+  out += '\n💡 改善方案\n';
+  out += '1. 上傳檢查改用 playlistItems（1 單位）取代 search（100 單位），是最大的省額空間。\n';
+  out += '2. 同一輪的 videos 查詢合併批次，減少重複呼叫。\n';
+  out += '3. OpenAI、Gemini 的結果加快取，同一支影片或同一問題不重複計費。\n';
+  out += '4. 逐字稿失敗時只重做失敗那段，不整支重跑。\n';
+  out += '\n（OpenAI 金額請到 OpenAI 後台帳單看；以上數字是小乖記下的次數，不含非搜尋類的 YouTube 小呼叫。）';
+  return out;
+}
