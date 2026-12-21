@@ -7765,6 +7765,7 @@ function igJob() {
     console.error('發文準備失敗：' + err.message);
     setProp_('IG_JOB', '');
     igCleanup_(job);
+    if (job.auto) { try { ytIgKickLocked_(); } catch (e) { console.error('IG 接續派送失敗：' + e); } }
     return igTell_(job, '📤 這次沒發出去：' + String(err.message).slice(0, 300) + '\n\n可以再按一次「' + IG_BTN + '」試試。');
   }
   for (const t of job.targets) {
@@ -7809,7 +7810,8 @@ function igJob() {
   const ok = job.targets.filter(t => !job.res[t].err), bad = job.targets.filter(t => job.res[t].err);
   if (job.auto) ok.forEach(t => { try { ytIgMarkDone_(t, job.items[0].drive); } catch (e) { console.error(e); } });   // 記下已發，之後不重複
   const retry = job.auto && bad.length && (job.n || 0) < 2;
-  if (retry) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次）
+  if (retry) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次，2 分鐘後）
+  if (job.auto) { try { ytIgKickLocked_(); } catch (e) { console.error('IG 接續派送失敗：' + e); } }   // 2026-12-21：發完立刻派下一則
   if (job.auto) job.targets.forEach(t => { try { socSheetLog_(t, job.name, job.n, job.res[t].err ? '失敗：' + job.res[t].err + (retry ? '（會自動再試）' : '') : '成功' + (job.aiNote ? '（AI 標示參數被拒，改不帶）' : '')); } catch (e) { console.error(e); } });
   if (job.auto) {   // 2026-12-11：自動同步的結果改在 13:00／22:00 圖卡回報；只有重試完還失敗才馬上通知
     const info = { ig: 'Reels 已發佈', th: '主串＋第一則回覆', fb: '影片已發佈' };
