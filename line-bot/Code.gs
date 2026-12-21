@@ -4962,18 +4962,63 @@ function speechText_(ans) {
   return t;
 }
 
+// 2026-12-22：gpt-4o-mini-tts 在 2027/1/6 停用，官方替代只能走 Realtime（Apps Script 做不到），
+// 使用者選改用 gpt-audio-1.5（走 chat/completions 出語音）。新的失敗時，1/6 前先退回舊的語音合成。
+const AUDIO_TTS_MODEL_ = 'gpt-audio-1.5';
+const TTS_OLD_END_ = Date.UTC(2027, 0, 5, 16);   // 台北 2027/1/6 00:00
 function tts_(text, format) {
   usageAdd_('語音合成', 'OpenAI次數', 1);
+  try { return ttsAudio_(text, format); }
+  catch (e) {
+    console.error('gpt-audio 語音失敗：' + e.message);
+    if (Date.now() < TTS_OLD_END_) return ttsSpeech_(text, format);
+    throw e;
+  }
+}
+
+// gpt-audio 的聲音沒有 nova、fable、onyx：換成最接近的
+function audioVoice_() {
+  const v = ttsVoice_();
+  return ({ nova: 'coral', fable: 'sage', onyx: 'ash' })[v] || v;
+}
+function ttsStyle_() {
+  const v = ttsVoice_();
+  return v === 'shimmer'
+    ? '用台灣口音的中文，像二十出頭的年輕女生，聲音柔和、甜美、輕聲細語，像貼心的女生助理在身邊說話；語氣放鬆、不要太亢奮，速度稍慢一點，句子之間自然停頓。'
+    : v === 'nova' ? '用台灣口音的中文，像明亮親切的年輕女生助理，聲音輕柔、溫柔、帶點笑意，不要太大聲或太亢奮，速度適中、句子之間自然停頓。'
+    : v === 'ash' ? '用台灣口音的中文，語氣親切、自然、像貼心的助理，速度適中。'
+    : '用台灣口音的中文，像溫柔親切的年輕女生助理，語氣甜美自然、帶點笑意，速度適中。';
+}
+
+function ttsAudio_(text, format) {
+  const fmt = format === 'mp3' ? 'mp3' : 'opus';
+  const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
+    payload: JSON.stringify({
+      model: prop_('AUDIO_TTS_MODEL') || AUDIO_TTS_MODEL_,
+      modalities: ['text', 'audio'], audio: { voice: audioVoice_(), format: fmt },
+      messages: [
+        { role: 'system', content: '你是朗讀員，不是聊天對象。把使用者給的文字一字不改照念出來：不要回答、不要解釋、不要加字、不要省略。' + ttsStyle_() },
+        { role: 'user', content: '請照念下面這段文字：\n' + text },
+      ],
+    }),
+  });
+  if (res.getResponseCode() !== 200) throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
+  const data = JSON.parse(res.getContentText());
+  const b64 = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.audio && data.choices[0].message.audio.data;
+  if (!b64) throw new Error('語音合成沒有回傳聲音');
+  return Utilities.newBlob(Utilities.base64Decode(b64), fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
+}
+
+// 舊的語音合成（gpt-4o-mini-tts，2027/1/6 停用），只當備用
+function ttsSpeech_(text, format) {
   const res = UrlFetchApp.fetch('https://api.openai.com/v1/audio/speech', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify({
       model: prop_('TTS_MODEL') || 'gpt-4o-mini-tts', voice: ttsVoice_(), input: text,
-      instructions: ttsVoice_() === 'shimmer'
-        ? '用台灣口音的中文，像二十出頭的年輕女生，聲音柔和、甜美、輕聲細語，像貼心的女生助理在身邊說話；語氣放鬆、不要太亢奮，速度稍慢一點，句子之間自然停頓。'
-        : ttsVoice_() === 'nova' ? '用台灣口音的中文，像明亮親切的年輕女生助理，聲音輕柔、溫柔、帶點笑意，不要太大聲或太亢奮，速度適中、句子之間自然停頓。'
-        : ttsVoice_() === 'ash' ? '用台灣口音的中文，語氣親切、自然、像貼心的助理，速度適中。'
-        : '用台灣口音的中文，像溫柔親切的年輕女生助理，語氣甜美自然、帶點笑意，速度適中。', response_format: format || 'opus',
+      instructions: ttsStyle_(), response_format: format || 'opus',
     }),
   });
   if (res.getResponseCode() !== 200) throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
