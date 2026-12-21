@@ -8,6 +8,7 @@ const PDL_SHEET_ = 'PDF總整理';
 const PDL_VER_ = '版本 v1 · 2026-12-21';
 const PDL_TEXT_MAX_ = 2500;
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
+const PDL_FAIL_TAG_ = '·v2';   // 失敗標記的版本；改抽取方式時加一版，讓舊的失敗自動重抽
 const PDL_TICK = 'pdlTick';   // 觸發器要叫的函式名稱（必須跟下面的 function pdlTick 一樣）
 const PDL_TICK_OLD_ = 'pdfLibTick';   // 2026-12-21 曾用錯名字，清掉這種殘留的觸發器
 
@@ -58,7 +59,7 @@ function pdlText_(f) {
   if (pdf.getResponseCode() !== 200) throw new Error('下載失敗 ' + pdf.getResponseCode());
   let tmpId = '';
   try {
-    const tmp = Drive.Files.create({ name: 'pdl-tmp-' + f.id, mimeType: 'application/vnd.google-apps.document' }, pdf.getBlob().setContentType('application/pdf'), { ocrLanguage: 'zh-TW' });
+    const tmp = Drive.Files.create({ name: 'pdl-tmp-' + f.id, mimeType: 'application/vnd.google-apps.document' }, pdf.getBlob().setContentType('application/pdf'), {});   // 不指定 OCR 語言（Drive 只接受 ISO 639-1 且 zh-TW 被拒）；文字型 PDF 直接轉換
     tmpId = tmp.id;
     const ex = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + tmpId + '/export?mimeType=text%2Fplain',
       { headers: pdlAuthHeader_(), muteHttpExceptions: true });
@@ -97,7 +98,7 @@ function pdlSync_(budgetMs) {
     const o = old[f.id];
     const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
     const okKeep = sameMod && o[6] && String(o[7]).indexOf('已整理') === 0;
-    const failKeep = sameMod && String(o[7]).indexOf('抽取失敗') === 0;
+    const failKeep = sameMod && String(o[7]).indexOf('抽取失敗' + PDL_FAIL_TAG_) === 0;   // 舊版的失敗標記不算，會重抽
     return { f: f, text: okKeep ? String(o[6]) : '', ok: !!okKeep, failed: !!failKeep, status: failKeep ? String(o[7]) : '',
       summary: okKeep ? String(o[8] || '') : '' };
   });
@@ -109,7 +110,7 @@ function pdlSync_(budgetMs) {
     try { const t = pdlText_(r.f); r.text = /^[=+\-@]/.test(t) ? "'" + t : t; r.ok = true; r.status = '已整理（' + now + '）'; }
     catch (e) {
       console.error('PDF 抽取失敗（' + r.f.name + '）：' + e);
-      r.failed = true; r.status = '抽取失敗（' + String(e && e.message || e).slice(0, 60) + '）';
+      r.failed = true; r.status = '抽取失敗' + PDL_FAIL_TAG_ + '（' + String(e && e.message || e).slice(0, 60) + '）';
     }
   }
   // 重點：已抽到文字但還沒有重點的，逐份產生（有時間預算）
