@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v 97f4d11 · 2026/12/20 22:05">
+<meta name="xg-version" content="v 2f234e6 · 2026/12/22 05:21">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -1100,6 +1100,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
         <button class="quick" onclick="openView('office')">🏢 辦公室</button>
         <button class="quick" onclick="location.href='ShenScripts.html'">📜 劇本</button>
         <button class="quick" onclick="openView('muse')">📥 小莫回報</button>
+        <button class="quick" onclick="openView('pdf')">📚 PDF總整理</button>
       </div>
     </div>
 
@@ -1136,6 +1137,53 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       <button class="o" onclick="openView('home')">‹ 回主頁</button>
     </div>
     <div class="off-note">一層一個部門，點樓層或左側樓層欄就打開。燈號連動小乖的真實資料（亮燈＝運行中、黃＝要注意、灰＝已關閉），讀不到會標「未提供」，不會捏造數字。</div>
+  </section>
+
+<section id="view-pdf" class="view">
+    <style>
+    #view-pdf{padding-bottom:28px;}
+    #view-pdf .pl-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 2px 4px;}
+    #view-pdf .pl-top h2{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:2px;margin:0;color:var(--ink);}
+    #view-pdf .pl-sub{font-size:11px;color:var(--ink-faint);letter-spacing:.5px;white-space:nowrap;}
+    #view-pdf .pl-search{display:flex;align-items:center;gap:10px;margin:16px 2px 12px;background:var(--paper-2);border:1px solid var(--line);border-radius:999px;padding:0 16px;box-shadow:var(--shadow);}
+    #view-pdf .pl-search input{flex:1;font:inherit;font-size:15px;border:0;outline:0;background:transparent;color:var(--ink);padding:13px 0;min-width:0;}
+    #view-pdf .pl-search input::placeholder{color:var(--ink-faint);}
+    #view-pdf .pl-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 2px 14px;font-size:13px;color:var(--ink-soft);}
+    #view-pdf .pl-bar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;}
+    #view-pdf .pl-sec{font-family:var(--serif);font-size:12px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:24px 2px 10px;}
+    #view-pdf .pl-chips{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none;}
+    #view-pdf .pl-chips::-webkit-scrollbar{display:none;}
+    #view-pdf .pl-chips button{flex:none;font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;white-space:nowrap;}
+    #view-pdf .pl-grp{background:var(--paper-2);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden;scroll-margin-top:12px;}
+    #view-pdf .pl-grp[open]{box-shadow:inset 3px 0 0 var(--gold),var(--shadow);}
+    #view-pdf .pl-grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:17px 18px;-webkit-tap-highlight-color:transparent;}
+    #view-pdf .pl-grp>summary::-webkit-details-marker{display:none;}
+    #view-pdf .pl-gname{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--ink);flex:1;line-height:1.4;word-break:break-all;}
+    #view-pdf .pl-count{font-family:var(--num);font-size:15px;color:var(--gold-deep);min-width:24px;text-align:right;}
+    #view-pdf .pl-chev{width:8px;height:8px;border-right:1.5px solid var(--gold-deep);border-bottom:1.5px solid var(--gold-deep);transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s ease;flex:none;}
+    #view-pdf .pl-grp[open] .pl-chev{transform:rotate(225deg) translate(-2px,-2px);}
+    #view-pdf .pl-list{border-top:1px solid var(--line-2);}
+    #view-pdf .pl-item{border-bottom:1px solid var(--line-2);}
+    #view-pdf .pl-item:last-child{border-bottom:0;}
+    #view-pdf .pl-item>summary{list-style:none;cursor:pointer;padding:15px 18px;-webkit-tap-highlight-color:transparent;}
+    #view-pdf .pl-item>summary::-webkit-details-marker{display:none;}
+    #view-pdf .pl-item>summary h3{font-size:14.5px;font-weight:500;margin:0;color:var(--ink);line-height:1.55;word-break:break-all;}
+    #view-pdf .pl-when{display:block;font-size:11px;color:var(--ink-faint);letter-spacing:.5px;margin-top:4px;}
+    #view-pdf .pl-inner{padding:0 18px 18px;}
+    #view-pdf .pl-body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.85;color:var(--ink-soft);max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch;}
+    #view-pdf .pl-warn{font-size:13px;color:var(--gold-deep);}
+    #view-pdf .pl-link{display:inline-block;margin-top:14px;font-size:13px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);padding-bottom:2px;}
+    #view-pdf .pl-empty{text-align:center;color:var(--ink-faint);padding:36px 0;font-size:14px;}
+    #view-pdf .pl-dock{display:flex;justify-content:center;margin:26px 0 4px;}
+    #view-pdf .pl-dock button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:999px;padding:9px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    #view-pdf :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+    @media (prefers-reduced-motion:reduce){#view-pdf .pl-chev{transition:none;}}
+    </style>
+    <div class="pl-top"><h2>PDF 總整理</h2><div class="pl-sub" id="plTime"></div></div>
+    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="plQ" type="search" placeholder="搜尋檔名或內容" autocomplete="off" oninput="paintPdfLib()"></label>
+    <div class="pl-bar"><span id="plSum">讀取中…</span><button onclick="renderPdfLib(true)">立即刷新</button></div>
+    <div id="plBody"></div>
+    <div class="pl-dock"><button onclick="openView('home')">‹ 回主頁</button></div>
   </section>
 
 <section id="view-muse" class="view">
@@ -1821,13 +1869,48 @@ async function renderMuse(force){
     mzCache=d; paintMuse(d);
   }catch(e){ sum.textContent='讀取失敗'; body.innerHTML='<div class="mz-empty">'+esc(e.message||String(e))+'</div>'; }
 }
+/* PDF 總整理：主頁直接讀取（資料來自 PdfLibrary.gs 的 pdlApi_，只讀試算表；內容經同步密碼才給） */
+let plCache=null;
+async function renderPdfLib(force){
+  const body=document.getElementById('plBody'), sum=document.getElementById('plSum');
+  if(!KEY||!TURL){ sum.textContent='尚未設定'; body.innerHTML='<div class="pl-empty">請先到設定填入小乖網址與同步密碼</div>'; return; }
+  if(plCache && !force){ paintPdfLib(); return; }
+  sum.textContent='讀取中…';
+  try{
+    const d=await P({action:'pdfLib',key:KEY},45000);
+    if(!d||!d.ok) throw new Error((d&&d.error)||'讀取失敗');
+    plCache=d; paintPdfLib();
+  }catch(e){ sum.textContent='讀取失敗'; body.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
+}
+function paintPdfLib(){
+  const d=plCache, body=document.getElementById('plBody'), sum=document.getElementById('plSum');
+  if(!d){ return; }
+  const q=(document.getElementById('plQ').value||'').trim().toLowerCase();
+  const hit=it=>!q||it.name.toLowerCase().indexOf(q)>=0||(it.text||'').toLowerCase().indexOf(q)>=0;
+  const cats=(d.cats||[]).map(c=>({name:c.name, items:(c.items||[]).filter(hit)})).filter(c=>c.items.length);
+  const total=cats.reduce((n,c)=>n+c.items.length,0);
+  document.getElementById('plTime').textContent='更新於 '+(d.at||'');
+  sum.textContent=(q?'找到 '+total+' 份':'共 '+(d.total||0)+' 份・分 '+(d.cats||[]).length+' 類')+(d.pending?'・'+d.pending+' 份整理中':'');
+  if(!cats.length){ body.innerHTML='<div class="pl-empty">'+(q?'沒有符合的內容':'還沒有資料')+'</div>'; return; }
+  let h='<div class="pl-sec">分類</div><div class="pl-chips">'+cats.map((c,i)=>'<button onclick="plJump('+i+')">'+esc(c.name)+' · '+c.items.length+'</button>').join('')+'</div>';
+  h+='<div class="pl-sec">內容</div>';
+  cats.forEach((c,i)=>{
+    h+='<details class="pl-grp" id="plg'+i+'"'+(q?' open':'')+'><summary><span class="pl-gname">'+esc(c.name)+'</span><span class="pl-count">'+c.items.length+'</span><span class="pl-chev" aria-hidden="true"></span></summary><div class="pl-list">'
+      +c.items.map(it=>'<details class="pl-item"><summary><h3>'+esc(it.name)+'</h3><span class="pl-when">'+esc(it.mod)+(it.ready?'':'・整理中')+'</span></summary><div class="pl-inner">'
+        +'<div class="pl-body">'+(it.ready?esc(it.text||'（沒有文字內容，請按開啟原檔）'):'<span class="pl-warn">這份還沒整理完成，稍後再重新整理。</span>')+'</div>'
+        +(it.url?'<a class="pl-link" href="'+esc(it.url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</div></details>').join('')
+      +'</div></details>';
+  });
+  body.innerHTML=h;
+}
+function plJump(i){ const el=document.getElementById('plg'+i); if(!el) return; el.open=true; el.scrollIntoView({behavior:'smooth',block:'start'}); }
 function openView(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   document.getElementById("view-"+v).classList.add("active");
   window.scrollTo(0,0);
   document.body.classList.toggle("chat-mode",v==="chat");
   ({home:renderHome, todos:renderTodos, schedule:renderEvents, reminders:renderReminders,
-    notes:renderNotes, chat:()=>{}, settings:fillSettings, office:renderOffice, muse:renderMuse})[v]?.();
+    notes:renderNotes, chat:()=>{}, settings:fillSettings, office:renderOffice, muse:renderMuse, pdf:renderPdfLib})[v]?.();
 }
 function toggleHeader(){ document.getElementById("topbar").classList.toggle("min"); }
 // 2026-12-20：LINE／Telegram 快速回覆的「📥 小莫」打開主頁時，直接進「小莫回報」
