@@ -1261,7 +1261,7 @@ function ytIgRequeueFailed_(job) {
   try {
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     const p = job.targets[0], c = job.caps || {};
-    ytIgPushFront_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now(), name: job.name || '', n: (job.n || 0) + 1, err: String((job.res[p] || {}).err || '').slice(0, 60), fbc: job.fbc || '' });
+    ytIgPushFront_(q, { p: p, id: job.items[0].drive, cap: c[p] || c.ig || '', thr: c.thr || '', at: Date.now() + 2 * 60 * 1000, name: job.name || '', n: (job.n || 0) + 1, err: String((job.res[p] || {}).err || '').slice(0, 60), fbc: job.fbc || '' });
     setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   } catch (e) { console.error('重排失敗：' + e); }
 }
@@ -1377,6 +1377,28 @@ function ytIgClearStuck() {
   return ok ? '已清除並重排' : '已清除，未重排';
 }
 // 每次檢查時：時間到了的那一筆交給 Code.gs 的發文流程（一次一個平台，前一則還在發就等下一次）
+// 2026-12-21 修正（發佈間隔）：每則發完立刻接著派下一則，不再等 15 分鐘的上傳輪詢（原本一則一個 tick，三個平台要等 45 分鐘）。
+// 沒有到時間的項目：若一小時內（20 分鐘內）就到，安裝一次性的 ytIgKick 觸發器準時派送。
+function ytIgKickLocked_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) { ytIgKickLater_(120 * 1000); return; }   // 上傳那一輪正在派，2 分鐘後再試
+  try { ytIgRunQueue_(); } finally { lock.releaseLock(); }
+}
+function ytIgKickLater_(ms) {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ytIgKick').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('ytIgKick').timeBased().after(ms).create();
+}
+function ytIgKick() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ytIgKick').forEach(t => ScriptApp.deleteTrigger(t));
+  ytIgKickLocked_();
+}
+function ytIgArmKick_(q) {
+  const due = q.filter(x => SOC[x.p] && SOC[x.p].ok()).map(x => x.at);
+  if (!due.length) return;
+  const wait = Math.max(60 * 1000, Math.min.apply(null, due) - Date.now());
+  if (wait > 20 * 60 * 1000) return;   // 還很久才到，交給 15 分鐘的上傳輪詢
+  ytIgKickLater_(wait);
+}
 function ytIgRunQueue_() {
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const done = ytIgDone_();
@@ -1385,7 +1407,7 @@ function ytIgRunQueue_() {
   if (q.length !== before) setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const now = Date.now();
   const idx = q.findIndex(x => x.at <= now && SOC[x.p] && SOC[x.p].ok());
-  if (idx < 0) return;
+  if (idx < 0) { ytIgArmKick_(q); return; }
   const busy = igState_('IG_JOB');
   if (busy && now - (busy.at || 0) < 30 * 60 * 1000) return;   // 上一則還在發
   if (busy) ytIgRequeueStuck_(busy, q);   // 卡住：清掉並重排到佇列最後
