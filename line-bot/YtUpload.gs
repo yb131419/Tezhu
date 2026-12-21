@@ -186,6 +186,7 @@ function ytUploadNow() {
     ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
+    try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
@@ -2198,4 +2199,19 @@ function ytSocEp51Once_() {
   const st = { fileId: f.getId(), name: f.getName(), epKey: 'EP51', coverDir: 'shen', title: '', tags: [],
     publishAt: Utilities.formatDate(new Date(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00") };
   ytIgQueue_(st);
+}
+
+// 一次性（2026-12-21）：到粉專列表核對 EP51、EP52 的 FB 貼文是否真的看得到，結果寫進「社群發佈紀錄」。
+function fbVerifyEpOnce_() {
+  ['EP51', 'EP52'].forEach(ep => {
+    const key = 'FB_VERIFY_' + ep;
+    if (prop_(key)) return;
+    setProp_(key, 'v1-2026-12-21');
+    let res;
+    try {
+      const host = 'https://graph.facebook.com/' + IG_VER + '/';
+      res = fbFindPageVideo_(prop_('FB_PAGE'), ep + '｜', host, prop_('FB_TOKEN')) ? '粉專列表找到已發布' : '粉專列表查無此影片';
+    } catch (e) { res = '核對失敗：' + String(e && e.message || e).slice(0, 120); }
+    socSheetLog_('fb', ep + ' 粉專核對', 0, res);
+  });
 }
