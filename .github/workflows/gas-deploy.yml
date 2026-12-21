@@ -26,6 +26,10 @@ jobs:
           python3 tools/stamp_gas.py
           git add line-bot/*.gs
           if git diff --cached --quiet; then echo "版本短碼沒有變動"; else git commit -q -m "GS 檔版本短碼自動更新（部署前）" && git push -q origin HEAD:main; fi
+      # 2026-12-21：部署前先離線試跑載入 line-bot/ 全部 .gs（不呼叫任何真實服務）。
+      # 載入失敗就擋下部署，避免像 2026-12-20 那樣上線後整個小乖停擺。
+      - name: 試跑 GAS 載入（失敗就擋下部署）
+        run: node tools/gas_load_check.js
       - name: 更新 Apps Script 並切換網頁部署
         env:
           CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}

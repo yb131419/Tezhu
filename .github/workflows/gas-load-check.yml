@@ -1,0 +1,32 @@
+# GAS 載入試跑：改 line-bot/ 的程式時，在 PR 與 main 上先離線載入全部 .gs 檔。
+# 不呼叫任何真實服務、不發送訊息；頂層程式出錯（例如用到還沒宣告的 const）就失敗。
+name: GAS 載入試跑
+
+on:
+  pull_request:
+    paths:
+      - 'line-bot/**'
+      - 'tools/gas_load_check.js'
+      - '.github/workflows/gas-load-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'line-bot/**'
+      - 'tools/gas_load_check.js'
+      - '.github/workflows/gas-load-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 試跑 GAS 載入
+        run: node tools/gas_load_check.js
