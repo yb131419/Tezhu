@@ -99,7 +99,7 @@ function pdlSync_(budgetMs) {
     const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
     const okKeep = sameMod && o[6] && String(o[7]).indexOf('已整理') === 0;
     const failKeep = sameMod && String(o[7]).indexOf('抽取失敗' + PDL_FAIL_TAG_) === 0;   // 舊版的失敗標記不算，會重抽
-    return { f: f, text: okKeep ? String(o[6]) : '', ok: !!okKeep, failed: !!failKeep, status: failKeep ? String(o[7]) : '',
+    return { f: f, text: okKeep ? String(o[6]) : '', ok: !!okKeep, failed: !!failKeep, status: failKeep ? String(o[7]) : '', keptFromSheet: !!okKeep,
       summary: okKeep ? String(o[8] || '') : '' };
   });
   rows.sort((a, b) => a.f.cat.localeCompare(b.f.cat) || a.f.name.localeCompare(b.f.name));
@@ -119,10 +119,14 @@ function pdlSync_(budgetMs) {
     if (Date.now() - started > (budgetMs || 0)) break;
     r.summary = pdlSummary_(r.text);
   }
+  const kept = rows.filter(r => r.ok && r.keptFromSheet).length;
+  const fresh = rows.filter(r => r.ok && !r.keptFromSheet).length;
+  sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・更新於 ' + now);
   const values = rows.map(r => [r.f.cat, r.f.name, Utilities.formatDate(new Date(Date.parse(r.f.mod)), TZ, 'yyyy-MM-dd HH:mm'), r.f.url, r.f.id,
     String(Date.parse(r.f.mod)), r.text, r.status || '待抽取', r.summary || '']);
   const last = Math.max(sh.getLastRow(), 3);
-  sh.getRange(3, 1, last - 2, 9).clearContent();
+  // 不先清空整張表：直接覆蓋要寫的範圍，多出來的舊列才清掉（避免中途失敗時內容整片消失）
+  if (last - 2 > values.length) sh.getRange(3 + values.length, 1, last - 2 - values.length, 9).clearContent();
   if (values.length) {
     if (sh.getMaxRows() < 2 + values.length) sh.insertRowsAfter(sh.getMaxRows(), 2 + values.length - sh.getMaxRows());
     sh.getRange(3, 1, values.length, 9).setValues(values);
