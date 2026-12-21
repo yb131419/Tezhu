@@ -187,6 +187,7 @@ function ytUploadNow() {
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
+    try { fbRecheckPending_(); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
@@ -2236,4 +2237,23 @@ function fbVerifyEpOnce_() {
     } catch (e) { res = '核對失敗：' + String(e && e.message || e).slice(0, 120); }
     socSheetLog_('fb', ep + ' 粉專核對', 0, res);
   });
+}
+
+// 2026-12-21：FB 已送出但粉專列表還查不到的影片，之後每 15 分鐘只重查（不重發）。
+// 查到就寫「粉專確認已上架」；超過 2 小時還查不到，寫進紀錄並通知彥彬決定。
+function fbRecheckPending_() {
+  let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
+  if (!pend.length) return;
+  const keep = [];
+  pend.forEach(x => {
+    let ok = false; try { ok = fbSeePageVideo_(prop_('FB_PAGE'), x.cap, 1); } catch (e) { ok = false; }
+    if (ok) { socSheetLog_('fb', x.name, 0, '粉專確認已上架'); return; }
+    if (Date.now() - x.at > 2 * 60 * 60 * 1000) {
+      socSheetLog_('fb', x.name, 0, '粉專 2 小時仍查不到，請彥彬確認');
+      ytNotify_('⚠️ FB 影片 ' + x.name + ' 已送出，但粉專 2 小時仍查不到，沒有重發。請到粉專確認，要不要補發由你決定。');
+      return;
+    }
+    keep.push(x);
+  });
+  setProp_('FB_PENDING', JSON.stringify(keep));
 }

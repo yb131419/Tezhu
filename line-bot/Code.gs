@@ -8163,7 +8163,14 @@ function fbPost_(job) {
   if (md[0].t === 'video') {
     const r = fbPostVideo_(pg, cap, md[0].id, !!job.auto);
     // 2026-12-21 彥彬指示：以粉專實際看到的貼文為準，不只看 Meta 的接受紀錄。送出後到粉專列表查得到才算成功。
-    if (!fbSeePageVideo_(pg, cap, 3)) throw new Error('FB 已送出，但粉專列表還查不到這支影片（可能還在處理），未確認上架，請到粉專確認');
+    // Meta 已接受（送出成功）但列表還查不到：記成「待確認」，之後只重查（fbRecheckPending_），不重發，避免重複發文。
+    let seen = false; try { seen = fbSeePageVideo_(pg, cap, 3); } catch (e) { console.error('粉專列表查詢失敗：' + e); }
+    if (!seen) {
+      let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
+      pend.push({ cap: String(cap).slice(0, 300), name: job.name || '', at: Date.now() });
+      setProp_('FB_PENDING', JSON.stringify(pend.slice(-20)));
+      socSheetLog_('fb', job.name || '', 0, '已送出，粉專待確認（不重發，稍後重查）');
+    }
     fbFirstComment_(r && r.reel ? r.id : r, job.fbc);
     return r && r.reel ? 'https://www.facebook.com/reel/' + r.id : 'https://www.facebook.com/' + r;
   }
