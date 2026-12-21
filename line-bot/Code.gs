@@ -8160,6 +8160,8 @@ function fbPost_(job) {
   const blob = m => DriveApp.getFileById(m.id).getBlob();
   if (md[0].t === 'video') {
     const r = fbPostVideo_(pg, cap, md[0].id, !!job.auto);
+    // 2026-12-21 彥彬指示：以粉專實際看到的貼文為準，不只看 Meta 的接受紀錄。送出後到粉專列表查得到才算成功。
+    if (!fbSeePageVideo_(pg, cap, 3)) throw new Error('FB 已送出，但粉專列表還查不到這支影片（可能還在處理），未確認上架，請到粉專確認');
     fbFirstComment_(r && r.reel ? r.id : r, job.fbc);
     return r && r.reel ? 'https://www.facebook.com/reel/' + r.id : 'https://www.facebook.com/' + r;
   }
@@ -8175,6 +8177,27 @@ function fbPost_(job) {
   const fid = fbCall_('post', pg + '/feed', params).id;
   fbFirstComment_(fid, job.fbc);
   return 'https://www.facebook.com/' + fid;
+}
+// 2026-12-21：到粉專的影片與 Reels 列表找標題（說明開頭）相符的貼文；找到且已發布才回傳 true。
+// 每次間隔 20 秒，最多查 tries 次（Meta 處理影片需要一點時間）。
+function fbSeePageVideo_(pg, cap, tries) {
+  const tok = prop_('FB_TOKEN'), host = 'https://graph.facebook.com/' + IG_VER + '/';
+  const marker = String(cap || '').split('\n')[0].trim().slice(0, 12);
+  if (!marker) return false;
+  for (let i = 0; i < (tries || 1); i++) {
+    if (i) Utilities.sleep(20000);
+    const found = fbFindPageVideo_(pg, marker, host, tok);
+    if (found) return true;
+  }
+  return false;
+}
+function fbFindPageVideo_(pg, marker, host, tok) {
+  for (const edge of ['videos', 'video_reels']) {
+    const j = metaCall_(host, 'get', pg + '/' + edge, { fields: 'id,description,published', limit: '25' }, tok);
+    if (j.error) throw new Error('粉專列表讀取失敗：' + j.error.message);
+    if ((j.data || []).some(v => v.published !== false && String(v.description || '').indexOf(marker) >= 0)) return true;
+  }
+  return false;
 }
 function igTgBlob_(fileId, what) {
   const info = JSON.parse(tgApi_('getFile', { file_id: fileId }));
