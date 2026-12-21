@@ -2070,6 +2070,7 @@ function 檢查YouTube金鑰() {
 
 // LINE 與 Telegram 共用：說明、清除對話，其餘交給 AI
 function answer_(text) {
+  if (/^\s*(用量|耗損|用量查詢)\s*$/.test(String(text || ''))) return usageReport_();
   const raw = String(text || '').trim();   // 原文（「改標題」後打的新標題可能用表情符號開頭）
   if (ytsumUrl_(raw)) return ytsumWeb_(ytsumUrl_(raw));   // 網頁貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
   text = String(text || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();   // 按鈕前面的圖示去掉
@@ -4867,6 +4868,7 @@ function webSearch_(q) {
   if (code === 401) throw new Error('OpenAI 金鑰無效');
   if (code !== 200) throw new Error('搜尋回應 ' + code);
   const data = JSON.parse(res.getContentText());
+  usageOpenAI_('網路搜尋', data);
   let text = '';
   const links = [], seen = {};
   (data.output || []).forEach(o => (o.type === 'message' ? o.content || [] : []).forEach(c => {
@@ -4892,6 +4894,7 @@ function withVoice_(said, ans) {
 // 這種結果不能當成使用者說的話，回傳空字串，當作沒聽清楚（2026-10-25 使用者回報沒說的話被記進行程）。
 const VOICE_GHOST_ = /志願者|Amara|謝謝觀看|感謝收看|不吝點贊|常用指令|以下是繁體中文|不代表本台|本台立場|字幕由|歡迎訂閱|下集見/;
 function transcribe_(blob, filename) {
+  usageAdd_('語音轉文字', 'OpenAI次數', 1);
   const res = UrlFetchApp.fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'post', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
@@ -4952,6 +4955,7 @@ function speechText_(ans) {
 }
 
 function tts_(text, format) {
+  usageAdd_('語音合成', 'OpenAI次數', 1);
   const res = UrlFetchApp.fetch('https://api.openai.com/v1/audio/speech', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
@@ -6671,6 +6675,7 @@ function callOpenAI_(system, messages, asJson, modelOverride, opt) {
     throw new Error('OpenAI 回應 ' + code + (detail ? '：' + String(detail).slice(0, 200) : ''));
   }
   const data = JSON.parse(res.getContentText());
+  usageOpenAI_(opt && opt.feature || '對話與文案', data);
   return ((data.choices && data.choices[0] && data.choices[0].message.content) || '').trim();
 }
 

@@ -47,7 +47,7 @@ function handleAiProxy_(req) {
   const status = res.getResponseCode();
   let data = {};
   try { data = JSON.parse(res.getContentText()); } catch (err) {}
-  if (status === 200) return aiJson_({ ok: true, status: status, data: data });
+  if (status === 200) { usageOpenAI_('網頁對話', data); return aiJson_({ ok: true, status: status, data: data }); }
   const msg = (data.error && data.error.message) || ('OpenAI 回應 HTTP ' + status);
   return aiJson_({ ok: false, status: status, error: status === 401 ? 'Apps Script 裡的 OpenAI 金鑰無效：' + msg : msg });
 }
