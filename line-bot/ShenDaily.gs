@@ -291,7 +291,12 @@ function shenCardPage_(W, H, draw) {
     // 外框：金色細線＋內側一道淡框
     rect(14, 14, W - 28, H - 28, SC_.CARD, SC_.GOLD);
     rect(22, 22, W - 44, H - 44, null, SC_.FRAME);
-    draw({ rect: rect, text: text });
+    // 平台標誌（2026-12-21 使用者確認全平台重點）：圖片網址由 GitHub raw 提供，Slides 會抓取
+    const image = (x, y, w, h, url) => {
+      const id = 'sc_i_' + (k++);
+      req.push({ createImage: { objectId: id, url: url, elementProperties: place(x, y, w, h) } });
+    };
+    draw({ rect: rect, text: text, image: image });
     return req;
   };
   return { W: W, H: H, build: build };
@@ -312,7 +317,7 @@ function scBlocksFromSections_(sections) {
       const width = SC_PW - SC_PAD * 2 - (it.num ? 64 : 0);
       const textH = scLines_(it.text, size, width) * Math.round(size * 1.5) + 10;
       const head = ii === 0 ? 52 + (si > 0 ? 36 : 0) : 0;
-      blocks.push({ label: ii === 0 ? sec.label : null, gap: ii === 0 && si > 0, num: it.num || '',
+      blocks.push({ label: ii === 0 ? sec.label : null, icon: ii === 0 ? (sec.icon || '') : '', gap: ii === 0 && si > 0, num: it.num || '',
         text: it.text, size: size, muted: !!it.muted, textH: textH, h: head + textH });
     });
   });
@@ -347,7 +352,7 @@ function scPageLayout_(page) {
     let y = 306;
     if (page.stats) {
       const s = page.stats;
-      const cells = [[s.subs, '訂閱數'], [s.avg, '最近影片平均觀看'], [s.pct, '平均看了']];
+      const cells = s.cells || [[s.subs, '訂閱數'], [s.avg, '最近影片平均觀看'], [s.pct, '平均看了']];
       cells.forEach((c, i) => {
         const x = SC_PAD + i * 258;
         d.rect(x, 306, 240, 240, SC_.BOX, SC_.FRAME);
@@ -359,7 +364,9 @@ function scPageLayout_(page) {
     page.blocks.forEach(b => {
       if (b.gap) y += 36;
       if (b.label) {
-        d.text(SC_PAD, y, W - SC_PAD * 2, 44, b.label, { font: 'Noto Sans TC', size: SC_LABEL, bold: true, color: SC_.BRAND, align: 'START' });
+        const lx = b.icon ? SC_PAD + 44 : SC_PAD;
+        if (b.icon) d.image(SC_PAD, y + 4, 36, 36, b.icon);
+        d.text(lx, y, W - lx - SC_PAD, 44, b.label, { font: 'Noto Sans TC', size: SC_LABEL, bold: true, color: SC_.BRAND, align: 'START' });
         y += 52;
       }
       if (b.num) {
@@ -373,6 +380,94 @@ function scPageLayout_(page) {
     });
     d.text(40, H - 110, W - 80, 40, '劇本網址　' + SHEN_PAGE_URL, { font: 'Noto Sans TC', size: 22, color: SC_.MUTE });
   });
+}
+
+
+// ============ 全平台重點（2026-12-21 使用者確認）：YouTube、Instagram、Threads、Facebook、TikTok、小紅書 ============
+// 數字全部來自試算表與 YouTube 統計；讀不到的一律寫「讀不到」，不用假數字。發文數以「昨天」為準。
+const PLAT_ICON_URL_ = 'https://raw.githubusercontent.com/yb131419/Tezhu/main/assets/soc-icons/';
+function platDay_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Taipei', 'yyyy-MM-dd');
+  return String(v || '').slice(0, 10);
+}
+function platYesterday_() {
+  return Utilities.formatDate(new Date(Date.now() - 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
+}
+// 社群發佈紀錄：昨天各平台成功的則數（IG、Threads、FB）
+function platSocialCount_(day) {
+  const out = { IG: 0, Threads: 0, FB: 0, ok: false };
+  try {
+    const sh = ss_().getSheetByName('社群發佈紀錄');
+    if (sh && sh.getLastRow() >= 2) {
+      sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(r => {
+        if (platDay_(r[0]) !== day || String(r[4]).indexOf('成功') !== 0) return;
+        const p = String(r[1]);
+        if (out[p] != null) out[p]++;
+      });
+    }
+    out.ok = true;
+  } catch (e) { console.error('社群發佈紀錄讀取失敗：' + e); }
+  return out;
+}
+// TikTok紀錄：昨天送進草稿匣成功的則數
+function platTiktokCount_(day) {
+  try {
+    const sh = ss_().getSheetByName('TikTok紀錄');
+    if (!sh || sh.getLastRow() < 2) return 0;
+    return sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues()
+      .filter(r => platDay_(r[0]) === day && String(r[4]).indexOf('成功') === 0).length;
+  } catch (e) { console.error('TikTok紀錄讀取失敗：' + e); return null; }
+}
+// 頻道數據紀錄：挑一支「上架至少一天」的最新影片（不用舊集數的固定值）
+function platRepVideo_(day) {
+  try {
+    const sh = ss_().getSheetByName('頻道數據紀錄');
+    if (!sh || sh.getLastRow() < 2) return null;
+    const rows = sh.getRange(Math.max(2, sh.getLastRow() - 400), 1, Math.min(401, sh.getLastRow() - 1), 9).getValues();
+    let pick = null;
+    rows.forEach(r => {
+      const pub = platDay_(String(r[3] || '').slice(0, 10));
+      if (!r[2] || !pub || pub >= day) return;   // 上架未滿一天就跳過
+      pick = { title: String(r[2]).split('#')[0].trim(), views: r[4], pct: r[8] };   // 依列序取最後一筆（最新）
+    });
+    return pick;
+  } catch (e) { console.error('頻道數據紀錄讀取失敗：' + e); return null; }
+}
+function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) {
+  const day = platYesterday_();
+  const n = platSocialCount_(day);
+  const tk = platTiktokCount_(day);
+  const rep = platRepVideo_(day);
+  const pick = l => (sections.find(s => s.label === l) || { items: [] }).items;
+  const line = t => ({ num: '・', text: t });
+  const yt = rep
+    ? '最近影片 ' + String(rep.title).slice(0, 18) + '：觀看 ' + (rep.views != null ? rep.views : '讀不到') + '，平均看了 ' + (rep.pct != null ? rep.pct + '%' : '讀不到')
+    : '最近影片數據：讀不到';
+  const soc = k => !n.ok ? '讀不到' : '昨日發文成功 ' + n[k] + ' 則';
+  const xhsLines = (museStatus || []).filter(x => /小紅書/.test(x)).map(x => line(String(x).replace(/^[・\s]+/, '')));
+  const out = [
+    { label: 'YouTube', icon: PLAT_ICON_URL_ + 'yt.png', items: [line(yt)] },
+    { label: 'Instagram', icon: PLAT_ICON_URL_ + 'ig.png', items: [line(soc('IG'))] },
+    { label: 'Threads', icon: PLAT_ICON_URL_ + 'th.png', items: [line(soc('Threads'))].concat(((tpStatus && tpStatus.items) || []).slice(0, 1).map(line)) },
+    { label: 'Facebook 粉專', icon: PLAT_ICON_URL_ + 'fb.png', items: [line(soc('FB'))] },
+    { label: 'TikTok', icon: PLAT_ICON_URL_ + 'tk.png', items: [line(tk == null ? '讀不到' : '昨日草稿匣成功 ' + tk + ' 則')] },
+    { label: '小紅書', icon: PLAT_ICON_URL_ + 'xhs.png', items: xhsLines.length ? xhsLines.slice(0, 2) : [line('小紅書：昨日沒有紀錄')] },
+    { label: '真誠同行', items: (zcStatus || []).slice(0, 2).map(line) },
+    { label: '劇本', items: pick('劇本').slice(0, 2) },
+    { label: 'GAS 更新', items: (gasChanges && gasChanges.length ? gasChanges : ['沒有更動']).slice(0, 2).map(line) },
+    { label: '系統升級', items: (sysUp && sysUp.items && sysUp.items.length ? sysUp.items : ['沒有升級']).slice(0, 2).map(line) },
+  ];
+  return out.filter(sec => sec.items.length);
+}
+function platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) {
+  const stats = {
+    cells: [
+      [chanSt && chanSt.subs ? chanSt.subs : '讀不到', 'YouTube 訂閱'],
+      [chanSt && chanSt.views && chanSt.views !== '—' ? chanSt.views : '讀不到', 'YouTube 總觀看'],
+      [String(platSocialCount_(platYesterday_()).IG + platSocialCount_(platYesterday_()).Threads + platSocialCount_(platYesterday_()).FB), '昨日發文成功'],
+    ],
+  };
+  return { stats: stats, sections: platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) };
 }
 
 // 把圖卡存進雲端硬碟、設成知道連結的人都能看（LINE 用的圖片網址）
@@ -593,7 +688,8 @@ function shenDailyRun_(resend) {
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
     if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文' && l !== '小莫任務' && l !== '小莫回報')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
-    const pages = scPages_(chanSt, sections, dateLine);
+    const plat = platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges);
+    const pages = scPages_(plat.stats, plat.sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
     console.log('圖卡：' + pngs.length + ' / ' + pages.length + ' 頁產生成功');
     if (pngs.length === pages.length) {
@@ -737,4 +833,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'a886577'; }
+function gasStampShenDaily_() { return 'f153363'; }
