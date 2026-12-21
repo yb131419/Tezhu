@@ -16,7 +16,7 @@ function pdlSheet_() {
   if (!sh) {
     sh = ss.insertSheet(PDL_SHEET_);
     sh.getRange(1, 1).setValue('彥彬PDF總整理（每 15 分鐘檢查，文字逐份抽取；只給小乖主頁讀）');
-    sh.getRange(2, 1, 1, 8).setValues([['分類', '檔名', '修改時間', '連結', '檔案ID', '修改時戳', '內容（前2500字）', '狀態']]);
+    sh.getRange(2, 1, 1, 9).setValues([['分類', '檔名', '修改時間', '連結', '檔案ID', '修改時戳', '內容（前2500字）', '狀態', '重點']]);
   }
   return sh;
 }
@@ -68,6 +68,18 @@ function pdlText_(f) {
   }
 }
 
+// 用 OpenAI 把文字整理成 3–5 個重點（繁體中文）。失敗就回傳一個標記，不會一直重試。
+function pdlSummary_(text) {
+  try {
+    const out = callOpenAI_('你是整理助手。請用繁體中文（台灣用語）把內容整理成 3 到 5 個重點，每點一行，以「•」開頭，每點不超過 60 字。只根據內容，不要捏造，不要加開場白。', [{ role: 'user', content: text }], false, null, { maxTokens: 500, feature: 'PDF總整理' });
+    const t = String(out || '').replace(/\s+$/, '').slice(0, 800);
+    return /^[=+\-@]/.test(t) ? "'" + t : t || '（沒有產生重點，請看全文）';
+  } catch (e) {
+    console.error('PDF 重點產生失敗：' + e);
+    return '（重點產生失敗，請看全文）';
+  }
+}
+
 // 同步：列出 PDF → 合併舊的抽取結果 → 抽取還沒有內容的（有時間預算）→ 寫回試算表。
 // 抽取失敗的記下來、不會一直重試（檔案改過才會再抽）。budgetMs 為 0 時只列出與合併，不抽取。
 function pdlSync_(budgetMs) {
@@ -75,17 +87,18 @@ function pdlSync_(budgetMs) {
   const files = pdlCollect_();
   if (files === null) return { ok: false, error: '找不到雲端「' + PDL_FOLDER_NAME_ + '」資料夾', pending: 0 };
   const sh = pdlSheet_();
-  sh.getRange(1, 8).setValue(PDL_VER_);
+  sh.getRange(1, 9).setValue(PDL_VER_);
   const old = {};
   if (sh.getLastRow() >= 3) {
-    sh.getRange(3, 1, sh.getLastRow() - 2, 8).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
+    sh.getRange(3, 1, sh.getLastRow() - 2, 9).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
   }
   const rows = files.map(f => {
     const o = old[f.id];
     const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
     const okKeep = sameMod && o[6] && String(o[7]).indexOf('已整理') === 0;
     const failKeep = sameMod && String(o[7]).indexOf('抽取失敗') === 0;
-    return { f: f, text: okKeep ? String(o[6]) : '', ok: !!okKeep, failed: !!failKeep, status: failKeep ? String(o[7]) : '' };
+    return { f: f, text: okKeep ? String(o[6]) : '', ok: !!okKeep, failed: !!failKeep, status: failKeep ? String(o[7]) : '',
+      summary: okKeep ? String(o[8] || '') : '' };
   });
   rows.sort((a, b) => a.f.cat.localeCompare(b.f.cat) || a.f.name.localeCompare(b.f.name));
   const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
@@ -98,21 +111,27 @@ function pdlSync_(budgetMs) {
       r.failed = true; r.status = '抽取失敗（' + String(e && e.message || e).slice(0, 60) + '）';
     }
   }
+  // 重點：已抽到文字但還沒有重點的，逐份產生（有時間預算）
+  for (const r of rows) {
+    if (!r.ok || r.summary) continue;
+    if (Date.now() - started > (budgetMs || 0)) break;
+    r.summary = pdlSummary_(r.text);
+  }
   const values = rows.map(r => [r.f.cat, r.f.name, Utilities.formatDate(new Date(Date.parse(r.f.mod)), TZ, 'yyyy-MM-dd HH:mm'), r.f.url, r.f.id,
-    String(Date.parse(r.f.mod)), r.text, r.status || '待抽取']);
+    String(Date.parse(r.f.mod)), r.text, r.status || '待抽取', r.summary || '']);
   const last = Math.max(sh.getLastRow(), 3);
-  sh.getRange(3, 1, last - 2, 8).clearContent();
+  sh.getRange(3, 1, last - 2, 9).clearContent();
   if (values.length) {
     if (sh.getMaxRows() < 2 + values.length) sh.insertRowsAfter(sh.getMaxRows(), 2 + values.length - sh.getMaxRows());
-    sh.getRange(3, 1, values.length, 8).setValues(values);
+    sh.getRange(3, 1, values.length, 9).setValues(values);
   }
-  const pending = rows.filter(r => !r.ok && !r.failed).length;
+  const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary)).length;
   return { ok: true, total: rows.length, pending: pending };
 }
 
 // 5 分鐘觸發器：一直抽到沒有待抽為止，然後自己移除
 function pdlTick() {
-  const r = pdlSync_(PDL_BUDGET_MS_);
+  const r = pdlSync_(PDL_BUDGET_MS_);   // 抽取與重點都在這裡做
   const triggers = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === PDL_TICK);
   if (r.ok && r.pending > 0) {
     if (!triggers.length) ScriptApp.newTrigger(PDL_TICK).timeBased().everyMinutes(5).create();
@@ -134,12 +153,12 @@ function pdlCheck_() {
 // 小乖主頁讀取（只讀試算表，不呼叫 Drive，很快）
 function pdlApi_() {
   const sh = pdlSheet_();
-  const items = sh.getLastRow() >= 3 ? sh.getRange(3, 1, sh.getLastRow() - 2, 8).getValues() : [];
+  const items = sh.getLastRow() >= 3 ? sh.getRange(3, 1, sh.getLastRow() - 2, 9).getValues() : [];
   const cats = {}, order = [];
   items.forEach(r => {
     const c = String(r[0] || '根目錄');
     if (!cats[c]) { cats[c] = []; order.push(c); }
-    cats[c].push({ name: String(r[1]), mod: String(r[2]), url: String(r[3]), text: String(r[6] || ''), ready: String(r[7]).indexOf('已整理') === 0 });
+    cats[c].push({ name: String(r[1]), mod: String(r[2]), url: String(r[3]), text: String(r[6] || ''), summary: String(r[8] || ''), ready: String(r[7]).indexOf('已整理') === 0 });
   });
   return { ok: true, at: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), total: items.length,
     pending: items.filter(r => String(r[7]).indexOf('已整理') !== 0).length,
