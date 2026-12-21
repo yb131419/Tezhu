@@ -49,7 +49,7 @@ const MENU_CARDS = [
   { en: 'XIAOGUAI', title: '小乖', sub: '你的專屬特助，語音對話、使用說明', items: [['🐾 小乖', '語音・選照片'], ['📅 行程', '今天・接下來・新增'], ['⏰ 每日更新', '每天早上自動更新'], ['🔄 手動更新', '立刻更新一次頻道數據'], ['📊 用量', 'AI・YouTube 配額用量'], ['❓ 說明', '使用方式']] },
   { en: 'MUSE', title: '小莫', sub: '小莫交來的回報與任務，都在小乖主頁一頁看完', items: [[MUSE_BTN, '最新回報・打開小乖主頁']] },   // 2026-12-22：取代「全平台經營」卡片（全平台經營的指令仍保留，打字可用）
   { en: 'REPLY', title: '回覆', sub: '貼上別人的留言，照與神對話的角度寫溫和回覆', items: [['📨 回覆留言', '貼上留言，寫溫和回覆'], ['📷 上傳截圖', '傳留言的截圖，讀出後回覆']] },   // 獨立卡片，放在頻道後面（字串直接寫，因為 RP_BTN 在後面才宣告）
-  { en: 'CONCIERGE', title: '軍師', sub: '經營文案與個人化設定', items: [['🪶 智囊軍師', '經營文案'], ['✍️ 貼文案改寫', '貼上文案，照主題改寫'], ['🧘 修行', '修行分享・彥彬與佛祖的對話'], ['📕 7張＋PDF', '輪播圖卡＋PDF'], ['⚙️ 圖卡設定', '署名・標題'], ['👤 設定主角', '短劇的主角・一步步設定'], ['👤 設定第二主角', '短劇的第二位主角（一男一女）'], ['💬 自動留言', '按一下開／關'], ['🕗 自動發文', '看狀態・開關在快速回覆']] },
+  { en: 'CONCIERGE', title: '軍師', sub: '經營文案與個人化設定', items: [['🪶 智囊軍師', '經營文案'], ['✍️ 貼文案改寫', '貼上文案，照主題改寫'], ['📕 7張＋PDF', '輪播圖卡＋PDF'], ['💬 自動留言', '按一下開／關'], ['🕗 自動發文', '看狀態・開關在快速回覆']] },
   { en: 'VIDEO', title: '剪輯', sub: '傳影片給小乖，自動剪接、上字幕、動畫、配樂', items: [[REELS_BTN, '直式短影音'], [REELS_LONG_BTN, '完整長片'], [WM_BTN, '去掉固定位置的浮水印']] },
   { en: 'TESTIMONY', title: '見證', sub: '好見證整理好，隨時轉傳分享', items: [['💬 見證案例', '看見證・轉傳'], ['➕ 新增見證', '圖片影片文字'], ['🔍 查詢案例', '關鍵字找見證'], ['🗂️ 案例分類', '全部分類'], [WALL_BTN, '網頁找・一鍵分享']] },
   { en: 'BUSINESS', title: '試算', sub: '明細表一傳，金額與 PV 立刻算好', items: [['📋 試算', '傳明細表照片']] },
@@ -4962,18 +4962,63 @@ function speechText_(ans) {
   return t;
 }
 
+// 2026-12-22：gpt-4o-mini-tts 在 2027/1/6 停用，官方替代只能走 Realtime（Apps Script 做不到），
+// 使用者選改用 gpt-audio-1.5（走 chat/completions 出語音）。新的失敗時，1/6 前先退回舊的語音合成。
+const AUDIO_TTS_MODEL_ = 'gpt-audio-1.5';
+const TTS_OLD_END_ = Date.UTC(2027, 0, 5, 16);   // 台北 2027/1/6 00:00
 function tts_(text, format) {
   usageAdd_('語音合成', 'OpenAI次數', 1);
+  try { return ttsAudio_(text, format); }
+  catch (e) {
+    console.error('gpt-audio 語音失敗：' + e.message);
+    if (Date.now() < TTS_OLD_END_) return ttsSpeech_(text, format);
+    throw e;
+  }
+}
+
+// gpt-audio 的聲音沒有 nova、fable、onyx：換成最接近的
+function audioVoice_() {
+  const v = ttsVoice_();
+  return ({ nova: 'coral', fable: 'sage', onyx: 'ash' })[v] || v;
+}
+function ttsStyle_() {
+  const v = ttsVoice_();
+  return v === 'shimmer'
+    ? '用台灣口音的中文，像二十出頭的年輕女生，聲音柔和、甜美、輕聲細語，像貼心的女生助理在身邊說話；語氣放鬆、不要太亢奮，速度稍慢一點，句子之間自然停頓。'
+    : v === 'nova' ? '用台灣口音的中文，像明亮親切的年輕女生助理，聲音輕柔、溫柔、帶點笑意，不要太大聲或太亢奮，速度適中、句子之間自然停頓。'
+    : v === 'ash' ? '用台灣口音的中文，語氣親切、自然、像貼心的助理，速度適中。'
+    : '用台灣口音的中文，像溫柔親切的年輕女生助理，語氣甜美自然、帶點笑意，速度適中。';
+}
+
+function ttsAudio_(text, format) {
+  const fmt = format === 'mp3' ? 'mp3' : 'opus';
+  const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
+    payload: JSON.stringify({
+      model: prop_('AUDIO_TTS_MODEL') || AUDIO_TTS_MODEL_,
+      modalities: ['text', 'audio'], audio: { voice: audioVoice_(), format: fmt },
+      messages: [
+        { role: 'system', content: '你是朗讀員，不是聊天對象。把使用者給的文字一字不改照念出來：不要回答、不要解釋、不要加字、不要省略。' + ttsStyle_() },
+        { role: 'user', content: '請照念下面這段文字：\n' + text },
+      ],
+    }),
+  });
+  if (res.getResponseCode() !== 200) throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
+  const data = JSON.parse(res.getContentText());
+  const b64 = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.audio && data.choices[0].message.audio.data;
+  if (!b64) throw new Error('語音合成沒有回傳聲音');
+  return Utilities.newBlob(Utilities.base64Decode(b64), fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
+}
+
+// 舊的語音合成（gpt-4o-mini-tts，2027/1/6 停用），只當備用
+function ttsSpeech_(text, format) {
   const res = UrlFetchApp.fetch('https://api.openai.com/v1/audio/speech', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify({
       model: prop_('TTS_MODEL') || 'gpt-4o-mini-tts', voice: ttsVoice_(), input: text,
-      instructions: ttsVoice_() === 'shimmer'
-        ? '用台灣口音的中文，像二十出頭的年輕女生，聲音柔和、甜美、輕聲細語，像貼心的女生助理在身邊說話；語氣放鬆、不要太亢奮，速度稍慢一點，句子之間自然停頓。'
-        : ttsVoice_() === 'nova' ? '用台灣口音的中文，像明亮親切的年輕女生助理，聲音輕柔、溫柔、帶點笑意，不要太大聲或太亢奮，速度適中、句子之間自然停頓。'
-        : ttsVoice_() === 'ash' ? '用台灣口音的中文，語氣親切、自然、像貼心的助理，速度適中。'
-        : '用台灣口音的中文，像溫柔親切的年輕女生助理，語氣甜美自然、帶點笑意，速度適中。', response_format: format || 'opus',
+      instructions: ttsStyle_(), response_format: format || 'opus',
     }),
   });
   if (res.getResponseCode() !== 200) throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
@@ -8594,4 +8639,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '41e0feb'; }
+function gasStampCode_() { return 'b072928'; }
