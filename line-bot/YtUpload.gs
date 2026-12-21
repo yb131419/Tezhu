@@ -2229,36 +2229,23 @@ function ytSocEp51Once_() {
   ytIgQueue_(st);
 }
 
-// 一次性（2026-12-21）：到粉專列表核對 EP51、EP52 的 FB 貼文是否真的看得到，結果寫進「社群發佈紀錄」。
+// 一次性（2026-12-21）：到粉專列表核對 EP51、EP52 的 FB 貼文，結果（含列表樣本）寫進「社群發佈紀錄」。只查詢，不重發。
 function fbVerifyEpOnce_() {
   ['EP51', 'EP52'].forEach(ep => {
-    const key = 'FB_VERIFY_' + ep;
+    const key = 'FB_VERIFY2_' + ep;
     if (prop_(key)) return;
-    setProp_(key, 'v1-2026-12-21');
-    let res;
+    setProp_(key, 'v2-2026-12-22');
+    const host = 'https://graph.facebook.com/' + IG_VER + '/', tok = prop_('FB_TOKEN'), pg = prop_('FB_PAGE');
+    const parts = [];
     try {
-      const host = 'https://graph.facebook.com/' + IG_VER + '/';
-      res = fbFindPageVideo_(prop_('FB_PAGE'), ep + '｜', host, prop_('FB_TOKEN')) ? '粉專列表找到已發布' : '粉專列表查無此影片';
-    } catch (e) { res = '核對失敗：' + String(e && e.message || e).slice(0, 120); }
-    socSheetLog_('fb', ep + ' 粉專核對', 0, res);
+      ['videos', 'video_reels'].forEach(edge => {
+        const j = metaCall_(host, 'get', pg + '/' + edge, { fields: 'id,description,published', limit: '8' }, tok);
+        if (j.error) { parts.push(edge + ' 錯誤：' + String(j.error.message).slice(0, 60)); return; }
+        const rows = j.data || [];
+        const hit = rows.some(v => String(v.description || '').indexOf(ep) >= 0);
+        parts.push(edge + '(' + rows.length + ')' + (hit ? '找到' : '沒有') + '：' + rows.slice(0, 3).map(v => String(v.description || '').slice(0, 14) + (v.published === false ? '[未發]' : '')).join(' / '));
+      });
+    } catch (e) { parts.push('核對失敗：' + String(e && e.message || e).slice(0, 80)); }
+    socSheetLog_('fb', ep + ' 粉專核對2', 0, parts.join('；'));
   });
-}
-
-// 2026-12-21：FB 已送出但粉專列表還查不到的影片，之後每 15 分鐘只重查（不重發）。
-// 查到就寫「粉專確認已上架」；超過 2 小時還查不到，寫進紀錄並通知彥彬決定。
-function fbRecheckPending_() {
-  let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
-  if (!pend.length) return;
-  const keep = [];
-  pend.forEach(x => {
-    let ok = false; try { ok = fbSeePageVideo_(prop_('FB_PAGE'), x.cap, 1); } catch (e) { ok = false; }
-    if (ok) { socSheetLog_('fb', x.name, 0, '粉專確認已上架'); return; }
-    if (Date.now() - x.at > 2 * 60 * 60 * 1000) {
-      socSheetLog_('fb', x.name, 0, '粉專 2 小時仍查不到，請彥彬確認');
-      ytNotify_('⚠️ FB 影片 ' + x.name + ' 已送出，但粉專 2 小時仍查不到，沒有重發。請到粉專確認，要不要補發由你決定。');
-      return;
-    }
-    keep.push(x);
-  });
-  setProp_('FB_PENDING', JSON.stringify(keep));
 }
