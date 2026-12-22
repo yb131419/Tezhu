@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v 211ff2e · 2026/12/22 10:35">
+<meta name="xg-version" content="v 99e51b5 · 2026/12/22 10:39">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -1210,17 +1210,20 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     #view-pdf .pl-bar{flex-wrap:nowrap;}
     #view-pdf .pl-bar>#plSum{flex:1;min-width:0;line-height:1.5;}
     #view-pdf .pl-bar>span:last-child{display:flex;gap:8px;flex:none;}
-    #view-pdf .pl-bar>span:last-child button{white-space:nowrap;padding:9px 13px;}
+    #view-pdf .pl-bar>button{white-space:nowrap;padding:9px 13px;}
+    #view-pdf .pl-ask .pl-alt{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);box-shadow:none;margin-left:-2px;}
+    #view-pdf .pl-ask input{min-width:0;}
+    #view-pdf .pl-back{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);margin:6px 2px 4px;-webkit-tap-highlight-color:transparent;}
+    #view-pdf .pl-list.pl-flat{margin-top:6px;}
     @media (max-width:380px){#view-pdf .pl-cats{grid-template-columns:1fr;}}
     @media (prefers-reduced-motion:reduce){#view-pdf .pl-item>summary,#view-pdf .pl-grp>summary{transition:none;}}
     #view-pdf :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
     @media (prefers-reduced-motion:reduce){#view-pdf .pl-chev{transition:none;}}
     </style>
     <div class="pl-top"><h2>PDF 總整理</h2><div class="pl-sub" id="plTime"></div></div>
-    <form class="pl-ask" onsubmit="return plAsk(event)"><input id="plAskQ" type="text" placeholder="問小乖：封面標題怎麼寫" autocomplete="off"><button type="submit">問小乖</button></form>
+    <form class="pl-ask" onsubmit="return plSearchSubmit(event)"><input id="plQ" type="search" placeholder="搜尋或問小乖" autocomplete="off" enterkeyhint="search" oninput="plQDebounce()"><button type="submit">搜全文</button><button type="button" class="pl-alt" onclick="plAsk()">問小乖</button></form>
     <div id="plAns"></div>
-    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="plQ" type="search" placeholder="搜尋檔名或內容" autocomplete="off" oninput="plQDebounce()" onkeydown="if(event.key==='Enter'){event.preventDefault();plSearchFull();}"></label>
-    <div class="pl-bar"><span id="plSum">讀取中…</span><span><button onclick="plSearchFull()">搜全文</button> <button onclick="renderPdfLib(true)">立即刷新</button></span></div>
+    <div class="pl-bar"><span id="plSum">讀取中…</span><button onclick="renderPdfLib(true)">立即刷新</button></div>
     <div id="plBody"></div>
     <div class="pl-dock"><button onclick="openView('home')">‹ 回主頁</button></div>
   </section>
@@ -1921,39 +1924,54 @@ async function renderPdfLib(force){
     plCache=d; paintPdfLib();
   }catch(e){ sum.textContent='讀取失敗'; body.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
 }
+/* 2026-12-22 改版：只有一份分類。首頁＝2 欄分類格子；點一格進該類的檔案列表（可返回）；
+   有搜尋字或選「最新更新」時直接列檔案，不再重複列分類。 */
+let plCat=-1;   // -1 = 分類首頁；>=0 = 第幾類
 function paintPdfLib(){
   const d=plCache, body=document.getElementById('plBody'), sum=document.getElementById('plSum');
   if(!d){ return; }
   const q=(document.getElementById('plQ').value||'').trim().toLowerCase();
+  const all=d.cats||[];
+  const total=all.reduce((n,c)=>n+(c.items||[]).length,0);
   const hit=it=>!q||it.name.toLowerCase().indexOf(q)>=0||(it.text||'').toLowerCase().indexOf(q)>=0;
-  const cats=(d.cats||[]).map(c=>({name:c.name, items:(c.items||[]).filter(hit)})).filter(c=>c.items.length);
-  const total=cats.reduce((n,c)=>n+c.items.length,0);
-  document.getElementById('plTime').textContent='更新於 '+(d.at||'');
-  sum.textContent=(q?'找到 '+total+' 份':'共 '+(d.total||0)+' 份・分 '+(d.cats||[]).length+' 類')+(d.pending?'・'+d.pending+' 份整理中':'');
-  if(!cats.length){ body.innerHTML='<div class="pl-empty">'+(q?'沒有符合的內容':'還沒有資料')+'</div>'; return; }
   const itemHtml=(it,label)=>'<details class="pl-item"><summary><h3>'+esc(it.name)+'</h3><span class="pl-when">'+(label?esc(label)+' ・ ':'')+esc(it.mod)+(it.ready?'':'・整理中')+'</span></summary><div class="pl-inner">'
     +(it.ready
       ? '<div class="pl-sum">'+plPoints(it.summary)+'</div>'
         +'<details class="pl-full" ontoggle="plFull(this,\''+esc(it.id||'')+'\')"><summary>看全文</summary><div class="pl-body">'+esc(it.text||'（沒有文字內容，請按開啟原檔）')+'</div></details>'
       : '<div class="pl-warn">這份還沒整理完成，稍後再重新整理。</div>')
     +(it.url?'<a class="pl-link" href="'+esc(it.url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</div></details>';
-  const seg='<div class="pl-seg"><button class="'+(plSort==='cat'?'on':'')+'" onclick="plSetSort(\'cat\')">正常排序</button><button class="'+(plSort==='new'?'on':'')+'" onclick="plSetSort(\'new\')">最新更新</button></div>';
-  if(plSort==='new'){
+  const pend=d.pending?'・'+d.pending+' 份整理中':'';
+  document.getElementById('plTime').textContent='更新於 '+(d.at||'');
+  // 搜尋或最新更新：直接列檔案
+  if(q||plSort==='new'){
+    const seg='<div class="pl-seg"><button class="'+(plSort==='cat'?'on':'')+'" onclick="plSetSort(\'cat\')">正常排序</button><button class="'+(plSort==='new'?'on':'')+'" onclick="plSetSort(\'new\')">最新更新</button></div>';
     const flat=[];
-    cats.forEach(c=>c.items.forEach(it=>flat.push({it:it,c:c.name})));
-    flat.sort((a,b)=>String(b.it.mod).localeCompare(String(a.it.mod)));
-    body.innerHTML=seg+'<div class="pl-sec">最新更新</div><div class="pl-grp pl-flat"><div class="pl-list">'+flat.map(x=>itemHtml(x.it,x.c)).join('')+'</div></div>';
+    all.forEach(c=>(c.items||[]).filter(hit).forEach(it=>flat.push({it:it,c:c.name})));
+    if(plSort==='new') flat.sort((a,b)=>String(b.it.mod).localeCompare(String(a.it.mod)));
+    sum.textContent=(q?'找到 '+flat.length+' 份':'共 '+total+' 份')+pend;
+    body.innerHTML=seg+(flat.length
+      ? '<div class="pl-list pl-flat">'+flat.map(x=>itemHtml(x.it,x.c)).join('')+'</div>'
+      : '<div class="pl-empty">'+(q?'沒有符合的內容':'還沒有資料')+'</div>');
     return;
   }
-  let h=seg+'<div class="pl-sec">分類</div><div class="pl-cats">'+cats.map((c,i)=>'<button class="pl-cat" onclick="plJump('+i+')"><span>'+esc(c.name)+'</span><b>'+c.items.length+'</b></button>').join('')+'</div>';
-  h+='<div class="pl-sec">內容</div>';
-  cats.forEach((c,i)=>{
-    h+='<details class="pl-grp" id="plg'+i+'"'+(q?' open':'')+'><summary><span class="pl-gname">'+esc(c.name)+'</span><span class="pl-count">'+c.items.length+'</span><span class="pl-chev" aria-hidden="true"></span></summary><div class="pl-list">'
-      +c.items.map(it=>itemHtml(it,'')).join('')
-      +'</div></details>';
-  });
-  body.innerHTML=h;
+  // 某一類的檔案列表
+  if(plCat>=0 && all[plCat]){
+    const c=all[plCat], items=c.items||[];
+    sum.textContent='「'+c.name+'」'+items.length+' 份'+pend;
+    body.innerHTML='<button class="pl-back" onclick="plShowCats()">‹ 返回分類</button>'
+      +'<div class="pl-sec">'+esc(c.name)+'</div><div class="pl-list pl-flat">'+items.map(it=>itemHtml(it,'')).join('')+'</div>';
+    return;
+  }
+  // 分類首頁：2 欄格子，點一格進該類
+  const seg='<div class="pl-seg"><button class="'+(plSort==='cat'?'on':'')+'" onclick="plSetSort(\'cat\')">正常排序</button><button class="'+(plSort==='new'?'on':'')+'" onclick="plSetSort(\'new\')">最新更新</button></div>';
+  sum.textContent='共 '+total+' 份・分 '+all.length+' 類'+pend;
+  body.innerHTML=seg+'<div class="pl-sec">分類</div><div class="pl-cats">'
+    +all.map((c,i)=>'<button class="pl-cat" onclick="plOpenCat('+i+')"><span>'+esc(c.name)+'</span><b>'+(c.items||[]).length+'</b></button>').join('')
+    +'</div>';
 }
+function plOpenCat(i){ plCat=i; paintPdfLib(); document.getElementById('plBody').scrollIntoView({block:'start'}); }
+function plShowCats(){ plCat=-1; paintPdfLib(); document.getElementById('plBody').scrollIntoView({block:'start'}); }
+function plSearchSubmit(ev){ ev.preventDefault(); clearTimeout(plQTimer); plSearchFull(); return false; }   // 按搜全文時取消還沒跑的即時篩選，免得蓋掉結果
 function plPoints(t){
   const lines=String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
   if(!lines.length) return '<div class="pl-warn">（還沒有重點）</div>';
@@ -1979,8 +1997,8 @@ async function plFull(el,id){
 }
 /* 問小乖：只根據 PDF 內容回答，附出處 */
 async function plAsk(ev){
-  ev.preventDefault();
-  const inp=document.getElementById('plAskQ'), out=document.getElementById('plAns');
+  if(ev&&ev.preventDefault) ev.preventDefault();
+  const inp=document.getElementById('plQ'), out=document.getElementById('plAns');
   const q=(inp.value||'').trim();
   if(!q) return false;
   if(!KEY||!TURL){ out.innerHTML='<div class="pl-empty">請先到設定填入小乖網址與同步密碼</div>'; return false; }
@@ -2010,7 +2028,6 @@ async function plSearchFull(){
       : '<div class="pl-empty">全文裡沒有找到「'+esc(q)+'」</div>');
   }catch(e){ sum.textContent='搜尋失敗'; body.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
 }
-function plJump(i){ const el=document.getElementById('plg'+i); if(!el) return; el.open=true; el.scrollIntoView({behavior:'smooth',block:'start'}); }
 function openView(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   document.getElementById("view-"+v).classList.add("active");

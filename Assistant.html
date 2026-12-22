@@ -48,7 +48,7 @@ button.go:disabled{opacity:.5;cursor:default}
   var LAST_KEY  = "xg_last_html_v1";  // 最後一次成功打開的主頁內容（連線失敗時備用）
   var TIMEOUT_MS = 45000;             // 超過這個時間沒回應就停止等待（2026-12-22 由 25 秒加長，避免手機慢時誤用舊版）
   var fromCache = false;              // 這次顯示的是不是上次留下的舊版（連線失敗時）
-  var STAMP = "v d1880ee · 2026/12/22 10:35";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
+  var STAMP = "v ee41f9c · 2026/12/22 10:39";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
   var $ = function(id){ return document.getElementById(id); };
 
   function today(){ var d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
@@ -142,6 +142,33 @@ button.go:disabled{opacity:.5;cursor:default}
     });
   }
 
+  // 2026-12-22：已登錄時先立刻顯示手機上次的版本，背景再抓最新版；抓到不同的版本，右下角出現「有新版」，點了才換，不打斷正在看的內容
+  function stampOf(h){ var m = /<meta name="xg-version" content="([^"]+)">/.exec(h || ""); return m ? m[1] : ""; }
+  function addUpdatePill(){
+    if (document.getElementById("xg-new")) return;
+    var b = document.createElement("button");
+    b.id = "xg-new"; b.type = "button"; b.textContent = "有新版，點一下更新";
+    b.style.cssText = "position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:2147483001;font:13px sans-serif;padding:9px 16px;border-radius:999px;border:1px solid #c9a86a;background:#1a1510;color:#e9d9b0;box-shadow:0 6px 20px rgba(0,0,0,.25);";
+    b.onclick = function(){ location.reload(); };
+    document.body.appendChild(b);
+  }
+  function bootCached(url, key){
+    var last = readLast();
+    if (!last) { openApp(url, key, true); return; }
+    var base = url.replace(/\?.*$/, "");
+    var shown = stampOf(last);
+    show(last);   // 先立刻顯示上次的版本，不等網路
+    fetch(base, {
+      method: "POST",
+      headers: {"Content-Type": "text/plain"},
+      body: JSON.stringify({action: "assistant", key: key})
+    }).then(function(r){ return r.text(); }).then(function(html){
+      if (html.indexOf("<html") < 0) return;   // 暫時失敗或密碼問題：維持上次的版本，不打擾
+      saveUnlock(base, key, html);
+      if (stampOf(html) !== shown) addUpdatePill();
+    }).catch(function(){});
+  }
+
   $("gate").addEventListener("submit", function(e){
     e.preventDefault();
     var a = readStore();
@@ -156,7 +183,7 @@ button.go:disabled{opacity:.5;cursor:default}
   try { localStorage.removeItem("xg_gate_v1"); } catch(e){}
   var a = readStore();
   if (a.syncUrl && a.syncKey) {
-    openApp(a.syncUrl, a.syncKey, true);
+    bootCached(a.syncUrl, a.syncKey);
   } else {
     showForm();
     $("url").classList.remove("hide");
