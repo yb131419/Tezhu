@@ -8,6 +8,8 @@
 """
 import re, glob, os, sys, json, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from shen_prompt import shell
 R = os.path.join(ROOT, "shen")
 PUN = set("，。？！、；：「」『』（）…—～·．,.?!;: 　")
 STD_Y = "彥彬，約35歲，短髮，圓框銀色眼鏡，白色長袍，淡金色披肩，左手腕戴紅棕木雕佛珠手串"
@@ -57,7 +59,7 @@ def main():
     problems = []
     def bad(where, msg): problems.append(f"{where}：{msg}")
     yt = yt_titles()
-    canon = {}
+    canon, acts_seen = {}, {}
     files9 = sorted(glob.glob(os.path.join(R, "9x16", "Ep*.md")), key=lambda p: (int(re.search(r"Ep(\d+)", os.path.basename(p))[1]), p))
     for p in files9:
         ep = int(re.search(r"Ep(\d+)", p)[1]); w = f"EP{ep:02d} 9:16"
@@ -113,6 +115,14 @@ def main():
                 if not am[1].startswith(x["who"]): bad(w, f"第 {x['k']} 段是{x['who']}說話，動作卻寫「{am[1][:12]}」")
                 hit = [k for k in OFF_SCENE if k in am[1]]
                 if hit: bad(w, f"第 {x['k']} 段動作不符合固定場景：{'、'.join(hit)}")
+        # 提示詞標準組法（2026-12-22 使用者指示「重點在於 優化劇本 提示詞、人物、場景」）：EP56 起人物、場景、構圖用 tools/shen_prompt.py 的同一份文字，
+        # 每段寫清楚只有誰開口；動作不可三集以上照抄同一句，避免每集佛祖都是同一套動作
+        if ep >= 56:
+            for x in s:
+                head, tail = shell(x["k"]); who, other = ("彥彬", "佛祖") if x["k"] % 2 else ("佛祖", "彥彬")
+                if not (x["prompt"].startswith(head) and x["prompt"].endswith(tail)): bad(w, f"第 {x['k']} 段的人物、場景或運鏡文字和 tools/shen_prompt.py 不同，請用 build() 產生")
+                elif f"只有{who}開口說話，{other}閉口聆聽" not in x["prompt"]: bad(w, f"第 {x['k']} 段沒有寫明只有{who}開口")
+                else: acts_seen.setdefault(x["prompt"][len(head):-len(tail)].split("；")[0], []).append(ep)
         if ep >= 44 and "## 六、各平台貼文" not in t: bad(w, "缺「六、各平台貼文」，請執行 python3 tools/social_posts.py")
         if re.search(r"(?<!與)#神對話", t): bad(w, "仍有舊標籤 #神對話")
         cm = re.search(r"\*\*封面大字\*\*：(.*)", t)
@@ -131,6 +141,8 @@ def main():
             bad(f"EP{ep:02d} 16:9", "提示詞（場景、角色、動作）與 9:16 不一致")
         if re.search(r"(?<!與)#神對話", t16): bad(f"EP{ep:02d} 16:9", "仍有舊標籤 #神對話")
         if re.search(r"(?<!與)神對話", t16): bad(f"EP{ep:02d} 16:9", "系列名稱要寫「與神對話」，不要寫「神對話」")
+    for a, eps in acts_seen.items():
+        if len(eps) >= 3: bad("動作重複", f"{'、'.join(f'EP{e}' for e in eps)} 說話者動作完全一樣：「{a[:24]}…」，要照台詞寫各自的動作")
     # 一念之間長影片
     L = open(os.path.join(R, "long", "神對話 一念之間 長影片.md"), encoding="utf-8").read()
     chs = list(re.finditer(r"^## 第 (\d+) 章｜EP(\d+)：(.*)$", L, re.M))
