@@ -48,7 +48,21 @@ function schedSync_() {
       return [now, day, n, r.n, r.s, sum('OpenAI次數'), sum('Gemini次數'), sum('YouTube配額'), sum('LINE則數')];
     });
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    // 功能別明細：今天各功能各服務的次數（看 OpenAI 等是哪個功能用掉的）
+    const fsh = ss.getSheetByName('用量功能明細') || ss.insertSheet('用量功能明細');
+    if (fsh.getLastRow() === 0) fsh.appendRow(['時間', '日期', '功能', '服務', '今天次數']);
+    const frows = Object.keys(u).sort().map(k => { const p = k.split('|'); return [now, today, p[0], p[1], u[k]]; });
+    if (frows.length) fsh.getRange(fsh.getLastRow() + 1, 1, frows.length, 5).setValues(frows);
   } catch (e) { console.error('排程用量寫入失敗：' + e); }
+}
+
+// 節流：距離上次執行超過 ms 毫秒才回傳 true（時間存在 THROTTLE_JSON，一個屬性）
+function throttleDue_(key, ms) {
+  let t = {}; try { t = JSON.parse(prop_('THROTTLE_JSON') || '{}'); } catch (e) { t = {}; }
+  if (Date.now() - (t[key] || 0) < ms) return false;
+  t[key] = Date.now();
+  setProp_('THROTTLE_JSON', JSON.stringify(t));
+  return true;
 }
 
 // 每天只做一次的檢查（分類資料夾、播放清單、頻道說明、只留最近 7 集）用：今天第一次呼叫回傳 true

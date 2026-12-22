@@ -5705,9 +5705,10 @@ function lineFallbackText_(payload) {
 
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
 function checkReminders_body() {
-  try { withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }   // 日曆補同步（批次貼上後）
+  // 2026-12-22 節流：日曆補同步每 15 分鐘、IG 更新每 30 分鐘；提醒本身（下面）仍每 5 分鐘檢查
+  try { if (throttleDue_('gcal', 15 * 60000)) withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }
   try { kitWatch_(); } catch (e) { console.error(e); }
-  try { igRefresh_(); } catch (e) { console.error(e); }
+  try { if (throttleDue_('igRefresh', 30 * 60000)) igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   if ((!owner && !tgOwner) || !prop_('SHEET_ID')) return;
   const due = withLock_(() => {
