@@ -1667,6 +1667,39 @@ function ytCoverSaveToDrive_(seriesDir, key, bytes) {
   while (old.hasNext()) old.next().setTrashed(true);
   folder.createFile(Utilities.newBlob(bytes, 'image/png', name));
 }
+// 雲端的封面檔是不是在這次匯出時間（D 欄，UTC）之後存的。D 欄讀不出時間就當作不新。
+function ytCoverDriveIsFresh_(seriesDir, key, ver) {
+  const t = Date.parse(String(ver || ''));
+  if (!t) return false;
+  const it = ytCoverFolder_().getFilesByName(ytCoverFileName_(seriesDir, key));
+  while (it.hasNext()) { if (it.next().getLastUpdated().getTime() >= t) return true; }
+  return false;
+}
+// 卡住檢查（每天最多通知一次）：封面匯出分頁有寫集數、E 欄是待套用，但匯出超過 6 小時還沒存進雲端，
+// 或存了雲端、影片也在 YouTube 上，卻超過 24 小時還沒換上封面 → 通知，避免像真誠同行 EP07–09 一樣默默停住。
+function ytCoverStuckCheck_(vids) {
+  const day = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  if (prop_('COVER_STUCK_DAY') === day) return '';
+  const sh = SpreadsheetApp.openById(COVER_EXPORT_SHEET_ID_).getSheetByName('封面匯出');
+  if (!sh) return '';
+  const nowMs = Date.now(), stuck = [];
+  sh.getDataRange().getValues().forEach((r, i) => {
+    if (i === 0) return;
+    const s0 = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase(), e = String(r[4]), g = String(r[6] || '');
+    if (!/^EP\d{2,3}$/.test(k) || !/待套用/.test(e) || g.indexOf('已換封面') >= 0) return;
+    const s = /與神對話|神對話/.test(s0) ? 'shen' : /真誠同行/.test(s0) ? 'zhenchen' : s0.toLowerCase();
+    const t = Date.parse(String(r[3] || '').trim());
+    const age = t ? (nowMs - t) / 3600000 : 999;
+    const label = s0 + ' ' + k;
+    if (g.indexOf('已存雲端') < 0 && age > 6) stuck.push(label + '：匯出 ' + Math.round(age) + ' 小時還沒存進雲端（' + (g ? g.replace(/^[^｜]*｜/, '').slice(0, 40) : '程式沒處理這列') + '），要重新匯出');
+    else if (g.indexOf('已存雲端') >= 0 && age > 24 && vids && vids[s + ':' + k]) stuck.push(label + '：影片已上傳但 ' + Math.round(age) + ' 小時還沒換上封面');
+  });
+  setProp_('COVER_STUCK_DAY', day);
+  if (!stuck.length) return '';
+  const text = '⚠️ 影片封面卡住 ' + stuck.length + ' 集：\n' + stuck.slice(0, 10).join('\n');
+  ytNotify_(text);
+  return text;
+}
 function ytCoverReadFromDrive_(seriesDir, key) {
   const it = ytCoverFolder_().getFilesByName(ytCoverFileName_(seriesDir, key));
   return it.hasNext() ? it.next().getBlob().getBytes() : null;
@@ -1855,7 +1888,9 @@ function ytCoverRows_() {
     // A 欄寫中文系列名也認得（2026-12-22：寫成「與神對話」時配不到影片，封面一直沒換）
     const s0 = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase();
     const s = /與神對話|神對話/.test(s0) ? 'shen' : /真誠同行/.test(s0) ? 'zhenchen' : s0.toLowerCase();
-    if (!s || !/^EP\d{2,3}$/.test(k) || String(r[4]).indexOf('新版') < 0) return;
+    // 2026-12-22：E 欄只寫「待套用」沒寫「新版」的列以前會被整列略過（真誠同行 EP07–09 因此停住、網址過期），現在兩種都認
+    const e = String(r[4]);
+    if (!s || !/^EP\d{2,3}$/.test(k) || !/新版|待套用/.test(e)) return;
     out.push({ row: i + 1, series: s, key: k, url: String(r[2] || '').trim(), ver: String(r[3] || '').trim(), g: String(r[6] || '') });
   });
   return { sh: sh, rows: out };
@@ -1864,8 +1899,15 @@ function ytCoverRows_() {
 function ytSetCoversExisting() { return ytCoverAutoRun_(1e9, 1e9, true); }
 // G 欄格式：「<匯出時間>｜已存雲端 時間｜已換封面 時間」或「…｜換封面失敗×n：原因」。匯出時間變了（重新匯出）就重新處理。
 function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
+  // 每天中午 12 點後做一次卡住檢查（9:47 新封面匯出、上午幾輪處理完之後才查，避免誤報）
+  if (!manual) {
+    try {
+      const tw = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd|HH').split('|');
+      if (Number(tw[1]) >= 12 && prop_('COVER_STUCK_DAY') !== tw[0]) ytCoverStuckCheck_(ytMyVideoKeys_());
+    } catch (e) {}
+  }
   const data = ytCoverRows_();
-  if (!data.sh || !data.rows.length) return manual ? '封面匯出分頁沒有標「新版」的集數' : '';
+  if (!data.sh || !data.rows.length) return manual ? '封面匯出分頁沒有標「新版」或「待套用」的集數' : '';
   const sh = data.sh;
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm');
   const okLines = [], failLines = [], finalFails = [];
@@ -1886,8 +1928,8 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
       saved++;
     } catch (e) {
       const msg = String((e && e.message) || e).slice(0, 100);
-      // 雲端已經有同名檔就不算失敗（之前存過），照樣往下換封面
-      if (ytCoverReadFromDrive_(r.series, r.key)) { r.g = r.ver + '｜已存雲端（沿用舊檔）' + now; saved++; }
+      // 雲端已經有同名檔、而且是這次匯出之後存的才沿用；比匯出時間舊的是舊封面，不能拿來換（2026-12-22 修）
+      if (ytCoverDriveIsFresh_(r.series, r.key, r.ver)) { r.g = r.ver + '｜已存雲端（沿用舊檔）' + now; saved++; }
       else {
         saveFail++; r.g = r.ver + '｜存雲端失敗×' + (tried + 1) + '：' + msg; failLines.push('❌ 存雲端 ' + r.key + '（第 ' + (tried + 1) + ' 次）：' + msg);
         if (tried + 1 >= 3) finalFails.push(r.key);
