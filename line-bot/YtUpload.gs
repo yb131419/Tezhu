@@ -180,6 +180,7 @@ function ytUploadNow() {
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
+  try { cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
