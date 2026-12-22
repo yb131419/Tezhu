@@ -8,9 +8,10 @@
 const PDL_FOLDER_NAME_ = '彥彬PDF總整理';
 const PDL_TEXT_FOLDER_NAME_ = 'PDF全文文字檔';
 const PDL_SHEET_ = 'PDF總整理';
-const PDL_VER_ = '版本 v2 · 2026-12-22';
+const PDL_VER_ = '版本 v3 · 2026-12-22';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
-const PDL_TEXT_CAP_ = 200000;        // 單份全文的上限（字）
+const PDL_TEXT_CAP_ = 1000000;       // 單份全文的上限（字）
+const PDL_RECHECK_BYTES_ = 15000;    // 2026-12-22 以前抽的全文檔可能只到第 80 頁：大於這個大小、又沒有頁數紀錄的，補查一次頁數
 const PDL_MIN_TEXT_ = 20;               // 全文少於這個字數視為沒有文字：不存、不產生重點
 const PDL_SUMMARY_IN_ = 40000;       // 產生重點時最多送進 AI 的字數
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
@@ -80,13 +81,13 @@ function pdlTextFolderId_() {
 }
 
 // 資料夾裡的全文檔：{ '<檔案ID>.txt': Drive 檔案ID }
-function pdlTextMap_(textFolderId, zeroOut) {
+function pdlTextMap_(textFolderId, zeroOut, sizes) {
   const map = {};
   let token = null;
   do {
     const r = Drive.Files.list({ q: "'" + textFolderId + "' in parents and trashed = false", pageSize: 200,
       pageToken: token || undefined, fields: 'nextPageToken,files(id,name,size)', supportsAllDrives: true, includeItemsFromAllDrives: true });
-    (r.files || []).forEach(f => { map[f.name] = f.id; if (zeroOut && Number(f.size || 0) === 0) zeroOut[f.name] = true; });   // 0 位元組的全文檔視為沒有全文（2026-12-22 測試檔被存成 0 位元組）
+    (r.files || []).forEach(f => { map[f.name] = f.id; if (zeroOut && Number(f.size || 0) === 0) zeroOut[f.name] = true; if (sizes) sizes[f.name] = Number(f.size || 0); });   // 0 位元組的全文檔視為沒有全文（2026-12-22 測試檔被存成 0 位元組）
     token = r.nextPageToken;
   } while (token);
   return map;
@@ -132,18 +133,41 @@ function pdlCollect_() {
 }
 
 // 抽取一份 PDF 的全文：轉成 Google 文件（會做 OCR）→ 匯出純文字 → 刪掉暫存文件
-function pdlText_(f) {
-  const pdf = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media',
-    { headers: pdlAuthHeader_(), muteHttpExceptions: true });
+// Google 雲端只轉前 80 頁，超過的分段轉再接起來（PdfSplit.gs，2026-12-22）。
+// 回傳 { text, pages }；看不懂的 PDF 格式照舊整份轉一次，pages 是 '頁數未知'。
+// onlyIfLong 為 true 時（補查舊檔），80 頁以內就不轉換，text 是 null。
+function pdlRead_(fileId, onlyIfLong) {
+  const pdf = netFetch_('https://www.googleapis.com/drive/v3/files/' + fileId + '?alt=media', { headers: pdlAuthHeader_(), muteHttpExceptions: true });
   if (pdf.getResponseCode() !== 200) throw new Error('下載失敗 ' + pdf.getResponseCode());
+  const blob = pdf.getBlob().setContentType('application/pdf');
+  let raw = '', p = null;
+  try { raw = blob.getDataAsString('ISO-8859-1'); p = pdsParse_(raw); }
+  catch (e) { console.error('pdl 讀不出頁數（' + fileId + '）：' + e); }
+  if (onlyIfLong && (!p || p.pages.length <= PDS_PAGES_)) return { text: null, pages: p ? p.pages.length : '頁數未知' };
+  if (!p || p.pages.length <= PDS_PAGES_) return { text: pdlClean_(pdlConvert_(blob, fileId)), pages: p ? p.pages.length : '頁數未知' };
+  const parts = [];
+  for (let i = 0; i < p.pages.length; i += PDS_PAGES_) {
+    const part = Utilities.newBlob('', 'application/pdf', 'part.pdf').setDataFromString(pdsSlice_(raw, p, i, i + PDS_PAGES_), 'ISO-8859-1').setContentType('application/pdf');
+    const t = pdlConvert_(part, fileId);
+    if (!t.trim()) throw new Error('第 ' + (i + 1) + ' 頁起沒有轉出文字');
+    parts.push(t);
+  }
+  return { text: pdlClean_(parts.join('\n')), pages: p.pages.length };
+}
+
+function pdlClean_(t) {
+  return t.replace(/\uFEFF/g, '').replace(/[ \t\u3000]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, PDL_TEXT_CAP_);
+}
+
+function pdlConvert_(blob, fileId) {
   let tmpId = '';
   try {
-    const tmp = Drive.Files.create({ name: 'pdl-tmp-' + f.id, mimeType: 'application/vnd.google-apps.document' }, pdf.getBlob().setContentType('application/pdf'), {});   // 不指定 OCR 語言（Drive 只接受 ISO 639-1 且 zh-TW 被拒）；文字型 PDF 直接轉換
+    const tmp = Drive.Files.create({ name: 'pdl-tmp-' + fileId, mimeType: 'application/vnd.google-apps.document' }, blob, {});   // 不指定 OCR 語言（Drive 只接受 ISO 639-1 且 zh-TW 被拒）；文字型 PDF 直接轉換
     tmpId = tmp.id;
-    const ex = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + tmpId + '/export?mimeType=text%2Fplain',
+    const ex = netFetch_('https://www.googleapis.com/drive/v3/files/' + tmpId + '/export?mimeType=text%2Fplain',
       { headers: pdlAuthHeader_(), muteHttpExceptions: true });
     if (ex.getResponseCode() !== 200) throw new Error('匯出失敗 ' + ex.getResponseCode());
-    return ex.getContentText('UTF-8').replace(/\uFEFF/g, '').replace(/[ \t\u3000]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, PDL_TEXT_CAP_);
+    return ex.getContentText('UTF-8');
   } finally {
     if (tmpId) { try { Drive.Files.remove(tmpId); } catch (e) { console.error('pdl 暫存刪除失敗：' + e); } }
   }
@@ -177,18 +201,22 @@ function pdlSync_(budgetMs) {
   const sh = pdlSheet_();
   sh.getRange(1, 9).setValue(PDL_VER_);
   const textFid = pdlTextFolderId_();
-  const txtZero = {};
-  const txtMap = pdlTextMap_(textFid, txtZero);
+  const txtZero = {}, txtSize = {};
+  const txtMap = pdlTextMap_(textFid, txtZero, txtSize);
+  sh.getRange(2, 10).setValue('頁數');
   const old = {};
   if (sh.getLastRow() >= 3) {
-    sh.getRange(3, 1, sh.getLastRow() - 2, 9).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
+    sh.getRange(3, 1, sh.getLastRow() - 2, 10).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
   }
   const rows = files.map(f => {
     const o = old[f.id];
     const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
     const okKeep = sameMod && o[6] && String(o[7]).indexOf('已整理') === 0;
     const failKeep = sameMod && String(o[7]).indexOf('抽取失敗' + PDL_FAIL_TAG_) === 0;   // 舊版的失敗標記不算，會重抽
-    return { f: f, text: okKeep ? String(o[6]) : '', full: '', ok: !!okKeep, failed: !!failKeep,
+    const pages = (okKeep || failKeep) ? String(o[9] === undefined ? '' : o[9]) : '';
+    return { f: f, pages: pages,
+      recheck: !!okKeep && (!pages || pages.indexOf('重試') === 0) && (txtSize[f.id + '.txt'] || 0) > PDL_RECHECK_BYTES_,   // 舊的長全文：補查是不是只抽到第 80 頁
+      text: okKeep ? String(o[6]) : '', full: '', ok: !!okKeep, failed: !!failKeep,
       status: (okKeep || failKeep) ? String(o[7]) : '', keptFromSheet: !!okKeep,
       summary: okKeep ? String(o[8] || '') : '',
       needText: !!okKeep && (!txtMap[f.id + '.txt'] || !!txtZero[f.id + '.txt']) };   // 已整理但還沒有全文檔：補抽補存
@@ -199,19 +227,34 @@ function pdlSync_(budgetMs) {
   // 同時設硬性上限（GAS 單次最多 6 分鐘），超過就停，寫回試算表才不會整次白跑。
   const extStart = Date.now();
   const listSecs = Math.round((extStart - started) / 1000);
-  let attempted = 0, extracted = 0, exFailed = 0, summaries = 0;
+  let attempted = 0, extracted = 0, exFailed = 0, summaries = 0, checked = 0, refilled = 0;
   for (const r of rows) {
-    if ((r.ok && !r.needText) || r.failed) continue;
+    if ((r.ok && !r.needText && !r.recheck) || r.failed) continue;
     if (!budgetMs || Date.now() - extStart > budgetMs || Date.now() > started + PDL_EXTRACT_DEADLINE_) break;
+    if (r.ok && !r.needText) {   // 補查頁數：超過 80 頁的重抽完整全文，預覽與重點沿用
+      checked++;
+      try {
+        const x = pdlRead_(r.f.id, true);
+        if (x.text !== null) { pdlSaveText_(textFid, r.f.id, x.text, txtMap); refilled++; }
+        r.pages = String(x.pages); r.recheck = false;
+      } catch (e) {   // 失敗最多試 3 次，之後標記下來，不會一直重跑
+        console.error('pdl 補查頁數失敗（' + r.f.name + '）：' + e);
+        const n = Number((/^重試(\d)/.exec(r.pages) || [])[1] || 0) + 1;
+        r.pages = n < 3 ? '重試' + n : '補查失敗（' + String(e && e.message || e).slice(0, 60) + '）';
+        if (n >= 3) r.recheck = false;
+      }
+      continue;
+    }
     attempted++;
     if (r.ok) {   // 只缺全文：重抽一次存全文，預覽與重點沿用原來的
-      try { const t = pdlText_(r.f); try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
+      try { const x = pdlRead_(r.f.id), t = x.text; r.pages = String(x.pages); try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
       catch (e) { console.error('pdl 補全文失敗（' + r.f.name + '）：' + e); }
       r.needText = false;
       continue;
     }
     try {
-      const t = pdlText_(r.f);
+      const x = pdlRead_(r.f.id), t = x.text;
+      r.pages = String(x.pages);
       // 抽到的是空字串：不能當成「已整理」（下一輪會被判成沒抽過，一直重抽、狀態又被改回待抽取）。記成失敗，檔案改過才會再抽。
       if (String(t || '').trim().length < PDL_MIN_TEXT_) throw new Error('沒有文字（可能是掃描檔，或 Drive 無法辨識）');
       try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); }
@@ -255,19 +298,19 @@ function pdlSync_(budgetMs) {
   const fullN = rows.filter(r => r.ok && txtMap[r.f.id + '.txt']).length;   // 已有全文檔的份數
   sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・全文已存 ' + fullN + ' 份、缺 ' + (okN - fullN) + ' 份・更新於 ' + now);
   const values = rows.map(r => [r.f.cat, r.f.name, Utilities.formatDate(new Date(Date.parse(r.f.mod)), TZ, 'yyyy-MM-dd HH:mm'), r.f.url, r.f.id,
-    String(Date.parse(r.f.mod)), r.text, r.status || '待抽取', r.summary || '']);
+    String(Date.parse(r.f.mod)), r.text, r.status || '待抽取', r.summary || '', r.pages]);
   const last = Math.max(sh.getLastRow(), 3);
   // 不先清空整張表：直接覆蓋要寫的範圍，多出來的舊列才清掉（避免中途失敗時內容整片消失）
-  if (last - 2 > values.length) sh.getRange(3 + values.length, 1, last - 2 - values.length, 9).clearContent();
+  if (last - 2 > values.length) sh.getRange(3 + values.length, 1, last - 2 - values.length, 10).clearContent();
   if (values.length) {
     if (sh.getMaxRows() < 2 + values.length) sh.insertRowsAfter(sh.getMaxRows(), 2 + values.length - sh.getMaxRows());
-    sh.getRange(3, 1, values.length, 9).setValues(values);
+    sh.getRange(3, 1, values.length, 10).setValues(values);
   }
   pdlSelfTestOnce_(sh);   // 每次部署只跑一次（改 PDL_SELFTEST_TAG_ 才會再跑）；15 分鐘檢查也會跑到，所以不會卡在沒有待抽的時候
-  const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary) || r.needText).length;
+  const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary) || r.needText || r.recheck).length;
   if (budgetMs > 0) {   // 最近一次抽取的紀錄，寫在 K4（方便查為什麼沒抽）
     const waiting = rows.filter(r => !r.ok && !r.failed).length;
-    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；總待辦 ' + pending + ' 份');
+    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；補查頁數 ' + checked + ' 份（補齊 ' + refilled + '）；總待辦 ' + pending + ' 份');
   }
   return { ok: true, total: rows.length, pending: pending };
 }
