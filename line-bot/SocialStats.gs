@@ -158,6 +158,7 @@ function ssKeyMap_(sh) {
 function ssSeries_(t) { return /真誠同行|外星人/.test(t) ? '真誠同行' : /與神對話/.test(t) ? '與神對話' : ''; }
 
 function ssSync_() {
+  try { ssIgDiagOnce_(); } catch (e) { console.error('IG 查原因失敗：' + e); }
   const now = Date.now(), day = ssDate_(now).slice(0, 10);
   let done = {};
   try { done = JSON.parse(prop_('SS_DONE') || '{}'); } catch (e) { done = {}; }
@@ -202,6 +203,27 @@ function ssTkStatus_(now) {
   if (!sh) return '⚠️ 還沒有「' + SS_TK_SHEET_ + '」分頁';
   const at = String(sh.getRange(2, 2).getDisplayValue() || '');
   return (at.slice(0, 10) >= ssDate_(now - 86400000).slice(0, 10) ? '正常：' : '⚠️ 超過一天沒更新：') + '見「' + SS_TK_SHEET_ + '」分頁，更新於 ' + (at || '沒有時間');
+}
+
+// 2026-12-23 一次性查原因：IG 14 天內只讀到 12/19 後的 6 則，但發佈紀錄 12/14～12/19 都寫成功。只讀取，結果寫進「社群發佈紀錄」。
+const SS_IGDIAG_TAG_ = 'ig-diag-2026-12-23a';
+function ssIgDiagOnce_() {
+  if (prop_('SS_IGDIAG') === SS_IGDIAG_TAG_ || !SOC.ig.ok()) return;
+  setProp_('SS_IGDIAG', SS_IGDIAG_TAG_);
+  const out = (k, f) => { let v; try { v = f(); } catch (e) { v = '讀不到：' + ssErr_(e); } socSheetLog_('ig', 'IG 查原因：' + k, 0, v); };
+  const u = prop_('IG_USER');
+  out('目前帳號', () => { const j = igCall_('get', u, { fields: 'username,media_count' }); return '@' + j.username + '，共 ' + j.media_count + ' 則；設定於 ' + ssDate_(Number(prop_('IG_TOKEN_AT')) || 0) + '；連線 ' + prop_('IG_API'); });
+  out('貼文日期', () => {
+    let after = '', all = [];
+    for (let i = 0; i < 4; i++) {
+      const j = igCall_('get', u + '/media', Object.assign({ fields: 'timestamp,media_product_type', limit: 50 }, after ? { after: after } : {}));
+      all = all.concat(j.data || []);
+      after = j.paging && j.paging.next && j.paging.cursors ? j.paging.cursors.after : '';
+      if (!after) break;
+    }
+    return '列表 ' + all.length + ' 則：' + all.slice(0, 22).map(x => ssDate_(x.timestamp).slice(5) + (x.media_product_type === 'REELS' ? 'R' : '')).join('、');
+  });
+  out('粉專綁定的 IG', () => { const j = fbCall_('get', prop_('FB_PAGE'), { fields: 'name,instagram_business_account{username,media_count},connected_instagram_account{username}' }); return j.name + '｜' + JSON.stringify([j.instagram_business_account, j.connected_instagram_account].map(x => x && [x.username, x.media_count])); });
 }
 
 // 手動執行用（編輯器下拉選單）：接著做今天還沒記的平台
