@@ -201,6 +201,8 @@ function ytUploadNow() {
     try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
+    try { ytRequeueOnce_(); } catch (e) { console.error('EP55 移回失敗：' + e); }
+    try { ytOrphanDaily_(); } catch (e) { console.error('已上傳檢查失敗：' + e); }
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
@@ -2154,6 +2156,79 @@ function socTokenCheck() {
   if (soon.length) lines.push('⏳ 權杖快到期，請提前延長：\n' + soon.join('\n'));
   ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'));
   return lines.join('\n');
+}
+
+// 2026-12-22 修正（EP55 沒上傳）：上傳程式只看分類資料夾，直接放進「已上傳」的影片不會被上傳，原本沒有任何提醒。
+// 每天檢查一次：「已上傳」裡的集數，若頻道上查不到，就通知一次（只通知，不自動上傳）。
+function ytChannelEpSet_() {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const set = {};
+  let token = '';
+  for (let i = 0; i < 4; i++) {
+    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
+    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
+    if (sr.getResponseCode() !== 200) throw new Error('查詢頻道影片失敗：' + ytUpErr_(sr));
+    const j = JSON.parse(sr.getContentText() || '{}');
+    (j.items || []).forEach(x => {
+      const m = String((x.snippet && x.snippet.title) || '').match(/EP\s*(\d{1,2})/i);
+      if (m) set['EP' + ('0' + m[1]).slice(-2)] = true;
+    });
+    token = j.nextPageToken || '';
+    if (!token) break;
+  }
+  return set;
+}
+function ytOrphanDaily_() {
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  if (prop_('ORPHAN_CHECK_DAY') === today) return;
+  setProp_('ORPHAN_CHECK_DAY', today);
+  const chan = ytChannelEpSet_();
+  const noted = ytNotedLoad_();
+  const folder = ytFolder_();
+  const subs = folder.getFolders();
+  const lines = [];
+  while (subs.hasNext()) {
+    const cat = subs.next();
+    if (!ytCatOf_(cat.getName())) continue;
+    const done = cat.getFoldersByName(YT_UP_DONE_NAME_);
+    if (!done.hasNext()) continue;
+    const fit = done.next().getFiles();
+    while (fit.hasNext()) {
+      const f = fit.next();
+      const key = ytEpKey_(f.getName());
+      if (!key || key === 'LONG' || !/\.(mp4|mov)$/i.test(f.getName())) continue;
+      if (chan[key]) continue;
+      const k = 'orphan:' + f.getId();
+      if (noted.indexOf(k) >= 0) continue;
+      noted.push(k);
+      lines.push('・' + cat.getName() + ' ' + key + '（' + f.getName() + '）');
+    }
+  }
+  if (noted.length) ytNotedSave_(noted);
+  if (lines.length) ytNotify_('⚠️ 「已上傳」裡有影片，但頻道上查不到，所以不會自動上傳：\n' + lines.join('\n') + '\n如果要上傳，請把檔案移回分類資料夾（例如「與神對話」）。');
+}
+// 2026-12-22 一次性（彥彬指示）：EP55 直接放進「已上傳」，移回「與神對話」讓原本流程上傳（排 12/24 21:00）。
+// 移之前先確認頻道上沒有 EP55，避免重複上傳。
+const YT_REQUEUE_TAG_ = 'requeue-ep55-2026-12-22';
+function ytRequeueOnce_() {
+  if (prop_('REQUEUE_ONCE') === YT_REQUEUE_TAG_) return;
+  const file = DriveApp.getFileById('1Y7tt5Gh8b8oKLx3aD3Icw_nRMN3Jv6K9');
+  const parents = file.getParents();
+  if (!parents.hasNext()) return;
+  const done = parents.next();
+  if (done.getName() !== YT_UP_DONE_NAME_) { setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_); return; }
+  const gp = done.getParents();
+  if (!gp.hasNext()) return;
+  const cat = gp.next();
+  if (ytChannelEpSet_().EP55) {
+    setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
+    ytNotify_('⚠️ EP55 頻道上已經有影片，沒有重新上傳，請確認是否重複。');
+    return;
+  }
+  cat.addFile(file);
+  done.removeFile(file);
+  setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
+  ytNotify_('📤 EP55 已從「已上傳」移回「' + cat.getName() + '」，下一輪自動上傳（排 12/24 21:00）。');
 }
 
 // 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 7 支，其餘移到垃圾桶（30 天內可還原）。
