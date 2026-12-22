@@ -11,13 +11,51 @@ const PDL_SHEET_ = 'PDF總整理';
 const PDL_VER_ = '版本 v2 · 2026-12-22';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 200000;        // 單份全文的上限（字）
+const PDL_MIN_TEXT_ = 20;               // 全文少於這個字數視為沒有文字：不存、不產生重點
 const PDL_SUMMARY_IN_ = 40000;       // 產生重點時最多送進 AI 的字數
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
+const PDL_SUMMARY_MS_ = 90 * 1000;   // 重點產生的時間上限（與抽取分開計算）
+const PDL_LIST_EVERY_MS_ = 30 * 60 * 1000;  // 15 分鐘檢查改成最少每 30 分鐘列出一次
+const PDL_EXTRACT_DEADLINE_ = 270 * 1000;   // 從同步開始算，抽取最晚停在這裡（含列出檔案）
+const PDL_SUMMARY_DEADLINE_ = 320 * 1000;   // 從同步開始算，重點最晚停在這裡，之後還要寫回試算表（GAS 上限 6 分鐘）
 const PDL_SEARCH_MS_ = 40 * 1000;    // 全文搜尋的時間上限（超過就回傳部分結果）
 const PDL_ASK_MS_ = 30 * 1000;       // 問答讀全文的時間上限
 const PDL_FAIL_TAG_ = '·v2';         // 失敗標記的版本；改抽取方式時加一版，讓舊的失敗自動重抽
 const PDL_TICK = 'pdlTick';          // 觸發器要叫的函式名稱（必須跟下面的 function pdlTick 一樣）
 const PDL_TICK_OLD_ = 'pdfLibTick';  // 2026-12-21 曾用錯名字，清掉這種殘留的觸發器
+const PDL_ORPHAN_GRACE_MS_ = 24 * 60 * 60 * 1000;   // 孤兒全文檔要連續這麼久都找不到才移到垃圾桶
+const PDL_SELFTEST_TAG_ = 'selftest-2026-12-22';    // 自我測試的版本標記：改這個字串，下一次同步就會再跑一次
+const PDL_SELFTEST_Q_ = '封面標題怎麼寫';
+
+// 第一次找不到的時間紀錄（{ '<檔案ID>.txt': 毫秒 }），存在指令碼屬性裡，只有程式讀寫
+function pdlLoadMissing_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PDL_MISSING') || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function pdlSaveMissing_(obj) {
+  PropertiesService.getScriptProperties().setProperty('PDL_MISSING', JSON.stringify(obj));
+}
+
+// 部署後自動跑一次「搜全文」與「問小乖」，結果寫在試算表 K 欄（K1 是版本標記，K2 是結果），方便查證
+function pdlSelfTestOnce_(sh) {
+  try {
+    if (String(sh.getRange(1, 11).getValue()) === PDL_SELFTEST_TAG_) return;
+    sh.getRange(1, 11).setValue(PDL_SELFTEST_TAG_);
+    const at = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+    const t0 = Date.now();
+    let search = '搜全文：未跑', ask = '問小乖：未跑';
+    try {
+      const s = pdlSearch_('封面');
+      search = '搜全文：成功，找到 ' + (s.total || 0) + ' 份' + (s.hits && s.hits[0] ? '，第一份《' + s.hits[0].name + '》' : '');
+    } catch (e) { search = '搜全文：失敗（' + String(e && e.message || e).slice(0, 120) + '）'; }
+    try {
+      const a = pdlAsk_(PDL_SELFTEST_Q_);
+      const src = (a.sources || []).slice(0, 3).map(x => '[' + x.n + '] ' + x.name).join('；');
+      ask = '問小乖：成功，出處 ' + (src || '無') + '，回答：' + String(a.answer || '').replace(/\s+/g, ' ').slice(0, 100);
+    } catch (e) { ask = '問小乖：失敗（' + String(e && e.message || e).slice(0, 120) + '）'; }
+    sh.getRange(2, 11).setValue('自我測試 ' + at + '（耗時 ' + Math.round((Date.now() - t0) / 1000) + ' 秒）・' + search + '・' + ask);
+  } catch (e) { console.error('pdl 自我測試失敗：' + e); }
+}
 
 function pdlSheet_() {
   const ss = ss_();
@@ -42,13 +80,13 @@ function pdlTextFolderId_() {
 }
 
 // 資料夾裡的全文檔：{ '<檔案ID>.txt': Drive 檔案ID }
-function pdlTextMap_(textFolderId) {
+function pdlTextMap_(textFolderId, zeroOut) {
   const map = {};
   let token = null;
   do {
     const r = Drive.Files.list({ q: "'" + textFolderId + "' in parents and trashed = false", pageSize: 200,
-      pageToken: token || undefined, fields: 'nextPageToken,files(id,name)', supportsAllDrives: true, includeItemsFromAllDrives: true });
-    (r.files || []).forEach(f => { map[f.name] = f.id; });
+      pageToken: token || undefined, fields: 'nextPageToken,files(id,name,size)', supportsAllDrives: true, includeItemsFromAllDrives: true });
+    (r.files || []).forEach(f => { map[f.name] = f.id; if (zeroOut && Number(f.size || 0) === 0) zeroOut[f.name] = true; });   // 0 位元組的全文檔視為沒有全文（2026-12-22 測試檔被存成 0 位元組）
     token = r.nextPageToken;
   } while (token);
   return map;
@@ -57,6 +95,7 @@ function pdlTextMap_(textFolderId) {
 // 存全文：有舊檔就覆蓋，沒有就新建
 function pdlSaveText_(textFolderId, fileId, text, map) {
   const name = fileId + '.txt';
+  if (!String(text || '').trim()) { console.error('pdl 全文為空，不覆寫舊全文檔：' + fileId); return; }   // 空字串不能蓋掉已存的全文（2026-12-22 測試檔的全文檔被存成 0 位元組）
   if (map[name]) {
     DriveApp.getFileById(map[name]).setContent(text);
   } else {
@@ -134,10 +173,12 @@ function pdlSync_(budgetMs) {
   const started = Date.now();
   const files = pdlCollect_();
   if (files === null) return { ok: false, error: '找不到雲端「' + PDL_FOLDER_NAME_ + '」資料夾', pending: 0 };
+  PropertiesService.getScriptProperties().setProperty('PDL_LAST_LIST', String(Date.now()));
   const sh = pdlSheet_();
   sh.getRange(1, 9).setValue(PDL_VER_);
   const textFid = pdlTextFolderId_();
-  const txtMap = pdlTextMap_(textFid);
+  const txtZero = {};
+  const txtMap = pdlTextMap_(textFid, txtZero);
   const old = {};
   if (sh.getLastRow() >= 3) {
     sh.getRange(3, 1, sh.getLastRow() - 2, 9).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
@@ -150,13 +191,19 @@ function pdlSync_(budgetMs) {
     return { f: f, text: okKeep ? String(o[6]) : '', full: '', ok: !!okKeep, failed: !!failKeep,
       status: (okKeep || failKeep) ? String(o[7]) : '', keptFromSheet: !!okKeep,
       summary: okKeep ? String(o[8] || '') : '',
-      needText: !!okKeep && !txtMap[f.id + '.txt'] };   // 已整理但還沒有全文檔：補抽補存
+      needText: !!okKeep && (!txtMap[f.id + '.txt'] || !!txtZero[f.id + '.txt']) };   // 已整理但還沒有全文檔：補抽補存
   });
   rows.sort((a, b) => a.f.cat.localeCompare(b.f.cat) || a.f.name.localeCompare(b.f.name));
   const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  // 抽取用自己的時間（不含列出檔案的時間）：2026-12-22 查出，列出檔案就吃掉 4 分鐘，新檔永遠排不到。
+  // 同時設硬性上限（GAS 單次最多 6 分鐘），超過就停，寫回試算表才不會整次白跑。
+  const extStart = Date.now();
+  const listSecs = Math.round((extStart - started) / 1000);
+  let attempted = 0, extracted = 0, exFailed = 0, summaries = 0;
   for (const r of rows) {
     if ((r.ok && !r.needText) || r.failed) continue;
-    if (Date.now() - started > (budgetMs || 0)) break;
+    if (!budgetMs || Date.now() - extStart > budgetMs || Date.now() > started + PDL_EXTRACT_DEADLINE_) break;
+    attempted++;
     if (r.ok) {   // 只缺全文：重抽一次存全文，預覽與重點沿用原來的
       try { const t = pdlText_(r.f); try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
       catch (e) { console.error('pdl 補全文失敗（' + r.f.name + '）：' + e); }
@@ -165,22 +212,48 @@ function pdlSync_(budgetMs) {
     }
     try {
       const t = pdlText_(r.f);
+      // 抽到的是空字串：不能當成「已整理」（下一輪會被判成沒抽過，一直重抽、狀態又被改回待抽取）。記成失敗，檔案改過才會再抽。
+      if (String(t || '').trim().length < PDL_MIN_TEXT_) throw new Error('沒有文字（可能是掃描檔，或 Drive 無法辨識）');
       try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); }
       r.full = t; r.text = pdlPreview_(t); r.ok = true; r.needText = false; r.status = '已整理（' + now + '）';
+      extracted++;
     } catch (e) {
       console.error('PDF 抽取失敗（' + r.f.name + '）：' + e);
-      r.failed = true; r.status = '抽取失敗' + PDL_FAIL_TAG_ + '（' + String(e && e.message || e).slice(0, 60) + '）';
+      r.failed = true; exFailed++; r.status = '抽取失敗' + PDL_FAIL_TAG_ + '（' + String(e && e.message || e).slice(0, 60) + '）';
     }
   }
-  // 重點：已抽到文字但還沒有重點的，逐份產生（有時間預算）
+  // 重點：已抽到文字但還沒有重點的，逐份產生。原本和抽取共用同一段時間，抽取一拖長重點就永遠排不到（2026-12-22 查出）。
+  // 現在用自己的時間預算（PDL_SUMMARY_MS_），總時間仍在 GAS 6 分鐘內；15 分鐘檢查（budgetMs 0）不產生重點，由觸發器做。
+  const sumStart = Date.now();
   for (const r of rows) {
     if (!r.ok || r.summary) continue;
-    if (Date.now() - started > (budgetMs || 0)) break;
+    // 內文太短或是空的，不交給 AI 產生重點（否則會編出看起來不相干的內容）
+    if (String(r.full || r.text || '').trim().length < PDL_MIN_TEXT_) { r.summary = '（沒有文字，無法產生重點）'; continue; }
+    if (!budgetMs || Date.now() - sumStart > PDL_SUMMARY_MS_ || Date.now() > started + PDL_SUMMARY_DEADLINE_) break;
     r.summary = pdlSummary_((r.full || r.text).slice(0, PDL_SUMMARY_IN_));
+    summaries++;
+  }
+  // 孤兒全文檔：PDF 不在資料夾（可能是小莫搬檔時暫時不在）→ 先記下第一次找不到的時間，連續一天都找不到才移到垃圾桶
+  // 只有列出的 PDF 不是空的才做，避免清單異常時誤刪
+  if (files.length) {
+    const missing = pdlLoadMissing_();
+    const live = {};
+    files.forEach(f => { live[f.id + '.txt'] = true; });
+    Object.keys(txtMap).forEach(name => {
+      if (live[name]) { delete missing[name]; return; }
+      if (!missing[name]) { missing[name] = Date.now(); return; }
+      if (Date.now() - missing[name] >= PDL_ORPHAN_GRACE_MS_) {
+        try { DriveApp.getFileById(txtMap[name]).setTrashed(true); delete missing[name]; }
+        catch (e) { console.error('pdl 孤兒全文移除失敗（' + name + '）：' + e); }
+      }
+    });
+    pdlSaveMissing_(missing);
   }
   const kept = rows.filter(r => r.ok && r.keptFromSheet).length;
   const fresh = rows.filter(r => r.ok && !r.keptFromSheet).length;
-  sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・更新於 ' + now);
+  const okN = rows.filter(r => r.ok).length;
+  const fullN = rows.filter(r => r.ok && txtMap[r.f.id + '.txt']).length;   // 已有全文檔的份數
+  sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・全文已存 ' + fullN + ' 份、缺 ' + (okN - fullN) + ' 份・更新於 ' + now);
   const values = rows.map(r => [r.f.cat, r.f.name, Utilities.formatDate(new Date(Date.parse(r.f.mod)), TZ, 'yyyy-MM-dd HH:mm'), r.f.url, r.f.id,
     String(Date.parse(r.f.mod)), r.text, r.status || '待抽取', r.summary || '']);
   const last = Math.max(sh.getLastRow(), 3);
@@ -190,12 +263,17 @@ function pdlSync_(budgetMs) {
     if (sh.getMaxRows() < 2 + values.length) sh.insertRowsAfter(sh.getMaxRows(), 2 + values.length - sh.getMaxRows());
     sh.getRange(3, 1, values.length, 9).setValues(values);
   }
+  pdlSelfTestOnce_(sh);   // 每次部署只跑一次（改 PDL_SELFTEST_TAG_ 才會再跑）；15 分鐘檢查也會跑到，所以不會卡在沒有待抽的時候
   const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary) || r.needText).length;
+  if (budgetMs > 0) {   // 最近一次抽取的紀錄，寫在 K4（方便查為什麼沒抽）
+    const waiting = rows.filter(r => !r.ok && !r.failed).length;
+    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；總待辦 ' + pending + ' 份');
+  }
   return { ok: true, total: rows.length, pending: pending };
 }
 
 // 5 分鐘觸發器：一直抽到沒有待抽為止，然後自己移除
-function pdlTick() {
+function pdlTick_body() {
   const r = pdlSync_(PDL_BUDGET_MS_);   // 抽取與重點都在這裡做
   const triggers = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === PDL_TICK);
   if (r.ok && r.pending > 0) {
@@ -209,6 +287,9 @@ function pdlTick() {
 // 15 分鐘檢查（ytUploadNow 呼叫）：只列出與合併（不抽取，很快）；有待抽的就確保 5 分鐘觸發器在跑
 function pdlCheck_() {
   try {
+    // 列出全部檔案要 17–31 秒，每 15 分鐘做一次太耗資源：距離上次列出不到 30 分鐘就跳過（抽取的觸發器仍會自己列出）
+    const last = Number(PropertiesService.getScriptProperties().getProperty('PDL_LAST_LIST') || 0);
+    if (Date.now() - last < PDL_LIST_EVERY_MS_) return;
     const r = pdlSync_(0);
     ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === PDL_TICK_OLD_) ScriptApp.deleteTrigger(t); });
     const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === PDL_TICK);

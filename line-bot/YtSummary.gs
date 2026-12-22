@@ -115,7 +115,7 @@ function ytsumLine_(replyToken, uid, url) {
   try { parts = ytsumLabel_(ytsumSplit_(ytsumCall_(url), YTSUM_LINE_MAX_)); }
   catch (err) { parts = [ytsumFail_(err)]; }
   for (let i = 0; i < parts.length; i += 5) {   // LINE 推播一次最多 5 則
-    lineApi_('push', { to: uid, messages: withQuick_(parts.slice(i, i + 5).map(t => ({ type: 'text', text: t }))) });
+    lineApi_('push', { to: uid, messages: withQuick_(parts.slice(i, i + 5).map(t => ({ type: 'text', text: t }))) }, { allow: true });
   }
 }
 
@@ -171,7 +171,7 @@ function ytsumApiGet_(id) {
 }
 
 // 排程執行：每次只做一段（或做摘要），做完排下一次
-function ytsumRunJob() {
+function ytsumRunJob_body() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytsumRunJob') ScriptApp.deleteTrigger(t); });
   const cache = CacheService.getScriptCache();
   let q = JSON.parse(cache.get('ytsum_q') || '[]');
@@ -240,4 +240,4 @@ function ytsumSegment_(url, a, b) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampYtSummary_() { return '736823a'; }
+function gasStampYtSummary_() { return 'a0b30bc'; }

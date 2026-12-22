@@ -731,13 +731,16 @@ function handleLineGroup_(ev, gid, type) {
 }
 
 /* ============ LINE ============ */
+let DM_REPLY_ = false;   // 2026-12-22：只有彥彬本人一對一的對話，額度用完後回覆才改走 Telegram；群組不改
 function handleLine_(ev) {
+  DM_REPLY_ = false;
   CURRENT_TG_CHAT_ = '';   // LINE 傳不了 Telegram 的檔案，案例圖片只列出數量
   LINE_MODE_ = true;       // 案例用卡片輪播顯示
   const src = ev.source || {};
   if (src.type === 'group' || src.type === 'room') return handleLineGroup_(ev, src.groupId || src.roomId, src.type);
   const uid = ev.source && ev.source.userId;
   const owner = prop_('OWNER_USER_ID');
+  DM_REPLY_ = !!owner && uid === owner;
   // 陌生人加好友、傳訊息一律不回應（不回提示，避免洩漏資訊）；只有主人本人的訊息才會進到指令
   if (ev.type === 'follow') return;
   if (ev.type !== 'message' || !ev.replyToken) return;
@@ -778,8 +781,11 @@ function handleLine_(ev) {
     }
     const rp = reportLine_();
     const card = cardLine_();   // 智囊軍師的圖卡
-    const voice = !rp.short && !card.length && voiceMode_() !== 'off' ? lineVoice_(ans) : [];   // 用講的就用講的回
-    return reply_(ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), rp.msgs.concat(card, caseLine_(), voice).slice(0, 4), true);
+    const wantVoice = !rp.short && !card.length && voiceMode_() !== 'off';   // 用講的就用講的回
+    // 2026-12-22 使用者選「先回文字、語音另外送」：新語音做得慢，等做完 LINE 的回覆權杖會過期，整則都收不到
+    replyOrPush_(uid, ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), rp.msgs.concat(card, caseLine_()).slice(0, 4), true);
+    if (wantVoice) lineVoiceLater_(uid, ans);
+    return;
   }
   if (ev.message.type !== 'text') {
     if (uid === owner) reply_(ev.replyToken, '小乖目前看得懂文字、圖片和語音，其他類型還不行喔。', null, true);
@@ -809,8 +815,9 @@ function handleLine_(ev) {
   const rp = reportLine_();
   const card = cardLine_();
   const media = caseLine_();   // 看見證／案例時的圖片、影片
-  const voice = !rp.short && !card.length && !media.length && voiceMode_() === 'always' && !/^語音回覆/.test(text) ? lineVoice_(ans) : [];
-  reply_(ev.replyToken, rp.short || ans, [].concat(rp.msgs, card, media, voice).slice(0, 5), true);
+  const wantVoice = !rp.short && !card.length && !media.length && voiceMode_() === 'always' && !/^語音回覆/.test(text);
+  replyOrPush_(uid, ev.replyToken, rp.short || ans, [].concat(rp.msgs, card, media).slice(0, 5), true);
+  if (wantVoice) lineVoiceLater_(uid, ans);   // 語音另外推播（每則用 1 則推播額度）
 }
 
 function lineContent_(messageId) {
@@ -835,7 +842,7 @@ function lineImage_(messageId) {
 function versionAlertPush_(n) {
   const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
   const owner = prop_('OWNER_USER_ID');
-  if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text);
+  if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text, 'nice');
   const tg = prop_('TG_OWNER_CHAT_ID');
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tg, text);
 }
@@ -1510,7 +1517,7 @@ function chanDailyCmd_(flat) {
   return { text: '📺 每日頻道數據：' + (running ? '已開啟（每天早上 9:15 左右）' : '已關閉') + '\n按下面的按鈕就能切換。', buttons: [[chanDailyTxt_(), CHAN_BTN, MENU_BTN]] };
 }
 // 由時間觸發器執行：更新數據、寫進紀錄，再把結果傳給使用者
-function chanDailyJob() {
+function chanDailyJob_body() {
   let text, d = null;
   try {
     d = chanFetch_();
@@ -2098,6 +2105,7 @@ function answer_(text) {
   if (vm) return voiceSwitch_(vm[1] || '');
   // 換真人語音：「換聲音」列出可選的聲音按鈕；按「🎤 柔和 shimmer」或打「換聲音 coral」「換回原本的聲音」就換
   const t2 = String(text).replace(/\s+/g, ' ').trim();
+  if (/^試聽(全部)?(的)?(聲音|語音)$/.test(t2.replace(/ /g, ''))) return voiceSample_();   // 2026-12-22：每個女聲各念一句（VoiceSample.gs）
   if (/^(換回)?原本(的)?(聲音|語音)$/.test(t2.replace(/ /g, ''))) return voicePick_('nova');
   const vb = t2.match(/^(?:原本|柔和|溫暖|沉穩|男聲) ([a-z]+)$/i);
   if (vb) return voicePick_(vb[1]);
@@ -4066,7 +4074,7 @@ function kitQueue_(platform, to) {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kitJob').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('kitJob').timeBased().after(1000).create();
 }
-function kitJob() {
+function kitJob_body() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kitJob').forEach(t => ScriptApp.deleteTrigger(t));
   let job = null;
   try { job = JSON.parse(prop_('KIT_JOB') || 'null'); } catch (e) { job = null; }
@@ -4074,7 +4082,7 @@ function kitJob() {
   if (!job || !job.k) return;
   setProp_('KIT_RUN', JSON.stringify({ p: job.p, to: job.to, at: Date.now() }));
   const tell = (text, buttons) => job.p === 'line'
-    ? lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], buttons || [[KIT_BTN]]) })
+    ? lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], buttons || [[KIT_BTN]]) }, { allow: true })
     : tgSend_(job.to, { text: text, buttons: buttons || [[KIT_BTN]] });
   try {
     if (job.p === 'line') { LINE_MODE_ = true; CURRENT_TG_CHAT_ = ''; } else { LINE_MODE_ = false; CURRENT_TG_CHAT_ = job.to; }
@@ -4095,7 +4103,7 @@ function kitWatch_() {
   if (!run || Date.now() - run.at < 7 * 60 * 1000) return;
   setProp_('KIT_RUN', '');
   const text = '📕 剛剛的 7張＋PDF 做太久被系統中斷了，沒有做出來。請再按一次主題試試看。';
-  if (run.p === 'line') lineApi_('push', { to: run.to, messages: withQuick_([{ type: 'text', text: text }]) });
+  if (run.p === 'line') lineApi_('push', { to: run.to, messages: withQuick_([{ type: 'text', text: text }]) }, { allow: true });
   else tgSend_(run.to, text);
 }
 // LINE：按下去先回「製作中」，做好再推播（圖卡、文案、PDF 連結），避免回覆逾時
@@ -4108,7 +4116,7 @@ function kitLine_(to) {
     const url = 'https://lh3.googleusercontent.com/d/' + f.getId();
     return { type: 'image', originalContentUrl: url, previewImageUrl: url };
   });
-  const send = msgs => lineApi_('push', { to: to, messages: msgs });
+  const send = msgs => lineApi_('push', { to: to, messages: msgs }, { allow: true });
   let code = imgs.length ? send(imgs.slice(0, 5)) : 200;
   if (code === 200) code = send(withQuick_(imgs.slice(5).concat([{ type: 'text', text: (stratHead_() + '｜' + kit.cat2 + '\n\n' + postText_(kit)).slice(0, 5000) },
     { type: 'text', text: kitDoneText_(kit, r) }]).slice(0, 5), [[KIT_BTN, STRAT_SWITCH]].concat(igReady_() ? [[IG_BTN]] : [], MENU)));
@@ -4929,7 +4937,7 @@ function voiceMode_() { return prop_('VOICE_REPLY') || 'auto'; }
 
 // 真人語音（OpenAI）：原本是 nova；2026-10-15 使用者要求換回原本，並可自由切換
 const VOICES = [['nova', '原本', '明亮親切'], ['shimmer', '柔和', '輕聲細語'], ['coral', '溫暖', '溫柔有活力'], ['sage', '沉穩', '平靜成熟'], ['ash', '男聲', '穩重的男生']];
-const VOICE_OK = ['nova', 'shimmer', 'coral', 'sage', 'ash', 'alloy', 'ballad', 'verse', 'fable', 'echo', 'onyx'];
+const VOICE_OK = ['nova', 'shimmer', 'coral', 'sage', 'ash', 'alloy', 'ballad', 'verse', 'fable', 'echo', 'onyx', 'marin'];
 function ttsVoice_() {
   if (!prop_('VOICE_RESET_V2')) { setProp_('TTS_VOICE', 'nova'); setProp_('VOICE_RESET_V2', '1'); }   // 一次性換回原本的 nova
   if (!prop_('VOICE_RESET_V4')) { setProp_('TTS_VOICE', 'nova'); setProp_('VOICE_RESET_V3', '1'); setProp_('VOICE_RESET_V4', '1'); }   // 2026-10-17 使用者改要「明亮親切」女聲、說話輕柔（一次性）
@@ -4973,6 +4981,9 @@ function speechText_(ans) {
 const AUDIO_TTS_MODEL_ = 'gpt-audio-1.5';
 const TTS_OLD_END_ = Date.UTC(2027, 0, 5, 16);   // 台北 2027/1/6 00:00
 function tts_(text, format) {
+  if (azureReady_()) {   // 2026-12-22：有設定微軟語音就先用台灣女聲曉臻（AzureTts.gs）
+    try { return ttsAzure_(text, format); } catch (e) { console.error(e.message); }
+  }
   usageAdd_('語音合成', 'OpenAI次數', 1);
   try { return ttsAudio_(text, format); }
   catch (e) {
@@ -4983,38 +4994,70 @@ function tts_(text, format) {
 }
 
 // gpt-audio 的聲音沒有 nova、fable、onyx：換成最接近的
+// 2026-12-22 使用者：「語音很難聽、改成 25 歲女生」→ 原本的 nova 改用 gpt-audio 最自然的女聲 marin
+// （指令碼屬性 AUDIO_VOICE 可直接指定聲音）
 function audioVoice_() {
   const v = ttsVoice_();
-  return ({ nova: 'coral', fable: 'sage', onyx: 'ash' })[v] || v;
+  return prop_('AUDIO_VOICE') || ({ nova: 'marin', fable: 'sage', onyx: 'ash' })[v] || v;
 }
+const VOICE_25F_ = '你是 25 歲的台灣女生，用台灣口音的國語說話：聲音年輕、清亮、自然、溫柔，帶一點笑意，'
+  + '像跟熟悉的朋友聊天一樣輕鬆；語速自然、句子之間自然停頓。不要像播音員、不要誇張、不要有機器腔或外國腔。';
 function ttsStyle_() {
   const v = ttsVoice_();
   return v === 'shimmer'
     ? '用台灣口音的中文，像二十出頭的年輕女生，聲音柔和、甜美、輕聲細語，像貼心的女生助理在身邊說話；語氣放鬆、不要太亢奮，速度稍慢一點，句子之間自然停頓。'
-    : v === 'nova' ? '用台灣口音的中文，像明亮親切的年輕女生助理，聲音輕柔、溫柔、帶點笑意，不要太大聲或太亢奮，速度適中、句子之間自然停頓。'
+    : v === 'nova' ? VOICE_25F_
     : v === 'ash' ? '用台灣口音的中文，語氣親切、自然、像貼心的助理，速度適中。'
-    : '用台灣口音的中文，像溫柔親切的年輕女生助理，語氣甜美自然、帶點笑意，速度適中。';
+    : VOICE_25F_;
 }
 
-function ttsAudio_(text, format) {
+// 2026-12-22：gpt-audio 有時只念一兩秒（LINE 實測只有 1.3 秒）。用它回傳的 transcript 檢查有沒有念完，
+// 念太短就重念一次，還是太短就丟錯，讓上層改用舊語音（1/6 前）或只回文字
+function ttsAudio_(text, format, voiceRetry) {
   const fmt = format === 'mp3' ? 'mp3' : 'opus';
-  const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
-    payload: JSON.stringify({
-      model: prop_('AUDIO_TTS_MODEL') || AUDIO_TTS_MODEL_,
-      modalities: ['text', 'audio'], audio: { voice: audioVoice_(), format: fmt },
-      messages: [
-        { role: 'system', content: '你是朗讀員，不是聊天對象。把使用者給的文字一字不改照念出來：不要回答、不要解釋、不要加字、不要省略。' + ttsStyle_() },
-        { role: 'user', content: '請照念下面這段文字：\n' + text },
-      ],
-    }),
-  });
-  if (res.getResponseCode() !== 200) throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
-  const data = JSON.parse(res.getContentText());
-  const b64 = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.audio && data.choices[0].message.audio.data;
-  if (!b64) throw new Error('語音合成沒有回傳聲音');
-  return Utilities.newBlob(Utilities.base64Decode(b64), fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
+  const core = s => String(s || '').replace(/[\s\p{P}\p{S}]/gu, '');
+  const want = core(text).length;
+  let best = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
+      payload: JSON.stringify({
+        model: prop_('AUDIO_TTS_MODEL') || AUDIO_TTS_MODEL_,
+        modalities: ['text', 'audio'], audio: { voice: voiceRetry || audioVoice_(), format: fmt },
+        messages: [
+          { role: 'system', content: '你是朗讀員，不是聊天對象。把使用者給的文字從第一個字到最後一個字完整照念：不要回答、不要解釋、不要加字、不要省略、不要只念開頭。' + ttsStyle_() },
+          { role: 'user', content: '請完整照念下面這段文字（全部念完）：\n' + text },
+        ],
+      }),
+    });
+    if (res.getResponseCode() !== 200) {
+      // 聲音名稱不被接受時，改用 shimmer（柔和女聲）再試一次
+      if (!voiceRetry && /voice/i.test(res.getContentText())) return ttsAudio_(text, format, 'shimmer');
+      throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
+    }
+    const data = JSON.parse(res.getContentText());
+    const audio = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.audio;
+    if (!audio || !audio.data) continue;
+    const got = core(audio.transcript).length;
+    if (!best || got > best.got) best = { b64: audio.data, got: got };
+    if (!audio.transcript || got >= want * 0.75) break;   // 沒給 transcript 就不檢查
+  }
+  if (!best) throw new Error('語音合成沒有回傳聲音');
+  if (best.got && best.got < want * 0.5) throw new Error('新語音沒念完（' + best.got + '／' + want + ' 字）');
+  let bytes = Utilities.base64Decode(best.b64);
+  if (fmt === 'mp3') bytes = stripId3_(bytes);
+  return Utilities.newBlob(bytes, fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
+}
+
+// 2026-12-22：gpt-audio 的 mp3 開頭多一段 ID3v2.4 標籤（舊語音沒有），LINE 播放卡住沒聲音；拿掉標籤只留聲音
+function stripId3_(b) {
+  if (b.length > 10 && b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) {
+    const size = ((b[6] & 0x7f) << 21) | ((b[7] & 0x7f) << 14) | ((b[8] & 0x7f) << 7) | (b[9] & 0x7f);
+    const cut = 10 + size + ((b[5] & 0x10) ? 10 : 0);
+    if (cut < b.length) return b.slice(cut);
+  }
+  return b;
 }
 
 // 舊的語音合成（gpt-4o-mini-tts，2027/1/6 停用），只當備用
@@ -5043,7 +5086,8 @@ function lineVoice_(ans) {
     cleanVoice_(folder);
     const file = folder.createFile(tts_(t, 'mp3').setName('小乖語音_' + Date.now() + '.mp3'));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const ms = Math.min(600000, Math.max(1500, t.replace(/\s/g, '').length * 230 + 800));   // 中文大約一秒 4～5 個字
+    // 2026-12-22：長度照實際音檔算（mp3 約 64kbps＝每秒 8000 位元組），不再用字數估
+    const ms = Math.min(600000, Math.max(1000, Math.round(file.getSize() / 8)));
     return [{ type: 'audio', originalContentUrl: 'https://drive.usercontent.google.com/download?id=' + file.getId() + '&export=download', duration: ms }];
   } catch (e) { console.error('LINE 語音回覆失敗：' + e.message); return []; }
 }
@@ -5058,16 +5102,38 @@ function cleanVoice_(folder) {
 }
 
 // Telegram 用語音訊息回（失敗就算了，文字已經送出）
+// 2026-12-22：改用 gpt-audio-1.5 後 Telegram 有文字沒語音。改成出 mp3（Telegram 語音收 mp3），
+// 新語音送不出去就退回舊語音（1/6 前），兩種都失敗時傳一行原因，不再默默沒聲音
 function speakTg_(chatId, ans) {
   const t = speechText_(ans);
   if (!t) return;
+  const send = blob => UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendVoice', {
+    method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), voice: blob },
+  });
+  const why = [];
+  tgApi_('sendChatAction', { chat_id: chatId, action: 'record_voice' });
+  if (azureReady_()) {   // 2026-12-22：先用微軟台灣女聲曉臻
+    try {
+      const res = send(ttsAzure_(t, 'mp3'));
+      if (res.getResponseCode() === 200) return;
+      why.push('曉臻語音送不出去（' + res.getContentText().slice(0, 120) + '）');
+    } catch (e) { why.push(String(e.message).slice(0, 160)); }
+  }
   try {
-    tgApi_('sendChatAction', { chat_id: chatId, action: 'record_voice' });
-    const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendVoice', {
-      method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), voice: tts_(t) },
-    });
-    if (res.getResponseCode() !== 200) console.error('Telegram sendVoice 失敗：' + res.getContentText());
-  } catch (e) { console.error(e.message); }
+    usageAdd_('語音合成', 'OpenAI次數', 1);
+    const res = send(ttsAudio_(t, 'mp3'));
+    if (res.getResponseCode() === 200) return;
+    why.push('新語音送不出去（' + res.getContentText().slice(0, 120) + '）');
+  } catch (e) { why.push('新語音做不出來（' + String(e.message).slice(0, 160) + '）'); }
+  if (Date.now() < TTS_OLD_END_) {
+    try {
+      const res = send(ttsSpeech_(t, 'opus'));
+      if (res.getResponseCode() === 200) { console.error('Telegram 改用舊語音：' + why.join('；')); return; }
+      why.push('舊語音也送不出去（' + res.getContentText().slice(0, 120) + '）');
+    } catch (e) { why.push('舊語音也做不出來（' + String(e.message).slice(0, 160) + '）'); }
+  }
+  console.error('Telegram 語音失敗：' + why.join('；'));
+  tgSend_(chatId, '🔇 這次語音沒做出來：' + why.join('；'));
 }
 
 // 圖片：說明以「試算」開頭（或像「幫我算金額」），或 10 分鐘內先傳過「試算」，就走試算；否則一般看圖
@@ -5533,15 +5599,38 @@ function delByName_(text) {
 
 function reply_(replyToken, msg, extra, menu) {
   const rich = msg && typeof msg === 'object';
+  // 2026-12-22 彥彬指示「LINE 額度用完後改由 TG 回覆」：額度已用完時，回覆文字改送 Telegram（文字版；卡片只留說明）
+  const tgR = prop_('TG_OWNER_CHAT_ID');
+  if (DM_REPLY_ && tgR && prop_('TELEGRAM_BOT_TOKEN') && lineQuotaExhausted_()) {
+    const t = rich ? (msg.text || '（這裡有一張卡片，請到小乖主頁看）') : String(msg);
+    try { tgSend_(tgR, String(t).slice(0, 3800)); } catch (e) { console.error('Telegram 回覆失敗：' + e); }
+    return 200;
+  }
   const m = rich && msg.flex ? { type: 'flex', altText: msg.alt || '💎 小乖功能選單', contents: msg.flex }
     : { type: 'text', text: String(rich ? msg.text : msg).slice(0, 5000) };
   // menu：私訊主人時附常用功能按鈕（精簡成 5 個，其他在「💎 選單」卡片裡）
   const buttons = rich && msg.flex && !msg.alt ? QUICK : quick_(rich && msg.buttons ? msg.buttons : menu ? MENU : null);
   const items = lineItems_(buttons);
   if (items.length) m.quickReply = { items: items };
-  const code = lineApi_('reply', { replyToken: replyToken, messages: (extra || []).concat([m]).slice(0, 5) });
+  let code = lineApi_('reply', { replyToken: replyToken, messages: (extra || []).concat([m]).slice(0, 5) });
   // 卡片被 LINE 拒絕時（畫面送不出去，按了沒反應），改用文字版再回一次，不讓使用者只看到沒反應
-  if (code !== 200 && m.type === 'flex') lineApi_('reply', { replyToken: replyToken, messages: [{ type: 'text', text: String(rich ? msg.text : msg).slice(0, 5000), quickReply: m.quickReply }] });
+  if (code !== 200 && m.type === 'flex') code = lineApi_('reply', { replyToken: replyToken, messages: [{ type: 'text', text: String(rich ? msg.text : msg).slice(0, 5000), quickReply: m.quickReply }] });
+  return code;
+}
+
+// 2026-12-22：回覆失敗（多半是處理太久、回覆權杖過期）就改用推播把文字補送給主人，不會整則都沒收到
+function replyOrPush_(uid, replyToken, msg, extra, menu) {
+  const code = reply_(replyToken, msg, extra, menu);
+  if (code !== 200 && uid) {
+    const text = String(msg && typeof msg === 'object' ? msg.text : msg).slice(0, 5000);
+    lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: text }]) }, { allow: true, tier: 'must' });
+  }
+  return code;
+}
+// 語音回覆另外用推播送（使用者 2026-12-22 選的做法；每則語音用 1 則推播額度，失敗就算了，文字已經送出）
+function lineVoiceLater_(uid, ans) {
+  const v = lineVoice_(ans);
+  if (v.length) lineApi_('push', { to: uid, messages: v }, { allow: true, tier: 'must', noFallback: true });
 }
 // LINE 快速回覆的按鈕列（已經過 quick_）轉成 items，最多 13 個
 function lineItems_(rows) {
@@ -5555,13 +5644,26 @@ function withQuick_(msgs, buttons) {
   if (last && !last.quickReply && items.length) last.quickReply = { items: items };
   return msgs;
 }
-function push_(to, text) {
-  lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) });
+function push_(to, text, tier) {
+  lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { allow: true, tier: tier || 'must' });
 }
 
 // 2026-12-16 優化（照 LINE 官方 Messaging API 與 line-bot-sdk 的重試做法）：推播帶 X-Line-Retry-Key，
 // 遇到 LINE 暫時出錯（5xx）或限流（429）用同一個 Key 重送一次，不會重複收到；409 代表上次其實已送出，當成功。
-function lineApi_(kind, payload) {
+function lineApi_(kind, payload, opts) {
+  // 2026-12-22 彥彬指示「沒必要的回報不要發官方 LINE」：發給彥彬本人的主動推播預設不推，只記錄；
+  // 只有白名單（每日回報、影片上傳／發佈最終結果、重試後仍失敗、需要決定的事、使用者要的結果）才加 allow: true 推送
+  // 2026-12-22 額度保護：成功類通知（tier: 'nice'）在剩餘額度不夠撐到月底時，不用 LINE，改走 Telegram（已由呼叫端送過的就略過）
+  if (kind === 'push' && payload && payload.to === prop_('OWNER_USER_ID') && opts && opts.allow && opts.tier === 'nice' && !lineQuotaHasRoom_()) {
+    console.log('額度保留給重要通知，這則不用 LINE：' + JSON.stringify(payload).slice(0, 200));
+    const tgO = prop_('TG_OWNER_CHAT_ID');
+    if (!opts.noFallback && tgO && prop_('TELEGRAM_BOT_TOKEN')) { try { tgSend_(tgO, lineFallbackText_(payload)); } catch (e) { console.error('Telegram 備援失敗：' + e); } }
+    return 200;
+  }
+  if (kind === 'push' && payload && payload.to === prop_('OWNER_USER_ID') && !(opts && opts.allow)) {
+    console.log('未推 LINE（例行回報，只記錄）：' + JSON.stringify(payload).slice(0, 300));
+    return 200;
+  }
   const headers = { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') };
   if (kind === 'push') headers['X-Line-Retry-Key'] = Utilities.getUuid();
   const send = () => UrlFetchApp.fetch('https://api.line.me/v2/bot/message/' + kind, {
@@ -5576,15 +5678,37 @@ function lineApi_(kind, payload) {
     code = res.getResponseCode();
     if (code === 409) code = 200;
   }
+  if (kind === 'push') { usageAdd_('LINE推播', 'LINE則數', lineMsgCount_(payload)); }   // 2026-12-21 用量查詢：每次主動推播記一則
   if (code !== 200) console.error('LINE ' + kind + ' 失敗：' + res.getContentText());
+  // 2026-12-22 LINE 額度用完或推送失敗：彥彬本人的訊息改由 Telegram 送出（同一則只送一次；已經會另外送 Telegram 的呼叫用 noFallback 略過）
+  const tgOwner = prop_('TG_OWNER_CHAT_ID');
+  if (kind === 'push' && code !== 200 && !(opts && opts.noFallback) && payload && payload.to === prop_('OWNER_USER_ID') && tgOwner && prop_('TELEGRAM_BOT_TOKEN')) {
+    try { tgSend_(tgOwner, lineFallbackText_(payload)); } catch (e) { console.error('Telegram 備援失敗：' + e); }
+  }
+  if (kind === 'push' && code === 200) { lineQuotaCount_(lineMsgCount_(payload)); usageSyncLineQuota_(); }   // 記額度；每小時最多一次寫進「LINE用量」分頁
   return code;
 }
 
+// LINE 額度是「每則訊息」計算：一次推播含幾則 message 就算幾則
+function lineMsgCount_(payload) { return Math.max(1, ((payload && payload.messages) || []).length); }
+
+// LINE 送不出去時，把內容轉成 Telegram 文字（圖卡只留說明）
+function lineFallbackText_(payload) {
+  const parts = (payload.messages || []).map(m => {
+    if (m.type === 'text') return m.text;
+    if (m.type === 'flex') return m.altText || '';
+    if (m.type === 'image') return '🖼️ 圖片（請到小乖主頁看）';
+    return '';
+  }).filter(Boolean);
+  return '（這則改由 Telegram 送）\n' + parts.join('\n').slice(0, 3800);
+}
+
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
-function checkReminders() {
-  try { withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }   // 日曆補同步（批次貼上後）
+function checkReminders_body() {
+  // 2026-12-22 節流：日曆補同步每 15 分鐘、IG 更新每 30 分鐘；提醒本身（下面）仍每 5 分鐘檢查
+  try { if (throttleDue_('gcal', 15 * 60000)) withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }
   try { kitWatch_(); } catch (e) { console.error(e); }
-  try { igRefresh_(); } catch (e) { console.error(e); }
+  try { if (throttleDue_('igRefresh', 30 * 60000)) igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   if ((!owner && !tgOwner) || !prop_('SHEET_ID')) return;
   const due = withLock_(() => {
@@ -5619,7 +5743,7 @@ function checkReminders() {
   });
   if (!due.msgs.length) return;
   const note = due.title + '提醒你：\n' + due.msgs.join('\n');
-  if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, note);
+  console.log(note);   // 2026-12-22 頻道每日提示改為只記錄，不推 LINE
   if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tgOwner, note);
 }
 
@@ -7163,7 +7287,7 @@ function wmDispatch_(url, region) {   // 觸發 watermark.yml，回傳 GitHub �
   });
   return res.getResponseCode();
 }
-function wmWatchFolder() {
+function wmWatchFolder_body() {
   const watch = DriveApp.getFolderById(wmFolderId_());
   const doneIt = watch.getFoldersByName(WM_DONE);
   const done = doneIt.hasNext() ? doneIt.next() : watch.createFolder(WM_DONE);
@@ -7813,10 +7937,10 @@ function igSchedule_(ms) {
   ScriptApp.newTrigger('igJob').timeBased().after(ms).create();
 }
 function igTell_(job, text) {
-  if (job.p === 'line') lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], QUICK) });
+  if (job.p === 'line') lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], QUICK) }, { allow: true });
   else tgSend_(job.to, text);
 }
-function igJob() {
+function igJob_body() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'igJob').forEach(t => ScriptApp.deleteTrigger(t));
   const job = igState_('IG_JOB');
   if (!job) return;
@@ -8264,6 +8388,18 @@ function fbSeePageVideo_(pg, cap, tries) {
   }
   return false;
 }
+// 2026-12-22 補上：YtUpload 每次上傳前呼叫，重查 FB_PENDING 裡「已送出但粉專列表還查不到」的影片。只查不重發；超過三天放棄並記錄。
+function fbRecheckPending_() {
+  let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
+  if (!pend.length) return;
+  const pg = prop_('FB_PAGE'), keep = [];
+  pend.forEach(p => {
+    if (Date.now() - (p.at || 0) > 3 * 86400000) { console.error('FB 待確認放棄（超過三天仍查不到）：' + (p.name || p.cap || '')); return; }
+    let seen = false; try { seen = fbSeePageVideo_(pg, p.cap, 1); } catch (e) { seen = false; }
+    if (!seen) keep.push(p);
+  });
+  setProp_('FB_PENDING', JSON.stringify(keep));
+}
 function fbFindPageVideo_(pg, marker, host, tok) {
   for (const edge of ['videos', 'video_reels']) {
     const j = metaCall_(host, 'get', pg + '/' + edge, { fields: 'id,description,published', limit: '25' }, tok);
@@ -8493,12 +8629,12 @@ function autoAsk_(t) {
   return autoStatus_();
 }
 // 觸發條件呼叫：寫文案 → 畫 7 張圖卡＋PDF（傳給你一份）→ 發到有設定的社群（IG、FB、Threads；TikTok 設定好圖卡才送草稿匣）
-function autoPostJob() {
+function autoPostJob_body() {
   if (prop_('AUTO_POST') !== 'on') return;
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (prop_('AUTO_DAY') === today) return;   // 一天只發一篇（重試的那次也不會重複）
   const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
-  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) });
+  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) }, { allow: true });
   // 上一次排的「5 分鐘後再試」觸發條件用完就刪掉（每天那個不動）
   const rid = prop_('AUTO_RETRY_ID');
   if (rid) { autoTriggers_().filter(x => x.getUniqueId() === rid).forEach(x => ScriptApp.deleteTrigger(x)); setProp_('AUTO_RETRY_ID', ''); }
@@ -8514,7 +8650,7 @@ function autoPostJob() {
     const w = kitWrite_(th.k);
     if (!LAST_KIT_) throw new Error(String(w && w.text || w).slice(0, 120));
     LAST_KIT_.style = kitThemeStyle_(th.k).n;   // 2026-10-17 使用者：五大主題各用配套款式
-    tell('🕗 自動發文：今天的主題是「' + autoName_(th) + '」，圖卡和 PDF 在下面，接著發到社群。');
+    console.log('自動發文開始：' + autoName_(th));   // 2026-12-22 開始的進度不推播，只記錄
     if (tg) kitTg_(tg); else kitLine_(line);
     const post = igState_('IG_LAST');
     if (!post || !post.items || !post.items.length) throw new Error('圖卡沒畫出來');
@@ -8645,4 +8781,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'e8f2778'; }
+function gasStampCode_() { return '5a7dd9d'; }

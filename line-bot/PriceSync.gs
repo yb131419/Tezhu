@@ -21,7 +21,7 @@ function priceSyncOn() {
 }
 
 // 由時間觸發器執行（8:30），也可以在編輯器手動執行測試
-function priceSyncRun() {
+function priceSyncRun_body() {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
   let src;
   try {
@@ -122,10 +122,10 @@ function toNum_(v) {
 function notifyOwner_(msg) {
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   try {
-    if (owner) push_(owner, msg.slice(0, 4900));
+    console.log(msg.slice(0, 4900));   // 2026-12-22 例行同步結果只記錄，不推 LINE
     if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tgOwner, msg.slice(0, 4000));
   } catch (e) { console.error('價目表同步推播失敗：' + e); }
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampPriceSync_() { return '0313b60'; }
+function gasStampPriceSync_() { return '820d20c'; }

@@ -175,16 +175,17 @@ function tradeTriggersCleanupOnce_() {
   store.setProperty('TRADE_TRIGGERS_REMOVED', '1');
 }
 // 入口：每小時的排程與手動執行都用這個。LockService 避免手動與排程同時跑。
-function ytUploadNow() {
-  try { museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-19：每 15 分鐘確認監看還在（沒有才裝），不用人工執行
+function ytUploadNow_body() {
+  try { if (throttleDue_('museEnsure', 60 * 60000)) museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-22：改每小時確認一次
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
-  try { cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  try { if (throttleDue_('cloudVideo', 60 * 60000)) cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  const dailyDue = ytDailyDue_();   // 2026-12-22 分類資料夾、播放清單、頻道說明、只留最近 7 集：每天只做一次（上傳本身仍每 15 分鐘）
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
-    ytChannelDescCheck_();
+    if (dailyDue) ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
@@ -201,13 +202,15 @@ function ytUploadNow() {
     try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
+    try { ytRequeueOnce_(); } catch (e) { console.error('EP55 移回失敗：' + e); }
+    try { ytOrphanDaily_(); } catch (e) { console.error('已上傳檢查失敗：' + e); }
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
-    try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
-    try { socTokenEnsure_(); } catch (e) { console.error('權杖檢查觸發器失敗：' + e); }
-    try { thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
-    try { srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
-    try { smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
+    try { if (throttleDue_('socCardEnsure', 60 * 60000)) socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
+    try { if (throttleDue_('socTokenEnsure', 60 * 60000)) socTokenEnsure_(); } catch (e) { console.error('權杖檢查觸發器失敗：' + e); }
+    try { if (throttleDue_('thDailyEnsure', 60 * 60000)) thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
+    try { if (throttleDue_('srSync', 60 * 60000)) srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
+    try { if (throttleDue_('smSync', 60 * 60000)) smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
     try { cpiSync_(); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }
     pdlCheck_();   // PdfLibrary.gs：彥彬PDF總整理（列出＋合併；文字抽取由 5 分鐘觸發器接著做）
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
@@ -216,9 +219,9 @@ function ytUploadNow() {
     const started = Date.now();
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
     const folder = ytFolder_();
-    ytEnsureCatFolders_(folder);
-    try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 7 集失敗：' + e); }
-    try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); }
+    if (dailyDue) ytEnsureCatFolders_(folder);
+    if (dailyDue) { try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 7 集失敗：' + e); } }
+    if (dailyDue) { try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); } }
     const out = [];
     for (let i = 0; i < 50; i++) {          // 50 只是保險上限，正常用不到
       const r = ytStep_(folder, started);
@@ -810,8 +813,20 @@ function ytUpErr_(res) {
 }
 
 // 傳到使用者的 LINE 與 Telegram（沒設定的就略過）
-function ytNotify_(text) {
-  try { const uid = prop_('OWNER_USER_ID'); if (uid) push_(uid, text); } catch (e) { console.error('LINE 通知失敗：' + e); }
+function ytNotify_(text, quiet) {
+  // 2026-12-22 減少無意義通知：例行資訊（ℹ️、例行完成）只寫紀錄不推播；失敗、需要決定的才推
+  if (quiet || String(text).indexOf('ℹ️') === 0) { console.log(text); return; }
+  // 2026-12-22 同一件事一天只通知一次（例如「放在根目錄」「沒有分類」每 15 分鐘會出現一次，之前會一直洗版）
+  try {
+    const day = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+    let seen = {}; try { seen = JSON.parse(prop_('YT_NOTIFY_SEEN') || '{}'); } catch (e) { seen = {}; }
+    if (seen.day !== day) seen = { day: day, keys: [] };
+    const key = String(text).slice(0, 80);
+    if (seen.keys.indexOf(key) >= 0) { console.log('今天已通知過，略過：' + key); return; }
+    seen.keys.push(key); seen.keys = seen.keys.slice(-200);
+    setProp_('YT_NOTIFY_SEEN', JSON.stringify(seen));
+  } catch (e) { console.error('通知去重失敗：' + e); }
+  try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true, tier: /^(✅|📤|🎉)/.test(String(text)) ? 'nice' : 'must' }); } catch (e) { console.error('LINE 通知失敗：' + e); }
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
 }
 
@@ -867,7 +882,7 @@ function ytTikTokCaption_(st) {
 }
 function ytTikTokQueue_(st, started) {
   if (!prop_('TK_REFRESH')) return;   // TikTok 還沒連結：不排隊，通知裡會提醒
-  const item = { id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st) };
+  const item = { id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st), publishAt: st.publishAt || '' };
   if (Date.now() - started > 2.5 * 60 * 1000) {   // 時間不夠：排進佇列，下一次再送
     let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     q.push(item); setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
@@ -888,12 +903,12 @@ function ytTkLog_(item, mode, result) {
       mode === 'draft' ? '草稿匣' : mode === 'publish' ? '直接發佈（僅自己可見）' : '', result]);
   } catch (e) { console.error('TikTok 紀錄寫入失敗：' + e); }
 }
-// 2026-12-19 彥彬指示「TikTok 改成跟小紅書一樣」：程式不再直接呼叫 TikTok 發佈 API，改開小莫任務單（存草稿、不發布），
-// 小莫存好草稿後回報，發佈由彥彬自己在 TikTok 按。
+// 2026-12-22 彥彬選「是，每集自動排定」：TikTok 與小紅書每集由小莫排定公開，時間與該集 YouTube 相同；每集只排一次，排之前先查重複。
+// 程式仍不直接呼叫 TikTok 發佈 API，只開小莫任務單；小莫排定後回報。
 function ytTikTokSendOne_(item) {
   if (!item.redo && ytTkDone_().indexOf(item.id) >= 0) return;   // 已經開過單，不重複
   try {
-    museTkTaskCard_({ fileId: item.id, name: item.name, caption: item.cap });
+    museTkTaskCard_({ fileId: item.id, name: item.name, caption: item.cap, publishAt: item.publishAt });
     const d = ytTkDone_(); if (d.indexOf(item.id) < 0) { d.push(item.id); setProp_(YT_TK_DONE_KEY_, JSON.stringify(d.slice(-100))); }
     socLog_('tk', item.name, 'wait', '待小莫處理');
   } catch (e) {
@@ -901,8 +916,27 @@ function ytTikTokSendOne_(item) {
     ytNotify_('⚠️ ' + item.name + ' 的 TikTok 小莫任務單開單失敗：' + why + '\n（YouTube 已正常上傳）');
   }
 }
-// TikTok 小莫任務單（2026-12-19，比照 museXhsTaskCard_）：在雲端硬碟「Muse交接／任務單」開一張【待執行】單，
-// 內含影片連結與 TikTok 文案；小莫到 TikTok 網頁版上傳成草稿（不發布），附草稿截圖回報。
+// 2026-12-22 改為自動排定：任務單說明小莫到 TikTok 網頁版排定公開，時間與該集 YouTube 相同（publishAt），只排一次、排前先查重複。
+// 小莫只在排定失敗、需要登入或掃碼、審核沒過時通知彥彬。
+function museAutoSchedLines_(plat, publishAt, ytLink) {
+  const when = publishAt
+    ? '排定公開時間：' + publishAt + '（台北時間，與該集 YouTube 公開時間相同）'
+    : '排定公開時間：與該集 YouTube 公開時間相同（沒有寫明時間時，請先到 YouTube 後台查該集的排程時間）';
+  return [
+    '- 目標：到' + plat + '網頁版，把這支影片排定公開（不是存草稿），附排定頁截圖回報。',
+    '- ' + when,
+    ytLink ? '- YouTube 連結：' + ytLink : '',
+    '- 規則：',
+    '  1. 每集只排一次。排之前先查「' + plat + '」的排程或內容列表，若這集已經排好，就不再排，直接回報「已存在」。',
+    '  2. 只有排定失敗、需要登入或掃碼、審核沒過，才通知彥彬；其他小進度不回報。',
+    '  3. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
+    '  4. 不提佛；文案不放網址（小紅書外部連結會降低觸及）。',
+    '- 驗收：排定好後，附排定頁截圖存進「回報」資料夾，寫明檔名、排定時間與時間。',
+    '- 回報格式：已排定（是／否）、排定時間、截圖檔名；失敗就寫原因。',
+  ].filter(x => x !== '');
+}
+// TikTok 小莫任務單（2026-12-19 起，2026-12-22 改為自動排定）：在雲端硬碟「Muse交接／任務單」開一張【待執行】單，
+// 內含影片連結與 TikTok 文案；小莫到 TikTok 網頁版排定公開。
 function museTkTaskCard_(st) {
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
   const it = root.getFoldersByName('任務單');
@@ -913,11 +947,10 @@ function museTkTaskCard_(st) {
   const title = '【待執行】' + today + '-TikTok-' + label + '.md';
   const cap = String(st.caption || '').trim() || '（沒有 TikTok 文案，請先補劇本裡的 TikTok 段落）';
   const body = [
-    '# 任務單：' + (st.name || st.fileId) + ' TikTok 存草稿',
+    '# 任務單：' + (st.name || st.fileId) + ' TikTok 排定公開',
     '',
     '狀態：【待執行】（由小乖自動開單，' + (st.videoId ? '影片已上傳 YouTube' : '影片來源見下方') + '）',
     '',
-    '- 目標：到 TikTok 網頁版，把這支影片上傳成草稿（不發布），附草稿截圖回報。',
     '- 影片檔（雲端硬碟）：https://drive.google.com/file/d/' + st.fileId + '/view',
     st.videoId ? '- YouTube 連結（公開時間前是私人）：https://youtu.be/' + st.videoId : '',
     '',
@@ -926,12 +959,7 @@ function museTkTaskCard_(st) {
     cap,
     '```',
     '',
-    '- 限制：',
-    '  1. 只存草稿，不按「發布」。發布由彥彬在 TikTok 檢查後自己按。',
-    '  2. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
-    '  3. 不提佛。',
-    '- 驗收：草稿存好後，附草稿頁截圖存進「回報」資料夾，寫明檔名與時間。',
-    '- 回報格式：已存草稿（是／否）、截圖檔名、遇到的問題（沒有就寫沒有）。',
+    ...museAutoSchedLines_('TikTok', st.publishAt, null),
     ''
   ].filter(x => x !== '').join('\n');
   tasks.createFile(title, body, 'text/markdown');
@@ -971,7 +999,7 @@ function ytTkBackfillOnce_() {
   let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   found.forEach(x => { if (!q.some(y => y.id === x.id)) q.push(x); });
   setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
-  ytNotify_('🎵 TikTok 補送：' + found.map(x => x.name).join('、') + ' 已排進佇列，接下來會一支一支送。');
+  ytNotify_('🎵 TikTok 補送：' + found.map(x => x.name).join('、') + ' 已排進佇列，接下來會一支一支送。', true);
 }
 
 /* ---- IG Reels 同步（2026-12-09）：影片在 YouTube 排定的公開時間到了，同一支影片也發到 IG Reels。
@@ -1149,10 +1177,10 @@ function threadsFixReply() {
   let rep;
   try { rep = thCall_('get', post.id + '/replies', { fields: 'id,text' }); }
   catch (e) { ytNotify_('⚠️ 無法確認 ' + EP + ' 的 Threads 是否已有回覆，為了不重複發，這次先不補：' + String(e.message).slice(0, 160)); return '無法確認'; }
-  if ((rep.data || []).length) { ytNotify_(EP + ' 的 Threads 第一則回覆已經有了，不用補。'); return '已有回覆'; }
+  if ((rep.data || []).length) { ytNotify_(EP + ' 的 Threads 第一則回覆已經有了，不用補。', true); return '已有回覆'; }
   const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: post.id });
   thCall_('post', th + '/threads_publish', { creation_id: rc.id });
-  ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
+  ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。', true);
   return '已補上';
 }
 // 一次性（2026-12-13）：若熙版真誠同行 EP01–EP08 劇本刪除前，完整備份到試算表「神對話劇本歷史」分頁（從刪除前的 commit 讀）
@@ -1223,7 +1251,7 @@ function ytThReplyFixOnce_() {
   if ((rep.data || []).length) return;
   const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: post.id });
   thCall_('post', th + '/threads_publish', { creation_id: rc.id });
-  ytNotify_('✅ ' + label + ' 的 Threads 第一則回覆已補上。');
+  ytNotify_('✅ ' + label + ' 的 Threads 第一則回覆已補上。', true);
 }
 // 一次性自動補發 EP41 的 IG（2026-12-09）：改用網址讓 Meta 抓影片後，下一次檢查自動排進 IG，不用手動執行。
 // 2026-12-10：一次性補發的時間誤用「現在」，EP42 提早發到 IG，彥彬已刪掉。
@@ -1393,7 +1421,7 @@ function ytIgKickLater_(ms) {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ytIgKick').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('ytIgKick').timeBased().after(ms).create();
 }
-function ytIgKick() {
+function ytIgKick_body() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ytIgKick').forEach(t => ScriptApp.deleteTrigger(t));
   ytIgKickLocked_();
 }
@@ -1551,7 +1579,7 @@ function ytCoverExportBytes_(seriesDir, key) {
       if (res.getResponseCode() === 200) {
         const bytes = res.getContent();
         try { ytCoverSaveToDrive_(seriesDir, key, bytes); }
-        catch (e) { console.error('封面存雲端失敗：' + e); ytNotify_('⚠️ 封面存雲端硬碟失敗：' + seriesDir + ' ' + key + '\n' + String((e && e.message) || e).slice(0, 150)); }
+        catch (e) { console.error('封面存雲端失敗：' + e); ytNotify_('⚠️ 封面存雲端硬碟失敗：' + seriesDir + ' ' + key + '\n' + String((e && e.message) || e).slice(0, 150), true); }
         return bytes;
       }
       console.error('封面匯出網址失效 HTTP ' + res.getResponseCode() + '，改讀雲端硬碟');
@@ -1734,7 +1762,7 @@ function ytTryPreviewThumb_(fileId, videoId) {
   ytSetThumb_(videoId, r.getBlob().getBytes());
   return true;
 }
-function ytRetryThumbs() {
+function ytRetryThumbs_body() {
   const list = ytThumbPendingLoad_();
   const rest = [];
   list.forEach(item => {
@@ -1766,7 +1794,9 @@ function ytCoverRows_() {
   if (!sh) return { sh: null, rows: out };
   sh.getDataRange().getValues().forEach((r, i) => {
     if (i === 0) return;
-    const s = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase();
+    // A 欄寫中文系列名也認得（2026-12-22：寫成「與神對話」時配不到影片，封面一直沒換）
+    const s0 = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase();
+    const s = /與神對話|神對話/.test(s0) ? 'shen' : /真誠同行/.test(s0) ? 'zhenchen' : s0.toLowerCase();
     if (!s || !/^EP\d{2}$/.test(k) || String(r[4]).indexOf('新版') < 0) return;
     out.push({ row: i + 1, series: s, key: k, url: String(r[2] || '').trim(), ver: String(r[3] || '').trim(), g: String(r[6] || '') });
   });
@@ -1808,6 +1838,7 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   const pauseUntil = Number(prop_('COVER_THUMB_PAUSE_UNTIL') || 0);
   const paused = Date.now() < pauseUntil;
   let hitLimit = false;
+  const finalFails = [];
   if (todo.length && !paused) {
     const vids = ytMyVideoKeys_();   // { 'shen:EP01': videoId }
     todo.forEach(r => {
@@ -1833,6 +1864,7 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
         const n = ((r.g.match(/換封面失敗×(\d)/) || [])[1] | 0) + 1;
         r.g = base + '｜換封面失敗×' + n + '：' + msg; thumbFail++;
         failLines.push('❌ 換封面 ' + r.key + '（第 ' + n + ' 次）：' + msg);
+        if (n >= 3) finalFails.push(r.key);   // 2026-12-22 只有重試三次還失敗才算最終失敗
       }
       sh.getRange(r.row, 7).setValue(r.g);
     });
@@ -1856,7 +1888,8 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   if (remain > 0 && !hitLimit) text += '\n⏳ 還有 ' + remain + ' 集，15 分鐘後自動接著做';
   if (waiting > 0) text += '\n（' + waiting + ' 集影片還沒上傳，上傳後自動換）';
   // 有失敗一定馬上通知；全部成功時只在這一批做完（沒有剩下的）才通知一次，避免洗版
-  if (failLines.length || hitLimit || remain <= 0 || manual) ytNotify_(text);
+  // 2026-12-22：中途進度與會自動重試的失敗不推播；全部做完、或重試三次仍失敗、或手動執行才通知一次
+  if (finalFails.length || (remain <= 0 && !hitLimit) || manual) ytNotify_(text);
   return text;
 }
 // 自己頻道的影片 → { '系列:EPnn': videoId }（用上傳清單，每頁只花 1 單位配額）
@@ -2089,7 +2122,7 @@ function socCardText_(rows, title) {
 // 由時間觸發器執行（每天 13:00、22:00）；也可在編輯器手動執行 socCardReport 立即看一次
 // 測試（2026-12-11 彥彬「先發一次測試的給我」）：照樣畫圖卡傳出，但不更新「上次回報時間」，不影響 13:00／22:00 正式回報
 function socCardTest() { return socCardReport(true); }
-function socCardReport(test, opt) {
+function socCardReport_body(test, opt) {
   test = test === true; opt = opt || {};
   const now = Date.now();
   const wk = '日一二三四五六'.charAt(Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'u')) % 7);
@@ -2135,7 +2168,7 @@ function socTokenExpiry_(tok) {
     return typeof d.expires_at === 'number' ? d.expires_at : null;
   } catch (e) { return null; }
 }
-function socTokenCheck() {
+function socTokenCheck_body() {
   const bad = [], soon = [];
   const WARN_MS = 14 * 86400000;
   const check = (name, fn, tok) => {
@@ -2150,8 +2183,81 @@ function socTokenCheck() {
   const lines = [];
   if (bad.length) lines.push('❌ 權杖已失效（今晚的發文會失敗）：\n' + bad.join('\n') + '\n請重新產生權杖，傳「設定 IG金鑰」「設定 Threads金鑰」「設定 FB金鑰」再設定一次。');
   if (soon.length) lines.push('⏳ 權杖快到期，請提前延長：\n' + soon.join('\n'));
-  ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'));
+  ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'), !/⚠️|❌/.test(lines.join('')));
   return lines.join('\n');
+}
+
+// 2026-12-22 修正（EP55 沒上傳）：上傳程式只看分類資料夾，直接放進「已上傳」的影片不會被上傳，原本沒有任何提醒。
+// 每天檢查一次：「已上傳」裡的集數，若頻道上查不到，就通知一次（只通知，不自動上傳）。
+function ytChannelEpSet_() {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const set = {};
+  let token = '';
+  for (let i = 0; i < 4; i++) {
+    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
+    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
+    if (sr.getResponseCode() !== 200) throw new Error('查詢頻道影片失敗：' + ytUpErr_(sr));
+    const j = JSON.parse(sr.getContentText() || '{}');
+    (j.items || []).forEach(x => {
+      const m = String((x.snippet && x.snippet.title) || '').match(/EP\s*(\d{1,2})/i);
+      if (m) set['EP' + ('0' + m[1]).slice(-2)] = true;
+    });
+    token = j.nextPageToken || '';
+    if (!token) break;
+  }
+  return set;
+}
+function ytOrphanDaily_() {
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  if (prop_('ORPHAN_CHECK_DAY') === today) return;
+  setProp_('ORPHAN_CHECK_DAY', today);
+  const chan = ytChannelEpSet_();
+  const noted = ytNotedLoad_();
+  const folder = ytFolder_();
+  const subs = folder.getFolders();
+  const lines = [];
+  while (subs.hasNext()) {
+    const cat = subs.next();
+    if (!ytCatOf_(cat.getName())) continue;
+    const done = cat.getFoldersByName(YT_UP_DONE_NAME_);
+    if (!done.hasNext()) continue;
+    const fit = done.next().getFiles();
+    while (fit.hasNext()) {
+      const f = fit.next();
+      const key = ytEpKey_(f.getName());
+      if (!key || key === 'LONG' || !/\.(mp4|mov)$/i.test(f.getName())) continue;
+      if (chan[key]) continue;
+      const k = 'orphan:' + f.getId();
+      if (noted.indexOf(k) >= 0) continue;
+      noted.push(k);
+      lines.push('・' + cat.getName() + ' ' + key + '（' + f.getName() + '）');
+    }
+  }
+  if (noted.length) ytNotedSave_(noted);
+  if (lines.length) ytNotify_('⚠️ 「已上傳」裡有影片，但頻道上查不到，所以不會自動上傳：\n' + lines.join('\n') + '\n如果要上傳，請把檔案移回分類資料夾（例如「與神對話」）。');
+}
+// 2026-12-22 一次性（彥彬指示）：EP55 直接放進「已上傳」，移回「與神對話」讓原本流程上傳（排 12/24 21:00）。
+// 移之前先確認頻道上沒有 EP55，避免重複上傳。
+const YT_REQUEUE_TAG_ = 'requeue-ep55-2026-12-22';
+function ytRequeueOnce_() {
+  if (prop_('REQUEUE_ONCE') === YT_REQUEUE_TAG_) return;
+  const file = DriveApp.getFileById('1Y7tt5Gh8b8oKLx3aD3Icw_nRMN3Jv6K9');
+  const parents = file.getParents();
+  if (!parents.hasNext()) return;
+  const done = parents.next();
+  if (done.getName() !== YT_UP_DONE_NAME_) { setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_); return; }
+  const gp = done.getParents();
+  if (!gp.hasNext()) return;
+  const cat = gp.next();
+  if (ytChannelEpSet_().EP55) {
+    setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
+    ytNotify_('⚠️ EP55 頻道上已經有影片，沒有重新上傳，請確認是否重複。');
+    return;
+  }
+  cat.addFile(file);
+  done.removeFile(file);
+  setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
+  ytNotify_('📤 EP55 已從「已上傳」移回「' + cat.getName() + '」，下一輪自動上傳（排 12/24 21:00）。');
 }
 
 // 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 7 支，其餘移到垃圾桶（30 天內可還原）。
@@ -2176,11 +2282,12 @@ function ytKeepLatest_(folder) {
     list.sort((a, b) => b.n - a.n);
     list.slice(YT_KEEP_LATEST_).forEach(x => { x.f.setTrashed(true); out.push(x.f.getName()); });
   }
-  if (out.length) ytNotify_('🗑️ 只保留最近 7 集，已移到垃圾桶（30 天內可還原）：' + out.join('、'));
+  if (out.length) ytNotify_('🗑️ 只保留最近 7 集，已移到垃圾桶（30 天內可還原）：' + out.join('、'), true);
   return out;
 }
 
-// 2026-12-19：小紅書沒有給個人創作者的公開上傳 API，所以改由小莫用網頁版把影片存進草稿（不發布）。
+// 2026-12-19：小紅書沒有給個人創作者的公開上傳 API，所以改由小莫用網頁版操作。
+// 2026-12-22 改為自動排定：時間與該集 YouTube 相同，每集只排一次，排前先查重複；只在失敗、要登入或掃碼、審核沒過時通知。
 // 每集上傳成功後，在雲端硬碟「Muse交接／任務單」自動開一張【待執行】任務單，內含影片連結與劇本裡的小紅書文案。
 // 封面還沒有時寫「待補」，之後由封面流程補上連結。
 function museXhsTaskCard_(st) {
@@ -2193,11 +2300,10 @@ function museXhsTaskCard_(st) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
   const title = '【待執行】' + today + '-小紅書-' + (st.epKey || st.name) + '.md';
   const body = [
-    '# 任務單：' + (st.epKey || st.name) + ' 小紅書存草稿',
+    '# 任務單：' + (st.epKey || st.name) + ' 小紅書排定公開',
     '',
     '狀態：【待執行】（由小乖自動開單，影片已上傳 YouTube）',
     '',
-    '- 目標：到小紅書網頁版，把這支影片存進草稿（不發布），附草稿截圖回報。',
     '- 影片檔（雲端硬碟）：https://drive.google.com/file/d/' + st.fileId + '/view',
     '- YouTube 連結（公開時間前是私人）：https://youtu.be/' + st.videoId,
     '- 封面（Canva 設計，可下載 PNG）：' + (ytCoverLink_(st) || '待補（新版封面到位後會補上連結）'),
@@ -2207,12 +2313,7 @@ function museXhsTaskCard_(st) {
     xhs,
     '```',
     '',
-    '- 限制：',
-    '  1. 只存草稿，不按「發布」。發布由彥彬在 App 檢查後自己按。',
-    '  2. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
-    '  3. 不提佛、不放網址在文案裡（小紅書外部連結會降低觸及）。',
-    '- 驗收：草稿存好後，附草稿頁截圖存進「回報」資料夾，寫明檔名與時間。',
-    '- 回報格式：已存草稿（是／否）、截圖檔名、遇到的問題（沒有就寫沒有）。',
+    ...museAutoSchedLines_('小紅書', st.publishAt, null),
     ''
   ].join('\n');
   tasks.createFile(title, body, 'text/markdown');

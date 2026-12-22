@@ -33,7 +33,8 @@ function thPad_(n) { return (n < 10 ? '0' : '') + n; }
 function thNum_(v) { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s ? Number(s) : 0; }
 function thTell_(text) {
   const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
-  try { tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) }); } catch (e) { console.error('通知失敗：' + e); }
+  // 2026-12-22 例行 Threads 結果併入每日回報，不另外推 LINE
+  try { if (tg) tgSend_(tg, text); else console.log(text); } catch (e) { console.error('通知失敗：' + e); }
 }
 
 // ytUploadNow 每 15 分鐘呼叫：確保 thTick 觸發器存在；第一次換版時清掉舊的 thDailyRun／thDailyPlan 觸發器
@@ -74,7 +75,7 @@ function thSched_() {
 }
 
 // 每 5 分鐘：有到時間的場次就跑一個
-function thTick() {
+function thTick_body() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(2000)) return;
   try {

@@ -18,12 +18,17 @@ function museEnsureTrigger_() {
   museWatchInstall();
 }
 
-function museWatch() {
+function museWatch_body() {
+  try { lineQuotaCache_(); usageSyncLineQuota_(); } catch (e) { console.error('LINE 用量同步失敗：' + e); }   // 2026-12-22 每 5 分鐘順便寫一次官方額度（每小時實際寫入一次）
   // 2026-12-22 彥彬指示「放單後多久沒接就提醒」：先查有沒有放了太久沒回報的任務單（只提醒一次）
-  try { museStaleCheck_(); } catch (e) { console.error('小莫未接單檢查失敗：' + e); }
+  try { schedSync_(); } catch (e) { console.error('排程用量同步失敗：' + e); }
+  // 2026-12-22 未接單檢查改每 15 分鐘（新回報仍每 5 分鐘看）
+  if (Date.now() - Number(prop_('MUSE_STALE_AT') || 0) >= 15 * 60000) { setProp_('MUSE_STALE_AT', String(Date.now())); try { museStaleCheck_(); } catch (e) { console.error('小莫未接單檢查失敗：' + e); } }
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
   const it = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
   if (!it.hasNext()) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
+  // 2026-12-22 節流：完整掃描回報資料夾每 15 分鐘一次（小莫回報最多晚 15 分鐘被看到，不會漏）
+  if (!throttleDue_('museRepScan', 15 * 60000)) return 'scan_skipped';
   const seen = Number(prop_('MUSE_REPORT_SEEN') || 0);
   const newOnes = [];
   const fi = it.next().getFiles();
@@ -214,17 +219,42 @@ function museFileText_(f) {
 // 已完成（【完成】）、作廢（【作廢】）、已過時（【已過時】）的單不查；不是任務編號開頭（例如 00-說明）的檔也不查。
 const MUSE_STALE_MIN_ = 60;
 const MUSE_STALE_MAX_AGE_H_ = 48;   // 只查 48 小時內放的單，避免舊單一直提醒
+// 小莫的長期任務（每 2 小時重複執行），回報檔名不會同名，不列入超時提醒；名稱以【長期】開頭的也不查
+const MUSE_STALE_SKIP_TOKENS_ = ['20261221-XL-001'];
 function museStaleNorm_(name) {
   return String(name).replace(/^【[^】]*】/, '').replace(/\.md$/i, '')
     .replace(/_(卡點)?(回報|驗收|收到)$/, '').replace(/[「」『』\s]/g, '');
+}
+// 任務編號：去掉【】前綴後，取「日期-編號」（例：20261222-008、20261222-XL-002）
+function museStaleToken_(name) {
+  const m = String(name).replace(/^【[^】]*】/, '').match(/^\d{8}-(?:[A-Za-z]+-)?\d+/);
+  return m ? m[0] : '';
+}
+// 放單之後修改過的回報（最多看 30 個），內文有提到編號（或「任務 008」這種寫法）就算已接單
+function museStaleMentioned_(repFiles, tok, createdMs) {
+  let n = 0;
+  for (let i = 0; i < repFiles.length && n < 30; i++) {
+    const f = repFiles[i];
+    if (f.getLastUpdated().getTime() < createdMs) continue;
+    n++;
+    try {
+      const mt = f.getMimeType() || '';
+      if (!/text|json/.test(mt) && !/\.(md|txt|json|csv)$/i.test(f.getName())) continue;
+      const txt = f.getBlob().getDataAsString('UTF-8');
+      const tail = tok.replace(/^\d{8}-/, '');   // 例：008、XL-002；小莫常寫成「任務 008」
+      if (txt.indexOf(tok) >= 0 || txt.indexOf('任務 ' + tail) >= 0) return true;
+    } catch (e) { /* 讀不到就略過 */ }
+  }
+  return false;
 }
 function museStaleCheck_() {
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
   const tIt = root.getFoldersByName('任務單'), rIt = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
   if (!tIt.hasNext() || !rIt.hasNext()) return 'no_folder';
   const reported = {};
+  const repFiles = [];
   const rf = rIt.next().getFiles();
-  while (rf.hasNext()) reported[museStaleNorm_(rf.next().getName())] = true;
+  while (rf.hasNext()) { const f = rf.next(); reported[museStaleNorm_(f.getName())] = true; repFiles.push(f); }
   const now = Date.now();
   const sent = (() => { try { const a = JSON.parse(prop_('MUSE_STALE_SENT') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
   const late = [];
@@ -232,11 +262,16 @@ function museStaleCheck_() {
   while (tf.hasNext()) {
     const f = tf.next(), n = f.getName();
     if (/^【(完成|作廢|已過時)】/.test(n)) continue;
+    if (/^【長期】/.test(n)) continue;
     if (!/^(【待執行】)?\d{8}/.test(n)) continue;
     const age = now - f.getDateCreated().getTime();
     if (age < MUSE_STALE_MIN_ * 60000 || age > MUSE_STALE_MAX_AGE_H_ * 3600000) continue;
     if (reported[museStaleNorm_(n)]) continue;
     if (sent.indexOf(f.getId()) >= 0) continue;
+    const tok = museStaleToken_(n);
+    if (MUSE_STALE_SKIP_TOKENS_.indexOf(tok) >= 0 || /-XL-001/.test(n)) continue;   // 2026-12-22 例行搜集併入 9:30 每日回報，不逐次提醒
+    // 小莫的回報檔名可能跟任務單不同，所以再看：放單後的回報裡，內文有沒有提到這張單的編號（例如 20261222-008）
+    if (tok && museStaleMentioned_(repFiles, tok, f.getDateCreated().getTime())) continue;
     late.push({ id: f.getId(), name: n, mins: Math.round(age / 60000) });
   }
   if (!late.length) return 'all_picked_up';
