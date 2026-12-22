@@ -876,7 +876,11 @@ function ytNotify_(text, quiet) {
     seen.keys.push(key); seen.keys = seen.keys.slice(-200);
     setProp_('YT_NOTIFY_SEEN', JSON.stringify(seen));
   } catch (e) { console.error('通知去重失敗：' + e); }
-  try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true, tier: /^(✅|📤|🎉)/.test(String(text)) ? 'nice' : 'must' }); } catch (e) { console.error('LINE 通知失敗：' + e); }
+  // 2026-12-23 彥彬「停在發佈的那一則就好」：例行成功通知（✅ 📤 🎉 開頭）不推 LINE，只走 Telegram；
+  // 失敗、需要他決定或動手的事照舊推 LINE。影片發佈結果由「全平台發佈回報」圖卡負責，不經過這裡。
+  const okOnly = /^(✅|📤|🎉)/.test(String(text));
+  if (!okOnly) { try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true, tier: 'must' }); } catch (e) { console.error('LINE 通知失敗：' + e); } }
+  else console.log('例行成功通知不推 LINE：' + String(text).slice(0, 120));
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
 }
 
@@ -1994,7 +1998,9 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   if (waiting > 0) text += '\n（' + waiting + ' 集影片還沒上傳，上傳後自動換）';
   // 有失敗一定馬上通知；全部成功時只在這一批做完（沒有剩下的）才通知一次，避免洗版
   // 2026-12-22：中途進度與會自動重試的失敗不推播；全部做完、或重試三次仍失敗、或手動執行才通知一次
-  if (finalFails.length || (remain <= 0 && !hitLimit) || manual) ytNotify_(text);
+  // 2026-12-23 彥彬「停在發佈的那一則就好」：晚上 LINE 到「全平台發佈回報」為止，封面換成功不再推播（結果看表格 G 欄）；
+  // 只有重試三次仍失敗、或手動執行才通知。卡住另由每日卡住檢查通知。
+  if (finalFails.length || manual) ytNotify_(text);
   return text;
 }
 // 自己頻道的影片 → { '系列:EPnn': videoId }（用上傳清單，每頁只花 1 單位配額）
