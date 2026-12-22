@@ -8388,6 +8388,18 @@ function fbSeePageVideo_(pg, cap, tries) {
   }
   return false;
 }
+// 2026-12-22 補上：YtUpload 每次上傳前呼叫，重查 FB_PENDING 裡「已送出但粉專列表還查不到」的影片。只查不重發；超過三天放棄並記錄。
+function fbRecheckPending_() {
+  let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
+  if (!pend.length) return;
+  const pg = prop_('FB_PAGE'), keep = [];
+  pend.forEach(p => {
+    if (Date.now() - (p.at || 0) > 3 * 86400000) { console.error('FB 待確認放棄（超過三天仍查不到）：' + (p.name || p.cap || '')); return; }
+    let seen = false; try { seen = fbSeePageVideo_(pg, p.cap, 1); } catch (e) { seen = false; }
+    if (!seen) keep.push(p);
+  });
+  setProp_('FB_PENDING', JSON.stringify(keep));
+}
 function fbFindPageVideo_(pg, marker, host, tok) {
   for (const edge of ['videos', 'video_reels']) {
     const j = metaCall_(host, 'get', pg + '/' + edge, { fields: 'id,description,published', limit: '25' }, tok);
@@ -8769,4 +8781,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '30b0f74'; }
+function gasStampCode_() { return '5a7dd9d'; }
