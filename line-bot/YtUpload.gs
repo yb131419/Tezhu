@@ -1766,7 +1766,9 @@ function ytCoverRows_() {
   if (!sh) return { sh: null, rows: out };
   sh.getDataRange().getValues().forEach((r, i) => {
     if (i === 0) return;
-    const s = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase();
+    // A 欄寫中文系列名也認得（2026-12-22：寫成「與神對話」時配不到影片，封面一直沒換）
+    const s0 = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase();
+    const s = /與神對話|神對話/.test(s0) ? 'shen' : /真誠同行/.test(s0) ? 'zhenchen' : s0.toLowerCase();
     if (!s || !/^EP\d{2}$/.test(k) || String(r[4]).indexOf('新版') < 0) return;
     out.push({ row: i + 1, series: s, key: k, url: String(r[2] || '').trim(), ver: String(r[3] || '').trim(), g: String(r[6] || '') });
   });
