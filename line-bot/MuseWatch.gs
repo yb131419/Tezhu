@@ -19,6 +19,8 @@ function museEnsureTrigger_() {
 }
 
 function museWatch() {
+  // 2026-12-22 彥彬指示「放單後多久沒接就提醒」：先查有沒有放了太久沒回報的任務單（只提醒一次）
+  try { museStaleCheck_(); } catch (e) { console.error('小莫未接單檢查失敗：' + e); }
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
   const it = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
   if (!it.hasNext()) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
@@ -205,4 +207,49 @@ function museFileText_(f) {
     console.error('小莫回報內容讀取失敗：' + e);
     return '（讀取失敗，請按「開啟原檔」看）';
   }
+}
+
+// 2026-12-22：任務單放進「任務單」超過 MUSE_STALE_MIN_ 分鐘、「回報」裡還沒有同名回報，就提醒彥彬一次（每張單只提醒一次）。
+// 名稱比對：去掉【】前綴、「」與空白，去掉 .md 與 _回報／_收到／_卡點回報 後綴，再比對。
+// 已完成（【完成】）、作廢（【作廢】）、已過時（【已過時】）的單不查；不是任務編號開頭（例如 00-說明）的檔也不查。
+const MUSE_STALE_MIN_ = 60;
+const MUSE_STALE_MAX_AGE_H_ = 48;   // 只查 48 小時內放的單，避免舊單一直提醒
+function museStaleNorm_(name) {
+  return String(name).replace(/^【[^】]*】/, '').replace(/\.md$/i, '')
+    .replace(/_(卡點)?(回報|驗收|收到)$/, '').replace(/[「」『』\s]/g, '');
+}
+function museStaleCheck_() {
+  const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
+  const tIt = root.getFoldersByName('任務單'), rIt = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
+  if (!tIt.hasNext() || !rIt.hasNext()) return 'no_folder';
+  const reported = {};
+  const rf = rIt.next().getFiles();
+  while (rf.hasNext()) reported[museStaleNorm_(rf.next().getName())] = true;
+  const now = Date.now();
+  const sent = (() => { try { const a = JSON.parse(prop_('MUSE_STALE_SENT') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+  const late = [];
+  const tf = tIt.next().getFiles();
+  while (tf.hasNext()) {
+    const f = tf.next(), n = f.getName();
+    if (/^【(完成|作廢|已過時)】/.test(n)) continue;
+    if (!/^(【待執行】)?\d{8}/.test(n)) continue;
+    const age = now - f.getDateCreated().getTime();
+    if (age < MUSE_STALE_MIN_ * 60000 || age > MUSE_STALE_MAX_AGE_H_ * 3600000) continue;
+    if (reported[museStaleNorm_(n)]) continue;
+    if (sent.indexOf(f.getId()) >= 0) continue;
+    late.push({ id: f.getId(), name: n, mins: Math.round(age / 60000) });
+  }
+  if (!late.length) return 'all_picked_up';
+  const lines = late.slice(0, 5).map(x => '・' + x.name.replace(/\.md$/i, '') + '（放了 ' + x.mins + ' 分鐘）').join('\n');
+  const msg = '⏰ 小莫還沒回報這張任務單（超過 ' + MUSE_STALE_MIN_ + ' 分鐘）：\n' + lines +
+    '\n\n要不要請小莫優先接，或改派給別的方式處理？';
+  const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
+  let ok = false;
+  if (owner) { try { shenLinePush_(owner, [{ type: 'text', text: msg }]); ok = true; } catch (e) { console.error('未接單提醒 LINE 失敗：' + e); } }
+  if (tgOwner) { try { shenTgSend_(tgOwner, { text: msg }); ok = true; } catch (e) { console.error('未接單提醒 Telegram 失敗：' + e); } }
+  if (ok) {
+    late.forEach(x => sent.push(x.id));
+    setProp_('MUSE_STALE_SENT', JSON.stringify(sent.slice(-200)));
+  }
+  return ok ? 'alerted' : 'send_failed';
 }
