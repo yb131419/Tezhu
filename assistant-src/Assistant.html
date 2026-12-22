@@ -370,7 +370,7 @@
 
   /* ================= 精品質感層（Maison）：只改外觀，功能不變 ================= */
   :root{
-    --paper:#F3EEE5; --paper-2:#FFFDF8; --ink:#14120F; --ink-soft:#5B5246; --ink-faint:#A2967F;
+    --paper:#F3EEE5; --paper-2:#FFFDF8; --ink:#14120F; --ink-soft:#5B5246; --ink-faint:#776B56;
     --line:rgba(120,92,48,.16); --line-2:rgba(120,92,48,.08);
     --gold:#B08D57; --gold-soft:#DCC394; --gold-deep:#8A6A37; --gold-wash:rgba(176,141,87,.12);
     --onyx:linear-gradient(160deg,#25211B 0%,#12100D 70%);
@@ -474,6 +474,10 @@
   .day-label{font-family:var(--serif);letter-spacing:2px;color:var(--gold-deep);}
   .empty{font-family:var(--serif);letter-spacing:1px;background:transparent;border:1px solid var(--line);border-style:dashed;}
   .mini{border:1px solid var(--line);font-weight:600;}
+  .sync-note{display:flex;align-items:center;gap:14px;margin:18px 0 4px;padding:12px 12px 12px 18px;border-radius:18px;background:var(--paper-2);border:1px solid var(--gold);color:var(--ink);font-size:14px;line-height:1.6;}
+  .sync-note[hidden]{display:none;}
+  .sync-note span{flex:1;} .sync-note .mini{flex:0 0 auto;}
+  [role=button]:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 
   /* 對話 */
   .chat-head{background:rgba(18,16,13,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:0 0 24px 24px;
@@ -508,7 +512,7 @@
 
   /* ================= 黑色系列（右上 ☾／☀ 切換，記在這支手機） ================= */
   html[data-theme=dark]{color-scheme:dark;
-    --paper:#0F0D0B; --paper-2:#1A1713; --ink:#F3EEE5; --ink-soft:rgba(243,238,229,.72); --ink-faint:rgba(243,238,229,.45);
+    --paper:#0F0D0B; --paper-2:#1A1713; --ink:#F3EEE5; --ink-soft:rgba(243,238,229,.72); --ink-faint:rgba(243,238,229,.56);
     --line:rgba(220,195,148,.18); --line-2:rgba(220,195,148,.08); --gold-deep:#DCC394; --gold:#C9A56A; --gold-wash:rgba(201,165,106,.12);
     --shadow:0 1px 0 rgba(255,255,255,.03) inset, 0 14px 34px -16px rgba(0,0,0,.8);}
   html[data-theme=dark] body{background:
@@ -1104,6 +1108,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
       </div>
     </div>
 
+    <div class="sync-note" id="syncNote" role="status" hidden><span></span><button class="mini" type="button"></button></div>
     <div class="section-label">今天</div>
     <div class="today" id="todayBox"></div>
 
@@ -1571,34 +1576,11 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
   <section id="view-settings" class="view">
     <div class="ws-head">
       <button class="back" onclick="openView('home')">‹</button>
-      <div class="ws-title"><h2>設定</h2><p>接上 AI，小乖就能陪你聊天、幫你記事</p></div>
+      <div class="ws-title"><h2>設定</h2><p>連線、稱呼與資料備份</p></div>
     </div>
 
     <div class="note">
-      🔑 OpenAI 金鑰放在你自己的 Google Apps Script，不存在瀏覽器裡。對話內容經由你的 Apps Script 送到 OpenAI，其他資料只存在這台裝置的瀏覽器。開啟下方的「LINE／Telegram 與雲端同步」後，待辦、行程、提醒、筆記會另外存一份到你自己的 Google 試算表。<br>
-      ⚠️ 通行碼請勿分享給他人；外洩時到 Apps Script 的指令碼屬性換一組即可。
-    </div>
-
-    <div class="field">
-      <label>AI 代理網址（Google Apps Script）</label>
-      <input type="text" id="aiUrl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
-      <div class="hint">OpenAI 金鑰放在你的 Apps Script，不在瀏覽器。架設方式請看 GitHub 上的 ai-proxy/README.md。AI 集團、小乖共用這組設定，填一次就好。</div>
-    </div>
-
-    <div class="field">
-      <label>通行碼</label>
-      <div class="key-row">
-        <input type="password" id="aiPass" placeholder="Apps Script 的同步密碼或 AI_PASSCODE" autocomplete="off" spellcheck="false">
-        <button class="toggle-key" onclick="toggleKey()" id="toggleKeyBtn">顯示</button>
-      </div>
-    </div>
-
-    <div class="field">
-      <label>使用模型</label>
-      <select id="modelSel">
-        <option value="luna-fast">⚡ 快速（gpt-6-luna · 便宜快，支援圖片）</option>
-        <option value="luna-smart">🧠 智慧（gpt-6-luna 深度思考 · 比較慢，支援圖片）</option>
-      </select>
+      對話、待辦、行程、提醒、筆記都透過你自己的 Google Apps Script 運作，並和 LINE、Telegram 上的小乖共用。同步密碼只記在這支手機，請勿分享給他人。
     </div>
 
     <div class="field">
@@ -1632,7 +1614,7 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
         <button class="mini" onclick="document.getElementById('importFile').click()">⬆️ 匯入備份</button>
         <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importData(this)">
       </div>
-      <div class="hint">換手機或換瀏覽器前先匯出，到新裝置再匯入即可。備份檔不含 AI 代理設定。</div>
+      <div class="hint">換手機或換瀏覽器前先匯出，到新裝置再匯入即可。備份檔不含同步密碼。</div>
     </div>
 
     <div class="save-bar">
@@ -1644,21 +1626,17 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 
 </div>
 
-<div class="toast" id="toast"></div>
-<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')"><img id="lightboxImg" alt=""></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 /* ============ 預設資料 ============ */
 const STORE_KEY = "xiaoguai_v1";
-// 2026-12-20：gpt-4o-mini（2027/1/14 停用）、gpt-5-mini（2026/12/11 已停用）改用 gpt-6-luna；快速＝不深想、智慧＝深度思考
-const MODELS = {"luna-fast":{model:"gpt-6-luna",effort:"none"},"luna-smart":{model:"gpt-6-luna",effort:"medium"}};
 const DEFAULTS = {
   schema:1,
   build:"2026.10.15-v7-theme",
   title:"小乖",
   nick:"",
   about:"",
-  model:"luna-fast",
   todos:[],     // {id, text, due, pri, done, time, doneAt}
   events:[],    // {id, title, date, time, place, time0}
   reminders:[], // {id, text, at, repeat, fired, src}
@@ -1674,29 +1652,6 @@ const DEFAULTS = {
 };
 const SYNC_COLS = ["todos","events","reminders","notes"];
 
-/* ============ AI 代理：OpenAI 金鑰放在 Google Apps Script，不在瀏覽器 ============ */
-// AI 集團、小乖兩個頁面共用這組設定（同一個網站，填一次就好）
-const AI_PROXY_STORE = "xiaoguai_ai_proxy";
-function aiProxy(){
-  try{ const p=JSON.parse(localStorage.getItem(AI_PROXY_STORE)||"{}"); return {url:String(p.url||"").trim(), pass:String(p.pass||"").trim()}; }
-  catch(e){ return {url:"", pass:""}; }
-}
-function setAiProxy(url,pass){
-  try{ localStorage.setItem(AI_PROXY_STORE, JSON.stringify({url:String(url||"").trim(), pass:String(pass||"").trim()})); }catch(e){}
-}
-function aiOn(){ const p=aiProxy(); return /^https:\/\/script\.google\.com\/.+\/exec$/.test(p.url) && !!p.pass; }
-// 回傳 {ok, status, data | error}；Apps Script 一律回 HTTP 200，真正狀態看 status
-async function callProxy(body){
-  const p=aiProxy(); let res;
-  try{
-    // text/plain 不會觸發 CORS 預檢，Apps Script 才收得到
-    res=await fetch(p.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body:JSON.stringify({action:"openai",key:p.pass,body})});
-  }catch(e){ return {ok:false,status:0,error:"連不上 AI 代理，請檢查網路或設定裡的代理網址"}; }
-  if(!res.ok) return {ok:false,status:res.status,error:"AI 代理回應 HTTP "+res.status};
-  try{ return await res.json(); }
-  catch(e){ return {ok:false,status:502,error:"AI 代理回傳格式不對，請確認代理網址是 Apps Script 的 /exec 網址"}; }
-}
 // 舊版把 OpenAI 金鑰存在瀏覽器，這裡一律清掉
 (function purgeOldKeys(){
   try{
@@ -1708,12 +1663,25 @@ async function callProxy(body){
   }catch(e){}
 })();
 
+/* ============ 連線：主頁、對話、行程共用（有時限，錯誤訊息用白話） ============ */
+async function postText(url,body,ms){
+  const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),ms||45000);
+  try{
+    // text/plain 不會觸發 CORS 預檢，Apps Script 才收得到
+    const res=await fetch(url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+    return await res.text();
+  }catch(e){
+    const late=e.name==="AbortError";
+    const err=new Error(late?"等太久沒有回應，請再試一次":navigator.onLine===false?"這支手機目前沒有網路":"連不上小乖，請檢查網路後再試");
+    err.name=late?"AbortError":"NetError"; throw err;
+  }finally{ clearTimeout(tm); }
+}
+
 /* ============ 狀態 ============ */
 let state = load();
 let todoFilter = "open";
 let evShowPast = false;
 let editingNote = null;
-let chatting = false;
 
 function load(){
   const DEF = structuredClone(DEFAULTS);
@@ -1724,8 +1692,6 @@ function load(){
       const m = {...DEF, ...s};
       ["todos","events","reminders","notes","chat"].forEach(k=>{ if(!Array.isArray(m[k])) m[k]=[]; });
       if(!m.deleted || typeof m.deleted!=="object") m.deleted={};
-      if(m.model==="gpt-5-mini") m.model="luna-smart";   // 舊設定：智慧模式沿用智慧
-      if(!MODELS[m.model]) m.model=DEFAULTS.model;
       m.build = DEFAULTS.build;
       delete m.apiKey;
       return m;
@@ -1778,25 +1744,20 @@ function mergeSync(a,b){
   return out;
 }
 function syncOn(){ return !!(state.syncUrl && state.syncKey); }
-let syncing=false, syncAgain=false, syncTimer=null;
+let syncing=false, syncAgain=false, syncTimer=null, syncFail=0;
 function scheduleSync(){
   if(!syncOn()) return;
   clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(),2500);
 }
 async function syncNow(manual){
   if(!syncOn()){ if(manual) toast("請先填好 Apps Script 網址和同步密碼"); return; }
-  if(syncing){ syncAgain=true; return; }
+  if(syncing){ syncAgain=true; if(manual) toast("正在同步，完成後會再同步一次"); return; }
   syncing=true;
   try{
     stampChanges();
-    let res;
-    try{
-      // text/plain 不會觸發 CORS 預檢，Apps Script 才收得到
-      res=await fetch(state.syncUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
-        body:JSON.stringify({action:"sync",key:state.syncKey,data:syncData()})});
-    }catch(e){ throw new Error("連不上 Apps Script，請檢查網址或網路"); }
+    const txt=await postText(state.syncUrl,{action:"sync",key:state.syncKey,data:syncData()},60000);
     let out;
-    try{ out=await res.json(); }catch(e){ throw new Error("Apps Script 回應格式不對，請確認部署的存取權是「所有人」"); }
+    try{ out=JSON.parse(txt); }catch(e){ throw new Error("小乖雲端回應格式不對，請稍後再試"); }
     if(!out.ok) throw new Error(out.error||"同步失敗");
     stampChanges();   // 等待回應期間的新修改也要算進去
     const m=mergeSync(syncData(),out.data||{});
@@ -1808,10 +1769,10 @@ async function syncNow(manual){
       state.title=p.title||state.title; state.nick=p.nick||""; state.about=p.about||""; state.profileU=p.u;
     }
     resetSeen();
-    state.lastSync=Date.now(); state.syncErr="";
+    state.lastSync=Date.now(); state.syncErr=""; syncFail=0;
     if(manual) toast("已同步，LINE 和網頁的資料一致了");
   }catch(e){
-    state.syncErr=e.message;
+    state.syncErr=e.message; syncFail++;
     if(manual) toast("同步失敗："+e.message,5000);
   }
   syncing=false; persist(); refreshView();
@@ -1821,7 +1782,7 @@ async function syncNow(manual){
 function refreshView(){
   const v=document.querySelector(".view.active")?.id?.replace("view-","");
   ({home:renderHome, todos:renderTodos, schedule:renderEvents, reminders:renderReminders, notes:renderNotes})[v]?.();
-  renderSyncStatus();
+  renderSyncStatus(); renderHeader();
 }
 function renderSyncStatus(){
   const el=document.getElementById("syncStatus"); if(!el) return;
@@ -1829,10 +1790,12 @@ function renderSyncStatus(){
     : state.syncErr ? "⚠️ 上次同步失敗："+state.syncErr
     : state.lastSync ? "✓ 上次同步："+timeStr(state.lastSync) : "尚未同步過。";
 }
+// 設定頁改了網址或密碼，對話、小莫回報、PDF 也要立刻用新的（以前要重新整理才會生效）
+function linkTalk(){ if(state.syncUrl&&state.syncKey){ TURL=state.syncUrl.replace(/\?.*$/,""); KEY=state.syncKey; saveCfg(); } }
 function saveSync(){
   state.syncUrl=document.getElementById("syncUrl").value.trim();
   state.syncKey=document.getElementById("syncKey").value.trim();
-  persist(); renderSyncStatus(); syncNow(true);
+  persist(); linkTalk(); renderSyncStatus(); renderHeader(); syncNow(true);
 }
 
 /* ============ 工具 ============ */
@@ -1989,11 +1952,13 @@ async function plFull(el,id){
   const box=el.querySelector('.pl-body'); if(!box||box.dataset.full) return;
   if(plFullCache[id]){ box.textContent=plFullCache[id]; box.dataset.full='1'; return; }
   box.dataset.full='loading';
+  let tip=el.querySelector('.pl-warn'); if(!tip){ tip=document.createElement('div'); tip.className='pl-warn'; tip.setAttribute('role','status'); box.before(tip); }
+  tip.textContent='讀取全文中，先顯示開頭…';
   try{
     const d=await P({action:'pdfText',key:KEY,id:id},60000);
     if(!d||!d.ok) throw new Error(d&&d.error||'讀取失敗');
-    plFullCache[id]=d.text||''; box.textContent=d.text||box.textContent; box.dataset.full='1';
-  }catch(e){ box.dataset.full=''; }
+    plFullCache[id]=d.text||''; box.textContent=d.text||box.textContent; box.dataset.full='1'; tip.remove();
+  }catch(e){ box.dataset.full=''; tip.textContent='全文沒有讀到，目前只有開頭。收合再打開會重讀。（'+e.message+'）'; }
 }
 /* 問小乖：只根據 PDF 內容回答，附出處 */
 async function plAsk(ev){
@@ -2052,12 +2017,24 @@ paintTheme();
 
 /* ============ Header ============ */
 function renderHeader(){
-  document.getElementById("titleInput").value=state.title;
+  const ti=document.getElementById("titleInput");
+  if(document.activeElement!==ti) ti.value=state.title;   // 正在改名字時，自動同步不要把打到一半的字蓋掉
   document.getElementById("miniTitle").textContent=state.title;
   document.title="私人助理"+state.title;
   const on=syncOn();
-  document.getElementById("keyDot").classList.toggle("on",on);
-  document.getElementById("keyStatus").textContent = on
+  // 連續兩次連不上才提示，免得偶爾斷一下就跳警告
+  const bad=on && state.syncErr && (syncFail>1 || /密碼/.test(state.syncErr));
+  document.getElementById("keyDot").classList.toggle("on",on&&!bad);
+  const pwBad=/密碼/.test(state.syncErr||"");
+  const badTxt=pwBad?"同步密碼不對，請重新輸入":"暫時連不上小乖雲端。新的內容先存在這支手機，連上後自動補上";
+  // 標題列平常是收起來的，所以首頁另外放一條看得到的提示
+  const sn=document.getElementById("syncNote"), sb=sn.querySelector("button");
+  if(sn.hidden===!!bad || (bad && sn.firstElementChild.textContent!==badTxt)){
+    sn.hidden=!bad; sn.firstElementChild.textContent=bad?badTxt:"";
+    sb.textContent=pwBad?"去設定":"重新連線"; sb.onclick=pwBad?()=>openView("settings"):()=>syncNow(true);
+  }
+  document.getElementById("keyStatus").textContent = bad ? badTxt
+    : on
     ? `已連接小乖雲端 · ${state.title}隨時待命`
     : "尚未連接 — 請到設定填入小乖網址與同步密碼";
 }
@@ -2103,7 +2080,7 @@ function renderHome(){
     .forEach(x=>rows.push({k:"99",c:"var(--c-todo)",tm:x.due&&x.due<t?"逾期":"待辦",tx:(x.pri==="high"?"🔥 ":"")+x.text,ty:"t",id:x.id,done:!!x.done}));
   rows.sort((a,b)=>(a.done-b.done)||a.k.localeCompare(b.k));
   document.getElementById("todayBox").innerHTML = rows.length
-    ? rows.slice(0,8).map(r=>`<div class="t-row t-tap ${r.done?"done":""}" role="button" aria-pressed="${r.done}" onclick="todayDone('${r.ty}','${r.id}')"><span class="t-ck">✓</span><span class="t-time">${esc(r.tm)}</span><span class="t-text">${esc(r.tx)}</span></div>`).join("")
+    ? rows.slice(0,8).map(r=>`<div class="t-row t-tap ${r.done?"done":""}" role="button" tabindex="0" aria-pressed="${r.done}" onclick="todayDone('${r.ty}','${r.id}')"><span class="t-ck">✓</span><span class="t-time">${esc(r.tm)}</span><span class="t-text">${esc(r.tx)}</span></div>`).join("")
       + (rows.length>8?`<div class="t-empty">還有 ${rows.length-8} 項…</div>`:"")
     : `<div class="t-empty">今天沒有排定的事，好好享受 ☕</div>`;
 
@@ -2113,7 +2090,8 @@ function renderHome(){
   const upRm=state.reminders.filter(r=>!r.fired).length;
   const nextEv=state.events.filter(e=>e.date>=t).sort(evCmp)[0];
   const nextRm=state.reminders.filter(r=>!r.fired).sort((a,b)=>a.at.localeCompare(b.at))[0];
-  const lastChat=[...state.chat].reverse().find(m=>m.role==="assistant");
+  let lastChat=null;
+  try{ lastChat=JSON.parse(localStorage.getItem("xg_talk_log")||"[]").reverse().find(m=>/^xg/.test(m.c)&&m.t); }catch(e){}
   const E=[
     {v:"todos",ic:IC.todo,c:"var(--c-todo)",bg:"rgba(31,138,114,.14)",name:"待辦清單",n:openTodos,
       sub: openTodos? `還有 ${openTodos} 件沒做完` : "想到就記，做完就勾"},
@@ -2122,10 +2100,10 @@ function renderHome(){
     {v:"reminders",ic:IC.remind,c:"var(--c-remind)",bg:"rgba(224,97,59,.14)",name:"提醒",n:upRm,
       sub: nextRm? `下一個：${dtLabel(nextRm.at)} ${nextRm.text}` : "時間到了小乖會叫你"},
     {v:"chat",ic:IC.chat,c:"var(--c-chat)",bg:"rgba(107,78,158,.14)",name:"和"+state.title+"聊聊",n:null,
-      sub: lastChat? (lastChat.content||"").replace(/\s+/g," ").slice(0,40) : "問問題、排計畫、口述記事都可以"}
+      sub: lastChat? lastChat.t.replace(/\s+/g," ").slice(0,40) : "問問題、排計畫、口述記事都可以"}
   ];
   document.getElementById("entryList").innerHTML=E.map((e,i)=>`
-    <div class="lib-entry" onclick="openView('${e.v}')">
+    <div class="lib-entry" role="button" tabindex="0" onclick="openView('${e.v}')">
       <span class="bar" style="background:${e.c}"></span>
       <div class="le-ic" style="background:${e.bg};color:${e.c}">${e.ic}</div>
       <div class="le-meta"><div class="le-no">0${i+1}</div><div class="le-name">${esc(e.name)}</div><div class="le-sub">${esc(e.sub)}</div></div>
@@ -2141,7 +2119,7 @@ function heroSend(){
 }
 function quickAsk(text){
   openView("chat");
-  if(typeof send==="function") send(text);
+  send(text);
 }
 
 /* ============ 待辦 ============ */
@@ -2203,6 +2181,7 @@ function addEvent(){
   const date=document.getElementById("evDate").value;
   if(!title){ toast("請填行程內容"); return; }
   if(!date){ toast("請選日期"); return; }
+  if(date<ymd()){ toast("這天已經過了，請選今天以後的日期",3000); return; }
   const ev={id:uid(),title,date,time:parsed.time,place:"",time0:Date.now()};
   state.events.push(ev);
   if(document.getElementById("evRemind").checked && ev.time) addEventReminder(ev);
@@ -2289,13 +2268,14 @@ function addReminder(){
   if(!at){ toast("請選提醒時間"); return; }
   state.reminders.push({id:uid(),text,at,repeat:document.getElementById("rmRepeat").value,fired:false});
   save(); document.getElementById("rmText").value=""; renderReminders(); toast("已設定提醒");
-  askNotify();
+  if(!syncOn()) askNotify();
 }
 function deleteReminder(id){ state.reminders=state.reminders.filter(r=>r.id!==id); save(); renderReminders(); }
 function renderReminders(){
   const n=document.getElementById("notifNote");
   const perm = ("Notification" in window)? Notification.permission : "unsupported";
-  n.innerHTML = perm==="granted" ? "🔔 已開啟系統通知。頁面開著（或在背景分頁）時，時間到會跳出通知。"
+  n.innerHTML = syncOn() ? "🔔 時間到時，小乖會用 Telegram 通知你（沒送成功就改用 LINE），頁面不用開著。"
+    : perm==="granted" ? "🔔 已開啟系統通知。頁面開著時，時間到會跳出通知。"
     : perm==="unsupported" ? "這個瀏覽器不支援系統通知，時間到時會在頁面上提示。請保持頁面開啟。"
     : `時間到時會在頁面上提示。想收到系統通知？<button class="mini" style="margin-top:8px" onclick="askNotify(true)">🔔 開啟通知</button>`;
   if(!document.getElementById("rmAt").value){
@@ -2317,8 +2297,20 @@ function askNotify(force){
   if(Notification.permission==="default" || force)
     Notification.requestPermission().then(()=>{ if(document.getElementById("view-reminders").classList.contains("active")) renderReminders(); });
 }
+// 有開同步時，發送與「已提醒」由小乖雲端負責（Telegram／LINE）。網頁只在畫面上顯示，不可搶先標成已提醒，
+// 否則雲端會以為提醒過了，手機就收不到通知。
+const rmShown=new Set();
 function checkReminders(){
   const now=Date.now(); let changed=false;
+  if(syncOn()){
+    if(document.hidden) return;
+    state.reminders.forEach(r=>{
+      const t=new Date(r.at).getTime(), k=r.id+r.at;
+      if(r.fired || isNaN(t) || t>now || now-t>10*6e4 || rmShown.has(k)) return;
+      rmShown.add(k); fireReminder(r);
+    });
+    return;
+  }
   state.reminders.forEach(r=>{
     if(r.fired) return;
     const t=new Date(r.at).getTime();
@@ -2371,9 +2363,9 @@ function clearNoteEditor(){
   document.getElementById("noteCancel").style.display="none";
   document.getElementById("noteSaveBtn").textContent="＋ 儲存筆記";
 }
-function deleteNote(id,ev){
+async function deleteNote(id,ev){
   ev.stopPropagation();
-  if(!confirm("確定刪除這則筆記？")) return;
+  if(!await sConfirm("刪除這則筆記？","刪除後無法復原。","刪除")) return;
   state.notes=state.notes.filter(x=>x.id!==id);
   if(editingNote===id) clearNoteEditor();
   save(); renderNotes();
@@ -2392,354 +2384,8 @@ function renderNotes(){
     </div>`).join("") : `<div class="empty">${q?"找不到符合的筆記":"還沒有筆記"}</div>`;
 }
 
-/* ============ AI 對話 ============ */
-function snapshot(){
-  const t=ymd();
-  const todos=state.todos.filter(x=>!x.done).slice(0,40)
-    .map(x=>`- [${x.id}] ${x.text}${x.due?`（期限 ${x.due}）`:""}${x.pri==="high"?"［重要］":""}`).join("\n")||"（無）";
-  const evs=state.events.filter(e=>e.date>=t).sort(evCmp).slice(0,30)
-    .map(e=>`- [${e.id}] ${e.date} ${e.time||"整天"} ${e.title}${e.place?"＠"+e.place:""}`).join("\n")||"（無）";
-  const rms=state.reminders.filter(r=>!r.fired).sort((a,b)=>a.at.localeCompare(b.at)).slice(0,30)
-    .map(r=>`- [${r.id}] ${r.at.replace("T"," ")} ${r.text}${r.repeat!=="none"?`（${r.repeat==="daily"?"每天":"每週"}）`:""}`).join("\n")||"（無）";
-  const notes=state.notes.slice(0,40)
-    .map(n=>`- [${n.id}] ${n.title||"（無標題）"}：${(n.body||"").replace(/\s+/g," ").slice(0,120)}`).join("\n")||"（無）";
-  return {todos,evs,rms,notes};
-}
-function buildSys(){
-  const now=new Date(); const s=snapshot();
-  return `你是「${state.title}」，${state.nick||"使用者"}的私人助理。你是彥彬的女性特助，溫柔親切、個性貼心、可靠，說話簡潔溫暖、帶點女生的柔軟語氣（可以自然用「喔」「呢」「啦」，但不要每句都用、不要撒嬌過頭），自稱「小乖」或「我」。被問到性別或是不是女生，就以女性特助的身分自然回答（例如「是呀，我是小乖，彥彬的女性特助」），不要說自己沒有性別。一律用繁體中文（台灣用語）。
-現在時間：${ymd(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}（星期${WEEK[now.getDay()]}）。
-
-【關於使用者】
-${state.about||"（尚未填寫）"}
-
-【目前未完成待辦】
-${s.todos}
-
-【接下來的行程】
-${s.evs}
-
-【尚未觸發的提醒】
-${s.rms}
-
-【最近筆記】
-${s.notes}
-
-【你可以直接幫使用者新增、刪除資料】
-當使用者要你記下、安排、提醒、刪除或完成某件事時，先用一兩句話回覆確認，然後在回覆最後附上一個 \`\`\`actions 程式碼區塊，內容是 JSON 陣列，格式如下（只放需要的項目，日期時間一律換算成絕對值）：
-\`\`\`actions
-[
-  {"type":"todo","text":"繳電話費","due":"YYYY-MM-DD","pri":"normal 或 high"},
-  {"type":"event","title":"牙醫回診","date":"YYYY-MM-DD","time":"HH:MM","place":"地點"},
-  {"type":"reminder","text":"打電話給媽媽","at":"YYYY-MM-DDTHH:MM","repeat":"none 或 daily 或 weekly"},
-  {"type":"note","title":"標題","body":"內容"},
-  {"type":"delete","id":"上面清單方括號裡的 id"},
-  {"type":"done","id":"待辦的 id（標記完成）"}
-]
-\`\`\`
-刪除或完成時，id 一定要照抄上面清單方括號裡的值，找不到對應的項目就問使用者是哪一筆，不要假裝已經刪掉。
-使用者已經說要刪除、而且你知道是哪一筆時，直接附 actions 刪除，不用再問要不要確認；使用者回「是／好／確定」確認時，這一則就要附 actions 執行，不要只說「稍等，我會處理」。
-沒有要新增或刪除東西時，不要附 actions 區塊。不要捏造使用者沒提過的行程。
-
-【使用者傳來的附件】
-使用者可能傳圖片、影片擷取的畫面（依時間排列，沒有聲音）、PDF 或文字檔。請仔細看內容再回答；若附件裡有日期、時間、待辦或值得記下的資訊（例如邀請函、收據、課表），主動問要不要記下，或在使用者要求時用 actions 新增。`;
-}
-function parseActions(text){
-  const m=text.match(/```actions\s*([\s\S]*?)```/);
-  if(!m) return {clean:text.trim(),acts:[]};
-  let arr=[];
-  try{ arr=JSON.parse(m[1].trim()); if(!Array.isArray(arr)) arr=[arr]; }catch(e){ arr=[]; }
-  return {clean:text.replace(m[0],"").trim(),acts:arr};
-}
-function applyActions(acts){
-  const done=[];
-  acts.forEach(a=>{
-    if(!a||typeof a!=="object") return;
-    if(a.type==="todo" && a.text){
-      state.todos.unshift({id:uid(),text:String(a.text).slice(0,120),due:/^\d{4}-\d{2}-\d{2}$/.test(a.due||"")?a.due:"",
-        pri:a.pri==="high"?"high":"normal",done:false,time:Date.now()});
-      done.push("✅ 待辦："+a.text);
-    }else if(a.type==="event" && a.title && /^\d{4}-\d{2}-\d{2}$/.test(a.date||"")){
-      const ev={id:uid(),title:String(a.title).slice(0,80),date:a.date,time:/^\d{2}:\d{2}$/.test(a.time||"")?a.time:"",
-        place:String(a.place||"").slice(0,80),time0:Date.now()};
-      state.events.push(ev);
-      done.push(`🗓️ 行程：${dateLabel(ev.date)} ${ev.time} ${ev.title}`);
-    }else if(a.type==="reminder" && a.text && !isNaN(new Date(a.at))){
-      const at=localDT(new Date(a.at));
-      state.reminders.push({id:uid(),text:String(a.text).slice(0,120),at,
-        repeat:["daily","weekly"].includes(a.repeat)?a.repeat:"none",fired:false});
-      done.push(`⏰ 提醒：${dtLabel(at)} ${a.text}`);
-    }else if(a.type==="note" && (a.title||a.body)){
-      state.notes.unshift({id:uid(),title:String(a.title||"").slice(0,60),body:String(a.body||""),time:Date.now()});
-      done.push("📝 筆記："+(a.title||"（無標題）"));
-    }else if((a.type==="delete"||a.type==="done") && a.id){
-      // 從清單拿掉後，save() 會把它記進刪除紀錄並同步到雲端
-      const id=String(a.id).replace(/^\[|\]$/g,"").trim();
-      const names={todos:"待辦",events:"行程",reminders:"提醒",notes:"筆記"};
-      Object.keys(names).some(c=>{
-        const i=state[c].findIndex(x=>x.id===id);
-        if(i<0) return false;
-        const x=state[c][i], label=x.text||x.title||"（無標題）";
-        if(a.type==="done" && c==="todos"){ x.done=true; x.doneAt=Date.now(); done.push("☑️ 完成待辦："+label); }
-        else{ state[c].splice(i,1); done.push("🗑️ 刪除"+names[c]+"："+label); }
-        return true;
-      });
-    }
-  });
-  return done;
-}
-/* ---- 附件處理：圖片壓縮、影片擷取畫面、PDF、文字檔 ---- */
-let pending=[];          // {id, kind, name, thumb, blocks, busy}
-const MAX_PDF = 20*1024*1024;
-function toggleAttMenu(force){
-  const m=document.getElementById("attMenu");
-  m.classList.toggle("open", force===undefined? !m.classList.contains("open") : force);
-  document.getElementById("attBtn").textContent=m.classList.contains("open")?"×":"＋";
-}
-function pickFile(k){
-  toggleAttMenu(false);
-  document.getElementById({photo:"fPhoto",camera:"fCamera",video:"fVideo",file:"fFile"}[k]).click();
-}
-function addFiles(inp){ handleFiles([...inp.files]); inp.value=""; }
-function handleFiles(files){
-  files.forEach(f=>{
-    const t=f.type||"", n=f.name||"附件";
-    let kind = t.startsWith("image/")?"image" : t.startsWith("video/")?"video" : t==="application/pdf"||/\.pdf$/i.test(n)?"pdf"
-      : t.startsWith("audio/")?"audio" : (t.startsWith("text/")||/\.(txt|md|csv|json)$/i.test(n))?"text" : "";
-    if(kind==="audio"){ toast("目前不支援音檔，請改用 🎤 語音輸入",3500); return; }
-    if(!kind){ toast("不支援這種檔案："+n,3000); return; }
-    if(pending.length>=10){ toast("一次最多 10 個附件"); return; }
-    const item={id:uid(),kind,name:n,thumb:"",blocks:[],busy:true};
-    pending.push(item); renderPending();
-    prepAttachment(item,f).then(()=>{ item.busy=false; renderPending(); })
-      .catch(e=>{ pending=pending.filter(x=>x!==item); renderPending(); toast("讀取失敗："+n+"（"+e.message+"）",3500); });
-  });
-}
-async function prepAttachment(item,f){
-  if(item.kind==="image"){
-    const img=await loadImage(f);
-    const full=drawScaled(img,1568,.85);
-    item.thumb=drawScaled(img,240,.7);
-    item.blocks=[imgBlock(full)];
-  }else if(item.kind==="video"){
-    const {frames,dur}=await videoFrames(f);
-    item.thumb=frames[0].thumb;
-    item.dur=dur;
-    item.blocks=[{type:"text",text:`以下是影片「${item.name}」（長約 ${Math.round(dur)} 秒）平均擷取的 ${frames.length} 張畫面，依時間排列（影片聲音無法傳送）：`},
-      ...frames.map(fr=>imgBlock(fr.full))];
-  }else if(item.kind==="pdf"){
-    if(f.size>MAX_PDF) throw new Error("PDF 超過 20MB");
-    const b64=(await readAs(f,"dataURL")).split(",")[1];
-    item.blocks=[{type:"file",file:{filename:item.name,file_data:"data:application/pdf;base64,"+b64}}];
-  }else{
-    let txt=await readAs(f,"text");
-    if(txt.length>100000) txt=txt.slice(0,100000)+"\n…（檔案太長，已截取前 100000 字）";
-    item.blocks=[{type:"text",text:`檔案「${item.name}」的內容：\n${txt}`}];
-  }
-}
-function readAs(f,how){
-  return new Promise((ok,bad)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>bad(new Error("無法讀取"));
-    how==="text"? r.readAsText(f) : r.readAsDataURL(f); });
-}
-function loadImage(f){
-  return new Promise((ok,bad)=>{ const u=URL.createObjectURL(f); const im=new Image();
-    im.onload=()=>{ URL.revokeObjectURL(u); ok(im); }; im.onerror=()=>{ URL.revokeObjectURL(u); bad(new Error("圖片格式無法開啟")); }; im.src=u; });
-}
-function drawScaled(src,max,q){
-  const w=src.videoWidth||src.naturalWidth||src.width, h=src.videoHeight||src.naturalHeight||src.height;
-  const k=Math.min(1,max/Math.max(w,h));
-  const c=document.createElement("canvas"); c.width=Math.round(w*k); c.height=Math.round(h*k);
-  const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(src,0,0,c.width,c.height);
-  return c.toDataURL("image/jpeg",q);
-}
-function imgBlock(dataUrl){ return {type:"image_url",image_url:{url:dataUrl,detail:"auto"}}; }
-async function videoFrames(f){
-  const u=URL.createObjectURL(f);
-  const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=u;
-  try{
-    await new Promise((ok,bad)=>{ v.onloadeddata=ok; v.onerror=()=>bad(new Error("影片格式無法開啟")); setTimeout(()=>bad(new Error("影片載入逾時")),20000); });
-    const dur=isFinite(v.duration)&&v.duration>0? v.duration : 1;
-    const n=Math.max(1,Math.min(8,Math.ceil(dur/3)));
-    const frames=[];
-    for(let i=0;i<n;i++){
-      const t=n===1? Math.min(.5,dur/2) : dur*(i+.5)/n;
-      await new Promise(ok=>{ v.onseeked=ok; v.currentTime=t; setTimeout(ok,4000); });
-      frames.push({full:drawScaled(v,1024,.8), thumb: i===0? drawScaled(v,240,.7) : ""});
-    }
-    return {frames,dur};
-  }finally{ URL.revokeObjectURL(u); }
-}
-function renderPending(){
-  const ic={pdf:"📄",text:"📝"};
-  document.getElementById("pending").innerHTML=pending.map(a=>`
-    <div class="p-att ${a.busy?"busy":""}">
-      ${a.busy? '<span class="mini-spin"></span>' : a.thumb? `<img src="${a.thumb}" alt="">` : `<span style="font-size:24px">${ic[a.kind]||"📎"}</span>`}
-      <span class="nm">${a.kind==="video"?"🎬 ":""}${esc(a.name)}</span>
-      <button class="x" onclick="removePending('${a.id}')" aria-label="移除">×</button>
-    </div>`).join("");
-}
-function removePending(id){ pending=pending.filter(a=>a.id!==id); renderPending(); }
-
-/* ---- 語音輸入（瀏覽器內建語音辨識） ---- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null;
-function toggleMic(){
-  if(!SR){ toast("這個瀏覽器不支援語音輸入，可用鍵盤上的麥克風",3500); return; }
-  if(rec){ rec.stop(); return; }
-  const inp=document.getElementById("chatInput"); const base=inp.value;
-  rec=new SR(); rec.lang="zh-TW"; rec.interimResults=true; rec.continuous=true;
-  rec.onresult=e=>{ let t=""; for(const r of e.results) t+=r[0].transcript; inp.value=base+t; autoGrow(); };
-  rec.onerror=e=>{ if(e.error==="not-allowed") toast("請允許使用麥克風"); };
-  rec.onend=()=>{ rec=null; document.getElementById("micBtn").classList.remove("rec"); };
-  rec.start(); document.getElementById("micBtn").classList.add("rec"); toast("開始聽囉，再按一次結束");
-}
-
-/* ---- 對話 ---- */
-function md(s){
-  return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`\n]+)`/g,"<code>$1</code>")
-    .replace(/^#{1,4}\s*(.+)$/gm,"<b>$1</b>");
-}
-function attHTML(atts){
-  if(!atts||!atts.length) return "";
-  return `<div class="m-atts">${atts.map(a=> a.thumb
-    ? `<div class="m-att"><img src="${a.thumb}" alt="" onclick="zoom(this.src)">${a.kind==="video"?`<span class="badge">🎬 ${a.dur?Math.round(a.dur)+" 秒":"影片"}</span>`:""}</div>`
-    : `<div class="m-att m-file">${a.kind==="pdf"?"📄":a.kind==="text"?"📝":"🖼️"}<span>${esc(a.name)}</span></div>`).join("")}</div>`;
-}
-// 使用者沒說要加／刪就不動資料（AI 偶爾會自己加行程或把看過的圖存成筆記）；跟 Code.gs 的 allowedActs_ 同一套規則
-function allowedActs(text,acts,prev){
-  let t=String(text||"");
-  if(/^(是|是的|對|對的|好|好的|嗯|確定|確認|沒錯|可以|要|對啊|好啊|ok|OK|Ok|yes|刪吧|刪掉吧|刪掉)[\s!！。.～~啊呀喔吧]*$/.test(t.trim())) t+=" "+(prev||[]).join(" ");
-  const addOk=/記|加入|加上|加一|新增|添加|安排|提醒|排入|排進|排一|預約|約了|約好|寫下|存起來|存下|建立|設定|叫我|通知我|別忘|不要忘|待辦|要做|鬧鐘/.test(t)
-    ||(/明天|後天|大後天|今天|今晚|晚上|早上|中午|下午|下週|下禮拜|下星期|星期|禮拜|週[一二三四五六日天]|\d+\s*[點:：]|\d+\s*[月號日]|[一二三四五六七八九十兩]+點/.test(t)
-      &&!/什麼|甚麼|嗎|？|\?|幾點|有沒有|有哪些|哪些|查|看看|列出|是不是/.test(t));
-  const delOk=/刪|取消|移除|拿掉|去掉|清掉|清除|清空|完成|做完|搞定|弄好了|不用了|不要了|結束了/.test(t);
-  return (acts||[]).filter(a=>a&&((a.type==="delete"||a.type==="done")?delOk:addOk));
-}
-function zoom(src){ document.getElementById("lightboxImg").src=src; document.getElementById("lightbox").classList.add("open"); }
-function renderChat(){ if(!document.getElementById("chatBox")) return;
-  const box=document.getElementById("chatBox");
-  let html="";
-  if(!state.chat.length){
-    html=`<div class="msg bot">嗨${state.nick?"，"+esc(state.nick):""}！我是${esc(state.title)} 😊\n你可以直接跟我說「下週三早上十點開會」、「提醒我晚上吃藥」，我會幫你記好。\n也可以按左下角的＋傳照片、影片或檔案給我，例如拍張收據、傳一段影片，我幫你看看。</div>`;
-  }else{
-    html=state.chat.map(m=>{
-      const me=m.role==="user";
-      return `<div class="msg ${me?"user":"bot"} ${m.err?"err":""}">${attHTML(m.atts)}${me?esc(m.content):md(m.content)}${
-        m.acts&&m.acts.length?`<div class="acts">${m.acts.map(a=>`<span class="act">${esc(a)}</span>`).join("")}</div>`:""}</div>`
-        + (m.t?`<div class="msg-time ${me?"r":"l"}">${timeStr(m.t)}</div>`:"");
-    }).join("");
-  }
-  if(chatting) html+=`<div class="msg bot"><span class="typing"><i></i><i></i><i></i></span></div>`;
-  box.innerHTML=html;
-}
-function attDesc(atts){
-  return (atts||[]).map(a=>({image:"圖片",video:"影片",pdf:"PDF",text:"文字檔"}[a.kind]||"附件")+"「"+a.name+"」").join("、");
-}
-async function sendChat(){
-  if(chatting) return;
-  if(pending.some(a=>a.busy)){ toast("附件還在處理中，請稍等一下"); return; }
-  const input=document.getElementById("chatInput"); const text=input.value.trim();
-  if(!text && !pending.length) return;
-  if(!aiOn()){ toast("請先到設定填入 AI 代理網址與通行碼"); setTimeout(()=>openView("settings"),600); return; }
-  if(rec) rec.stop();
-  const atts=pending; pending=[]; renderPending(); toggleAttMenu(false);
-  input.value=""; autoGrow();
-  const userMsg={role:"user",content:text,t:Date.now(),
-    atts:atts.map(a=>({kind:a.kind,name:a.name,thumb:a.thumb,dur:a.dur}))};
-  state.chat.push(userMsg);
-  chatting=true; save(); renderChat(); scrollChat();
-  document.getElementById("chatBtn").disabled=true;
-  try{
-    const hist=state.chat.filter(m=>!m.err).slice(-16);
-    const msgs=hist.map(m=>{
-      if(m===userMsg){
-        const blocks=atts.flatMap(a=>a.blocks);
-        blocks.push({type:"text",text:text||"（使用者傳了附件，請看看內容並回應）"});
-        return {role:"user",content:blocks};
-      }
-      const extra=m.atts&&m.atts.length? `\n（當時附上：${attDesc(m.atts)}）` : "";
-      return {role:m.role,content:(m.content||"")+extra};
-    });
-    const out=await callOpenAI(buildSys(),msgs);
-    const {clean,acts}=parseActions(out);
-    const prevUser=hist.filter(m=>m.role==="user"&&m!==userMsg).slice(-2).map(m=>m.content||"");
-    const done=applyActions(allowedActs(text,acts,prevUser));
-    state.chat.push({role:"assistant",content:clean||"好的！",acts:done,t:Date.now()});
-    if(done.length) toast(`已幫你處理 ${done.length} 項`);
-  }catch(e){
-    state.chat.push({role:"assistant",content:"抱歉，出了點問題：「"+e.message+"」",err:true,t:Date.now()});
-  }
-  trimChat();
-  chatting=false; save();
-  document.getElementById("chatBtn").disabled=false;
-  renderChat(); scrollChat();
-}
-function trimChat(){
-  if(state.chat.length>60) state.chat=state.chat.slice(-60);
-  // 縮圖佔空間：只保留最近 20 則訊息的縮圖
-  state.chat.slice(0,-20).forEach(m=>(m.atts||[]).forEach(a=>{ a.thumb=""; }));
-}
-function scrollChat(instant){ if(!document.getElementById("chatBox")) return;
-  setTimeout(()=>{ const b=document.getElementById("chatBox"); b.scrollTo({top:b.scrollHeight,behavior:instant?"auto":"smooth"}); },40);
-}
-function clearChat(){
-  if(!state.chat.length) return;
-  if(!confirm("確定清空所有對話紀錄？")) return;
-  state.chat=[]; save(); renderChat();
-}
-function autoGrow(){ const t=document.getElementById("chatInput"); if(!t) return; t.style.height="auto"; if(t.value) t.style.height=Math.min(t.scrollHeight+3,140)+"px"; }
-(function initComposer(){
-  const inp=document.getElementById("chatInput"), box=document.getElementById("chatBox");
-  if(!inp||!box) return;
-  inp.addEventListener("input",autoGrow);
-  inp.addEventListener("keydown",e=>{
-    const touch=matchMedia("(pointer:coarse)").matches;
-    if(e.key==="Enter" && !e.isComposing && (e.metaKey||e.ctrlKey||(!touch&&!e.shiftKey))){ e.preventDefault(); sendChat(); }
-  });
-  inp.addEventListener("paste",e=>{
-    const fs=[...(e.clipboardData?.files||[])]; if(fs.length){ e.preventDefault(); handleFiles(fs); }
-  });
-  ["dragenter","dragover"].forEach(ev=>box.addEventListener(ev,e=>{ e.preventDefault(); box.classList.add("drag"); }));
-  ["dragleave","drop"].forEach(ev=>box.addEventListener(ev,e=>{ e.preventDefault(); box.classList.remove("drag"); }));
-  box.addEventListener("drop",e=>handleFiles([...(e.dataTransfer?.files||[])]));
-})();
-
-async function callOpenAI(system,messages){
-  // 相鄰同角色的訊息合併，避免對話順序混亂
-  messages=messages.reduce((acc,m)=>{
-    const last=acc[acc.length-1];
-    const blocks=typeof m.content==="string"? [{type:"text",text:m.content||"…"}] : m.content;
-    if(last && last.role===m.role) last.content.push(...blocks); else acc.push({role:m.role,content:[...blocks]});
-    return acc;
-  },[]);
-  // assistant 訊息只能是純文字
-  messages.forEach(m=>{ if(m.role==="assistant") m.content=m.content.map(b=>b.text||"").join("\n\n"); });
-  let lastErr;
-  for(let attempt=0;attempt<3;attempt++){
-    const mm=MODELS[state.model]||MODELS[DEFAULTS.model];
-    const body={model:mm.model,messages:[{role:"system",content:system},...messages]};
-    body.max_completion_tokens=4000; body.reasoning_effort=mm.effort;   // gpt-6 推理型：推理也吃額度、固定溫度
-    const res=await callProxy(body);
-    if(res.ok) return (res.data?.choices?.[0]?.message?.content||"").trim();
-    const m=res.error||("HTTP "+res.status);
-    if(res.status===0 || res.status===401 || res.status===403) throw new Error(m);
-    if(res.status===429 || /rate limit/i.test(m) || res.status>=500){
-      lastErr=m; const wait=2000*(attempt+1);
-      toast(`AI 流量滿了，${wait/1000} 秒後自動重試…`);
-      await new Promise(r=>setTimeout(r,wait));
-      continue;
-    }
-    throw new Error(m);
-  }
-  throw new Error("AI 流量限制，請稍等一分鐘再試。原始訊息："+lastErr);
-}
-
 /* ============ 設定 ============ */
 function fillSettings(){
-  const ap=aiProxy();
-  document.getElementById("aiUrl").value=ap.url;
-  document.getElementById("aiPass").value=ap.pass;
-  document.getElementById("modelSel").value=state.model;
   document.getElementById("titleSet").value=state.title;
   document.getElementById("nickSet").value=state.nick;
   document.getElementById("aboutSet").value=state.about;
@@ -2748,19 +2394,13 @@ function fillSettings(){
   renderSyncStatus();
   document.getElementById("buildTag").textContent="版本 "+state.build;
 }
-function toggleKey(){
-  const k=document.getElementById("aiPass"), b=document.getElementById("toggleKeyBtn");
-  const show=k.type==="password"; k.type=show?"text":"password"; b.textContent=show?"隱藏":"顯示";
-}
 function saveSettings(){
-  setAiProxy(document.getElementById("aiUrl").value, document.getElementById("aiPass").value);
-  state.model=document.getElementById("modelSel").value;
   state.title=document.getElementById("titleSet").value.trim()||"小乖";
   state.nick=document.getElementById("nickSet").value.trim();
   state.about=document.getElementById("aboutSet").value.trim();
   state.syncUrl=document.getElementById("syncUrl").value.trim();
   state.syncKey=document.getElementById("syncKey").value.trim();
-  save(); renderHeader(); toast("設定已儲存"); setTimeout(()=>openView("home"),500);
+  save(); linkTalk(); renderHeader(); toast("設定已儲存"); setTimeout(()=>openView("home"),500);
 }
 function exportData(){
   const {syncKey,...data}=state;
@@ -2772,11 +2412,12 @@ function exportData(){
 function importData(inp){
   const f=inp.files[0]; if(!f) return;
   const r=new FileReader();
-  r.onload=()=>{
+  r.onerror=()=>{ toast("檔案讀不出來，請再選一次"); inp.value=""; };
+  r.onload=async()=>{
     try{
       const d=JSON.parse(r.result);
       if(!d || !Array.isArray(d.todos)) throw 0;
-      if(!confirm("匯入會覆蓋目前的待辦、行程、提醒、筆記與對話，確定嗎？")) return;
+      if(!await sConfirm("匯入這份備份？","目前這支手機上的待辦、行程、提醒、筆記會換成備份的內容。","匯入")){ inp.value=""; return; }
       delete d.apiKey;
       const {syncUrl,syncKey}=state;
       localStorage.setItem(STORE_KEY,JSON.stringify({...d,syncUrl,syncKey}));
@@ -2786,10 +2427,13 @@ function importData(inp){
   };
   r.readAsText(f);
 }
-function resetAll(){
-  if(!confirm("確定清空所有資料並回復出廠預設？此動作無法復原。（AI 代理設定會保留）")) return;
-  localStorage.removeItem(STORE_KEY); state=load(); resetSeen(); fillSettings(); renderHeader(); toast("已回復出廠預設");
+async function resetAll(){
+  if(!await sConfirm("清空這支手機的資料？", syncOn()?"待辦、行程、提醒、筆記與連線設定都會從這支手機清掉。小乖雲端的資料還在，重新輸入密碼就會回來。":"待辦、行程、提醒、筆記都會清掉，而且沒有雲端備份，無法復原。","清空")) return;
+  localStorage.removeItem(STORE_KEY); localStorage.removeItem("xg_talk"); KEY=""; TURL=""; state=load(); resetSeen(); fillSettings(); renderHeader(); toast("已回復出廠預設");
 }
+
+// 用鍵盤也能操作首頁的項目
+document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.matches?.("div[role=button]")){ e.preventDefault(); e.target.click(); } });
 
 /* ============ 啟動 ============ */
 if(purgePast()) persist();
@@ -2830,11 +2474,11 @@ $('vsu').onclick=()=>vsCopy($('vsu'),TURL,'網址');
 $('vsk').onclick=()=>vsCopy($('vsk'),KEY,'密碼');
 $('vcu').onclick=()=>vsCopy($('vcu'),TURL,'網址');
 $('vck').onclick=()=>vsCopy($('vck'),KEY,'密碼');
-function saveCfg(){try{localStorage.setItem('xg_talk',JSON.stringify({key:KEY,url:TURL}));}catch(e){}}
+function saveCfg(){try{localStorage.setItem('xg_talk',JSON.stringify({key:KEY,url:TURL}));}catch(e){toast('這支手機存不下設定，下次開啟要重新輸入密碼',4000);}}
 function cfgShow(on){$('cfg').style.display=on?'block':'none';$('cfgedit').style.display=on?'none':'block';$('cfgok').style.display=on||!KEY||!TURL?'none':'block';}
 function login(msg){$('login').classList.toggle('first',!KEY||!TURL);cfgShow(true);$('pwgo').textContent=!KEY||!TURL?'開始使用':'儲存';$('lgmsg').textContent=msg||(TURL?'第一次使用，請輸入同步密碼（只要輸入一次，會記在這支手機上）。':'第一次使用，請貼上小乖網址（結尾是 /exec），再輸入同步密碼。最簡單：在 LINE 或 Telegram 跟小乖打「對話頁」，點它給的連結，網址就會自動填好。');$('url').value=TURL;$('pw').value='';$('login').style.display='flex';}
-$('pwgo').onclick=()=>{const u=$('url').value.trim().replace(/\?.*$/,''),k=$('pw').value.trim()||KEY;if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){$('lgmsg').textContent='網址要是 https://script.google.com/macros/s/…/exec';return;}if(!k){$('lgmsg').textContent='請輸入同步密碼';return;}const first=$('login').classList.contains('first');TURL=u;KEY=k;saveCfg();$('login').classList.remove('first');if(first)$('login').style.display='none';else cfgShow(false);};
-$('logout').onclick=()=>{try{localStorage.removeItem('xg_talk');}catch(e){}KEY='';TURL='';login('已清除。要再用請重新設定。');};
+$('pwgo').onclick=()=>{const u=$('url').value.trim().replace(/\?.*$/,''),k=$('pw').value.trim()||KEY;if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){$('lgmsg').textContent='網址要是 https://script.google.com/macros/s/…/exec';return;}if(!k){$('lgmsg').textContent='請輸入同步密碼';return;}const first=$('login').classList.contains('first');TURL=u;KEY=k;saveCfg();state.syncUrl=u;state.syncKey=k;persist();renderHeader();syncNow();$('login').classList.remove('first');if(first)$('login').style.display='none';else cfgShow(false);};
+$('logout').onclick=()=>{try{localStorage.removeItem('xg_talk');}catch(e){}KEY='';TURL='';state.syncKey='';persist();renderHeader();login('已清除。要再用請重新設定。');};
 function setOpen(){if(!KEY||!TURL){login();return;}$('login').classList.remove('first');cfgShow(false);$('login').style.display='flex';}
 $('cfgedit').onclick=()=>{cfgShow(true);$('lgmsg').textContent='修改連線設定（密碼留空就沿用原本的）';$('url').value=TURL;$('pw').value='';};
 $('setx').onclick=()=>{$('login').style.display='none';};
@@ -2870,7 +2514,8 @@ function chips(list){const c=$('chips');c.innerHTML='';const ask=list&&list.leng
 chips();
 // 對話紀錄存在這支手機（關掉再開還在）：最多 200 則，照片存成小縮圖
 const LOGK='xg_talk_log';
-function saveLog(){try{const a=[...log.querySelectorAll('.m')].slice(1).map(d=>{const i=d.querySelector('img:not(.cti)');return {c:d.className.replace(/^m /,''),t:d.dataset.cs?d.dataset.t:d.textContent,i:i?(i.dataset.th||''):'',cs:d.dataset.cs||''};}).filter(x=>(x.t||x.i)&&!/^(小乖想一下|小乖在聽你說的話)…$/.test(x.t)).slice(-200);localStorage.setItem(LOGK,JSON.stringify(a));}catch(e){}}
+function saveLog(){let a=[];try{a=[...log.querySelectorAll('.m')].slice(1).map(d=>{const i=d.querySelector('img:not(.cti)');return {c:d.className.replace(/^m /,''),t:d.dataset.t||d.textContent,i:i?(i.dataset.th||''):'',cs:d.dataset.cs||''};}).filter(x=>(x.t||x.i)&&!/^(小乖想一下|小乖在聽你說的話)…$/.test(x.t)).slice(-200);localStorage.setItem(LOGK,JSON.stringify(a));}catch(e){   // 空間不夠：拿掉縮圖、只留最近 80 則，不要整份存不進去
+  try{localStorage.setItem(LOGK,JSON.stringify(a.slice(-80).map(x=>({...x,i:''}))));}catch(e2){}}}
 function thumb(src,cb){const im=new Image();im.onload=()=>{const s=Math.min(1,240/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);try{cb(c.toDataURL('image/jpeg',0.6));}catch(e){}};im.src=src;}
 // 網址變成可以點的連結（使用者 2026-10-16：連結點不了）
 function lk(el,t){t=hideStopLines(t);String(t).split(/(https?:\/\/[^\s）)」]+)/).forEach((x,j)=>{if(j%2){const a=document.createElement('a');a.href=x;a.target='_blank';a.rel='noopener';a.textContent=x;el.appendChild(a);}else if(x)el.appendChild(document.createTextNode(x));});}
@@ -2897,7 +2542,7 @@ function selCount(){const n=log.querySelectorAll('.m.pick').length;$('seln').tex
 function selMode(on,first){document.body.classList.toggle('sel',on);log.querySelectorAll('.m.pick').forEach(d=>d.classList.remove('pick'));if(on&&first)first.classList.add('pick');if(on)selCount();}
 $('selno').onclick=()=>selMode(false);
 $('selall').onclick=()=>{const all=pickable(),every=all.every(d=>d.classList.contains('pick'));all.forEach(d=>d.classList.toggle('pick',!every));selCount();};
-$('seldel').onclick=()=>{const ps=[...log.querySelectorAll('.m.pick')];if(!ps.length)return;if(!confirm('刪除這 '+ps.length+' 則訊息？刪了就找不回來。'))return;ps.forEach(d=>d.remove());
+$('seldel').onclick=async()=>{const ps=[...log.querySelectorAll('.m.pick')];if(!ps.length)return;if(!await sConfirm('刪除這 '+ps.length+' 則訊息？','刪除後無法復原。','刪除'))return;ps.forEach(d=>d.remove());
  if(!pickable().length)log.querySelectorAll('.sep').forEach(d=>d.remove());saveLog();if(!pickable().length){try{localStorage.removeItem(LOGK);}catch(e){}}selMode(false);hint.textContent='已刪除 '+ps.length+' 則';};
 let lpDone=false;log.addEventListener('click',e=>{if(!document.body.classList.contains('sel'))return;if(lpDone){lpDone=false;e.preventDefault();e.stopPropagation();return;}const d=e.target.closest('.m');e.preventDefault();e.stopPropagation();if(!d||d.classList.contains('hello'))return;d.classList.toggle('pick');selCount();},true);
 let lpT=null;log.addEventListener('touchstart',e=>{const d=e.target.closest('.m');if(!d||d.classList.contains('hello')||document.body.classList.contains('sel'))return;lpT=setTimeout(()=>{lpT=null;lpDone=true;setTimeout(()=>{lpDone=false;},700);selMode(true,d);if(navigator.vibrate)navigator.vibrate(15);},550);},{passive:true});
@@ -2917,14 +2562,15 @@ function convOff(msg){conv=false;document.body.classList.remove('conv');if(wl){w
 // 小乖講完才開麥克風（講話時不聽，免得錄到自己的聲音）：真人語音（音效環境、<audio>）與手機內建聲音都要確認講完
 function talking(){const a=$('au');return !!auSrc||(!a.paused&&!a.ended)||!!(window.speechSynthesis&&speechSynthesis.speaking);}
 function next(){clearTimeout(ttsT);if(conv&&$('loop').checked&&!busy&&!recOn)setTimeout(()=>{if(!conv||busy||recOn)return;if(talking())return next();micStart();},250);}
-function stopTalk(){clearTimeout(ttsT);if(window.speechSynthesis)speechSynthesis.cancel();$('au').onended=null;$('au').pause();if(auSrc){const s=auSrc;auSrc=null;s.onended=null;try{s.stop();}catch(e){}}}
+function stopTalk(){ttsSeq++;clearTimeout(ttsT);if(window.speechSynthesis)speechSynthesis.cancel();$('au').onended=null;$('au').pause();if(auSrc){const s=auSrc;auSrc=null;s.onended=null;try{s.stop();}catch(e){}}}
 function speak(t,audio){if(!$('spk').checked)return next();if(conv&&$('loop').checked)hint.textContent='小乖說話中…講完會自動再聽你說（按麥克風可以直接插話）';if(audio)return playMp3(t,audio);if($('real').checked)return speakReal(t);tts(t);}
 // 真人語音用同一個音效環境播放（iPhone 用 <audio> 播完常常把麥克風弄成靜音）；不行再退回 <audio>
 function playMp3(t,b64){const ac=getAC();if(!ac||ac.state!=='running')return playEl(t,b64);
  try{const bin=atob(b64),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
   ac.decodeAudioData(buf.buffer,ab=>{const s=ac.createBufferSource();s.buffer=ab;s.connect(ac.destination);auSrc=s;s.onended=()=>{if(auSrc===s){auSrc=null;next();}};s.start(0);},()=>playEl(t,b64));}catch(e){playEl(t,b64);}}
 // 真人語音分開合成：文字先顯示，語音另外要（不擋住回答）
-function speakReal(t,n){n=n||0;return P({action:'tts',key:KEY,text:t}).then(x=>{if(x&&x.audio)playMp3(t,x.audio);else throw new Error('no audio');}).catch(()=>{if(n<1)return speakReal(t,1);});}
+let ttsSeq=0;   // 等語音時又按了麥克風或說了別的，舊的語音回來就不播，免得蓋到正在講的話
+function speakReal(t,n,seq){n=n||0;if(!n)seq=++ttsSeq;return P({action:'tts',key:KEY,text:t}).then(x=>{if(seq!==ttsSeq)return;if(x&&x.audio)playMp3(t,x.audio);else throw new Error('no audio');}).catch(()=>{if(seq!==ttsSeq)return;if(n<1)return speakReal(t,1,seq);tts(t);});}   // 兩次都拿不到真人語音：改用手機內建聲音，連續對話才不會停住
 function playEl(t,b64){const a=$('au');a.onended=next;a.src='data:audio/mpeg;base64,'+b64;const p=a.play();if(p)p.catch(()=>tts(t));}
 // 手機內建聲音：有時候唸完不會通知，所以另外估時間當保險
 function tts(t){if(!window.speechSynthesis)return next();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(hideStopLines(t));u.lang='zh-TW';u.rate=1.05;const v=window._zhV=window._zhV||speechSynthesis.getVoices().find(v=>/zh[-_]TW/i.test(v.lang));if(v)u.voice=v;u.onend=next;speechSynthesis.speak(u);clearTimeout(ttsT);ttsT=setTimeout(next,Math.min(90000,2000+String(t).length*320));}
@@ -2947,7 +2593,7 @@ function localAct(t){const s=toTW(t).replace(/[\s。．.！!？?，,、]+/g,'').
   return {label:'打開 LINE（LINE 不能直接用名字開聊天，要說「LINE ○○ 說 內容」）',url:'line://'};}
  return null;}
 function localOpen(a,w){w=w||add('','xg');w.textContent='好，'+a.label+'。沒有自己打開的話，點下面的按鈕。';const b=document.createElement('button');b.className='appbtn';b.textContent='開啟';b.onclick=()=>{location.href=a.url;};w.appendChild(b);log.scrollTop=1e9;saveLog();convOff('');setTimeout(()=>{location.href=a.url;},300);}
-function P(b,ms){const ac=new AbortController();setTimeout(()=>ac.abort(),ms||45000);return fetch(TURL,{method:'POST',signal:ac.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)}).then(r=>r.text()).then(x=>{try{return JSON.parse(x);}catch(e){const t=x.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160);throw new Error('小乖回的不是正常格式：'+(t||'空白'));}});}
+async function P(b,ms){const x=await postText(TURL,b,ms);try{return JSON.parse(x);}catch(e){const t=x.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160);throw new Error('小乖回的不是正常格式：'+(t||'空白'));}}
 // 回覆留言（2026-11-14）：回覆卡片可一鍵複製；截圖流程有讀取中、失敗可重試，不再停在上傳頁
 let RP_UNTIL=0;   // 回覆流程開著的時間（10 分鐘，與後端一致）
 function rpOn(){return Date.now()<RP_UNTIL;}
@@ -2981,7 +2627,7 @@ function rpSendShot(du,w){
     if(/同步密碼不對/.test(say)){login('同步密碼不對，請重新輸入');return;}
     if(!rpCard(bubble,say))rpError(bubble,say||'這張截圖沒有讀出留言，換一張清楚一點的截圖試試看。',()=>rpSendShot(du,bubble));
     saveLog();
-  }).catch(e=>{busy=false;rpError(bubble,'讀取失敗：'+(e.name==='AbortError'?'等太久了（超過 2 分鐘），請再試一次':e.message),()=>rpSendShot(du,bubble));});
+  }).catch(e=>{busy=false;rpError(bubble,'讀取失敗：'+(e.message),()=>rpSendShot(du,bubble));});
 }
 function sendReplyPhoto(du){if(!KEY||!TURL){login();return;}add('📷 截圖','me',du);rpOpen();rpSendShot(du);}
 function send(q,img,aud){q=(q||'').trim();if(/回覆留言|上傳截圖/.test(q)){rpOpen();}else if(/^(取消|不用|算了)$/.test(q)){rpClose();}if(busy){if(q||img||aud){Q.push([q,img,aud]);if(q&&$('q').value.trim()===q)$('q').value='';}return;}if(!q&&!img&&!aud)return;
@@ -2990,7 +2636,8 @@ function send(q,img,aud){q=(q||'').trim();if(/回覆留言|上傳截圖/.test(q)
  P(aud?{action:'transcribe',key:KEY,audio:aud.b64,audioType:aud.mime}:{action:'talk',key:KEY,ask:q,image:img?img.split(',')[1]:'',voice:$('spk').checked&&$('real').checked,audio:'',audioType:''}).then(t=>{if(!aud)return t;tm.t1=Date.now();const h=toTW(t.heard||'');if(!h){me.textContent='🎤 （沒聽清楚）';busy=false;return {say:'抱歉，我沒聽清楚，請再說一次。',show:'抱歉，我沒聽清楚，請再說一次。',buttons:[]};}const cs=h.replace(/[\s。．.！!？?，,、]+/g,'');
 me.remove();w.remove();busy=false;send(h);return null;})   // 辨識完成的內容一律直接送出執行（買賣與平倉已在上面擋下），不再留在輸入框
  .then(r=>{if(!r)return;busy=false;if(aud)console.info('[小乖計時] 轉文字 '+(tm.t1-tm.s)+'ms、小乖回答＋語音 '+(Date.now()-tm.t1)+'ms');if(/同步密碼不對/.test(r.say)){login('同步密碼不對，請重新輸入');}const ap=aud&&appOf(r.heard);if(ap)return openApp(ap,w);if(!rpCard(w,r.show||r.say)){w.textContent='';lk(w,r.show||r.say);}caseCards(w,r.cases);if(aud){const tt=document.createElement('div');tt.style.cssText='font-size:12px;opacity:.6;margin-top:6px';tt.textContent='⏱ 轉文字 '+((tm.t1-tm.s)/1000).toFixed(1)+' 秒｜回答＋語音 '+((Date.now()-tm.t1)/1000).toFixed(1)+' 秒';w.appendChild(tt);}(r.imgs&&r.imgs.length?r.imgs:(r.img?[r.img]:[])).slice().reverse().forEach(src=>{const i=new Image();i.className='card';i.alt='智囊軍師圖卡';i.onload=()=>{log.scrollTop=1e9;};i.src=src;thumb(src,th=>{i.dataset.th=th;saveLog();});w.insertBefore(i,w.firstChild);});saveLog();chips(r.buttons);if((r.buttons||[]).indexOf('📷 選照片')>=0){convOff('按「⚡ 最新一張」用相簿最新的照片試算，或按「📷 選照片」自己選');}else if(/有事再叫我/.test(r.say))convOff('好，有事再按麥克風叫我');if(aud&&$('spk').checked&&$('real').checked&&r.say)speakReal(r.say);else speak(r.say,/碰到損益/.test(r.say)?'':r.audio);})
- .catch(e=>{busy=false;w.textContent='連線有問題，請確認網址，再試一次（'+(e.name==='AbortError'?'小乖回應太久，請再說一次':e.message)+'）';});}
+ .catch(e=>{busy=false;const m='沒有送成功：'+e.message;w.textContent=m;w.dataset.t=m;convOff('');
+  const b=document.createElement('button');b.type='button';b.className='appbtn';b.textContent='再送一次';b.onclick=()=>{me.remove();w.remove();send(q,img,aud);};w.appendChild(b);log.scrollTop=1e9;saveLog();});}
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send($('q').value);}});
 // 講話：用手機錄音，送到小乖用 Whisper 轉文字（iPhone 的瀏覽器語音辨識常常沒反應，所以不用它）
 let mr=null,chunks=[],stream=null,recOn=false,stopT=null,relT=null,maxT=null,drop=false;
@@ -3097,7 +2744,7 @@ $('endc').onclick=()=>{stopTalk();convOff('好，有事再按麥克風叫我');i
 function pickPhoto(cam){const f=$('file');if(cam)f.setAttribute('capture','environment');else f.removeAttribute('capture');f.click();}
 $('cam').onclick=()=>pickPhoto(false);
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,2400/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
- const du=c.toDataURL('image/jpeg',0.92);if(rpOn()){sendReplyPhoto(du);}else send($('q').value,du);};im.src=r.result;};r.readAsDataURL(f);e.target.value='';};
+ const du=c.toDataURL('image/jpeg',0.92);if(rpOn()){sendReplyPhoto(du);}else send($('q').value,du);};im.onerror=()=>{hint.textContent='這張照片打不開，請換一張，或改傳截圖';};im.src=r.result;};r.onerror=()=>{hint.textContent='照片讀不出來，請再選一次';};r.readAsDataURL(f);e.target.value='';};
 // 行程面板（併入對話頁）：沿用上面的 KEY、TURL 同步設定，跟 Schedule 之前的獨立頁面用同一支 API
 let sEvents=[],sTab='next',sEditId=null,sMsgT=0,sSelMode=false,sPicked=new Set();
 const sWeek=['日','一','二','三','四','五','六'];
@@ -3119,10 +2766,13 @@ function sConfirm(title,msg,okText){return new Promise(res=>{
   '<div style="font-size:14px;line-height:1.7;color:#7A6C55;margin-bottom:20px">'+sEsc(msg)+'</div>'+
   '<div style="display:flex;gap:10px"><button type="button" id="sCfmNo" style="flex:1;height:48px;border-radius:14px;border:1px solid rgba(154,116,64,.3);background:transparent;color:#2A2418;font-size:16px;font-weight:700">取消</button>'+
   '<button type="button" id="sCfmOk" style="flex:1;height:48px;border-radius:14px;border:none;background:linear-gradient(180deg,#C9653F,#A8462A);color:#FFF8EE;font-size:16px;font-weight:700;letter-spacing:1px">'+sEsc(okText||'確定')+'</button></div></div>';
+ o.setAttribute('role','alertdialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label',title+' '+msg);
  document.body.appendChild(o);
- const end=v=>{o.remove();res(v);};
+ const back=document.activeElement,end=v=>{o.remove();if(back&&back.focus&&back!==document.body)back.focus({preventScroll:true});res(v);};
+ o.onkeydown=e=>{if(e.key==='Escape')end(false);else if(e.key==='Tab'){e.preventDefault();const n=o.querySelector('#sCfmNo'),k=o.querySelector('#sCfmOk');(document.activeElement===n?k:n).focus();}};
  o.querySelector('#sCfmNo').onclick=()=>end(false);o.querySelector('#sCfmOk').onclick=()=>end(true);
- o.onclick=e=>{if(e.target===o)end(false);};});}
+ o.onclick=e=>{if(e.target===o)end(false);};
+ o.querySelector('#sCfmNo').focus({preventScroll:true});});}
 function sSaving(m){
  let o=document.getElementById('sSaveOv');
  if(!o){
@@ -3145,8 +2795,7 @@ function sPop(m){
 let sPopT=null, sBusy=false;
 function sMsg(m){$('smsg').textContent=m;clearTimeout(sMsgT);sMsgT=setTimeout(()=>{$('smsg').textContent='';},1800);}
 async function sApi(b){
- const r=await fetch(TURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...b,key:KEY})});
- const txt=await r.text();let o;try{o=JSON.parse(txt);}catch(e){throw new Error('伺服器回應不對，請稍後再試');}
+ const txt=await postText(TURL,{...b,key:KEY},60000);let o;try{o=JSON.parse(txt);}catch(e){throw new Error('伺服器回應不對，請稍後再試');}
  if(!o.ok)throw new Error(o.error||'連線失敗');return o;}
 async function sLoad(){
  try{const o=await sApi({action:'evList'});sEvents=o.events||[];sRender();}
@@ -3190,20 +2839,21 @@ async function sSave(){
  const title=$('sfT').value.trim(),date=$('sfD').value,allDay=$('sfA').checked,time=allDay?'':$('sfM').value,place=$('sfP').value.trim();
  if(!title)return sErr('請填行程名稱');
  if(!date)return sErr('請選日期');
+ if(date<sToday()&&date!==((sEvents.find(e=>e.id===sEditId)||{}).date))return sErr('這天已經過了，請選今天以後的日期');
  if(!allDay&&!time)return sErr('請選時間，或勾選「整天」');
  sBusy=true;$('sfS').disabled=true;$('sfS').textContent='儲存中…';sSaving('儲存行程中…');
  try{
   const o=await sApi({action:'evSave',id:sEditId||undefined,title,date,time,place});
   const i=sEvents.findIndex(e=>e.id===o.event.id);
   if(i>=0)sEvents[i]=o.event;else sEvents.push(o.event);
-  sSaved();sCloseForm();sRender();sPop('已儲存行程');
+  sSaved();sCloseForm();sRender();sPop('已儲存行程');syncNow();
  }catch(e){sSaved();sErr('儲存失敗：'+e.message);$('sfS').disabled=false;}
  finally{sBusy=false;$('sfS').textContent='儲存';}}
 async function sDel(){
  const id=sEditId;if(!id)return;
  if(!await sConfirm('刪除這筆行程？','刪除後會連同提醒一起移除，無法復原。','刪除'))return;
  sSaving('刪除中…');
- try{await sApi({action:'evDel',id});sEvents=sEvents.filter(e=>e.id!==id);sSaved();sCloseForm();sRender();sPop('已刪除');}
+ try{await sApi({action:'evDel',id});sEvents=sEvents.filter(e=>e.id!==id);sSaved();sCloseForm();sRender();sPop('已刪除');syncNow();}
  catch(e){sSaved();sErr('刪除失敗：'+e.message);}}
 // 多選刪除：勾選後一次刪除；每筆仍照單筆刪除的規則（刪除紀錄、提醒一起刪）
 function sVisible(){const t=sToday();return sEvents.filter(e=>sTab==='next'?e.date>=t:e.date<t);}
@@ -3241,16 +2891,20 @@ $('sDelSel').onclick=async()=>{
 let sPasteRows=[];
 function sDateAdd(k){const x=new Date();x.setDate(x.getDate()+k);return x.getFullYear()+'-'+sPad(x.getMonth()+1)+'-'+sPad(x.getDate());}
 function sPasteDate(s){
- let m=s.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
- if(m)return {d:m[1]+'-'+sPad(m[2])+'-'+sPad(m[3]),t:m[0]};
+ const ok=(y,m,d,t)=>{const x=new Date(y,m-1,d);return x.getMonth()===m-1&&x.getDate()===+d?{d:y+'-'+sPad(m)+'-'+sPad(d),t}:null;};
+ let m=s.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/)||s.match(/(?:民國|西元)?\s*(\d{2,4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日號]?/);
+ if(m){const y=+m[1];return ok(y<1000?y+1911:y,+m[2],+m[3],m[0]);}   // 115 年＝民國
  m=s.match(/(\d{1,2})[\/\-.月](\d{1,2})[日號]?/);
- if(m)return {d:new Date().getFullYear()+'-'+sPad(m[1])+'-'+sPad(m[2]),t:m[0]};
+ if(m){   // 沒寫年份：今年的日期已經過了兩個月以上，就當成明年（例如 12 月貼 1/5）
+  const n=new Date(),r=ok(n.getFullYear(),+m[1],+m[2],m[0]);
+  return r&&n-new Date(r.d+'T00:00')>60*864e5?ok(n.getFullYear()+1,+m[1],+m[2],m[0]):r;}
  for(const [w,k] of [['今天',0],['今日',0],['明天',1],['明日',1],['後天',2]])if(s.includes(w))return {d:sDateAdd(k),t:w};
  return null;}
 function sPasteTime(s){
- const m=s.match(/(上午|早上|中午|下午|晚上|凌晨)?\s*(\d{1,2})(?:\s*[:：]\s*(\d{2})|\s*[點時](?:\s*(半|\d{1,2})分?)?)/);
+ const m=s.match(/(上午|早上|中午|下午|晚上|凌晨)?\s*(\d{1,2})(?:\s*[:：]\s*(\d{2})|\s*([點時])(?:\s*(半|\d{1,2})分?)?)/);
  if(!m)return null;
- let h=+m[2];const mi=m[3]?+m[3]:m[4]==='半'?30:m[4]?+m[4]:0,p=m[1]||'';
+ let h=+m[2];const mi=m[3]?+m[3]:m[5]==='半'?30:m[5]?+m[5]:0,p=m[1]||'';
+ if(!p&&m[4]&&h>=1&&h<=6)h+=12;   // 「3點」沒寫上午下午，當下午（跟首頁新增行程一樣）
  if((p==='下午'||p==='晚上')&&h<12)h+=12;
  if(p==='中午'&&h<11)h+=12;
  if(p==='凌晨'&&h===12)h=0;
@@ -3269,6 +2923,7 @@ function sParseLine(raw){
  r.title=s.replace(/整天/g,' ').replace(/\s+/g,' ').replace(/^[\s\-｜|:：,，、。]+|[\s\-｜|:：,，、。]+$/g,'').trim();
  if(!r.title)r.err=r.err||'缺行程名稱';
  if(!r.date)r.err=r.err||'缺日期';
+ else if(r.date<sToday())r.err=r.err||'這天已經過了';
  return r;}
 function sOpenPaste(){
  sPasteRows=[];
@@ -3366,7 +3021,7 @@ function chanGrid(bs){
   bs.appendChild(mk('↩️ 還原標題',false,false,()=>webAsk('↩️ 還原標題')));
   bs.appendChild(mk('🔗 開啟頻道',true,false,null,'https://www.youtube.com/channel/UCE4E-lnj5eEvFy2l-Ut-NHQ'));
 }
-function webAsk(q,title){const bx=$('trb'),bs=$('trbtn');$('trt').textContent=title||q;bx.textContent='小乖想一下…';bs.innerHTML='';$('tres').style.display='flex';P({action:'talk',key:KEY,ask:q,image:'',voice:false,audio:'',audioType:''},120000).then(r=>{if(/同步密碼不對/.test(r.say)){closeWeb();login('同步密碼不對，請重新輸入');return;}bx.textContent='';chanRender(bx,r.show||r.say,q,title);if(/頻道數據/.test(q))chanGrid(bs);else{bs.style.display='';bs.style.gridTemplateColumns='';bs.style.gap='';(r.buttons||[]).forEach(l=>{const b=document.createElement('button');b.type='button';b.className='tbtn';b.textContent=l;b.onclick=()=>webAsk(l);bs.appendChild(b);});}}).catch(e=>{const slow=e.name==='AbortError'||/Load failed|aborted/i.test(e.message);bx.textContent=slow?'小乖這次想太久了（頻道改善建議要查 YouTube 再請 AI 寫，通常要半分鐘以上），請再按一次。':'連線有問題，請再試一次（'+e.message+'）';});}
+function webAsk(q,title){const bx=$('trb'),bs=$('trbtn');$('trt').textContent=title||q;bx.textContent='小乖想一下…';bs.innerHTML='';$('tres').style.display='flex';P({action:'talk',key:KEY,ask:q,image:'',voice:false,audio:'',audioType:''},120000).then(r=>{if(/同步密碼不對/.test(r.say)){closeWeb();login('同步密碼不對，請重新輸入');return;}bx.textContent='';chanRender(bx,r.show||r.say,q,title);if(/頻道數據/.test(q))chanGrid(bs);else{bs.style.display='';bs.style.gridTemplateColumns='';bs.style.gap='';(r.buttons||[]).forEach(l=>{const b=document.createElement('button');b.type='button';b.className='tbtn';b.textContent=l;b.onclick=()=>webAsk(l);bs.appendChild(b);});}}).catch(e=>{const slow=e.name==='AbortError'||(e.name==='NetError'&&navigator.onLine!==false);bx.textContent=slow?'小乖這次想太久了（頻道改善建議要查 YouTube 再請 AI 寫，通常要半分鐘以上），請再按一次。':'連線有問題，請再試一次（'+e.message+'）';});}
 // 頻道面板（萬元質感）：數據做成數據卡與影片卡，改善建議做成編號卡；文字仍來自既有的對話端點，不進對話串
 function chanAdd(el,cls,t){const d=document.createElement('div');d.className=cls;d.textContent=t;el.appendChild(d);return d;}
 function chanData(el,text){const lines=String(text||'').split('\n').map(s=>s.trim()).filter(Boolean);let stats=null,list=null;
@@ -3414,7 +3069,7 @@ $('sform').onclick=e=>{if(e.target.id==='sform')sCloseForm();};
 if(TOPEN){openView('chat');history.replaceState(null,'',location.pathname+(/^#(sched|menu)$/.test(location.hash)?location.hash:''));}
 if(location.hash==='#sched')openSched();
 // 2026-12-20 LINE／Telegram 快速回覆「📥 小莫」：直接進小莫回報頁（KEY 已載入後才讀）
-if(location.hash==='#muse'){openView('muse');renderMuse();}
+if(location.hash==='#muse')openView('muse');
 try{fetch('shen-latest.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.latest)$('shenSub').textContent='最新：'+d.latest+'（'+d.updated+' 更新）';}).catch(()=>{});}catch(e){}
 if(location.hash==='#menu')openT();
 
@@ -3448,16 +3103,20 @@ async function ytmPoll(id){
  ytmBarSet(0); ytm$('ytmBar').hidden=false; out.textContent=''; acts.hidden=true; ytmText='';
  if(!st.textContent) st.textContent='整理中…';
  try{
-  let fin=null;
+  let fin=null,miss=0;
   for(let i=0;i<300&&!fin;i++){
-   try{const g=await P({action:'ytsumGet',key:KEY,id:id},20000);
+   let g=null;
+   try{g=await P({action:'ytsumGet',key:KEY,id:id},20000);miss=0;}
+   catch(e){if(++miss>=8)throw new Error('一直連不上小乖。整理還在進行，稍後再打開這個視窗會接著顯示'); st.textContent='連線不穩，重新連線中…（第 '+miss+' 次）';}
+   if(g){
+    if(/^同步密碼不對/.test(g.text||'')) throw new Error('同步密碼不對，請到設定重新輸入');
     if(g.done) fin=g;
     else{
      if(g.text){out.textContent=ytmClean(g.text); out.scrollTop=out.scrollHeight;}
      ytmBarSet(g.pct||0);
      st.textContent=g.phase==='sum'?'逐字稿完成，正在整理 5 點重點…':g.durMin?'邊整理邊顯示：第 '+(g.mins||0)+'／'+g.durMin+' 分鐘':'邊整理邊顯示，已整理到第 '+(g.mins||0)+' 分鐘…';
     }
-   }catch(e){}
+   }
    if(!fin) await new Promise(r=>setTimeout(r,4000));
   }
   if(!fin) throw new Error('等太久了，請稍後再打開這個視窗看看');
@@ -3467,7 +3126,7 @@ async function ytmPoll(id){
   if(fin.pct===100&&!/^(整理失敗|小乖這邊出錯)/.test(ytmText)){   // 成功的結果存進「最近整理」（最多 10 筆，存在這台手機）
    const hist=ytmLS('ytmHist',[]).filter(r=>r.id!==id);
    hist.unshift({id:id,url:cur.url||ytm$('ytmUrl').value.trim(),t:Date.now(),text:ytmText});
-   try{localStorage.setItem('ytmHist',JSON.stringify(hist.slice(0,10)));}catch(e){localStorage.setItem('ytmHist',JSON.stringify(hist.slice(0,3)));}
+   try{localStorage.setItem('ytmHist',JSON.stringify(hist.slice(0,10)));}catch(e){try{localStorage.setItem('ytmHist',JSON.stringify(hist.slice(0,3)));}catch(e2){st.textContent='完成，可以直接複製（這支手機空間不足，沒有存進「最近整理」）';}}
   }
   localStorage.removeItem('ytmCur');
  }catch(e){st.textContent='出錯了：'+e.message;}
@@ -3530,13 +3189,6 @@ const OFF_FLOORS=[
  {f:2,t:'A',n:'試算部',av:'calc',a:'menu',k:'ping'},
  {f:1,t:'B',n:'語音室',av:'voice',a:'menu',k:'ping'}
 ];
-const OFF_Q={
-  yt:['頻道今天的狀態：訂閱、觀看、最近影片與每日更新是否開啟，讀不到的寫未提供','📺 YT 頻道部'],
-  social:['社群今天的狀態：IG、FB、TikTok 發文，Threads 串文與海巡、待確認草稿，讀不到的寫未提供','📤 社群行銷'],
-  clip:['剪輯最近一次的狀態（剪 Reels、逐字稿、YT 自動上傳），讀不到的寫未提供','🎬 剪輯室'],
-  tech:['GAS 自動部署與主頁上線檢查最近的狀態，讀不到的寫未提供','🛠️ 技術部']
-};
-function offPct(x1,y1,x2,y2){return `left:${(x1/OFF_W*100).toFixed(2)}%;top:${(y1/OFF_H*100).toFixed(2)}%;width:${((x2-x1)/OFF_W*100).toFixed(2)}%;height:${((y2-y1)/OFF_H*100).toFixed(2)}%`;}
 function offRun(a,fi){
   const [k,v]=a.split(':');
   if(k==='view'){ openView(v); return; }
@@ -3552,7 +3204,7 @@ let offMtRun=0;
 function offMeetEnd(){ offMtRun++; const m=document.getElementById('offMt'); if(m) m.classList.remove('open'); }
 function offWait(ms){ return new Promise(r=>setTimeout(r,ms)); }
 // 開會回報的部門代表：[小乖部門, 名稱, 人物（空白＝顯示名稱兩字）]
-const OFF_DEPTS=[['sched','行程部','patrol'],['trade','交易部','biz'],['shen','與神對話','shen'],['zhen','真誠同行','zhen'],['social','社群行銷','ig'],['yt','YT 頻道部','fans'],['clip','剪輯室','clip'],['tech','技術部','upgrade']];
+const OFF_DEPTS=[['sched','行程部','patrol'],['shen','與神對話','shen'],['zhen','真誠同行','zhen'],['social','社群行銷','ig'],['yt','YT 頻道部','fans'],['clip','剪輯室','clip'],['tech','技術部','upgrade']];
 const offCache={};
 // 一次只讀一個部門（手機一次讀全部會 Load failed），失敗自動重試兩次
 async function offGet(k,force){
@@ -3572,8 +3224,8 @@ async function offDiag(){
   const tail=(TURL.match(/\/s\/([^/]+)\/exec/)||[,''])[1].slice(-6)||'（沒有網址）';
   let probe='';
   const t0=Date.now();
-  try{ const r=await fetch(TURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'assistantVersion'})}); probe='成功（'+r.status+'，'+(await r.text()).slice(0,30)+'）'; }
-  catch(e){ probe='失敗（'+String(e&&e.message||e)+'，'+Math.round((Date.now()-t0)/100)/10+' 秒）'; }
+  try{ probe='成功（'+(await postText(TURL,{action:'assistantVersion'},20000)).slice(0,30)+'）'; }
+  catch(e){ probe='失敗（'+e.message+'，'+Math.round((Date.now()-t0)/100)/10+' 秒）'; }
   return '連線診斷：小乖網址結尾 …'+tail+'｜同一網址問版本：'+probe;
 }
 function offNeedLogin(){ if(!KEY||!TURL){ openView('chat'); setTimeout(()=>login(),60); return true; } return false; }
@@ -3634,10 +3286,10 @@ async function offMeet(){
 let offStRun=0;
 // 會議室、特助、試算、語音走小乖主程式本身：小乖網址回應正常就是運行中
 async function offPing(){
-  const r=await fetch(TURL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'assistantVersion'})});
-  if(!r.ok) throw new Error('HTTP '+r.status);
-  await r.text();
-  return {dept:{warn:false,lines:['小乖主程式運行中']},at:''};
+  await postText(TURL,{action:'assistantVersion'},20000);
+  const d={dept:{warn:false,lines:['小乖主程式運行中']},at:''};
+  offCache.ping={t:Date.now(),d:d};   // 有記錄，30 分鐘內再打開大樓就不用整棟重讀
+  return d;
 }
 const OFF_OFF_RE=/(已關閉|已停用|已停止|關閉中|停用中)/;
 async function offStatusLoad(force){
