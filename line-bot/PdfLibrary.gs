@@ -8,7 +8,7 @@
 const PDL_FOLDER_NAME_ = '彥彬PDF總整理';
 const PDL_TEXT_FOLDER_NAME_ = 'PDF全文文字檔';
 const PDL_SHEET_ = 'PDF總整理';
-const PDL_VER_ = '版本 v4 · 2026-12-22';
+const PDL_VER_ = '版本 v5 · 2026-12-22';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 1000000;       // 單份全文的上限（字）
 const PDL_RECHECK_BYTES_ = 15000;    // 2026-12-22 以前抽的全文檔可能只到第 80 頁：大於這個大小、又沒有頁數紀錄的，補查一次頁數
@@ -22,6 +22,7 @@ const PDL_SUMMARY_DEADLINE_ = 320 * 1000;   // 從同步開始算，重點最晚
 const PDL_SEARCH_MS_ = 40 * 1000;    // 全文搜尋的時間上限（超過就回傳部分結果）
 const PDL_ASK_MS_ = 30 * 1000;       // 問答讀全文的時間上限
 const PDL_FAIL_TAG_ = '·v2';         // 失敗標記的版本；改抽取方式時加一版，讓舊的失敗自動重抽
+const PDL_SIDE_TAG_ = '・同名文字檔'; // 狀態裡的記號：已看過同名 .txt，不再重抽
 const PDL_TICK = 'pdlTick';          // 觸發器要叫的函式名稱（必須跟下面的 function pdlTick 一樣）
 const PDL_TICK_OLD_ = 'pdfLibTick';  // 2026-12-21 曾用錯名字，清掉這種殘留的觸發器
 const PDL_ORPHAN_GRACE_MS_ = 24 * 60 * 60 * 1000;   // 孤兒全文檔要連續這麼久都找不到才移到垃圾桶
@@ -105,19 +106,30 @@ function pdlSaveText_(textFolderId, fileId, text, map) {
   }
 }
 
+// 有些 PDF 的中文是畫上去的字形，轉不出文字（2026-12-22 小莫那批 99 份）：改讀同資料夾的同名 .txt
+function pdlHan_(t) { return (String(t || '').match(/\p{Script=Han}/gu) || []).length; }
+function pdlReadBest_(f) {
+  const x = pdlRead_(f.id);
+  if (!f.side || pdlHan_(x.text) >= PDL_MIN_TEXT_) return x;
+  const t = pdlClean_(DriveApp.getFileById(f.side).getBlob().getDataAsString('UTF-8'));
+  return pdlHan_(t) >= PDL_MIN_TEXT_ ? { text: t, pages: x.pages, side: true } : x;
+}
+
 // 列出資料夾裡的 PDF 與子資料夾（最多兩層）
 function pdlCollect_() {
   const rootId = smFolderId_(PDL_FOLDER_NAME_, '');
   if (!rootId) return null;
   const out = [];
   const listPdfs = (folderId, cat) => {
+    const from = out.length, side = {};   // side：同資料夾的文字檔 { 不含副檔名的檔名: 檔案ID }
     let token = null;
     do {
-      const r = Drive.Files.list({ q: "'" + folderId + "' in parents and trashed = false and mimeType = 'application/pdf'", pageSize: 200,
-        pageToken: token || undefined, fields: 'nextPageToken,files(id,name,modifiedTime,webViewLink)', supportsAllDrives: true, includeItemsFromAllDrives: true });
-      (r.files || []).forEach(f => out.push({ id: f.id, name: f.name, cat: cat, mod: f.modifiedTime, url: f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view') }));
+      const r = Drive.Files.list({ q: "'" + folderId + "' in parents and trashed = false and (mimeType = 'application/pdf' or mimeType = 'text/plain')", pageSize: 200,
+        pageToken: token || undefined, fields: 'nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink)', supportsAllDrives: true, includeItemsFromAllDrives: true });
+      (r.files || []).forEach(f => f.mimeType === 'text/plain' ? (side[f.name.replace(/\.txt$/i, '')] = f.id) : out.push({ id: f.id, name: f.name, cat: cat, mod: f.modifiedTime, url: f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view') }));
       token = r.nextPageToken;
     } while (token);
+    for (let i = from; i < out.length; i++) out[i].side = side[out[i].name.replace(/\.pdf$/i, '')] || '';
   };
   const listFolders = folderId => {
     const r = Drive.Files.list({ q: "'" + folderId + "' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'", pageSize: 200,
@@ -212,8 +224,9 @@ function pdlSync_(budgetMs) {
   const rows = files.map(f => {
     const o = old[f.id];
     const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
-    const okKeep = sameMod && o[6] && String(o[7]).indexOf('已整理') === 0;
-    const failKeep = sameMod && String(o[7]).indexOf('抽取失敗' + PDL_FAIL_TAG_) === 0;   // 舊版的失敗標記不算，會重抽
+    const garbled = o && f.side && pdlHan_(o[6]) < PDL_MIN_TEXT_ && String(o[7]).indexOf(PDL_SIDE_TAG_) < 0;   // 之前抽不到中文、又有同名文字檔：重抽一次
+    const okKeep = sameMod && !garbled && o[6] && String(o[7]).indexOf('已整理') === 0;
+    const failKeep = sameMod && !garbled && String(o[7]).indexOf('抽取失敗' + PDL_FAIL_TAG_) === 0;   // 舊版的失敗標記不算，會重抽
     const pages = (okKeep || failKeep) ? String(o[9] === undefined ? '' : o[9]) : '';
     return { f: f, pages: pages,
       recheck: !!okKeep && (!pages || pages.indexOf('重試') === 0) && (txtSize[f.id + '.txt'] || 0) > PDL_RECHECK_BYTES_,   // 舊的長全文：補查是不是只抽到第 80 頁
@@ -248,22 +261,22 @@ function pdlSync_(budgetMs) {
     }
     attempted++;
     if (r.ok) {   // 只缺全文：重抽一次存全文，預覽與重點沿用原來的
-      try { const x = pdlRead_(r.f.id), t = x.text; r.pages = String(x.pages); try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
+      try { const x = pdlReadBest_(r.f), t = x.text; r.pages = String(x.pages); try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
       catch (e) { console.error('pdl 補全文失敗（' + r.f.name + '）：' + e); }
       r.needText = false;
       continue;
     }
     try {
-      const x = pdlRead_(r.f.id), t = x.text;
+      const x = pdlReadBest_(r.f), t = x.text;
       r.pages = String(x.pages);
       // 抽到的是空字串：不能當成「已整理」（下一輪會被判成沒抽過，一直重抽、狀態又被改回待抽取）。記成失敗，檔案改過才會再抽。
       if (String(t || '').trim().length < PDL_MIN_TEXT_) throw new Error('沒有文字（可能是掃描檔，或 Drive 無法辨識）');
       try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); }
-      r.full = t; r.text = pdlPreview_(t); r.ok = true; r.needText = false; r.status = '已整理（' + now + '）';
+      r.full = t; r.text = pdlPreview_(t); r.ok = true; r.needText = false; r.status = '已整理（' + now + (r.f.side && pdlHan_(r.text) < PDL_MIN_TEXT_ || x.side ? PDL_SIDE_TAG_ : '') + '）';
       extracted++;
     } catch (e) {
       console.error('PDF 抽取失敗（' + r.f.name + '）：' + e);
-      r.failed = true; exFailed++; r.status = '抽取失敗' + PDL_FAIL_TAG_ + '（' + String(e && e.message || e).slice(0, 60) + '）';
+      r.failed = true; exFailed++; r.status = '抽取失敗' + PDL_FAIL_TAG_ + (r.f.side ? PDL_SIDE_TAG_ : '') + '（' + String(e && e.message || e).slice(0, 60) + '）';
     }
   }
   // 重點：已抽到文字但還沒有重點的，逐份產生。原本和抽取共用同一段時間，抽取一拖長重點就永遠排不到（2026-12-22 查出）。
