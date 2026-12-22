@@ -14,6 +14,7 @@ const PDL_TEXT_CAP_ = 200000;        // 單份全文的上限（字）
 const PDL_SUMMARY_IN_ = 40000;       // 產生重點時最多送進 AI 的字數
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
 const PDL_SUMMARY_MS_ = 90 * 1000;   // 重點產生的時間上限（與抽取分開計算）
+const PDL_LIST_EVERY_MS_ = 30 * 60 * 1000;  // 15 分鐘檢查改成最少每 30 分鐘列出一次
 const PDL_EXTRACT_DEADLINE_ = 270 * 1000;   // 從同步開始算，抽取最晚停在這裡（含列出檔案）
 const PDL_SUMMARY_DEADLINE_ = 320 * 1000;   // 從同步開始算，重點最晚停在這裡，之後還要寫回試算表（GAS 上限 6 分鐘）
 const PDL_SEARCH_MS_ = 40 * 1000;    // 全文搜尋的時間上限（超過就回傳部分結果）
@@ -170,6 +171,7 @@ function pdlSync_(budgetMs) {
   const started = Date.now();
   const files = pdlCollect_();
   if (files === null) return { ok: false, error: '找不到雲端「' + PDL_FOLDER_NAME_ + '」資料夾', pending: 0 };
+  PropertiesService.getScriptProperties().setProperty('PDL_LAST_LIST', String(Date.now()));
   const sh = pdlSheet_();
   sh.getRange(1, 9).setValue(PDL_VER_);
   const textFid = pdlTextFolderId_();
@@ -207,6 +209,8 @@ function pdlSync_(budgetMs) {
     }
     try {
       const t = pdlText_(r.f);
+      // 抽到的是空字串：不能當成「已整理」（下一輪會被判成沒抽過，一直重抽、狀態又被改回待抽取）。記成失敗，檔案改過才會再抽。
+      if (!String(t || '').trim()) throw new Error('沒有文字（可能是掃描檔，或 Drive 無法辨識）');
       try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); }
       r.full = t; r.text = pdlPreview_(t); r.ok = true; r.needText = false; r.status = '已整理（' + now + '）';
       extracted++;
@@ -278,6 +282,9 @@ function pdlTick_body() {
 // 15 分鐘檢查（ytUploadNow 呼叫）：只列出與合併（不抽取，很快）；有待抽的就確保 5 分鐘觸發器在跑
 function pdlCheck_() {
   try {
+    // 列出全部檔案要 17–31 秒，每 15 分鐘做一次太耗資源：距離上次列出不到 30 分鐘就跳過（抽取的觸發器仍會自己列出）
+    const last = Number(PropertiesService.getScriptProperties().getProperty('PDL_LAST_LIST') || 0);
+    if (Date.now() - last < PDL_LIST_EVERY_MS_) return;
     const r = pdlSync_(0);
     ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === PDL_TICK_OLD_) ScriptApp.deleteTrigger(t); });
     const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === PDL_TICK);
