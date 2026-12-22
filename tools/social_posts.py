@@ -96,7 +96,8 @@ def main():
     n = 0
     for f in sorted(glob.glob(os.path.join(SHEN, 'Ep*劇本.md'))):
         text = open(f, encoding='utf-8').read()
-        head = text.split(MARK)[0].rstrip() + '\n'
+        # 拿掉區塊前的分隔線再重寫，重複執行才不會越疊越多條「---」
+        head = re.sub(r'(\s*\n---)+\s*\Z', '', text.split(MARK)[0]).rstrip() + '\n'
         hook, theme, bullets, closing, tags, pl_line = parse_desc(head)
         ig, fb, th, thr, tk = build(hook, theme, bullets, closing, tags, pl_line)
         xhs = xhs_copy(hook, theme, bullets, tags)
