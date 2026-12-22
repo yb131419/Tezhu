@@ -731,13 +731,16 @@ function handleLineGroup_(ev, gid, type) {
 }
 
 /* ============ LINE ============ */
+let DM_REPLY_ = false;   // 2026-12-22：只有彥彬本人一對一的對話，額度用完後回覆才改走 Telegram；群組不改
 function handleLine_(ev) {
+  DM_REPLY_ = false;
   CURRENT_TG_CHAT_ = '';   // LINE 傳不了 Telegram 的檔案，案例圖片只列出數量
   LINE_MODE_ = true;       // 案例用卡片輪播顯示
   const src = ev.source || {};
   if (src.type === 'group' || src.type === 'room') return handleLineGroup_(ev, src.groupId || src.roomId, src.type);
   const uid = ev.source && ev.source.userId;
   const owner = prop_('OWNER_USER_ID');
+  DM_REPLY_ = !!owner && uid === owner;
   // 陌生人加好友、傳訊息一律不回應（不回提示，避免洩漏資訊）；只有主人本人的訊息才會進到指令
   if (ev.type === 'follow') return;
   if (ev.type !== 'message' || !ev.replyToken) return;
@@ -5573,7 +5576,7 @@ function reply_(replyToken, msg, extra, menu) {
   const rich = msg && typeof msg === 'object';
   // 2026-12-22 彥彬指示「LINE 額度用完後改由 TG 回覆」：額度已用完時，回覆文字改送 Telegram（文字版；卡片只留說明）
   const tgR = prop_('TG_OWNER_CHAT_ID');
-  if (tgR && prop_('TELEGRAM_BOT_TOKEN') && lineQuotaExhausted_()) {
+  if (DM_REPLY_ && tgR && prop_('TELEGRAM_BOT_TOKEN') && lineQuotaExhausted_()) {
     const t = rich ? (msg.text || '（這裡有一張卡片，請到小乖主頁看）') : String(msg);
     try { tgSend_(tgR, String(t).slice(0, 3800)); } catch (e) { console.error('Telegram 回覆失敗：' + e); }
     return 200;
