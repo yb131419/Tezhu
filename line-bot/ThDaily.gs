@@ -115,6 +115,7 @@ function thAppend_(sh, values) {
   const col = n ? sh.getRange(4, 1, n, 1).getValues() : [];
   let last = 3;
   col.forEach((r, i) => { if (String(r[0]).trim()) last = i + 4; });
+  if (last >= sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);   // 列數用完先補
   sh.getRange(last + 1, 1, 1, values.length).setValues([values]);
   return last + 1;
 }
