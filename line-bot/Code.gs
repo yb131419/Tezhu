@@ -4983,34 +4983,42 @@ function tts_(text, format) {
 }
 
 // gpt-audio 的聲音沒有 nova、fable、onyx：換成最接近的
+// 2026-12-22 使用者：「語音很難聽、改成 25 歲女生」→ 原本的 nova 改用 gpt-audio 最自然的女聲 marin
+// （指令碼屬性 AUDIO_VOICE 可直接指定聲音）
 function audioVoice_() {
   const v = ttsVoice_();
-  return ({ nova: 'coral', fable: 'sage', onyx: 'ash' })[v] || v;
+  return prop_('AUDIO_VOICE') || ({ nova: 'marin', fable: 'sage', onyx: 'ash' })[v] || v;
 }
+const VOICE_25F_ = '你是 25 歲的台灣女生，用台灣口音的國語說話：聲音年輕、清亮、自然、溫柔，帶一點笑意，'
+  + '像跟熟悉的朋友聊天一樣輕鬆；語速自然、句子之間自然停頓。不要像播音員、不要誇張、不要有機器腔或外國腔。';
 function ttsStyle_() {
   const v = ttsVoice_();
   return v === 'shimmer'
     ? '用台灣口音的中文，像二十出頭的年輕女生，聲音柔和、甜美、輕聲細語，像貼心的女生助理在身邊說話；語氣放鬆、不要太亢奮，速度稍慢一點，句子之間自然停頓。'
-    : v === 'nova' ? '用台灣口音的中文，像明亮親切的年輕女生助理，聲音輕柔、溫柔、帶點笑意，不要太大聲或太亢奮，速度適中、句子之間自然停頓。'
+    : v === 'nova' ? VOICE_25F_
     : v === 'ash' ? '用台灣口音的中文，語氣親切、自然、像貼心的助理，速度適中。'
-    : '用台灣口音的中文，像溫柔親切的年輕女生助理，語氣甜美自然、帶點笑意，速度適中。';
+    : VOICE_25F_;
 }
 
-function ttsAudio_(text, format) {
+function ttsAudio_(text, format, voiceRetry) {
   const fmt = format === 'mp3' ? 'mp3' : 'opus';
   const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify({
       model: prop_('AUDIO_TTS_MODEL') || AUDIO_TTS_MODEL_,
-      modalities: ['text', 'audio'], audio: { voice: audioVoice_(), format: fmt },
+      modalities: ['text', 'audio'], audio: { voice: voiceRetry || audioVoice_(), format: fmt },
       messages: [
         { role: 'system', content: '你是朗讀員，不是聊天對象。把使用者給的文字一字不改照念出來：不要回答、不要解釋、不要加字、不要省略。' + ttsStyle_() },
         { role: 'user', content: '請照念下面這段文字：\n' + text },
       ],
     }),
   });
-  if (res.getResponseCode() !== 200) throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
+  if (res.getResponseCode() !== 200) {
+    // 聲音名稱不被接受時，改用 shimmer（柔和女聲）再試一次
+    if (!voiceRetry && /voice/i.test(res.getContentText())) return ttsAudio_(text, format, 'shimmer');
+    throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
+  }
   const data = JSON.parse(res.getContentText());
   const b64 = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.audio && data.choices[0].message.audio.data;
   if (!b64) throw new Error('語音合成沒有回傳聲音');
