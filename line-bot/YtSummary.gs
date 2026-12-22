@@ -115,7 +115,7 @@ function ytsumLine_(replyToken, uid, url) {
   try { parts = ytsumLabel_(ytsumSplit_(ytsumCall_(url), YTSUM_LINE_MAX_)); }
   catch (err) { parts = [ytsumFail_(err)]; }
   for (let i = 0; i < parts.length; i += 5) {   // LINE 推播一次最多 5 則
-    lineApi_('push', { to: uid, messages: withQuick_(parts.slice(i, i + 5).map(t => ({ type: 'text', text: t }))) });
+    lineApi_('push', { to: uid, messages: withQuick_(parts.slice(i, i + 5).map(t => ({ type: 'text', text: t }))) }, { allow: true });
   }
 }
 

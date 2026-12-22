@@ -34,6 +34,6 @@ function organizeXgOnce_() {
     }
   });
   setProp_('ORG_ONCE_DONE', XG_ORG_TAG_);
-  ytNotify_('🗂️ 雲端硬碟整理完成，已移入「' + XG_ORG_NAME_ + '」：' + ok.length + ' 項。' +
+  console.log('🗂️ 雲端硬碟整理完成，已移入「' + XG_ORG_NAME_ + '」：' + ok.length + ' 項。' +
     (fail.length ? '\n⚠️ 失敗 ' + fail.length + ' 項：\n' + fail.join('\n') : ''));
 }

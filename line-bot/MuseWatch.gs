@@ -264,7 +264,7 @@ function museStaleCheck_() {
     if (reported[museStaleNorm_(n)]) continue;
     if (sent.indexOf(f.getId()) >= 0) continue;
     const tok = museStaleToken_(n);
-    if (MUSE_STALE_SKIP_TOKENS_.indexOf(tok) >= 0) continue;
+    if (MUSE_STALE_SKIP_TOKENS_.indexOf(tok) >= 0 || /-XL-001/.test(n)) continue;   // 2026-12-22 例行搜集併入 9:30 每日回報，不逐次提醒
     // 小莫的回報檔名可能跟任務單不同，所以再看：放單後的回報裡，內文有沒有提到這張單的編號（例如 20261222-008）
     if (tok && museStaleMentioned_(repFiles, tok, f.getDateCreated().getTime())) continue;
     late.push({ id: f.getId(), name: n, mins: Math.round(age / 60000) });

@@ -815,7 +815,7 @@ function ytUpErr_(res) {
 function ytNotify_(text, quiet) {
   // 2026-12-22 減少無意義通知：例行資訊（ℹ️、例行完成）只寫紀錄不推播；失敗、需要決定的才推
   if (quiet || String(text).indexOf('ℹ️') === 0) { console.log(text); return; }
-  try { const uid = prop_('OWNER_USER_ID'); if (uid) push_(uid, text); } catch (e) { console.error('LINE 通知失敗：' + e); }
+  try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true }); } catch (e) { console.error('LINE 通知失敗：' + e); }
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
 }
 
@@ -1555,7 +1555,7 @@ function ytCoverExportBytes_(seriesDir, key) {
       if (res.getResponseCode() === 200) {
         const bytes = res.getContent();
         try { ytCoverSaveToDrive_(seriesDir, key, bytes); }
-        catch (e) { console.error('封面存雲端失敗：' + e); ytNotify_('⚠️ 封面存雲端硬碟失敗：' + seriesDir + ' ' + key + '\n' + String((e && e.message) || e).slice(0, 150)); }
+        catch (e) { console.error('封面存雲端失敗：' + e); ytNotify_('⚠️ 封面存雲端硬碟失敗：' + seriesDir + ' ' + key + '\n' + String((e && e.message) || e).slice(0, 150), true); }
         return bytes;
       }
       console.error('封面匯出網址失效 HTTP ' + res.getResponseCode() + '，改讀雲端硬碟');
@@ -1814,6 +1814,7 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   const pauseUntil = Number(prop_('COVER_THUMB_PAUSE_UNTIL') || 0);
   const paused = Date.now() < pauseUntil;
   let hitLimit = false;
+  const finalFails = [];
   if (todo.length && !paused) {
     const vids = ytMyVideoKeys_();   // { 'shen:EP01': videoId }
     todo.forEach(r => {
@@ -1839,6 +1840,7 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
         const n = ((r.g.match(/換封面失敗×(\d)/) || [])[1] | 0) + 1;
         r.g = base + '｜換封面失敗×' + n + '：' + msg; thumbFail++;
         failLines.push('❌ 換封面 ' + r.key + '（第 ' + n + ' 次）：' + msg);
+        if (n >= 3) finalFails.push(r.key);   // 2026-12-22 只有重試三次還失敗才算最終失敗
       }
       sh.getRange(r.row, 7).setValue(r.g);
     });
@@ -1862,7 +1864,8 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   if (remain > 0 && !hitLimit) text += '\n⏳ 還有 ' + remain + ' 集，15 分鐘後自動接著做';
   if (waiting > 0) text += '\n（' + waiting + ' 集影片還沒上傳，上傳後自動換）';
   // 有失敗一定馬上通知；全部成功時只在這一批做完（沒有剩下的）才通知一次，避免洗版
-  if (failLines.length || hitLimit || remain <= 0 || manual) ytNotify_(text);
+  // 2026-12-22：中途進度與會自動重試的失敗不推播；全部做完、或重試三次仍失敗、或手動執行才通知一次
+  if (finalFails.length || (remain <= 0 && !hitLimit) || manual) ytNotify_(text);
   return text;
 }
 // 自己頻道的影片 → { '系列:EPnn': videoId }（用上傳清單，每頁只花 1 單位配額）
