@@ -94,6 +94,7 @@ function pdlTextMap_(textFolderId) {
 // 存全文：有舊檔就覆蓋，沒有就新建
 function pdlSaveText_(textFolderId, fileId, text, map) {
   const name = fileId + '.txt';
+  if (!String(text || '').trim()) { console.error('pdl 全文為空，不覆寫舊全文檔：' + fileId); return; }   // 空字串不能蓋掉已存的全文（2026-12-22 測試檔的全文檔被存成 0 位元組）
   if (map[name]) {
     DriveApp.getFileById(map[name]).setContent(text);
   } else {
