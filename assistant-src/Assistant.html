@@ -1186,12 +1186,27 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     #view-pdf .pl-empty{text-align:center;color:var(--ink-faint);padding:36px 0;font-size:14px;}
     #view-pdf .pl-dock{display:flex;justify-content:center;margin:26px 0 4px;}
     #view-pdf .pl-dock button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:999px;padding:9px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    #view-pdf .pl-ask{display:flex;align-items:center;gap:8px;margin:16px 2px 0;background:var(--paper-2);border:1px solid var(--line);border-radius:999px;padding:0 6px 0 16px;box-shadow:var(--shadow);}
+    #view-pdf .pl-ask input{flex:1;font:inherit;font-size:15px;border:0;outline:0;background:transparent;color:var(--ink);padding:13px 0;min-width:0;}
+    #view-pdf .pl-ask input::placeholder{color:var(--ink-faint);}
+    #view-pdf .pl-ask button{font:inherit;font-size:13.5px;letter-spacing:.5px;border:0;border-radius:999px;padding:10px 18px;background:linear-gradient(135deg,var(--gold-soft),var(--gold-deep));color:#1a1510;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    #view-pdf .pl-ans{margin:14px 2px 4px;background:var(--paper-2);border:1px solid var(--line);border-radius:20px;box-shadow:inset 3px 0 0 var(--gold),var(--shadow);padding:16px 18px;}
+    #view-pdf .pl-ans-q{font-family:var(--serif);font-size:13.5px;color:var(--gold-deep);letter-spacing:.5px;margin-bottom:8px;}
+    #view-pdf .pl-ans-a{font-size:14.5px;line-height:1.8;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
+    #view-pdf .pl-ans-src{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;}
+    #view-pdf .pl-ans-src a{color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);padding-bottom:1px;}
+    #view-pdf .pl-hit{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:14px 18px;margin-bottom:10px;}
+    #view-pdf .pl-hit h3{font-size:14.5px;font-weight:500;margin:0 0 6px;color:var(--ink);word-break:break-all;line-height:1.5;}
+    #view-pdf .pl-hit p{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink-soft);}
+    #view-pdf .pl-hit a{display:inline-block;margin-top:8px;font-size:12.5px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);}
     #view-pdf :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
     @media (prefers-reduced-motion:reduce){#view-pdf .pl-chev{transition:none;}}
     </style>
     <div class="pl-top"><h2>PDF 總整理</h2><div class="pl-sub" id="plTime"></div></div>
-    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="plQ" type="search" placeholder="搜尋檔名或內容" autocomplete="off" oninput="paintPdfLib()"></label>
-    <div class="pl-bar"><span id="plSum">讀取中…</span><button onclick="renderPdfLib(true)">立即刷新</button></div>
+    <form class="pl-ask" onsubmit="return plAsk(event)"><input id="plAskQ" type="text" placeholder="問小乖 PDF 的內容，例如：封面標題怎麼寫" autocomplete="off"><button type="submit">問小乖</button></form>
+    <div id="plAns"></div>
+    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="plQ" type="search" placeholder="搜尋檔名或內容" autocomplete="off" oninput="paintPdfLib()" onkeydown="if(event.key==='Enter'){event.preventDefault();plSearchFull();}"></label>
+    <div class="pl-bar"><span id="plSum">讀取中…</span><span><button onclick="plSearchFull()">搜全文</button> <button onclick="renderPdfLib(true)">立即刷新</button></span></div>
     <div id="plBody"></div>
     <div class="pl-dock"><button onclick="openView('home')">‹ 回主頁</button></div>
   </section>
@@ -1905,7 +1920,7 @@ function paintPdfLib(){
   const itemHtml=(it,label)=>'<details class="pl-item"><summary><h3>'+esc(it.name)+'</h3><span class="pl-when">'+(label?esc(label)+' ・ ':'')+esc(it.mod)+(it.ready?'':'・整理中')+'</span></summary><div class="pl-inner">'
     +(it.ready
       ? '<div class="pl-sum">'+plPoints(it.summary)+'</div>'
-        +'<details class="pl-full"><summary>看全文</summary><div class="pl-body">'+esc(it.text||'（沒有文字內容，請按開啟原檔）')+'</div></details>'
+        +'<details class="pl-full" ontoggle="plFull(this,\''+esc(it.id||'')+'\')"><summary>看全文</summary><div class="pl-body">'+esc(it.text||'（沒有文字內容，請按開啟原檔）')+'</div></details>'
       : '<div class="pl-warn">這份還沒整理完成，稍後再重新整理。</div>')
     +(it.url?'<a class="pl-link" href="'+esc(it.url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</div></details>';
   const seg='<div class="pl-seg"><button class="'+(plSort==='cat'?'on':'')+'" onclick="plSetSort(\'cat\')">正常排序</button><button class="'+(plSort==='new'?'on':'')+'" onclick="plSetSort(\'new\')">最新更新</button></div>';
@@ -1932,6 +1947,52 @@ function plPoints(t){
 }
 let plSort='cat';
 function plSetSort(k){ plSort=k; paintPdfLib(); }
+/* 看全文：打開時才向小乖要完整內容（每份只要一次，存在記憶體裡）；失敗就留著試算表的預覽 */
+let plFullCache={};
+async function plFull(el,id){
+  if(!el.open||!id) return;
+  const box=el.querySelector('.pl-body'); if(!box||box.dataset.full) return;
+  if(plFullCache[id]){ box.textContent=plFullCache[id]; box.dataset.full='1'; return; }
+  box.dataset.full='loading';
+  try{
+    const d=await P({action:'pdfText',key:KEY,id:id},60000);
+    if(!d||!d.ok) throw new Error(d&&d.error||'讀取失敗');
+    plFullCache[id]=d.text||''; box.textContent=d.text||box.textContent; box.dataset.full='1';
+  }catch(e){ box.dataset.full=''; }
+}
+/* 問小乖：只根據 PDF 內容回答，附出處 */
+async function plAsk(ev){
+  ev.preventDefault();
+  const inp=document.getElementById('plAskQ'), out=document.getElementById('plAns');
+  const q=(inp.value||'').trim();
+  if(!q) return false;
+  if(!KEY||!TURL){ out.innerHTML='<div class="pl-empty">請先到設定填入小乖網址與同步密碼</div>'; return false; }
+  out.innerHTML='<div class="pl-ans"><div class="pl-ans-q">'+esc(q)+'</div><div class="pl-ans-a pl-warn">小乖查 PDF 中…</div></div>';
+  try{
+    const d=await P({action:'pdfAsk',key:KEY,q:q},90000);
+    if(!d||!d.ok) throw new Error(d&&d.error||'問答失敗');
+    const src=(d.sources||[]).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+s.n+'] '+esc(s.name)+'</a>').join('');
+    out.innerHTML='<div class="pl-ans"><div class="pl-ans-q">'+esc(q)+'</div><div class="pl-ans-a">'+esc(d.answer||'')+'</div>'+(src?'<div class="pl-ans-src">'+src+'</div>':'')+(d.partial?'<div class="pl-warn" style="margin-top:8px">部分文件還沒讀完，可能漏掉內容</div>':'')+'</div>';
+  }catch(e){ out.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
+  return false;
+}
+/* 全文搜尋：搜每份 PDF 的完整內容（比搜預覽更全） */
+async function plSearchFull(){
+  const q=(document.getElementById('plQ').value||'').trim();
+  const body=document.getElementById('plBody'), sum=document.getElementById('plSum');
+  if(!q){ paintPdfLib(); return; }
+  if(!KEY||!TURL){ body.innerHTML='<div class="pl-empty">請先到設定填入小乖網址與同步密碼</div>'; return; }
+  sum.textContent='搜尋全文中…';
+  try{
+    const d=await P({action:'pdfSearch',key:KEY,q:q},60000);
+    if(!d||!d.ok) throw new Error(d&&d.error||'搜尋失敗');
+    const hits=d.hits||[];
+    sum.textContent='全文找到 '+(d.total||hits.length)+' 份'+(d.partial?'（部分文件還沒讀完，可再搜一次）':'');
+    body.innerHTML=(hits.length
+      ? '<div class="pl-sec">全文搜尋結果</div>'+hits.map(h=>'<div class="pl-hit"><h3>'+esc(h.name)+'</h3><p>'+esc(h.snippet||'')+'</p><a href="'+esc(h.url)+'" target="_blank" rel="noopener">開啟原檔</a></div>').join('')
+      : '<div class="pl-empty">全文裡沒有找到「'+esc(q)+'」</div>');
+  }catch(e){ sum.textContent='搜尋失敗'; body.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
+}
 function plJump(i){ const el=document.getElementById('plg'+i); if(!el) return; el.open=true; el.scrollIntoView({behavior:'smooth',block:'start'}); }
 function openView(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));

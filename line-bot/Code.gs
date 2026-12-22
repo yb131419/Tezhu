@@ -606,6 +606,12 @@ function doPost(e) {
     try { return json_(pdlApi_()); }
     catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
   }
+  // 小乖主頁 PDF 總整理的全文功能（PdfLibrary.gs）：pdfText 看全文、pdfSearch 全文搜尋、pdfAsk 問小乖（附出處）；需同步密碼
+  if (['pdfText', 'pdfSearch', 'pdfAsk'].indexOf(body.action) >= 0) {
+    if (!prop_('SYNC_KEY') || body.key !== prop_('SYNC_KEY')) return json_({ ok: false, error: '同步密碼不對' });
+    try { return json_(pdlRoute_(body)); }
+    catch (err) { console.error(err); return json_({ ok: false, error: String(err && err.message || err) }); }
+  }
   // GitHub Actions 檢查用：不回傳內容，只回傳每個部門花的時間（不用密碼）
   if (body.action === 'officePing') {
     try { return json_(officePing_()); } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
