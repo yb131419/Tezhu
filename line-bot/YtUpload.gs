@@ -176,11 +176,11 @@ function tradeTriggersCleanupOnce_() {
 }
 // 入口：每小時的排程與手動執行都用這個。LockService 避免手動與排程同時跑。
 function ytUploadNow_body() {
-  try { museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-19：每 15 分鐘確認監看還在（沒有才裝），不用人工執行
+  try { if (throttleDue_('museEnsure', 60 * 60000)) museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-22：改每小時確認一次
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
-  try { cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  try { if (throttleDue_('cloudVideo', 60 * 60000)) cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
   const dailyDue = ytDailyDue_();   // 2026-12-22 分類資料夾、播放清單、頻道說明、只留最近 7 集：每天只做一次（上傳本身仍每 15 分鐘）
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
@@ -206,11 +206,11 @@ function ytUploadNow_body() {
     try { ytOrphanDaily_(); } catch (e) { console.error('已上傳檢查失敗：' + e); }
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
-    try { socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
-    try { socTokenEnsure_(); } catch (e) { console.error('權杖檢查觸發器失敗：' + e); }
-    try { thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
-    try { srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
-    try { smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
+    try { if (throttleDue_('socCardEnsure', 60 * 60000)) socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
+    try { if (throttleDue_('socTokenEnsure', 60 * 60000)) socTokenEnsure_(); } catch (e) { console.error('權杖檢查觸發器失敗：' + e); }
+    try { if (throttleDue_('thDailyEnsure', 60 * 60000)) thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
+    try { if (throttleDue_('srSync', 60 * 60000)) srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
+    try { if (throttleDue_('smSync', 60 * 60000)) smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
     try { cpiSync_(); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }
     pdlCheck_();   // PdfLibrary.gs：彥彬PDF總整理（列出＋合併；文字抽取由 5 分鐘觸發器接著做）
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }

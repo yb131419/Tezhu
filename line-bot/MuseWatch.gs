@@ -27,6 +27,8 @@ function museWatch_body() {
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
   const it = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
   if (!it.hasNext()) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
+  // 2026-12-22 節流：完整掃描回報資料夾每 15 分鐘一次（小莫回報最多晚 15 分鐘被看到，不會漏）
+  if (!throttleDue_('museRepScan', 15 * 60000)) return 'scan_skipped';
   const seen = Number(prop_('MUSE_REPORT_SEEN') || 0);
   const newOnes = [];
   const fi = it.next().getFiles();
