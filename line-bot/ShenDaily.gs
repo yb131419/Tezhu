@@ -304,7 +304,7 @@ function shenCardPage_(W, H, draw) {
 
 // 內文區塊的高度估算（CJK 約一字一個字級寬）；回傳行數
 function scLines_(text, size, width) {
-  const cpl = Math.max(6, Math.floor(width / size));
+  const cpl = Math.max(6, Math.floor((width - 15) / size));   // 文字框左右各有約 7PT 內距，不扣掉會少算一行、跟下一列疊在一起
   return String(text).split('\n').reduce((n, seg) => n + Math.max(1, Math.ceil(Array.from(seg).length / cpl)), 0);
 }
 
@@ -428,9 +428,11 @@ function platRepVideo_(day) {
     const rows = sh.getRange(Math.max(2, sh.getLastRow() - 400), 1, Math.min(401, sh.getLastRow() - 1), 9).getValues();
     let pick = null;
     rows.forEach(r => {
-      const pub = platDay_(String(r[3] || '').slice(0, 10));
+      const at = r[3] instanceof Date ? Utilities.formatDate(r[3], 'Asia/Taipei', 'yyyy-MM-dd HH:mm') : String(r[3] || '');
+      const pub = at.slice(0, 10);
       if (!r[2] || !pub || pub >= day) return;   // 上架未滿一天就跳過
-      pick = { title: String(r[2]).split('#')[0].trim(), views: r[4], pct: r[8] };   // 依列序取最後一筆（最新）
+      if (pick && at < pick.at) return;   // 每批紀錄是新的影片排前面，要比上架時間，不能直接拿最後一列（會變成最舊的那支）
+      pick = { at: at, title: String(r[2]).split('#')[0].trim(), views: r[4], pct: r[8] };   // 同一支影片取最後一次紀錄
     });
     return pick;
   } catch (e) { console.error('頻道數據紀錄讀取失敗：' + e); return null; }
@@ -441,8 +443,9 @@ function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, 
   const rep = platRepVideo_(day);
   const pick = l => (sections.find(s => s.label === l) || { items: [] }).items;
   const line = t => ({ num: '・', text: t });
+  const short = t => { const a = Array.from(String(t).replace(/\s*\(#\d+\)$/, '')); return a.length > 45 ? a.slice(0, 44).join('') + '…' : a.join(''); };
   const yt = rep
-    ? '最近影片 ' + String(rep.title).slice(0, 18) + '：觀看 ' + (rep.views != null ? rep.views : '讀不到') + '，平均看了 ' + (rep.pct != null ? rep.pct + '%' : '讀不到')
+    ? '最近影片 ' + String(rep.title).slice(0, 18) + '：觀看 ' + (rep.views != null ? rep.views : '讀不到') + '，平均看了 ' + (rep.pct != null && rep.pct !== '' ? Math.round(Number(rep.pct)) + '%' : '還沒有數據')
     : '最近影片數據：讀不到';
   const soc = k => !n.ok ? '讀不到' : '昨日發文成功 ' + n[k] + ' 則';
   const out = [
@@ -454,8 +457,8 @@ function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, 
     { label: '小紅書', icon: PLAT_ICON_URL_ + 'xhs.png', items: platMuseLines_('xhs').map(line) },
     { label: '真誠同行', items: (zcStatus || []).slice(0, 2).map(line) },
     { label: '劇本', items: pick('劇本').slice(0, 2) },
-    { label: 'GAS 更新', items: (gasChanges && gasChanges.length ? gasChanges : ['沒有更動']).slice(0, 2).map(line) },
-    { label: '系統升級', items: (sysUp && sysUp.items && sysUp.items.length ? sysUp.items : ['沒有升級']).slice(0, 2).map(line) },
+    { label: 'GAS 更新', items: (gasChanges === null ? ['查不到 GitHub 的更動紀錄'] : gasChanges.length ? gasChanges.map(short) : ['沒有更動']).slice(0, 2).map(line) },
+    { label: '系統升級', items: (sysUp === null ? ['查不到 GitHub 的升級紀錄'] : sysUp.items.length ? sysUp.items.map(short) : ['沒有升級']).slice(0, 2).map(line) },
   ];
   return out.filter(sec => sec.items.length);
 }
@@ -700,7 +703,7 @@ function shenDailyRun_(resend) {
     if (museRep.length) add('小莫回報', museRep);
     // 2026-12-20：數據區第一行放每天實際的頻道總觀看（與 EP 數據並列）
     if (chanSt && chanSt.views && chanSt.views !== '—') byLabel['數據'] = [{ num: '・', text: '頻道總觀看 ' + chanSt.views + ' 次' }].concat(byLabel['數據'] || []);
-    if (!byLabel['劇本'] && !scriptReady) add('劇本', [{ num: '・', text: '今天的劇本摘要還沒好，補好後會另外補送' }]);
+    if (!byLabel['劇本'] && !scriptReady) add('劇本', [{ num: '・', text: '今天的劇本摘要還沒好，會放進下一次的每日回報' }]);
     const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', '小莫任務', '小莫回報', 'GAS 更新', '系統升級', '頻道改善建議'];
     Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
@@ -776,7 +779,7 @@ function shenDailyRun_(resend) {
     return 'failed: ' + errs.join('；');
   }
   console.log('推送完成：LINE ' + (owner ? 'OK' : '未啟用') + '，Telegram ' + (tgOn ? 'OK' : '未啟用'));
-  shenPushLog_({ kind: '每日回報', line: lineWord, tg: tgOn ? '成功' : '未啟用', script: scriptReady ? '有' : '未好（已標明，摘要好後補送）', content: pageCount + ' 頁圖卡', note: scriptReady ? '' : '缺當天劇本摘要' });
+  shenPushLog_({ kind: '每日回報', line: lineWord, tg: tgOn ? '成功' : '未啟用', script: scriptReady ? '有' : '未好（已標明，下一次回報補上）', content: pageCount + ' 頁圖卡', note: scriptReady ? '' : '缺當天劇本摘要' });
   const now = stamp();
   pending.forEach(p => { sh.getRange(p.row, 4).setValue(now); sh.getRange(p.row, 5).setValue(''); });
   if (prop_('SHEN_SENT_PART')) setProp_('SHEN_SENT_PART', '');
@@ -905,4 +908,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'c400c28'; }
+function gasStampShenDaily_() { return '150f058'; }
