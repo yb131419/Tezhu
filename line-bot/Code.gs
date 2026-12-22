@@ -5058,16 +5058,31 @@ function cleanVoice_(folder) {
 }
 
 // Telegram 用語音訊息回（失敗就算了，文字已經送出）
+// 2026-12-22：改用 gpt-audio-1.5 後 Telegram 有文字沒語音。改成出 mp3（Telegram 語音收 mp3），
+// 新語音送不出去就退回舊語音（1/6 前），兩種都失敗時傳一行原因，不再默默沒聲音
 function speakTg_(chatId, ans) {
   const t = speechText_(ans);
   if (!t) return;
+  const send = blob => UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendVoice', {
+    method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), voice: blob },
+  });
+  const why = [];
+  tgApi_('sendChatAction', { chat_id: chatId, action: 'record_voice' });
   try {
-    tgApi_('sendChatAction', { chat_id: chatId, action: 'record_voice' });
-    const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendVoice', {
-      method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), voice: tts_(t) },
-    });
-    if (res.getResponseCode() !== 200) console.error('Telegram sendVoice 失敗：' + res.getContentText());
-  } catch (e) { console.error(e.message); }
+    usageAdd_('語音合成', 'OpenAI次數', 1);
+    const res = send(ttsAudio_(t, 'mp3'));
+    if (res.getResponseCode() === 200) return;
+    why.push('新語音送不出去（' + res.getContentText().slice(0, 120) + '）');
+  } catch (e) { why.push('新語音做不出來（' + String(e.message).slice(0, 160) + '）'); }
+  if (Date.now() < TTS_OLD_END_) {
+    try {
+      const res = send(ttsSpeech_(t, 'opus'));
+      if (res.getResponseCode() === 200) { console.error('Telegram 改用舊語音：' + why.join('；')); return; }
+      why.push('舊語音也送不出去（' + res.getContentText().slice(0, 120) + '）');
+    } catch (e) { why.push('舊語音也做不出來（' + String(e.message).slice(0, 160) + '）'); }
+  }
+  console.error('Telegram 語音失敗：' + why.join('；'));
+  tgSend_(chatId, '🔇 這次語音沒做出來：' + why.join('；'));
 }
 
 // 圖片：說明以「試算」開頭（或像「幫我算金額」），或 10 分鐘內先傳過「試算」，就走試算；否則一般看圖
