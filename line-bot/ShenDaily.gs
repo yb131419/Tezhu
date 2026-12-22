@@ -595,10 +595,9 @@ function shenDailyRun_(resend) {
     else all.forEach(p => { if (!p.sent) pending.push(p); });
   }
   console.log('shenDailyRun_ 開始（' + (resend ? '手動重送' : '排程') + '）：' + today + '，頻道數據' + (chanText ? '有' : '無') + '，待推送摘要 ' + pending.length + ' 筆');
-  if (!chanText && !pending.length) {
-    console.log('沒有可送出的內容：排程已把今天的摘要標示為已推送，頻道數據也已清除。若要重送摘要，請執行 shenDailyResend。');
-    return 'nothing_to_send';
-  }
+  // 2026-12-22 修正：缺當天摘要也照送已有的分類，並在「劇本」標明還沒好（不再默默不送）
+  const scriptReady = pending.some(p => platDay_(p.date) === today);
+  let pageCount = 0;
   const kwLine = shenKeywordLine_();
   // 每日迭代後自動套用 YouTube 標題、說明、標記（2026-11-27）：計畫表以 GitHub 上的 shen-plans.json 為準，
   // 原內容備份在「標題更改紀錄」分頁；只在排程時執行，手動重送不改。
@@ -634,7 +633,12 @@ function shenDailyRun_(resend) {
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   const tgOn = !!(tgOwner && prop_('TELEGRAM_BOT_TOKEN'));
   console.log('推送目標：LINE ' + (owner ? '已設定' : '未設定（OWNER_USER_ID 空白）') + '，Telegram ' + (tgOn ? '已設定' : '未設定（TG_OWNER_CHAT_ID 或 TELEGRAM_BOT_TOKEN 空白）'));
-  if (!owner && !tgOn) { shenPushFail_(sh, pending, stamp(), '推送目標都沒有設定'); return 'no_target'; }
+  if (!owner && !tgOn) {
+    shenPushFail_(sh, pending, stamp(), '推送目標都沒有設定');
+    shenCatchUpArm_(today);
+    shenPushLog_({ kind: '每日回報', line: '未設定', tg: '未設定', script: scriptReady ? '有' : '未好', content: '沒有推送', note: '推送目標都沒有設定' });
+    return 'no_target';
+  }
 
   const errs = [];
   // 沒設定的管道不算失敗；設定了但沒有成功送出，才算失敗
@@ -682,6 +686,7 @@ function shenDailyRun_(resend) {
     if (museRep.length) add('小莫回報', museRep);
     // 2026-12-20：數據區第一行放每天實際的頻道總觀看（與 EP 數據並列）
     if (chanSt && chanSt.views && chanSt.views !== '—') byLabel['數據'] = [{ num: '・', text: '頻道總觀看 ' + chanSt.views + ' 次' }].concat(byLabel['數據'] || []);
+    if (!byLabel['劇本'] && !scriptReady) add('劇本', [{ num: '・', text: '今天的劇本摘要還沒好，補好後會另外補送' }]);
     const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', '小莫任務', '小莫回報', 'GAS 更新', '系統升級', '頻道改善建議'];
     Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
     const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
@@ -692,6 +697,7 @@ function shenDailyRun_(resend) {
     const pages = scPages_(plat.stats, plat.sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
     console.log('圖卡：' + pngs.length + ' / ' + pages.length + ' 頁產生成功');
+    pageCount = pngs.length;
     if (pngs.length === pages.length) {
       const urls = pngs.map(p => shenCardUrl_(p));
       const imgs = urls.map(u => ({ type: 'image', originalContentUrl: u, previewImageUrl: u }));
@@ -742,14 +748,55 @@ function shenDailyRun_(resend) {
 
   if (!lineOk || !tgOk || errs.length) {
     shenPushFail_(sh, pending, stamp(), errs.join('；') || '未知錯誤');
+    shenCatchUpArm_(today);
+    shenPushLog_({ kind: '每日回報', line: lineOk ? '成功' : '失敗', tg: tgOk ? '成功' : '失敗', script: scriptReady ? '有' : '未好', content: pageCount + ' 頁圖卡', note: errs.join('；') || '未知錯誤' });
     return 'failed: ' + errs.join('；');
   }
   console.log('推送完成：LINE ' + (owner ? 'OK' : '未啟用') + '，Telegram ' + (tgOn ? 'OK' : '未啟用'));
+  shenPushLog_({ kind: '每日回報', line: owner ? '成功' : '未啟用', tg: tgOn ? '成功' : '未啟用', script: scriptReady ? '有' : '未好（已標明，摘要好後補送）', content: pageCount + ' 頁圖卡', note: scriptReady ? '' : '缺當天劇本摘要' });
   const now = stamp();
   pending.forEach(p => { sh.getRange(p.row, 4).setValue(now); sh.getRange(p.row, 5).setValue(''); });
   if (chanText) setProp_('CHAN_DAILY_MSG', '');
   if (!resend && tpStatus.date === today) setProp_('THREADS_PATROL_SENT', today);
   return 'ok';
+}
+
+
+// ============ 推送紀錄與補送（2026-12-22）：每次發送都留紀錄；當天真的沒送出，摘要補上後自動補送一次 ============
+// 紀錄寫在試算表「推送紀錄」分頁（時間、LINE 與 Telegram 各自成功或失敗、劇本是否齊、內容、備註）。
+function shenPushLog_(e) {
+  try {
+    const ss = ss_();
+    let sh = ss.getSheetByName('推送紀錄');
+    if (!sh) { sh = ss.insertSheet('推送紀錄'); sh.appendRow(['時間（台北）', '段落', 'LINE', 'Telegram', '劇本摘要', '內容', '備註']); }
+    sh.appendRow([Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), e.kind, e.line, e.tg, e.script, e.content, e.note || '']);
+  } catch (err) { console.error('推送紀錄寫入失敗：' + err); }
+}
+const SHEN_CATCHUP_FN_ = 'shenDailyCatchUp';
+function shenCatchUpDeleteTriggers_() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === SHEN_CATCHUP_FN_).forEach(t => ScriptApp.deleteTrigger(t));
+}
+// 只有「當天沒送出」才武裝：記下日期與重試次數，每 30 分鐘檢查一次
+function shenCatchUpArm_(today) {
+  setProp_('SHEN_CATCHUP_DAY', today);
+  setProp_('SHEN_CATCHUP_TRIES', '0');
+  shenCatchUpDeleteTriggers_();
+  ScriptApp.newTrigger(SHEN_CATCHUP_FN_).timeBased().everyMinutes(30).create();
+}
+// 摘要補上（今天的列有內容）才重送一次；成功或重試 6 次後就停止
+function shenDailyCatchUp() {
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  if (prop_('SHEN_CATCHUP_DAY') !== today) { shenCatchUpDeleteTriggers_(); return 'not_armed'; }
+  const sh = ss_().getSheetByName(SHEN_DAILY_SHEET);
+  if (!sh || sh.getLastRow() < 2) return 'waiting';
+  const ready = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().some(r => platDay_(r[0]) === today && String(r[1] || '').trim());
+  if (!ready) return 'waiting';
+  const tries = Number(prop_('SHEN_CATCHUP_TRIES') || '0') + 1;
+  setProp_('SHEN_CATCHUP_TRIES', String(tries));
+  const res = shenDailyRun_(false);   // 只送還沒推送的列（今天的摘要），不會重送已送過的內容
+  if (res === 'ok' || tries >= 6) { setProp_('SHEN_CATCHUP_DAY', ''); shenCatchUpDeleteTriggers_(); }
+  shenPushLog_({ kind: '補送', line: res === 'ok' ? '成功' : '未成功', tg: '', script: '有', content: '第 ' + tries + ' 次', note: res });
+  return res;
 }
 
 // ============ GAS 版本檢查（2026-11-27）：每日回報時比對 GitHub 上最新的 GS 檔 ============
@@ -833,4 +880,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'f153363'; }
+function gasStampShenDaily_() { return '4d8ab15'; }
