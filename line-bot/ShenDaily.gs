@@ -169,7 +169,7 @@ function threadsPatrolStatus_() {
   }
 }
 // 9:30 推送時今天的海巡回報還沒寫好，約 10:15 補送今天的（只送一次）
-function threadsPatrolLate() {
+function threadsPatrolLate_body() {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
   if (prop_('THREADS_PATROL_SENT') === today) return 'already_sent';
   const st = threadsPatrolStatus_();
@@ -552,7 +552,7 @@ function shenLinePush_(to, messages) {
 }
 
 // 由時間觸發器執行（9:30）：只推送還沒送出的內容
-function shenDailyPush() { shenDailyRun_(false); }
+function shenDailyPush_body() { shenDailyRun_(false); }
 
 // 測試 YouTube 自動更新（2026-11-27）：在編輯器選函式按執行，結果傳到 LINE 與 Telegram
 //   ytAutoTest：只預覽 9:30 會改幾支，不會改 YouTube
@@ -788,7 +788,7 @@ function shenCatchUpArm_(today) {
   ScriptApp.newTrigger(SHEN_CATCHUP_FN_).timeBased().everyMinutes(30).create();
 }
 // 摘要補上（今天的列有內容）才重送一次；成功或重試 6 次後就停止
-function shenDailyCatchUp() {
+function shenDailyCatchUp_body() {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
   if (prop_('SHEN_CATCHUP_DAY') !== today) { shenCatchUpDeleteTriggers_(); return 'not_armed'; }
   const sh = ss_().getSheetByName(SHEN_DAILY_SHEET);

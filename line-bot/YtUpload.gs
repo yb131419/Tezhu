@@ -175,16 +175,17 @@ function tradeTriggersCleanupOnce_() {
   store.setProperty('TRADE_TRIGGERS_REMOVED', '1');
 }
 // 入口：每小時的排程與手動執行都用這個。LockService 避免手動與排程同時跑。
-function ytUploadNow() {
+function ytUploadNow_body() {
   try { museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-19：每 15 分鐘確認監看還在（沒有才裝），不用人工執行
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
   try { cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  const dailyDue = ytDailyDue_();   // 2026-12-22 分類資料夾、播放清單、頻道說明、只留最近 7 集：每天只做一次（上傳本身仍每 15 分鐘）
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
   try {
-    ytChannelDescCheck_();
+    if (dailyDue) ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
@@ -218,9 +219,9 @@ function ytUploadNow() {
     const started = Date.now();
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
     const folder = ytFolder_();
-    ytEnsureCatFolders_(folder);
-    try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 7 集失敗：' + e); }
-    try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); }
+    if (dailyDue) ytEnsureCatFolders_(folder);
+    if (dailyDue) { try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 7 集失敗：' + e); } }
+    if (dailyDue) { try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); } }
     const out = [];
     for (let i = 0; i < 50; i++) {          // 50 只是保險上限，正常用不到
       const r = ytStep_(folder, started);
@@ -1407,7 +1408,7 @@ function ytIgKickLater_(ms) {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ytIgKick').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('ytIgKick').timeBased().after(ms).create();
 }
-function ytIgKick() {
+function ytIgKick_body() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ytIgKick').forEach(t => ScriptApp.deleteTrigger(t));
   ytIgKickLocked_();
 }
@@ -1748,7 +1749,7 @@ function ytTryPreviewThumb_(fileId, videoId) {
   ytSetThumb_(videoId, r.getBlob().getBytes());
   return true;
 }
-function ytRetryThumbs() {
+function ytRetryThumbs_body() {
   const list = ytThumbPendingLoad_();
   const rest = [];
   list.forEach(item => {
@@ -2108,7 +2109,7 @@ function socCardText_(rows, title) {
 // 由時間觸發器執行（每天 13:00、22:00）；也可在編輯器手動執行 socCardReport 立即看一次
 // 測試（2026-12-11 彥彬「先發一次測試的給我」）：照樣畫圖卡傳出，但不更新「上次回報時間」，不影響 13:00／22:00 正式回報
 function socCardTest() { return socCardReport(true); }
-function socCardReport(test, opt) {
+function socCardReport_body(test, opt) {
   test = test === true; opt = opt || {};
   const now = Date.now();
   const wk = '日一二三四五六'.charAt(Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'u')) % 7);
@@ -2154,7 +2155,7 @@ function socTokenExpiry_(tok) {
     return typeof d.expires_at === 'number' ? d.expires_at : null;
   } catch (e) { return null; }
 }
-function socTokenCheck() {
+function socTokenCheck_body() {
   const bad = [], soon = [];
   const WARN_MS = 14 * 86400000;
   const check = (name, fn, tok) => {

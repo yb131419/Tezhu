@@ -171,7 +171,7 @@ function ytsumApiGet_(id) {
 }
 
 // 排程執行：每次只做一段（或做摘要），做完排下一次
-function ytsumRunJob() {
+function ytsumRunJob_body() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'ytsumRunJob') ScriptApp.deleteTrigger(t); });
   const cache = CacheService.getScriptCache();
   let q = JSON.parse(cache.get('ytsum_q') || '[]');

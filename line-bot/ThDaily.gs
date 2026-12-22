@@ -75,7 +75,7 @@ function thSched_() {
 }
 
 // 每 5 分鐘：有到時間的場次就跑一個
-function thTick() {
+function thTick_body() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(2000)) return;
   try {
