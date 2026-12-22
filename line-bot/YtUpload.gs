@@ -223,6 +223,7 @@ function ytUploadNow_body() {
     try { if (throttleDue_('smSync', 60 * 60000)) smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
     try { cpiSync_(); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }
     try { if (throttleDue_('ifSync', 30 * 60000)) ifSync_(); } catch (e) { console.error('迭代素材排隊失敗：' + e); }   // IterationFeed.gs：雲端新 PDF 排給每日迭代讀
+    try { ssSync_(); } catch (e) { console.error('社群成效記錄失敗：' + e); }   // SocialStats.gs：IG、Threads、FB 成效每天記一次，一輪做一個平台
     pdlCheck_();   // PdfLibrary.gs：彥彬PDF總整理（列出＋合併；文字抽取由 5 分鐘觸發器接著做）
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
     try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
