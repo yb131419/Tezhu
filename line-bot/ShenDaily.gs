@@ -409,14 +409,16 @@ function platSocialCount_(day) {
   } catch (e) { console.error('社群發佈紀錄讀取失敗：' + e); }
   return out;
 }
-// TikTok紀錄：昨天送進草稿匣成功的則數
-function platTiktokCount_(day) {
-  try {
-    const sh = ss_().getSheetByName('TikTok紀錄');
-    if (!sh || sh.getLastRow() < 2) return 0;
-    return sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues()
-      .filter(r => platDay_(r[0]) === day && String(r[4]).indexOf('成功') === 0).length;
-  } catch (e) { console.error('TikTok紀錄讀取失敗：' + e); return null; }
+// TikTok、小紅書由小莫排定公開（2026-12-22 起）：從小莫的回報整理昨天到現在的結果（SOC_LOG，MuseWatch 寫入）
+function platMuseLines_(p) {
+  let log = [];
+  try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { return ['讀不到']; }
+  const from = Date.parse(platYesterday_() + 'T00:00:00+08:00');
+  const last = {};   // 同一件只看最後一次的結果
+  log.filter(x => x.p === p && x.t >= from).forEach(x => { last[x.name] = x; });
+  const n = s => Object.keys(last).filter(k => last[k].s === s).length;
+  const parts = [[n('ok'), '完成 '], [n('wait'), '待小莫處理 '], [n('fail'), '沒成功 ']].filter(x => x[0]).map(x => x[1] + x[0] + ' 則');
+  return [parts.length ? '昨天到現在：' + parts.join('、') : '昨天到現在沒有小莫的回報'];
 }
 // 頻道數據紀錄：挑一支「上架至少一天」的最新影片（不用舊集數的固定值）
 function platRepVideo_(day) {
@@ -436,7 +438,6 @@ function platRepVideo_(day) {
 function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) {
   const day = platYesterday_();
   const n = platSocialCount_(day);
-  const tk = platTiktokCount_(day);
   const rep = platRepVideo_(day);
   const pick = l => (sections.find(s => s.label === l) || { items: [] }).items;
   const line = t => ({ num: '・', text: t });
@@ -444,14 +445,13 @@ function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, 
     ? '最近影片 ' + String(rep.title).slice(0, 18) + '：觀看 ' + (rep.views != null ? rep.views : '讀不到') + '，平均看了 ' + (rep.pct != null ? rep.pct + '%' : '讀不到')
     : '最近影片數據：讀不到';
   const soc = k => !n.ok ? '讀不到' : '昨日發文成功 ' + n[k] + ' 則';
-  const xhsLines = (museStatus || []).filter(x => /小紅書/.test(x)).map(x => line(String(x).replace(/^[・\s]+/, '')));
   const out = [
     { label: 'YouTube', icon: PLAT_ICON_URL_ + 'yt.png', items: [line(yt)] },
     { label: 'Instagram', icon: PLAT_ICON_URL_ + 'ig.png', items: [line(soc('IG'))] },
     { label: 'Threads', icon: PLAT_ICON_URL_ + 'th.png', items: [line(soc('Threads'))].concat(((tpStatus && tpStatus.items) || []).slice(0, 1).map(line)) },
     { label: 'Facebook 粉專', icon: PLAT_ICON_URL_ + 'fb.png', items: [line(soc('FB'))] },
-    { label: 'TikTok', icon: PLAT_ICON_URL_ + 'tk.png', items: [line(tk == null ? '讀不到' : '昨日草稿匣成功 ' + tk + ' 則')] },
-    { label: '小紅書', icon: PLAT_ICON_URL_ + 'xhs.png', items: xhsLines.length ? xhsLines.slice(0, 2) : [line('小紅書：昨日沒有紀錄')] },
+    { label: 'TikTok', icon: PLAT_ICON_URL_ + 'tk.png', items: platMuseLines_('tk').map(line) },
+    { label: '小紅書', icon: PLAT_ICON_URL_ + 'xhs.png', items: platMuseLines_('xhs').map(line) },
     { label: '真誠同行', items: (zcStatus || []).slice(0, 2).map(line) },
     { label: '劇本', items: pick('劇本').slice(0, 2) },
     { label: 'GAS 更新', items: (gasChanges && gasChanges.length ? gasChanges : ['沒有更動']).slice(0, 2).map(line) },
@@ -460,11 +460,12 @@ function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, 
   return out.filter(sec => sec.items.length);
 }
 function platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) {
+  const n = platSocialCount_(platYesterday_());
   const stats = {
     cells: [
       [chanSt && chanSt.subs ? chanSt.subs : '讀不到', 'YouTube 訂閱'],
       [chanSt && chanSt.views && chanSt.views !== '—' ? chanSt.views : '讀不到', 'YouTube 總觀看'],
-      [String(platSocialCount_(platYesterday_()).IG + platSocialCount_(platYesterday_()).Threads + platSocialCount_(platYesterday_()).FB), '昨日發文成功'],
+      [n.ok ? String(n.IG + n.Threads + n.FB) : '讀不到', '昨日發文成功'],
     ],
   };
   return { stats: stats, sections: platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) };
@@ -507,7 +508,7 @@ function shenTgSend_(chatId, payload) {
   const body = isPhoto
     ? { chat_id: String(chatId), photo: payload.png, caption: String(payload.text || '').slice(0, 1000) }
     : { chat_id: String(chatId), text: String(payload.text) };
-  const res = UrlFetchApp.fetch(url, { method: 'post', muteHttpExceptions: true, payload: body });
+  const res = netFetch_(url, { method: 'post', muteHttpExceptions: true, payload: body }, { wait: 2000 });
   const code = res.getResponseCode();
   const txt = res.getContentText().slice(0, 200);
   console.log('Telegram ' + (isPhoto ? 'sendPhoto' : 'sendMessage') + ' 回應：' + code + ' ' + txt);
@@ -535,7 +536,7 @@ function shenTgAlbum_(chatId, pngs, caption) {
     return i === 0 ? { type: 'photo', media: 'attach://p' + i, caption: String(caption || '').slice(0, 1000) } : { type: 'photo', media: 'attach://p' + i };
   });
   body.media = JSON.stringify(media);
-  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMediaGroup', { method: 'post', muteHttpExceptions: true, payload: body });
+  const res = netFetch_('https://api.telegram.org/bot' + token + '/sendMediaGroup', { method: 'post', muteHttpExceptions: true, payload: body }, { wait: 2000 });
   const code = res.getResponseCode();
   console.log('Telegram sendMediaGroup 回應：' + code + ' ' + res.getContentText().slice(0, 200));
   if (code !== 200) throw new Error('Telegram HTTP ' + code);
@@ -647,6 +648,15 @@ function shenDailyRun_(resend) {
   const errs = [];
   // 沒設定的管道不算失敗；設定了但沒有成功送出，才算失敗
   let lineOk = !owner, tgOk = !tgOn;
+  // 2026-12-22：今天已經成功的管道不重送（補送時只補失敗的那一邊，不浪費 LINE 額度）；
+  // LINE 本月額度用完時改由 Telegram 送，不算失敗，不會一直補送
+  let sentPart = {}; try { sentPart = JSON.parse(prop_('SHEN_SENT_PART') || '{}'); } catch (e) { sentPart = {}; }
+  if (resend || sentPart.day !== today) sentPart = { day: today };
+  const lineFull = !!owner && tgOn && lineQuotaExhausted_();
+  const goLine = !!owner && !sentPart.line && !lineFull, goTg = tgOn && !sentPart.tg;
+  if (!goLine) lineOk = true;
+  if (!goTg) tgOk = true;
+  const lineWord = !owner ? '未啟用' : lineFull ? '額度用完，改走 Telegram' : '成功';
   try {
     // 把摘要拆成幾區：劇本、數據、熱門歸納（劇本關鍵字）、GAS 更新、頻道改善建議（①–⑨）；「不確定」的內容不上圖卡
     const byLabel = {};
@@ -705,7 +715,7 @@ function shenDailyRun_(resend) {
     if (pngs.length === pages.length) {
       const urls = pngs.map(p => shenCardUrl_(p));
       const imgs = urls.map(u => ({ type: 'image', originalContentUrl: u, previewImageUrl: u }));
-      if (owner) {
+      if (goLine) {
         try {
           const tail = { type: 'text', text: '📜 劇本網址：' + SHEN_PAGE_URL + (extraNote ? '\n\n' + extraNote : '') };
           // 2026-12-04 使用者指示「回報改成左右顯示，而不是上下」：多張圖卡放進同一則可左右滑動的輪播
@@ -723,7 +733,7 @@ function shenDailyRun_(resend) {
           lineOk = true;
         } catch (e) { errs.push('LINE 圖卡：' + e); }
       }
-      if (tgOn) {
+      if (goTg) {
         try {
           // 多張圖卡用相簿一次送出（點開可左右滑動）；相簿送不出去才一張張送
           let albumOk = false;
@@ -739,27 +749,37 @@ function shenDailyRun_(resend) {
     } else {
       // 圖卡畫不出來：照舊傳純文字，內容不漏
       console.error('每日回報圖卡沒產生，改傳文字。' + (REPORT_ERR_ || ''));
-      if (owner) {
+      if (goLine) {
         try { shenChunks_(msg, 4800).forEach(t => shenLinePush_(owner, withQuick_([{ type: 'text', text: t }]))); lineOk = true; }
         catch (e) { errs.push('LINE 文字：' + e); }
       }
-      if (tgOn) {
+      if (goTg) {
         try { shenChunks_(msg, 3800).forEach(t => shenTgSend_(tgOwner, { text: t })); tgOk = true; }
         catch (e) { errs.push('Telegram 文字：' + e); }
       }
     }
-  } catch (e) { errs.push('產生圖卡：' + e); }
+  } catch (e) {
+    errs.push('產生圖卡：' + e);
+    // 做圖卡的途中出錯（例如雲端硬碟暫時連不上）：還沒送出的管道改傳文字，不讓當天整份回報消失
+    if (goLine && !lineOk) { try { shenChunks_(msg, 4800).forEach(t => shenLinePush_(owner, withQuick_([{ type: 'text', text: t }]))); lineOk = true; } catch (e2) { errs.push('LINE 文字：' + e2); } }
+    if (goTg && !tgOk) { try { shenChunks_(msg, 3800).forEach(t => shenTgSend_(tgOwner, { text: t })); tgOk = true; } catch (e2) { errs.push('Telegram 文字：' + e2); } }
+  }
 
-  if (!lineOk || !tgOk || errs.length) {
+  errs.forEach((e, i) => { errs[i] = netSafe_(e); });   // 錯誤原因會寫進試算表，權杖要遮掉
+  if (!lineOk || !tgOk) {
+    if (goLine && lineOk) sentPart.line = 1;
+    if (goTg && tgOk) sentPart.tg = 1;
+    setProp_('SHEN_SENT_PART', JSON.stringify(sentPart));
     shenPushFail_(sh, pending, stamp(), errs.join('；') || '未知錯誤');
     shenCatchUpArm_(today);
     shenPushLog_({ kind: '每日回報', line: lineOk ? '成功' : '失敗', tg: tgOk ? '成功' : '失敗', script: scriptReady ? '有' : '未好', content: pageCount + ' 頁圖卡', note: errs.join('；') || '未知錯誤' });
     return 'failed: ' + errs.join('；');
   }
   console.log('推送完成：LINE ' + (owner ? 'OK' : '未啟用') + '，Telegram ' + (tgOn ? 'OK' : '未啟用'));
-  shenPushLog_({ kind: '每日回報', line: owner ? '成功' : '未啟用', tg: tgOn ? '成功' : '未啟用', script: scriptReady ? '有' : '未好（已標明，摘要好後補送）', content: pageCount + ' 頁圖卡', note: scriptReady ? '' : '缺當天劇本摘要' });
+  shenPushLog_({ kind: '每日回報', line: lineWord, tg: tgOn ? '成功' : '未啟用', script: scriptReady ? '有' : '未好（已標明，摘要好後補送）', content: pageCount + ' 頁圖卡', note: scriptReady ? '' : '缺當天劇本摘要' });
   const now = stamp();
   pending.forEach(p => { sh.getRange(p.row, 4).setValue(now); sh.getRange(p.row, 5).setValue(''); });
+  if (prop_('SHEN_SENT_PART')) setProp_('SHEN_SENT_PART', '');
   if (chanText) setProp_('CHAN_DAILY_MSG', '');
   if (!resend && tpStatus.date === today) setProp_('THREADS_PATROL_SENT', today);
   return 'ok';
@@ -782,8 +802,9 @@ function shenCatchUpDeleteTriggers_() {
 }
 // 只有「當天沒送出」才武裝：記下日期與重試次數，每 30 分鐘檢查一次
 function shenCatchUpArm_(today) {
+  // 同一天已經在補送就沿用次數（以前每次失敗都歸零，「最多 6 次」不會生效）
+  if (prop_('SHEN_CATCHUP_DAY') !== today) setProp_('SHEN_CATCHUP_TRIES', '0');
   setProp_('SHEN_CATCHUP_DAY', today);
-  setProp_('SHEN_CATCHUP_TRIES', '0');
   shenCatchUpDeleteTriggers_();
   ScriptApp.newTrigger(SHEN_CATCHUP_FN_).timeBased().everyMinutes(30).create();
 }
@@ -884,4 +905,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'f841ef0'; }
+function gasStampShenDaily_() { return 'c400c28'; }

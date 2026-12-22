@@ -48,20 +48,21 @@ function ytsumGemini_(parts) {
   if (!key) throw new Error('還沒設定 Gemini 金鑰（請彥彬在編輯器執行一次 setGeminiApiKey）。');
   let lastErr = '';
   for (const model of GEMINI_MODELS_) {
-    const call = () => UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    const call = () => netFetch_('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { 'x-goog-api-key': key },
       payload: JSON.stringify({
         contents: [{ parts: parts }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 16384 },
       }),
-    });
-    let res = call();
+    }, { wait: 3000 });
+    let res;
     // 2026-12-16 優化（參考 Google 官方 google-genai SDK 的重試做法）：伺服器忙碌（500／503）先等 3 秒同型號再試一次
-    if (res.getResponseCode() === 500 || res.getResponseCode() === 503) { Utilities.sleep(3000); res = call(); }
+    // 2026-12-22：重試移到 netFetch_，連網路斷線也會再試；還是連不上就換下一個型號
+    try { res = call(); } catch (e) { lastErr = model + ' 連線失敗：' + String(e.message).slice(0, 200); continue; }
     const code = res.getResponseCode(), body = res.getContentText();
     if (code === 200) {
-      const j = JSON.parse(body);
+      const j = netJson_(res);
       usageAdd_('YouTube逐字稿', 'Gemini次數', 1);
       const ps = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
       const out = ps.map(p => p.text || '').join('').trim();
@@ -240,4 +241,4 @@ function ytsumSegment_(url, a, b) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampYtSummary_() { return 'a0b30bc'; }
+function gasStampYtSummary_() { return '5ec23ea'; }

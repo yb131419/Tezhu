@@ -108,7 +108,8 @@ function thNextId_(sh, prefix) {
   const vals = n ? sh.getRange(4, 1, n, 1).getValues() : [];
   let max = 0;
   vals.forEach(r => { const m = String(r[0]).match(new RegExp('^' + prefix + '(\\d+)')); if (m) max = Math.max(max, Number(m[1])); });
-  return prefix + ('00' + (max + 1)).slice(-3);
+  const s = String(max + 1);
+  return prefix + (s.length < 3 ? ('00' + s).slice(-3) : s);   // 滿 1000 之後不截斷
 }
 function thAppend_(sh, values) {
   const n = Math.max(0, sh.getLastRow() - 3);
