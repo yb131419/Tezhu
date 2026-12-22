@@ -5045,7 +5045,19 @@ function ttsAudio_(text, format, voiceRetry) {
   }
   if (!best) throw new Error('語音合成沒有回傳聲音');
   if (best.got && best.got < want * 0.5) throw new Error('新語音沒念完（' + best.got + '／' + want + ' 字）');
-  return Utilities.newBlob(Utilities.base64Decode(best.b64), fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
+  let bytes = Utilities.base64Decode(best.b64);
+  if (fmt === 'mp3') bytes = stripId3_(bytes);
+  return Utilities.newBlob(bytes, fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
+}
+
+// 2026-12-22：gpt-audio 的 mp3 開頭多一段 ID3v2.4 標籤（舊語音沒有），LINE 播放卡住沒聲音；拿掉標籤只留聲音
+function stripId3_(b) {
+  if (b.length > 10 && b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) {
+    const size = ((b[6] & 0x7f) << 21) | ((b[7] & 0x7f) << 14) | ((b[8] & 0x7f) << 7) | (b[9] & 0x7f);
+    const cut = 10 + size + ((b[5] & 0x10) ? 10 : 0);
+    if (cut < b.length) return b.slice(cut);
+  }
+  return b;
 }
 
 // 舊的語音合成（gpt-4o-mini-tts，2027/1/6 停用），只當備用
