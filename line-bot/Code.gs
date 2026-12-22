@@ -778,8 +778,11 @@ function handleLine_(ev) {
     }
     const rp = reportLine_();
     const card = cardLine_();   // 智囊軍師的圖卡
-    const voice = !rp.short && !card.length && voiceMode_() !== 'off' ? lineVoice_(ans) : [];   // 用講的就用講的回
-    return reply_(ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), rp.msgs.concat(card, caseLine_(), voice).slice(0, 4), true);
+    const wantVoice = !rp.short && !card.length && voiceMode_() !== 'off';   // 用講的就用講的回
+    // 2026-12-22 使用者選「先回文字、語音另外送」：新語音做得慢，等做完 LINE 的回覆權杖會過期，整則都收不到
+    replyOrPush_(uid, ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), rp.msgs.concat(card, caseLine_()).slice(0, 4), true);
+    if (wantVoice) lineVoiceLater_(uid, ans);
+    return;
   }
   if (ev.message.type !== 'text') {
     if (uid === owner) reply_(ev.replyToken, '小乖目前看得懂文字、圖片和語音，其他類型還不行喔。', null, true);
@@ -809,8 +812,9 @@ function handleLine_(ev) {
   const rp = reportLine_();
   const card = cardLine_();
   const media = caseLine_();   // 看見證／案例時的圖片、影片
-  const voice = !rp.short && !card.length && !media.length && voiceMode_() === 'always' && !/^語音回覆/.test(text) ? lineVoice_(ans) : [];
-  reply_(ev.replyToken, rp.short || ans, [].concat(rp.msgs, card, media, voice).slice(0, 5), true);
+  const wantVoice = !rp.short && !card.length && !media.length && voiceMode_() === 'always' && !/^語音回覆/.test(text);
+  replyOrPush_(uid, ev.replyToken, rp.short || ans, [].concat(rp.msgs, card, media).slice(0, 5), true);
+  if (wantVoice) lineVoiceLater_(uid, ans);   // 語音另外推播（每則用 1 則推播額度）
 }
 
 function lineContent_(messageId) {
@@ -5573,9 +5577,25 @@ function reply_(replyToken, msg, extra, menu) {
   const buttons = rich && msg.flex && !msg.alt ? QUICK : quick_(rich && msg.buttons ? msg.buttons : menu ? MENU : null);
   const items = lineItems_(buttons);
   if (items.length) m.quickReply = { items: items };
-  const code = lineApi_('reply', { replyToken: replyToken, messages: (extra || []).concat([m]).slice(0, 5) });
+  let code = lineApi_('reply', { replyToken: replyToken, messages: (extra || []).concat([m]).slice(0, 5) });
   // 卡片被 LINE 拒絕時（畫面送不出去，按了沒反應），改用文字版再回一次，不讓使用者只看到沒反應
-  if (code !== 200 && m.type === 'flex') lineApi_('reply', { replyToken: replyToken, messages: [{ type: 'text', text: String(rich ? msg.text : msg).slice(0, 5000), quickReply: m.quickReply }] });
+  if (code !== 200 && m.type === 'flex') code = lineApi_('reply', { replyToken: replyToken, messages: [{ type: 'text', text: String(rich ? msg.text : msg).slice(0, 5000), quickReply: m.quickReply }] });
+  return code;
+}
+
+// 2026-12-22：回覆失敗（多半是處理太久、回覆權杖過期）就改用推播把文字補送給主人，不會整則都沒收到
+function replyOrPush_(uid, replyToken, msg, extra, menu) {
+  const code = reply_(replyToken, msg, extra, menu);
+  if (code !== 200 && uid) {
+    const text = String(msg && typeof msg === 'object' ? msg.text : msg).slice(0, 5000);
+    lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: text }]) }, { allow: true, tier: 'must' });
+  }
+  return code;
+}
+// 語音回覆另外用推播送（使用者 2026-12-22 選的做法；每則語音用 1 則推播額度，失敗就算了，文字已經送出）
+function lineVoiceLater_(uid, ans) {
+  const v = lineVoice_(ans);
+  if (v.length) lineApi_('push', { to: uid, messages: v }, { allow: true, tier: 'must', noFallback: true });
 }
 // LINE 快速回覆的按鈕列（已經過 quick_）轉成 items，最多 13 個
 function lineItems_(rows) {
