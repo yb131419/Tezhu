@@ -41,6 +41,11 @@ function srText_(meta) {
   if (mt === SR_GDOC_ + 'document' || mt === SR_GDOC_ + 'presentation') return srExport_(meta.id, 'text/plain');
   if (mt === SR_GDOC_ + 'spreadsheet') return srExport_(meta.id, 'text/csv');
   if (/^text\/|json|markdown|xml/.test(mt)) return DriveApp.getFileById(meta.id).getBlob().getDataAsString('UTF-8');
+  if (mt === 'application/pdf') {   // 超過 80 頁的 PDF 要分段轉，否則只拿得到前 80 頁（PdfSplit.gs，2026-12-22）
+    let long = null;
+    try { long = pdlRead_(meta.id, true).text; } catch (e) { console.error('長 PDF 分段失敗，改用整份轉換（只有前 80 頁）：' + e); }
+    if (long) return long;
+  }
   const tmp = Drive.Files.copy({ name: '（暫存）劇本優化日報轉文字', mimeType: SR_GDOC_ + 'document' }, meta.id,
     { ocrLanguage: 'zh-TW', supportsAllDrives: true, fields: 'id' });
   try { return srExport_(tmp.id, 'text/plain'); }
