@@ -812,7 +812,9 @@ function ytUpErr_(res) {
 }
 
 // 傳到使用者的 LINE 與 Telegram（沒設定的就略過）
-function ytNotify_(text) {
+function ytNotify_(text, quiet) {
+  // 2026-12-22 減少無意義通知：例行資訊（ℹ️、例行完成）只寫紀錄不推播；失敗、需要決定的才推
+  if (quiet || String(text).indexOf('ℹ️') === 0) { console.log(text); return; }
   try { const uid = prop_('OWNER_USER_ID'); if (uid) push_(uid, text); } catch (e) { console.error('LINE 通知失敗：' + e); }
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
 }
@@ -973,7 +975,7 @@ function ytTkBackfillOnce_() {
   let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   found.forEach(x => { if (!q.some(y => y.id === x.id)) q.push(x); });
   setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
-  ytNotify_('🎵 TikTok 補送：' + found.map(x => x.name).join('、') + ' 已排進佇列，接下來會一支一支送。');
+  ytNotify_('🎵 TikTok 補送：' + found.map(x => x.name).join('、') + ' 已排進佇列，接下來會一支一支送。', true);
 }
 
 /* ---- IG Reels 同步（2026-12-09）：影片在 YouTube 排定的公開時間到了，同一支影片也發到 IG Reels。
@@ -1151,10 +1153,10 @@ function threadsFixReply() {
   let rep;
   try { rep = thCall_('get', post.id + '/replies', { fields: 'id,text' }); }
   catch (e) { ytNotify_('⚠️ 無法確認 ' + EP + ' 的 Threads 是否已有回覆，為了不重複發，這次先不補：' + String(e.message).slice(0, 160)); return '無法確認'; }
-  if ((rep.data || []).length) { ytNotify_(EP + ' 的 Threads 第一則回覆已經有了，不用補。'); return '已有回覆'; }
+  if ((rep.data || []).length) { ytNotify_(EP + ' 的 Threads 第一則回覆已經有了，不用補。', true); return '已有回覆'; }
   const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: post.id });
   thCall_('post', th + '/threads_publish', { creation_id: rc.id });
-  ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。');
+  ytNotify_('✅ ' + EP + ' 的 Threads 第一則回覆已補上。', true);
   return '已補上';
 }
 // 一次性（2026-12-13）：若熙版真誠同行 EP01–EP08 劇本刪除前，完整備份到試算表「神對話劇本歷史」分頁（從刪除前的 commit 讀）
@@ -1225,7 +1227,7 @@ function ytThReplyFixOnce_() {
   if ((rep.data || []).length) return;
   const rc = thCall_('post', th + '/threads', { media_type: 'TEXT', text: thText_(rp), reply_to_id: post.id });
   thCall_('post', th + '/threads_publish', { creation_id: rc.id });
-  ytNotify_('✅ ' + label + ' 的 Threads 第一則回覆已補上。');
+  ytNotify_('✅ ' + label + ' 的 Threads 第一則回覆已補上。', true);
 }
 // 一次性自動補發 EP41 的 IG（2026-12-09）：改用網址讓 Meta 抓影片後，下一次檢查自動排進 IG，不用手動執行。
 // 2026-12-10：一次性補發的時間誤用「現在」，EP42 提早發到 IG，彥彬已刪掉。
@@ -2154,7 +2156,7 @@ function socTokenCheck() {
   const lines = [];
   if (bad.length) lines.push('❌ 權杖已失效（今晚的發文會失敗）：\n' + bad.join('\n') + '\n請重新產生權杖，傳「設定 IG金鑰」「設定 Threads金鑰」「設定 FB金鑰」再設定一次。');
   if (soon.length) lines.push('⏳ 權杖快到期，請提前延長：\n' + soon.join('\n'));
-  ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'));
+  ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'), !/⚠️|❌/.test(lines.join('')));
   return lines.join('\n');
 }
 
@@ -2253,7 +2255,7 @@ function ytKeepLatest_(folder) {
     list.sort((a, b) => b.n - a.n);
     list.slice(YT_KEEP_LATEST_).forEach(x => { x.f.setTrashed(true); out.push(x.f.getName()); });
   }
-  if (out.length) ytNotify_('🗑️ 只保留最近 7 集，已移到垃圾桶（30 天內可還原）：' + out.join('、'));
+  if (out.length) ytNotify_('🗑️ 只保留最近 7 集，已移到垃圾桶（30 天內可還原）：' + out.join('、'), true);
   return out;
 }
 
