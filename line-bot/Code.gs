@@ -4973,6 +4973,9 @@ function speechText_(ans) {
 const AUDIO_TTS_MODEL_ = 'gpt-audio-1.5';
 const TTS_OLD_END_ = Date.UTC(2027, 0, 5, 16);   // 台北 2027/1/6 00:00
 function tts_(text, format) {
+  if (azureReady_()) {   // 2026-12-22：有設定微軟語音就先用台灣女聲曉臻（AzureTts.gs）
+    try { return ttsAzure_(text, format); } catch (e) { console.error(e.message); }
+  }
   usageAdd_('語音合成', 'OpenAI次數', 1);
   try { return ttsAudio_(text, format); }
   catch (e) {
@@ -5076,6 +5079,13 @@ function speakTg_(chatId, ans) {
   });
   const why = [];
   tgApi_('sendChatAction', { chat_id: chatId, action: 'record_voice' });
+  if (azureReady_()) {   // 2026-12-22：先用微軟台灣女聲曉臻
+    try {
+      const res = send(ttsAzure_(t, 'mp3'));
+      if (res.getResponseCode() === 200) return;
+      why.push('曉臻語音送不出去（' + res.getContentText().slice(0, 120) + '）');
+    } catch (e) { why.push(String(e.message).slice(0, 160)); }
+  }
   try {
     usageAdd_('語音合成', 'OpenAI次數', 1);
     const res = send(ttsAudio_(t, 'mp3'));
