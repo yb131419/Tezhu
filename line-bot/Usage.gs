@@ -70,8 +70,9 @@ function usageReport_() {
 // LINE 官方帳號本月免費則數：查官方 quota 與 consumption（用同一個 Channel Access Token，不寫進程式）
 function lineQuotaFetch_() {
   const h = { headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') }, muteHttpExceptions: true };
-  const q = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota', h).getContentText());
-  const c = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota/consumption', h).getContentText());
+  const get = u => { const r = netFetch_(u, h); if (r.getResponseCode() !== 200) throw new Error('HTTP ' + r.getResponseCode()); return netJson_(r); };   // 出錯就丟出去，不能當成「無上限」
+  const q = get('https://api.line.me/v2/bot/message/quota');
+  const c = get('https://api.line.me/v2/bot/message/quota/consumption');
   return { limit: q.type === 'limited' ? Number(q.value) : null, used: Number(c.totalUsage) || 0 };
 }
 

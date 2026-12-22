@@ -736,6 +736,12 @@ function handleLine_(ev) {
   DM_REPLY_ = false;
   CURRENT_TG_CHAT_ = '';   // LINE 傳不了 Telegram 的檔案，案例圖片只列出數量
   LINE_MODE_ = true;       // 案例用卡片輪播顯示
+  // LINE 沒收到回應時會重送同一個事件；做過的就略過，不會重複新增或重複花 AI 額度
+  if (ev.webhookEventId) {
+    const cache = CacheService.getScriptCache(), k = 'lne' + ev.webhookEventId;
+    if (cache.get(k)) return;
+    cache.put(k, '1', 21600);
+  }
   const src = ev.source || {};
   if (src.type === 'group' || src.type === 'room') return handleLineGroup_(ev, src.groupId || src.roomId, src.type);
   const uid = ev.source && ev.source.userId;
@@ -832,7 +838,7 @@ function handleLine_(ev) {
 }
 
 function lineContent_(messageId) {
-  const res = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/message/' + messageId + '/content', {
+  const res = netFetch_('https://api-data.line.me/v2/bot/message/' + messageId + '/content', {
     headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') }, muteHttpExceptions: true,
   });
   if (res.getResponseCode() !== 200) throw new Error('LINE 檔案下載失敗');
@@ -841,7 +847,7 @@ function lineContent_(messageId) {
 
 // 下載 LINE 圖片，轉成 OpenAI 看得懂的 data URL
 function lineImage_(messageId) {
-  const res = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/message/' + messageId + '/content', {
+  const res = netFetch_('https://api-data.line.me/v2/bot/message/' + messageId + '/content', {
     headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') }, muteHttpExceptions: true,
   });
   if (res.getResponseCode() !== 200) throw new Error('LINE 圖片下載失敗');
@@ -1004,10 +1010,17 @@ function titlePlansOk_(j) {
 }
 // GitHub main 最新的 commit（固定版本，避免 /main/ 快取到舊檔）；查不到就用 main
 function gitMainSha_() {
+  // 2026-12-22：未登入的查詢每小時只有 60 次（Google 的出口 IP 共用，常常被別人用完），查到的結果記 45 秒，主頁也開得比較快
+  const cache = CacheService.getScriptCache(), hit = cache.get('GH_MAIN_SHA');
+  if (hit) return hit;
+  const ask = tok => UrlFetchApp.fetch('https://api.github.com/repos/yb131419/Tezhu/commits/main', { muteHttpExceptions: true,
+    headers: Object.assign({ Accept: 'application/vnd.github+json' }, tok ? { Authorization: 'Bearer ' + tok } : {}) });
   try {
-    const r = UrlFetchApp.fetch('https://api.github.com/repos/yb131419/Tezhu/commits/main', { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
-    if (r.getResponseCode() === 200) return JSON.parse(r.getContentText()).sha || 'main';
-  } catch (e) { console.error('查 GitHub 最新版本失敗：' + e); }
+    let r = ask('');
+    if (r.getResponseCode() !== 200 && prop_('GITHUB_TOKEN')) r = ask(prop_('GITHUB_TOKEN'));   // 被限流才用自己的金鑰
+    const sha = r.getResponseCode() === 200 ? netJson_(r).sha : '';
+    if (sha) { cache.put('GH_MAIN_SHA', sha, 45); return sha; }
+  } catch (e) { console.error('查 GitHub 最新版本失敗：' + netSafe_(e.message)); }
   return 'main';
 }
 // 影片屬於哪一集：一念之間是 LONG；其他依標題開頭的集數（EP01…EP20）
@@ -1090,12 +1103,12 @@ function titleWrite_(id, title, desc, tags) {
   else if (s.tags) snip.tags = s.tags;
   if (s.defaultLanguage) snip.defaultLanguage = s.defaultLanguage;
   if (s.defaultAudioLanguage) snip.defaultAudioLanguage = s.defaultAudioLanguage;
-  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet', {
+  const res = netFetch_('https://www.googleapis.com/youtube/v3/videos?part=snippet', {
     method: 'put', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
     payload: JSON.stringify({ id: id, snippet: snip }),
   });
-  const data = JSON.parse(res.getContentText() || '{}');
+  const data = netJson_(res);
   if (res.getResponseCode() !== 200) throw new Error((data.error && data.error.message) || ('HTTP ' + res.getResponseCode()));
 }
 function titleSheet_() {
@@ -1461,9 +1474,9 @@ function chanDiag_() {
   try {
     const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
     const qs = 'ids=' + encodeURIComponent('channel==MINE') + '&startDate=2005-01-01&endDate=' + today + '&metrics=views';
-    const r = UrlFetchApp.fetch('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+    const r = netFetch_('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
     const code = r.getResponseCode();
-    const data = JSON.parse(r.getContentText() || '{}');
+    const data = netJson_(r);
     if (code === 200 && data.rows && data.rows.length) { ok = true; views = Number(data.rows[0][0]); }
     else if (code === 200) hint = chanAnaHint_('ANALYTICS_EMPTY');
     else { raw = String((data.error && data.error.message) || ('HTTP ' + code)).slice(0, 120); hint = chanAnaHint_(raw); }
@@ -1557,10 +1570,10 @@ function chanGet_(path, params) {
   const key = prop_('YOUTUBE_API_KEY');
   if (!key) throw new Error('NO_KEY');
   const qs = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
-  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + qs, {
+  const res = netFetch_('https://www.googleapis.com/youtube/v3/' + path + '?' + qs, {
     muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
   });
-  const data = JSON.parse(res.getContentText());
+  const data = netJson_(res);
   if (res.getResponseCode() !== 200) throw new Error('YT ' + res.getResponseCode() + ' ' + ((data.error && data.error.message) || ''));
   return data;
 }
@@ -1599,11 +1612,11 @@ function chanAnalytics_(ids) {
     metrics: 'views,averageViewDuration,averageViewPercentage', dimensions: 'video',
     filters: 'video==' + ids.join(','), maxResults: String(ids.length) };
   const qs = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
-  const res = UrlFetchApp.fetch('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, {
+  const res = netFetch_('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, {
     muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
   });
   const code = res.getResponseCode();
-  const data = JSON.parse(res.getContentText() || '{}');
+  const data = netJson_(res);
   if (code !== 200) throw new Error('ANALYTICS ' + code + ' ' + ((data.error && data.error.message) || ''));
   // 回傳 200 但沒有任何列：通常是授權的 Google 帳號不是頻道擁有者（品牌帳戶、切換帳號），或分析資料還沒產生
   if (!data.rows || !data.rows.length) throw new Error('ANALYTICS_EMPTY 分析介面回傳 0 列（請確認授權的是頻道擁有者帳號，或稍後再試）');
@@ -1625,10 +1638,10 @@ function chanSearchQuery_(startDate, endDate, opts) {
   }
   if (opts.max) params.maxResults = String(opts.max);
   const qs = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
-  const res = UrlFetchApp.fetch('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, {
+  const res = netFetch_('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, {
     muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
   });
-  return { code: res.getResponseCode(), data: JSON.parse(res.getContentText() || '{}') };
+  return { code: res.getResponseCode(), data: netJson_(res) };
 }
 // 與劇本內容相關的字詞：搜尋字詞只保留包含這些字的（略過音樂、人名、新聞等無關詞）
 const SEARCH_KEEP_ =['神對話', '與神對話', '修行', '菩提', '無我', '斷捨離', '地藏', '念頭', '放下', '慈悲', '布施', '忍辱', '善知識', '輪迴', '業力', '因果', '覺察', '禪定', '般若', '解脫', '發願', '隨喜', '平等', '菩薩', '方便', '利他', '持戒', '精進', '善念', '冥想', '感恩', '阿彌陀', '阿弥陀', '念佛', '心經', '佛法', '佛陀', '佛祖'];
@@ -1663,7 +1676,7 @@ function chanSearchWrite_(rows) {
     sh.appendRow(['紀錄時間', '搜尋字詞', '觀看次數']);
     sh.setFrozenRows(1);
   }
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 3).setValues(rows.map(r => [now, r[0], Number(r[1])]));
+  sheetAppend_(sh, rows.map(r => [now, r[0], Number(r[1])]));
   let kw = ss.getSheetByName(CHAN_KEYWORD_SHEET);
   if (!kw) {
     kw = ss.insertSheet(CHAN_KEYWORD_SHEET);
@@ -1704,10 +1717,10 @@ function chanTrafficQuery_(type) {
   const params = { ids: 'channel==MINE', startDate: '2005-01-01', endDate: today, metrics: 'views',
     dimensions: 'insightTrafficSourceDetail', filters: 'insightTrafficSourceType==' + type, sort: '-views', maxResults: '25' };
   const qs = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
-  const res = UrlFetchApp.fetch('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, {
+  const res = netFetch_('https://youtubeanalytics.googleapis.com/v2/reports?' + qs, {
     muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
   });
-  return { code: res.getResponseCode(), data: JSON.parse(res.getContentText() || '{}') };
+  return { code: res.getResponseCode(), data: netJson_(res) };
 }
 function chanTrafficDetail() {
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
@@ -1737,7 +1750,7 @@ function chanTrafficDetail() {
       sh.appendRow(['紀錄時間', '來源類型', '明細', '觀看次數']);
       sh.setFrozenRows(1);
     }
-    sh.getRange(sh.getLastRow() + 1, 1, out.length, 4).setValues(out);
+    sheetAppend_(sh, out);
   }
   const msg = lines.join('\n');
   console.log(msg);
@@ -1758,9 +1771,7 @@ function chanLog_(d) {
     v.avgSec == null ? '' : Math.round(v.avgSec), v.avgPct == null ? '' : Math.round(v.avgPct * 10) / 10, d.subs == null ? '' : d.subs, d.views]);
   if (!rows.length) return;
   // 2026-12-07：分頁列數用完（1001 列）時 getRange 會超出範圍、整批寫不進去；先補足列數再寫
-  const need = sh.getLastRow() + rows.length - sh.getMaxRows();
-  if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 200);
-  sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  sheetAppend_(sh, rows);
 }
 // 金鑰狀態：只回報金鑰有沒有設定、實際呼叫一次能不能用，失敗時說可能的原因；金鑰內容一律不顯示
 function chanKeyStatus_() {
@@ -4034,9 +4045,9 @@ function kitMake_(kit) {
   const out = kit.pdf ? { pngs: layoutPngs_(kit.slides.map((x, i) => kitCardLayout_(kit, i)), names), pdf: null } : layoutDeck_(kit.slides.map((x, i) => kitCardLayout_(kit, i)), (pid, slides) => ({
     pngs: slides.map((id, i) => {
       const th = slidesApi_('get', '/' + pid + '/pages/' + id + '/thumbnail?thumbnailProperties.mimeType=PNG&thumbnailProperties.thumbnailSize=LARGE');
-      return UrlFetchApp.fetch(th.contentUrl).getBlob().setName('名單包_' + kit.series + '_' + stamp + '_' + (i + 1) + '.png');
+      return netFetch_(th.contentUrl).getBlob().setName('名單包_' + kit.series + '_' + stamp + '_' + (i + 1) + '.png');
     }),
-    pdf: UrlFetchApp.fetch('https://docs.google.com/presentation/d/' + pid + '/export/pdf', {
+    pdf: netFetch_('https://docs.google.com/presentation/d/' + pid + '/export/pdf', {
       headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob().setName('《' + kit.series + '》（' + kit.keyword + '）.pdf'),
   })) || { pngs: [], pdf: null };
   if (kit.pdf) out.pdf = layoutPdf_(kitPdfLayouts_(kit), pdfName) || null;
@@ -4433,7 +4444,7 @@ function saveLineCase_(messageId, type, forced) {
   let fid = 'drive:' + put(blob, '案例_' + stamp + (type === 'video' ? '.mp4' : '.jpg')), img = null;
   if (type === 'video') {
     try {
-      const res = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/message/' + messageId + '/content/preview', {
+      const res = netFetch_('https://api-data.line.me/v2/bot/message/' + messageId + '/content/preview', {
         headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') }, muteHttpExceptions: true });
       if (res.getResponseCode() === 200) { img = res.getBlob(); fid += '|' + put(img.copyBlob(), '案例_' + stamp + '_預覽.jpg'); }
     } catch (e) { console.error('影片預覽圖失敗：' + e.message); }
@@ -4448,7 +4459,7 @@ function caseDrive_(c) {
   try {
     const info = JSON.parse(tgApi_('getFile', { file_id: c.fid }));
     if (!info.ok) return '';   // Telegram 只能下載 20MB 以內的檔案
-    const res = UrlFetchApp.fetch('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
+    const res = netFetch_('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return '';
     const ext = c.type === 'photo' ? '.jpg' : '.mp4';
     const f = caseFolder_().createFile(res.getBlob().setName('案例_TG_' + Utilities.formatDate(new Date(c.time || Date.now()), TZ, 'yyyyMMdd_HHmmss') + ext));
@@ -4887,7 +4898,7 @@ function search_(q, mode) {
 
 // OpenAI Responses API 的網路搜尋工具；指令碼屬性 SEARCH_MODEL 可換模型
 function webSearch_(q) {
-  const res = UrlFetchApp.fetch('https://api.openai.com/v1/responses', {
+  const res = netFetch_('https://api.openai.com/v1/responses', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify({
@@ -4928,7 +4939,7 @@ function withVoice_(said, ans) {
 const VOICE_GHOST_ = /志願者|Amara|謝謝觀看|感謝收看|不吝點贊|常用指令|以下是繁體中文|不代表本台|本台立場|字幕由|歡迎訂閱|下集見/;
 function transcribe_(blob, filename) {
   usageAdd_('語音轉文字', 'OpenAI次數', 1);
-  const res = UrlFetchApp.fetch('https://api.openai.com/v1/audio/transcriptions', {
+  const res = netFetch_('https://api.openai.com/v1/audio/transcriptions', {
     method: 'post', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: { file: blob.setName(filename), model: prop_('VOICE_MODEL') || 'whisper-1', language: 'zh', response_format: 'verbose_json', prompt: '以下是繁體中文（台灣）的語音。常用指令：試算、軍師、智囊軍師、今天行程、今天有什麼行程、行程、查看持倉、持倉、查詢案例、我的待辦、我的筆記、本機找、上網找、案例分類、對話頁、選單、說明、打開LINE、導航到、打電話給、幫我記。' },
@@ -5030,7 +5041,7 @@ function ttsAudio_(text, format, voiceRetry) {
   const want = core(text).length;
   let best = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
+    const res = netFetch_('https://api.openai.com/v1/chat/completions', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
       payload: JSON.stringify({
@@ -5073,7 +5084,7 @@ function stripId3_(b) {
 
 // 舊的語音合成（gpt-4o-mini-tts，2027/1/6 停用），只當備用
 function ttsSpeech_(text, format) {
-  const res = UrlFetchApp.fetch('https://api.openai.com/v1/audio/speech', {
+  const res = netFetch_('https://api.openai.com/v1/audio/speech', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify({
@@ -5275,7 +5286,8 @@ function handleTelegram_(update) {
     let said;
     try {
       const info = JSON.parse(tgApi_('getFile', { file_id: voice.file_id }));
-      const blob = UrlFetchApp.fetch('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path).getBlob();
+      if (!info.ok) throw new Error('Telegram getFile 失敗');
+      const blob = netFetch_('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path).getBlob();
       said = transcribe_(blob, msg.voice ? 'voice.ogg' : (voice.file_name || 'audio.m4a'));
     } catch (err) { console.error(err); return tgSend_(chatId, '語音聽不清楚，再說一次或改打字看看。'); }
     if (!said) return tgSend_(chatId, '沒聽到內容，再說一次看看。');
@@ -5338,7 +5350,7 @@ function handleTelegram_(update) {
 function tgImage_(fileId, mime) {
   const info = JSON.parse(tgApi_('getFile', { file_id: fileId }));
   if (!info.ok) throw new Error('Telegram getFile 失敗');
-  const res = UrlFetchApp.fetch('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
+  const res = netFetch_('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error('Telegram 圖片下載失敗');
   return dataUrl_(res.getBlob(), mime || 'image/jpeg');
 }
@@ -5348,7 +5360,7 @@ function dataUrl_(blob, mime) {
   return 'data:' + type + ';base64,' + Utilities.base64Encode(blob.getBytes());
 }
 
-// msg：文字，或 { text, buttons: [['按鈕', …], …] }（按鈕按下去會直接送出那段文字）
+// msg：文字，或 { text, buttons: [['按鈕', …], …] }（按鈕按下去會直接送出那段文字）；回傳最後一則有沒有送成功
 function tgSend_(chatId, msg) {
   let rich = msg && typeof msg === 'object';
   // Telegram 沒辦法用按鈕打開相簿，「選照片／拍照」按鈕拿掉，改帶一般選單
@@ -5358,19 +5370,21 @@ function tgSend_(chatId, msg) {
     tgApi_('sendMediaGroup', { chat_id: chatId, media: msg.imgs.slice(0, 10).map((u, i) => ({ type: 'photo', media: u, caption: (msg.caps || [])[i] || '' })) });
   }
   if (msg && typeof msg === 'object' && msg.png) {   // 萬元質感卡：先傳圖，文字照常接著傳（可以複製）
-    UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendPhoto', {
-      method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), photo: msg.png } });
+    try {   // 圖傳不出去也要讓文字送到
+      UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendPhoto', {
+        method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), photo: msg.png } });
+    } catch (e) { console.error('Telegram 圖片傳送失敗：' + netSafe_(e.message)); }
   }
   rich = msg && typeof msg === 'object' && !!msg.buttons;
   if (msg && typeof msg === 'object' && !msg.buttons) msg = msg.text;
   // 2026-12-16 優化（參考 python-telegram-bot 等常見做法）：超過 4000 字不再截斷，依換行分成多則，按鈕放在最後一則
   const parts = tgSplit_(String(rich ? msg.text : msg), 4000);
   parts.slice(0, -1).forEach(t => tgApi_('sendMessage', { chat_id: chatId, text: t }));
-  tgApi_('sendMessage', { chat_id: chatId, text: parts[parts.length - 1],
+  return tgOk_(tgApi_('sendMessage', { chat_id: chatId, text: parts[parts.length - 1],
     // 試算的問題用一次性的按鈕；其他回覆一律帶常用功能按鈕
     reply_markup: rich && msg.buttons && msg.buttons !== MENU
       ? { keyboard: quick_(msg.buttons).map(row => row.map(tgKey_)), one_time_keyboard: msg.buttons[0] !== MENU[0], resize_keyboard: true }
-      : { keyboard: QUICK.map(row => row.map(tgKey_)), resize_keyboard: true, is_persistent: true } });
+      : { keyboard: QUICK.map(row => row.map(tgKey_)), resize_keyboard: true, is_persistent: true } }));
 }
 
 // 長文字切段：盡量在換行處切開，每段不超過 max 字；空字串也回傳一段
@@ -5392,16 +5406,25 @@ function tgApi_(method, payload) {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify(payload),
   });
-  let res = send();
-  // 被 Telegram 限流（429）：照它給的 retry_after 等一下再送一次（最多等 10 秒）
-  if (res.getResponseCode() === 429) {
-    let wait = 3;
-    try { wait = JSON.parse(res.getContentText()).parameters.retry_after || 3; } catch (e) {}
-    if (wait <= 10) { Utilities.sleep(wait * 1000); res = send(); }
+  // 被限流（429）照它給的 retry_after 等（最多 10 秒）；網路斷線、Telegram 暫時出錯（5xx）等 2 秒；都只再送一次
+  let res = null, why = '';
+  for (let i = 0; i < 2; i++) {
+    let wait = 2;
+    try { res = send(); why = ''; } catch (e) { res = null; why = netSafe_(e && e.message || e); }
+    const code = res ? res.getResponseCode() : 0;
+    if (code === 429) { try { wait = JSON.parse(res.getContentText()).parameters.retry_after || 3; } catch (e) { wait = 3; } }
+    if (i || (code && code !== 429 && code < 500) || wait > 10) break;
+    Utilities.sleep(wait * 1000);
+  }
+  if (!res) {
+    console.error('Telegram ' + method + ' 連線失敗：' + why);
+    return JSON.stringify({ ok: false, description: '連線失敗' });
   }
   if (res.getResponseCode() !== 200) console.error('Telegram ' + method + ' 失敗：' + res.getContentText());
   return res.getContentText();
 }
+// tgApi_ 的回傳是不是成功
+function tgOk_(t) { try { return JSON.parse(t).ok === true; } catch (e) { return false; } }
 
 // image：可選，data URL。聊天紀錄只存文字，所以看圖後的回覆要把圖片重點寫出來，之後的對話才接得上
 function chat_(text, image) {
@@ -5656,7 +5679,7 @@ function withQuick_(msgs, buttons) {
   return msgs;
 }
 function push_(to, text, tier) {
-  lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { allow: true, tier: tier || 'must' });
+  return lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { allow: true, tier: tier || 'must' });
 }
 
 // 2026-12-16 優化（照 LINE 官方 Messaging API 與 line-bot-sdk 的重試做法）：推播帶 X-Line-Retry-Key，
@@ -5681,16 +5704,20 @@ function lineApi_(kind, payload, opts) {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: headers, payload: JSON.stringify(payload),
   });
-  let res = send();
-  let code = res.getResponseCode();
-  if (kind === 'push' && (code >= 500 || code === 429)) {
+  // 2026-12-22：網路斷線（fetch 丟例外）當成代碼 0，一樣重試、一樣走 Telegram 備援，不會整則消失
+  let res = null, code = 0, why = '';
+  const go = () => {
+    try { res = send(); code = res.getResponseCode(); why = ''; }
+    catch (e) { res = null; code = 0; why = '連線失敗：' + netSafe_(e && e.message || e); }
+  };
+  go();
+  if (kind === 'push' && (!code || code >= 500 || code === 429)) {
     Utilities.sleep(2000);
-    res = send();
-    code = res.getResponseCode();
+    go();
     if (code === 409) code = 200;
   }
   if (kind === 'push') { usageAdd_('LINE推播', 'LINE則數', lineMsgCount_(payload)); }   // 2026-12-21 用量查詢：每次主動推播記一則
-  if (code !== 200) console.error('LINE ' + kind + ' 失敗：' + res.getContentText());
+  if (code !== 200) console.error('LINE ' + kind + ' 失敗：' + (res ? res.getContentText() : why));
   // 2026-12-22 LINE 額度用完或推送失敗：彥彬本人的訊息改由 Telegram 送出（同一則只送一次；已經會另外送 Telegram 的呼叫用 noFallback 略過）
   const tgOwner = prop_('TG_OWNER_CHAT_ID');
   if (kind === 'push' && code !== 200 && !(opts && opts.noFallback) && payload && payload.to === prop_('OWNER_USER_ID') && tgOwner && prop_('TELEGRAM_BOT_TOKEN')) {
@@ -5725,7 +5752,7 @@ function checkReminders_body() {
   const due = withLock_(() => {
     const d = readAll_();
     const now = Date.now();
-    const msgs = [];
+    const msgs = [], undo = [];
     const purged = purgePast_(d);   // 順便把過了日期的行程刪掉
     let hourAdded = 0;              // 舊行程補上「1 小時前」提醒（新增的行程已在 evRemind_ 加過）
     d.events.forEach(e => { if (hourRemind_(d, e)) hourAdded++; });
@@ -5739,6 +5766,7 @@ function checkReminders_body() {
       const when = ev ? hm_(ev.time) : '';
       const what = r.text.replace(/^\d+ ?(分鐘|小時)後：/, '');
       msgs.push(r.id.indexOf('h1_') === 0 ? '🔔 1 小時後 ' + when + '：' + what : '⏰ ' + (when ? when + ' ' : '') + what);
+      undo.push({ id: r.id, at: r.at });
       if (r.repeat === 'daily' || r.repeat === 'weekly') {
         const step = (r.repeat === 'daily' ? 1 : 7) * 864e5;
         let nt = t;
@@ -5750,12 +5778,24 @@ function checkReminders_body() {
       r.u = now;
     });
     if (msgs.length || purged || hourAdded) writeAll_(d);
-    return { msgs: msgs, title: (d.profile && d.profile.title) || '小乖' };
+    return { msgs: msgs, undo: undo, title: (d.profile && d.profile.title) || '小乖' };
   });
   if (!due.msgs.length) return;
   const note = due.title + '提醒你：\n' + due.msgs.join('\n');
-  console.log(note);   // 2026-12-22 頻道每日提示改為只記錄，不推 LINE
-  if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tgOwner, note);
+  console.log(note);
+  // 先走 Telegram（不占 LINE 額度）；Telegram 沒綁或送失敗才改用 LINE；兩邊都失敗就把提醒還原，5 分鐘後再試
+  if (tgOwner && prop_('TELEGRAM_BOT_TOKEN') && tgSend_(tgOwner, note)) return;
+  if (owner && lineApi_('push', { to: owner, messages: withQuick_([{ type: 'text', text: note.slice(0, 5000) }]) }, { allow: true, tier: 'must', noFallback: true }) === 200) return;
+  console.error('提醒兩邊都送不出去，5 分鐘後再試');
+  withLock_(() => {
+    const d = readAll_();
+    due.undo.forEach(u => {
+      const r = d.reminders.find(x => x.id === u.id);
+      if (!r || Date.now() - parseAt_(u.at) > 6 * 36e5) return;   // 超過 6 小時就放棄，免得一直重試
+      r.at = u.at; r.fired = false; r.u = Date.now();
+    });
+    writeAll_(d, true);
+  });
 }
 
 // 過了日期的行程自動刪除（連同它的提醒），記進刪除紀錄，網頁同步時才不會加回來
@@ -6502,7 +6542,8 @@ function slidesApi_(method, path, body) {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
   };
   if (body) opt.payload = JSON.stringify(body);
-  const res = UrlFetchApp.fetch('https://slides.googleapis.com/v1/presentations' + path, opt);
+  // 查詢可以安全重試；建立／修改不重送，免得多一份簡報
+  const res = method === 'get' ? netFetch_('https://slides.googleapis.com/v1/presentations' + path, opt) : UrlFetchApp.fetch('https://slides.googleapis.com/v1/presentations' + path, opt);
   if (res.getResponseCode() !== 200) throw new Error('Slides ' + res.getResponseCode() + '：' + res.getContentText().slice(0, 300));
   return JSON.parse(res.getContentText());
 }
@@ -6673,12 +6714,12 @@ function layoutPng_(L, fileName) {
 function layoutPngs_(Ls, names) {
   return layoutDeck_(Ls, (pid, slides) => slides.map((id, i) => {
     const th = slidesApi_('get', '/' + pid + '/pages/' + id + '/thumbnail?thumbnailProperties.mimeType=PNG&thumbnailProperties.thumbnailSize=LARGE');
-    return UrlFetchApp.fetch(th.contentUrl).getBlob().setName(names[i]);
+    return netFetch_(th.contentUrl).getBlob().setName(names[i]);
   })) || [];
 }
 // 整份簡報匯出成一個 PDF（7 頁 PDF 用）；失敗回傳 null
 function layoutPdf_(Ls, name) {
-  return layoutDeck_(Ls, pid => UrlFetchApp.fetch('https://docs.google.com/presentation/d/' + pid + '/export/pdf', {
+  return layoutDeck_(Ls, pid => netFetch_('https://docs.google.com/presentation/d/' + pid + '/export/pdf', {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob().setName(name));
 }
 // 畫好簡報後交給 out(pid, slides) 輸出，最後把簡報丟到垃圾桶
@@ -6722,7 +6763,7 @@ function newDeck_(W, H) {
   if (typeof Drive === 'undefined') return { pid: pid, pres: created };
   let newId = null;
   try {
-    const pptx = UrlFetchApp.fetch('https://docs.google.com/presentation/d/' + pid + '/export/pptx', {
+    const pptx = netFetch_('https://docs.google.com/presentation/d/' + pid + '/export/pptx', {
       headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob();
     const EMU = 12700;
     const files = Utilities.unzip(pptx.setContentType('application/zip')).map(f => f.getName() !== 'ppt/presentation.xml' ? f
@@ -6856,7 +6897,7 @@ function callOpenAI_(system, messages, asJson, modelOverride, opt) {
     body.max_tokens = opt.maxTokens || (asJson ? 6000 : 2500);
     body.temperature = opt.temperature != null ? opt.temperature : (asJson ? 0 : 0.6);
   }
-  const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
+  const res = netFetch_('https://api.openai.com/v1/chat/completions', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify(body),
@@ -7065,7 +7106,7 @@ function readAll_() {
     const sh = ss.getSheetByName(SHEETS[c]);
     const n = sh.getLastRow() - 1;
     d[c] = n < 1 ? [] : sh.getRange(2, 4, n, 1).getValues()
-      .map(r => { try { return JSON.parse(r[0]); } catch (e) { return null; } })
+      .map(r => { try { return JSON.parse(r[0]); } catch (e) { if (r[0]) console.error(SHEETS[c] + ' 有一筆資料壞掉，已略過：' + String(r[0]).slice(0, 200)); return null; } })
       .filter(Boolean);
   });
   const del = ss.getSheetByName(SHEETS.deleted);
@@ -7137,9 +7178,11 @@ function gcalSync_(d) {
 }
 
 function replaceRows_(sh, rows, width) {
-  const last = sh.getLastRow();
-  if (last > 1) sh.getRange(2, 1, last - 1, width).clearContent();
+  // 2026-12-22：先寫新的、再清掉多出來的舊列。以前先清空再寫，寫到一半出錯會整個分頁變空
+  const last = sh.getLastRow(), end = rows.length + 1;
+  if (end > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), end - sh.getMaxRows() + 50);
   if (rows.length) sh.getRange(2, 1, rows.length, width).setValues(rows);
+  if (last > end) sh.getRange(end + 1, 1, last - end, width).clearContent();
 }
 
 function summary_(c, x) {
@@ -7321,16 +7364,18 @@ function wmWatchFolder_body() {
     const m = f.getName().replace(/\s+/g, '').match(WM_POS_RE);
     const region = m ? m[0] : '';
     f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const code = wmDispatch_('https://drive.google.com/file/d/' + f.getId() + '/view', region);
+    let code = 0;
+    try { code = wmDispatch_('https://drive.google.com/file/d/' + f.getId() + '/view', region); } catch (e) { console.error('去浮水印觸發連線失敗：' + netSafe_(e.message)); }
     if (code !== 204) {
       console.error('去浮水印（資料夾）觸發失敗：' + code);
       if (wasPrivate) f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
-      if (owner) tgApi_('sendMessage', { chat_id: owner, text: '🧽 「' + f.getName() + '」沒有開始去浮水印（' + code + '），之後會再試。' });
+      // 每 5 分鐘會再試；同一支影片一天只通知一次，不洗版
+      if (owner && throttleDue_('wm_' + f.getId().slice(0, 12), 86400000)) tgApi_('sendMessage', { chat_id: owner, text: '🧽 「' + f.getName() + '」沒有開始去浮水印（' + (code || '連線失敗') + '），之後會自動再試。' });
       continue;
     }
-    done.addFile(f);
-    watch.removeFile(f);
     pending.push({ id: f.getId(), t: Date.now(), private: wasPrivate });
+    setProp_('WM_PENDING', JSON.stringify(pending));   // 每支都先記下，中途出錯也會把公開的影片改回私人
+    f.moveTo(done);
     if (owner) tgApi_('sendMessage', { chat_id: owner, text: '🧽 發現新影片「' + f.getName() + '」，開始去浮水印（位置：' + (region || '右下') + '）。大約 1～3 分鐘會傳回來。' });
   }
   setProp_('WM_PENDING', JSON.stringify(pending));
@@ -7342,7 +7387,7 @@ function wmWatchFolder_body() {
 function wmSaveResults_(done, owner) {
   const repo = prop_('REELS_REPO') || 'yb131419/Tezhu';
   const auth = { Authorization: 'Bearer ' + prop_('GITHUB_TOKEN'), Accept: 'application/vnd.github+json' };
-  const res = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/watermark.yml/runs?status=success&per_page=10', { headers: auth, muteHttpExceptions: true });
+  const res = netFetch_('https://api.github.com/repos/' + repo + '/actions/workflows/watermark.yml/runs?status=success&per_page=10', { headers: auth, muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) { console.error('去浮水印成品：讀取執行紀錄失敗 ' + res.getResponseCode()); return; }
   const runs = JSON.parse(res.getContentText()).workflow_runs || [];
   let saved = null;
@@ -7510,7 +7555,7 @@ function reelsTimeline_(chatId, doc, text) {
   let tl;
   try {
     const info = JSON.parse(tgApi_('getFile', { file_id: doc.file_id }));
-    const res = UrlFetchApp.fetch('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
+    const res = netFetch_('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
     tl = JSON.parse(res.getContentText());
   } catch (err) { console.error(err); return tgSend_(chatId, '⏱ 這個時間軸檔打不開，請回覆最新一版的時間軸檔案再試一次。'); }
   if (!tl || !tl.file_id || !tl.spans) return tgSend_(chatId, '⏱ 這個時間軸檔不能用（可能是多支影片接起來剪的），請直接說「改影片 …」重剪。');
@@ -7648,9 +7693,13 @@ function socNames_(ks) { return ks.map(k => SOC[k].name).join('＋'); }
 // 呼叫 Meta 的 API（三個平台格式一樣）；payload 可以放檔案（上傳照片、影片）
 function metaCall_(host, method, path, params, token) {
   const p = Object.assign({}, params || {}, { access_token: token });
-  const res = method === 'get'
-    ? UrlFetchApp.fetch(host + path + '?' + Object.keys(p).map(k => k + '=' + encodeURIComponent(p[k])).join('&'), { muteHttpExceptions: true })
-    : UrlFetchApp.fetch(host + path, { method: 'post', payload: p, muteHttpExceptions: true });
+  let res;
+  // 查詢（get）遇到暫時錯誤再試一次；發文（post）不自動重送，避免重複發。錯誤訊息裡的權杖一律遮掉
+  if (method === 'get') res = netFetch_(host + path + '?' + Object.keys(p).map(k => k + '=' + encodeURIComponent(p[k])).join('&'), { muteHttpExceptions: true });
+  else {
+    try { res = UrlFetchApp.fetch(host + path, { method: 'post', payload: p, muteHttpExceptions: true }); }
+    catch (e) { throw new Error('連線失敗：' + netSafe_(e && e.message || e).slice(0, 160)); }
+  }
   let j = {};
   try { j = JSON.parse(res.getContentText()); } catch (e) { j = {}; }
   if (res.getResponseCode() !== 200 || j.error) throw new Error(igErr_(j.error || { message: 'HTTP ' + res.getResponseCode() }));
@@ -7754,7 +7803,7 @@ function fbPickPage_(name) {
   return r;
 }
 // 錯誤訊息裡如果帶了網址，把權杖遮掉，不要顯示在聊天裡
-function noTok_(m) { return String(m || '').replace(/access_token=[^&\s]+/g, 'access_token=…').replace(/\b(EAA|IGAA|THAA)[A-Za-z0-9]{20,}/g, '$1…'); }
+function noTok_(m) { return netSafe_(m); }
 function socSetDone_(what) {
   const on = socOn_();
   return { text: '✅ ' + what + ' 設定好了。\n目前會發到：' + on.map(k => SOC[k].name + ' ' + SOC[k].who()).join('、') + '\n\n怎麼發：\n・智囊軍師的圖卡做好後，按「' + IG_BTN + '」\n・剪好的 Reels：長按小乖給的「📝 貼文文案參考」那則 →「回覆」打「發社群」\n・自己的照片或影片：傳給小乖時說明寫「發社群 文案…」\n每次都先給你看預覽，按「✅ 全部發」或「只發 …」才會發出去。', buttons: [[IG_BTN]].concat(QUICK) };
@@ -7763,10 +7812,10 @@ function socSetDone_(what) {
 function igRefresh_() {
   const renew = (tokK, atK, url) => {
     if (!prop_(tokK) || Date.now() - Number(prop_(atK) || 0) < 7 * 86400000) return;
-    const res = UrlFetchApp.fetch(url + encodeURIComponent(prop_(tokK)), { muteHttpExceptions: true });
+    const res = netFetch_(url + encodeURIComponent(prop_(tokK)), { muteHttpExceptions: true });
     let j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) { j = {}; }
     if (j.access_token) { setProp_(tokK, j.access_token); setProp_(atK, String(Date.now())); }
-    else { console.error(tokK + ' 換新失敗：' + res.getContentText()); setProp_(atK, String(Date.now() - 6 * 86400000)); }   // 明天再試
+    else { console.error(tokK + ' 換新失敗：' + noTok_(res.getContentText())); setProp_(atK, String(Date.now() - 6 * 86400000)); }   // 明天再試
   };
   if (prop_('IG_API') === 'ig') renew('IG_TOKEN', 'IG_TOKEN_AT', 'https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=');
   renew('TH_TOKEN', 'TH_TOKEN_AT', 'https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=');
@@ -7948,6 +7997,7 @@ function igSchedule_(ms) {
   ScriptApp.newTrigger('igJob').timeBased().after(ms).create();
 }
 function igTell_(job, text) {
+  text = noTok_(text);
   if (job.p === 'line') lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], QUICK) }, { allow: true });
   else tgSend_(job.to, text);
 }
@@ -8422,7 +8472,7 @@ function fbFindPageVideo_(pg, marker, host, tok) {
 function igTgBlob_(fileId, what) {
   const info = JSON.parse(tgApi_('getFile', { file_id: fileId }));
   if (!info.ok) throw new Error(what + '超過 20MB 或已失效，Telegram 不讓小乖下載');
-  const res = UrlFetchApp.fetch('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
+  const res = netFetch_('https://api.telegram.org/file/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/' + info.result.file_path, { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error(what + '下載失敗');
   return res.getBlob();
 }
@@ -8792,4 +8842,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '3da032f'; }
+function gasStampCode_() { return '7676091'; }
