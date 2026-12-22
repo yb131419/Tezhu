@@ -5571,6 +5571,13 @@ function delByName_(text) {
 
 function reply_(replyToken, msg, extra, menu) {
   const rich = msg && typeof msg === 'object';
+  // 2026-12-22 彥彬指示「LINE 額度用完後改由 TG 回覆」：額度已用完時，回覆文字改送 Telegram（文字版；卡片只留說明）
+  const tgR = prop_('TG_OWNER_CHAT_ID');
+  if (tgR && prop_('TELEGRAM_BOT_TOKEN') && lineQuotaExhausted_()) {
+    const t = rich ? (msg.text || '（這裡有一張卡片，請到小乖主頁看）') : String(msg);
+    try { tgSend_(tgR, String(t).slice(0, 3800)); } catch (e) { console.error('Telegram 回覆失敗：' + e); }
+    return 200;
+  }
   const m = rich && msg.flex ? { type: 'flex', altText: msg.alt || '💎 小乖功能選單', contents: msg.flex }
     : { type: 'text', text: String(rich ? msg.text : msg).slice(0, 5000) };
   // menu：私訊主人時附常用功能按鈕（精簡成 5 個，其他在「💎 選單」卡片裡）

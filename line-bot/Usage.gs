@@ -115,6 +115,11 @@ function lineQuotaCount_(n) {
   c.used = (Number(c.used) || 0) + (Number(n) || 1);
   setProp_('LINE_QUOTA_CACHE', JSON.stringify(c));
 }
+// 本月 LINE 免費額度是否已用完（已用 ≥ 上限）
+function lineQuotaExhausted_() {
+  const c = lineQuotaCache_();
+  return c.limit != null && Number(c.used) >= Number(c.limit);
+}
 // 剩下的額度夠不夠撐到月底：每天至少留 3 則給重要通知（每日回報、失敗、需要決定的事），再多留 5 則緩衝
 function lineQuotaHasRoom_() {
   const c = lineQuotaCache_();
