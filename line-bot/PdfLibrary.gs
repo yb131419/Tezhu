@@ -80,13 +80,13 @@ function pdlTextFolderId_() {
 }
 
 // 資料夾裡的全文檔：{ '<檔案ID>.txt': Drive 檔案ID }
-function pdlTextMap_(textFolderId) {
+function pdlTextMap_(textFolderId, zeroOut) {
   const map = {};
   let token = null;
   do {
     const r = Drive.Files.list({ q: "'" + textFolderId + "' in parents and trashed = false", pageSize: 200,
-      pageToken: token || undefined, fields: 'nextPageToken,files(id,name)', supportsAllDrives: true, includeItemsFromAllDrives: true });
-    (r.files || []).forEach(f => { map[f.name] = f.id; });
+      pageToken: token || undefined, fields: 'nextPageToken,files(id,name,size)', supportsAllDrives: true, includeItemsFromAllDrives: true });
+    (r.files || []).forEach(f => { map[f.name] = f.id; if (zeroOut && Number(f.size || 0) === 0) zeroOut[f.name] = true; });   // 0 位元組的全文檔視為沒有全文（2026-12-22 測試檔被存成 0 位元組）
     token = r.nextPageToken;
   } while (token);
   return map;
@@ -177,7 +177,8 @@ function pdlSync_(budgetMs) {
   const sh = pdlSheet_();
   sh.getRange(1, 9).setValue(PDL_VER_);
   const textFid = pdlTextFolderId_();
-  const txtMap = pdlTextMap_(textFid);
+  const txtZero = {};
+  const txtMap = pdlTextMap_(textFid, txtZero);
   const old = {};
   if (sh.getLastRow() >= 3) {
     sh.getRange(3, 1, sh.getLastRow() - 2, 9).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
@@ -190,7 +191,7 @@ function pdlSync_(budgetMs) {
     return { f: f, text: okKeep ? String(o[6]) : '', full: '', ok: !!okKeep, failed: !!failKeep,
       status: (okKeep || failKeep) ? String(o[7]) : '', keptFromSheet: !!okKeep,
       summary: okKeep ? String(o[8] || '') : '',
-      needText: !!okKeep && !txtMap[f.id + '.txt'] };   // 已整理但還沒有全文檔：補抽補存
+      needText: !!okKeep && (!txtMap[f.id + '.txt'] || !!txtZero[f.id + '.txt']) };   // 已整理但還沒有全文檔：補抽補存
   });
   rows.sort((a, b) => a.f.cat.localeCompare(b.f.cat) || a.f.name.localeCompare(b.f.name));
   const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
