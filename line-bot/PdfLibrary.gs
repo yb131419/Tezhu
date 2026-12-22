@@ -14,6 +14,8 @@ const PDL_TEXT_CAP_ = 200000;        // 單份全文的上限（字）
 const PDL_SUMMARY_IN_ = 40000;       // 產生重點時最多送進 AI 的字數
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
 const PDL_SUMMARY_MS_ = 90 * 1000;   // 重點產生的時間上限（與抽取分開計算）
+const PDL_EXTRACT_DEADLINE_ = 270 * 1000;   // 從同步開始算，抽取最晚停在這裡（含列出檔案）
+const PDL_SUMMARY_DEADLINE_ = 320 * 1000;   // 從同步開始算，重點最晚停在這裡，之後還要寫回試算表（GAS 上限 6 分鐘）
 const PDL_SEARCH_MS_ = 40 * 1000;    // 全文搜尋的時間上限（超過就回傳部分結果）
 const PDL_ASK_MS_ = 30 * 1000;       // 問答讀全文的時間上限
 const PDL_FAIL_TAG_ = '·v2';         // 失敗標記的版本；改抽取方式時加一版，讓舊的失敗自動重抽
@@ -188,9 +190,15 @@ function pdlSync_(budgetMs) {
   });
   rows.sort((a, b) => a.f.cat.localeCompare(b.f.cat) || a.f.name.localeCompare(b.f.name));
   const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  // 抽取用自己的時間（不含列出檔案的時間）：2026-12-22 查出，列出檔案就吃掉 4 分鐘，新檔永遠排不到。
+  // 同時設硬性上限（GAS 單次最多 6 分鐘），超過就停，寫回試算表才不會整次白跑。
+  const extStart = Date.now();
+  const listSecs = Math.round((extStart - started) / 1000);
+  let attempted = 0, extracted = 0, exFailed = 0, summaries = 0;
   for (const r of rows) {
     if ((r.ok && !r.needText) || r.failed) continue;
-    if (Date.now() - started > (budgetMs || 0)) break;
+    if (!budgetMs || Date.now() - extStart > budgetMs || Date.now() > started + PDL_EXTRACT_DEADLINE_) break;
+    attempted++;
     if (r.ok) {   // 只缺全文：重抽一次存全文，預覽與重點沿用原來的
       try { const t = pdlText_(r.f); try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
       catch (e) { console.error('pdl 補全文失敗（' + r.f.name + '）：' + e); }
@@ -201,9 +209,10 @@ function pdlSync_(budgetMs) {
       const t = pdlText_(r.f);
       try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); }
       r.full = t; r.text = pdlPreview_(t); r.ok = true; r.needText = false; r.status = '已整理（' + now + '）';
+      extracted++;
     } catch (e) {
       console.error('PDF 抽取失敗（' + r.f.name + '）：' + e);
-      r.failed = true; r.status = '抽取失敗' + PDL_FAIL_TAG_ + '（' + String(e && e.message || e).slice(0, 60) + '）';
+      r.failed = true; exFailed++; r.status = '抽取失敗' + PDL_FAIL_TAG_ + '（' + String(e && e.message || e).slice(0, 60) + '）';
     }
   }
   // 重點：已抽到文字但還沒有重點的，逐份產生。原本和抽取共用同一段時間，抽取一拖長重點就永遠排不到（2026-12-22 查出）。
@@ -211,8 +220,9 @@ function pdlSync_(budgetMs) {
   const sumStart = Date.now();
   for (const r of rows) {
     if (!r.ok || r.summary) continue;
-    if (!budgetMs || Date.now() - sumStart > PDL_SUMMARY_MS_) break;
+    if (!budgetMs || Date.now() - sumStart > PDL_SUMMARY_MS_ || Date.now() > started + PDL_SUMMARY_DEADLINE_) break;
     r.summary = pdlSummary_((r.full || r.text).slice(0, PDL_SUMMARY_IN_));
+    summaries++;
   }
   // 孤兒全文檔：PDF 不在資料夾（可能是小莫搬檔時暫時不在）→ 先記下第一次找不到的時間，連續一天都找不到才移到垃圾桶
   // 只有列出的 PDF 不是空的才做，避免清單異常時誤刪
@@ -246,6 +256,10 @@ function pdlSync_(budgetMs) {
   }
   pdlSelfTestOnce_(sh);   // 每次部署只跑一次（改 PDL_SELFTEST_TAG_ 才會再跑）；15 分鐘檢查也會跑到，所以不會卡在沒有待抽的時候
   const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary) || r.needText).length;
+  if (budgetMs > 0) {   // 最近一次抽取的紀錄，寫在 K4（方便查為什麼沒抽）
+    const waiting = rows.filter(r => !r.ok && !r.failed).length;
+    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；總待辦 ' + pending + ' 份');
+  }
   return { ok: true, total: rows.length, pending: pending };
 }
 
