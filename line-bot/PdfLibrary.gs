@@ -178,6 +178,15 @@ function pdlSync_(budgetMs) {
     if (Date.now() - started > (budgetMs || 0)) break;
     r.summary = pdlSummary_((r.full || r.text).slice(0, PDL_SUMMARY_IN_));
   }
+  // 孤兒全文檔：PDF 已不在資料夾（移走、刪除、換了 ID）的 .txt 移到垃圾桶，問答與搜尋只看目前清單內的檔案
+  // 只有列出的 PDF 不是空的才做，避免清單異常時誤刪
+  if (files.length) {
+    const live = {};
+    files.forEach(f => { live[f.id + '.txt'] = true; });
+    Object.keys(txtMap).forEach(name => {
+      if (!live[name]) { try { DriveApp.getFileById(txtMap[name]).setTrashed(true); } catch (e) { console.error('pdl 孤兒全文移除失敗（' + name + '）：' + e); } }
+    });
+  }
   const kept = rows.filter(r => r.ok && r.keptFromSheet).length;
   const fresh = rows.filter(r => r.ok && !r.keptFromSheet).length;
   sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・更新於 ' + now);
