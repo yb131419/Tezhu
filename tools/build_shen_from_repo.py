@@ -12,14 +12,14 @@ SI_RE = re.compile(r'[&?]si=[A-Za-z0-9_-]+')   # 去掉播放清單的 si 參數
 def load_plans(code_text):
     """從 Code.gs 讀出最新的標題與說明：TITLE_PLAN_ / TITLE_EP_PLAN_ / DESC_PLAN_。"""
     titles = {}
-    for m in re.finditer(r"\['[^']+', '((EP\d\d)｜[^']*)'\]", code_text):
+    for m in re.finditer(r"\['[^']+', '((EP\d{2,3})｜[^']*)'\]", code_text):
         titles[m.group(2)] = m.group(1)
-    for m in re.finditer(r"'(EP\d\d)': '((EP\d\d)｜[^']*)'", code_text):
+    for m in re.finditer(r"'(EP\d{2,3})': '((EP\d{2,3})｜[^']*)'", code_text):
         titles[m.group(1)] = m.group(2)
     descs = {}
     block = code_text[code_text.index('const DESC_PLAN_ = {'):]
     block = block[:block.index('\n};')]
-    for m in re.finditer(r'^  "(EP\d\d|LONG)": (".*?")(?:,)?$', block, re.M):
+    for m in re.finditer(r'^  "(EP\d{2,3}|LONG)": (".*?")(?:,)?$', block, re.M):
         descs[m.group(1)] = json.loads(m.group(2))
     return titles, descs
 
@@ -42,7 +42,7 @@ def title_renames(titles):
     """舊標題（劇本檔裡原本的）→ 新標題，只取「EPxx」後面的主文字，用來更新劇情裡「EP23 ……」這類提到其他集的地方。"""
     ren = {}
     for p in glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')):
-        key = 'EP' + re.match(r'Ep(\d\d)', os.path.basename(p)).group(1)
+        key = 'EP' + re.match(r'Ep(\d{2,3})', os.path.basename(p)).group(1)
         if key not in titles:
             continue
         with open(p, encoding='utf-8') as f:
@@ -74,10 +74,10 @@ def build_input_html(titles, descs):
             out.append('<details><summary>%s</summary><pre>%s</pre></details>' % (
                 html.escape(name, quote=False), html.escape(text, quote=False)))
         return out
-    ep_of = lambda n: (re.match(r'Ep(\d\d)', n).group(1) and 'EP' + re.match(r'Ep(\d\d)', n).group(1))
+    ep_of = lambda n: (re.match(r'Ep(\d{2,3})', n).group(1) and 'EP' + re.match(r'Ep(\d{2,3})', n).group(1))
     long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '*.md')))
-    p916 = sorted(glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')), reverse=True)
-    p169 = sorted(glob.glob(os.path.join(ROOT, 'shen', '16x9', 'Ep*.md')), reverse=True)
+    p916 = sorted(glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
+    p169 = sorted(glob.glob(os.path.join(ROOT, 'shen', '16x9', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     parts.append('<h2>一念之間長影片</h2>')
     parts += items(long_paths, lambda n: 'LONG')
     parts.append('<h2>直式 9:16（EP26 到 EP01）</h2>')

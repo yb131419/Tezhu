@@ -58,7 +58,7 @@ def main():
     def bad(where, msg): problems.append(f"{where}：{msg}")
     yt = yt_titles()
     canon = {}
-    files9 = sorted(glob.glob(os.path.join(R, "9x16", "Ep*.md")))
+    files9 = sorted(glob.glob(os.path.join(R, "9x16", "Ep*.md")), key=lambda p: (int(re.search(r"Ep(\d+)", os.path.basename(p))[1]), p))
     for p in files9:
         ep = int(re.search(r"Ep(\d+)", p)[1]); w = f"EP{ep:02d} 9:16"
         t = open(p, encoding="utf-8").read(); s = segs(t); canon[ep] = s
