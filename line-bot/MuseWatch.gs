@@ -18,10 +18,12 @@ function museEnsureTrigger_() {
   museWatchInstall();
 }
 
-function museWatch() {
+function museWatch_body() {
   try { lineQuotaCache_(); usageSyncLineQuota_(); } catch (e) { console.error('LINE 用量同步失敗：' + e); }   // 2026-12-22 每 5 分鐘順便寫一次官方額度（每小時實際寫入一次）
   // 2026-12-22 彥彬指示「放單後多久沒接就提醒」：先查有沒有放了太久沒回報的任務單（只提醒一次）
-  try { museStaleCheck_(); } catch (e) { console.error('小莫未接單檢查失敗：' + e); }
+  try { schedSync_(); } catch (e) { console.error('排程用量同步失敗：' + e); }
+  // 2026-12-22 未接單檢查改每 15 分鐘（新回報仍每 5 分鐘看）
+  if (Date.now() - Number(prop_('MUSE_STALE_AT') || 0) >= 15 * 60000) { setProp_('MUSE_STALE_AT', String(Date.now())); try { museStaleCheck_(); } catch (e) { console.error('小莫未接單檢查失敗：' + e); } }
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
   const it = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
   if (!it.hasNext()) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }

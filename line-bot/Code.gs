@@ -1510,7 +1510,7 @@ function chanDailyCmd_(flat) {
   return { text: '📺 每日頻道數據：' + (running ? '已開啟（每天早上 9:15 左右）' : '已關閉') + '\n按下面的按鈕就能切換。', buttons: [[chanDailyTxt_(), CHAN_BTN, MENU_BTN]] };
 }
 // 由時間觸發器執行：更新數據、寫進紀錄，再把結果傳給使用者
-function chanDailyJob() {
+function chanDailyJob_body() {
   let text, d = null;
   try {
     d = chanFetch_();
@@ -4066,7 +4066,7 @@ function kitQueue_(platform, to) {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kitJob').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('kitJob').timeBased().after(1000).create();
 }
-function kitJob() {
+function kitJob_body() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kitJob').forEach(t => ScriptApp.deleteTrigger(t));
   let job = null;
   try { job = JSON.parse(prop_('KIT_JOB') || 'null'); } catch (e) { job = null; }
@@ -5615,7 +5615,7 @@ function lineFallbackText_(payload) {
 }
 
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
-function checkReminders() {
+function checkReminders_body() {
   try { withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }   // 日曆補同步（批次貼上後）
   try { kitWatch_(); } catch (e) { console.error(e); }
   try { igRefresh_(); } catch (e) { console.error(e); }
@@ -7197,7 +7197,7 @@ function wmDispatch_(url, region) {   // 觸發 watermark.yml，回傳 GitHub �
   });
   return res.getResponseCode();
 }
-function wmWatchFolder() {
+function wmWatchFolder_body() {
   const watch = DriveApp.getFolderById(wmFolderId_());
   const doneIt = watch.getFoldersByName(WM_DONE);
   const done = doneIt.hasNext() ? doneIt.next() : watch.createFolder(WM_DONE);
@@ -7850,7 +7850,7 @@ function igTell_(job, text) {
   if (job.p === 'line') lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], QUICK) }, { allow: true });
   else tgSend_(job.to, text);
 }
-function igJob() {
+function igJob_body() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'igJob').forEach(t => ScriptApp.deleteTrigger(t));
   const job = igState_('IG_JOB');
   if (!job) return;
@@ -8527,7 +8527,7 @@ function autoAsk_(t) {
   return autoStatus_();
 }
 // 觸發條件呼叫：寫文案 → 畫 7 張圖卡＋PDF（傳給你一份）→ 發到有設定的社群（IG、FB、Threads；TikTok 設定好圖卡才送草稿匣）
-function autoPostJob() {
+function autoPostJob_body() {
   if (prop_('AUTO_POST') !== 'on') return;
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (prop_('AUTO_DAY') === today) return;   // 一天只發一篇（重試的那次也不會重複）

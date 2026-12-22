@@ -21,7 +21,7 @@ function priceSyncOn() {
 }
 
 // 由時間觸發器執行（8:30），也可以在編輯器手動執行測試
-function priceSyncRun() {
+function priceSyncRun_body() {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
   let src;
   try {

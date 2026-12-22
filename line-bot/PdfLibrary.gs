@@ -264,7 +264,7 @@ function pdlSync_(budgetMs) {
 }
 
 // 5 分鐘觸發器：一直抽到沒有待抽為止，然後自己移除
-function pdlTick() {
+function pdlTick_body() {
   const r = pdlSync_(PDL_BUDGET_MS_);   // 抽取與重點都在這裡做
   const triggers = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === PDL_TICK);
   if (r.ok && r.pending > 0) {
