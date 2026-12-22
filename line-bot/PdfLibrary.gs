@@ -99,7 +99,7 @@ function pdlSync_(budgetMs) {
     const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
     const okKeep = sameMod && o[6] && String(o[7]).indexOf('已整理') === 0;
     const failKeep = sameMod && String(o[7]).indexOf('抽取失敗' + PDL_FAIL_TAG_) === 0;   // 舊版的失敗標記不算，會重抽
-    return { f: f, text: okKeep ? String(o[6]) : '', ok: !!okKeep, failed: !!failKeep, status: failKeep ? String(o[7]) : '', keptFromSheet: !!okKeep,
+    return { f: f, text: okKeep ? String(o[6]) : '', ok: !!okKeep, failed: !!failKeep, status: (okKeep || failKeep) ? String(o[7]) : '', keptFromSheet: !!okKeep,   // 保留的列要沿用原本的狀態（之前沒沿用，會被改成「待抽取」，內容下一輪又被清掉）
       summary: okKeep ? String(o[8] || '') : '' };
   });
   rows.sort((a, b) => a.f.cat.localeCompare(b.f.cat) || a.f.name.localeCompare(b.f.name));
