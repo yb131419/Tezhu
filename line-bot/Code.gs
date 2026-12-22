@@ -5576,6 +5576,7 @@ function lineApi_(kind, payload) {
     code = res.getResponseCode();
     if (code === 409) code = 200;
   }
+  if (kind === 'push') usageAdd_('LINE推播', 'LINE則數', 1);   // 2026-12-21 用量查詢：每次主動推播記一則
   if (code !== 200) console.error('LINE ' + kind + ' 失敗：' + res.getContentText());
   return code;
 }

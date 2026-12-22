@@ -57,6 +57,7 @@ function usageReport_() {
   });
   const ytToday = td['YT上傳檢查|YouTube配額'] || 0;
   out += '\n🎬 YouTube 配額（今天，上限約 10,000）：' + ytToday + ' 單位（只計搜尋與上傳）\n';
+  out += lineQuotaText_();
   out += '\n💡 改善方案\n';
   out += '1. 上傳檢查改用 playlistItems（1 單位）取代 search（100 單位），是最大的省額空間。\n';
   out += '2. 同一輪的 videos 查詢合併批次，減少重複呼叫。\n';
@@ -64,4 +65,20 @@ function usageReport_() {
   out += '4. 逐字稿失敗時只重做失敗那段，不整支重跑。\n';
   out += '\n（OpenAI 金額請到 OpenAI 後台帳單看；以上數字是小乖記下的次數，不含非搜尋類的 YouTube 小呼叫。）';
   return out;
+}
+
+// LINE 官方帳號本月免費則數：查官方 quota 與 consumption（用同一個 Channel Access Token，不寫進程式）
+// 注意：這是 LINE 官方回報的數字；reply（回覆）通常不計額度，主動 push 才計。
+function lineQuotaText_() {
+  try {
+    const h = { headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') }, muteHttpExceptions: true };
+    const q = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota', h).getContentText());
+    const c = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota/consumption', h).getContentText());
+    const limit = q.type === 'limited' ? Number(q.value) : null;
+    const used = Number(c.totalUsage) || 0;
+    let s = '\n📮 LINE 官方帳號本月額度\n';
+    s += limit ? ('上限 ' + limit + '／已用 ' + used + '／剩餘 ' + Math.max(0, limit - used) + '\n') : ('已用 ' + used + '（無上限方案）\n');
+    if (limit && used >= limit * 0.8) s += '⚠️ 已用超過 80%，請留意月底前是否用完。\n';
+    return s;
+  } catch (err) { return '\n📮 LINE 額度查詢失敗：' + err.message + '\n'; }
 }
