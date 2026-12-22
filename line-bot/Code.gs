@@ -896,7 +896,7 @@ function chanReply_(t) {
   if (/^(確認修改|全部套用|全部套用標題|全部套用說明)$/.test(cmd)) return chanSafe_(titleApply_);
   if (/^(不要修改|取消更改標題)$/.test(cmd)) { setProp_('TITLE_PENDING', ''); return { text: '好，標題和說明都不改。', buttons: [[CHAN_BTN, MENU_BTN]] }; }
   if (/^還原標題$/.test(cmd)) return chanSafe_(titleRestore_);
-  const sd = cmd.match(/^說明(EP\d{2}|一念之間)$/i);
+  const sd = cmd.match(/^說明(EP\d{2,3}|一念之間)$/i);
   if (sd) return chanSafe_(() => titleShowDesc_(sd[1] === '一念之間' ? 'LONG' : sd[1].toUpperCase()));
   return null;
 }
@@ -1004,7 +1004,7 @@ function titlePlansOk_(j) {
   const str = v => typeof v === 'string' && v.length > 0;
   if (!j || !Array.isArray(j.TITLE_PLAN_) || !j.TITLE_EP_PLAN_ || !j.DESC_PLAN_ || !j.TAG_PLAN_) return false;
   if (!j.TITLE_PLAN_.every(x => Array.isArray(x) && str(x[0]) && str(x[1]))) return false;
-  if (!Object.keys(j.TITLE_EP_PLAN_).every(k => /^EP\d{2}$/.test(k) && str(j.TITLE_EP_PLAN_[k]) && j.TITLE_EP_PLAN_[k].indexOf(k + '｜') === 0)) return false;
+  if (!Object.keys(j.TITLE_EP_PLAN_).every(k => /^EP\d{2,3}$/.test(k) && str(j.TITLE_EP_PLAN_[k]) && j.TITLE_EP_PLAN_[k].indexOf(k + '｜') === 0)) return false;
   if (!Object.keys(j.DESC_PLAN_).every(k => str(j.DESC_PLAN_[k]))) return false;
   return Object.keys(j.TAG_PLAN_).every(k => Array.isArray(j.TAG_PLAN_[k]) && j.TAG_PLAN_[k].every(str));
 }
@@ -1027,14 +1027,14 @@ function gitMainSha_() {
 function titleKey_(vid, title) {
   if (vid === TITLE_LONG_ID_) return 'LONG';
   if (/#真誠同行/.test(String(title || ''))) return null;   // 2026-12-18 起真誠同行標題也從 EP 開始，用 #真誠同行 分辨，不當成與神對話
-  const m = String(title || '').match(/^\s*(?:與神對話\s*)?(EP\d{2})\b/);
+  const m = String(title || '').match(/^\s*(?:與神對話\s*)?(EP\d{2,3})\b/);
   return m ? m[1] : null;
 }
 // 與神對話 YouTube 標題（2026-12-18 使用者指示「上架的標題拿掉、只從 EP 開始」，取代 12-15 加「與神對話 」前綴的做法）：
 // 標題一律「EPxx｜… #與神對話 …」；舊標題前面若還有「與神對話 」就拿掉（每日更新會把已上架影片改回從 EP 開始）
 const SHEN_SERIES_ = '與神對話';
 function shenTitle_(t) {
-  return String(t || '').replace(/^\s*與?神對話\s*(?=EP\d{2}｜)/, '').slice(0, 100);
+  return String(t || '').replace(/^\s*與?神對話\s*(?=EP\d{2,3}｜)/, '').slice(0, 100);
 }
 // 相關影片（2026-12-18 使用者指示「每集上架都要在 YouTube 掛上《『心經』古梵語》這支」）：
 // YouTube API 沒有可以設定「相關影片」的欄位，改在每集與神對話說明的播放清單下面放這支影片的連結。
@@ -1184,7 +1184,7 @@ function titleBuildItems_(mode) {
     // 已上架的真誠同行影片也依 recruit/plans.json 套用標題、說明、標記；沒有規劃的集數不碰
     // 2026-12-18 使用者指示「真誠同行也要拿掉」：真誠同行標題也從 EP 開始，用開頭的「真誠同行」或 #真誠同行 認
     const zt0 = String(s.title || '');
-    const zm = auto && (/^\s*真誠同行/.test(zt0) || /#真誠同行/.test(zt0)) && zt0.match(/^\s*(?:真誠同行\s*)?(EP\d{2})\b/);
+    const zm = auto && (/^\s*真誠同行/.test(zt0) || /#真誠同行/.test(zt0)) && zt0.match(/^\s*(?:真誠同行\s*)?(EP\d{2,3})\b/);
     // 2026-12-13 起真誠同行改成外星人版內容：已上架的若熙版影片（標題沒有「外星人」）不再依 plans.json 改，保留原樣
     if (zm && String(s.title || '').indexOf('外星人') < 0) return;
     if (zm) {
@@ -8842,4 +8842,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '7676091'; }
+function gasStampCode_() { return 'ac09796'; }

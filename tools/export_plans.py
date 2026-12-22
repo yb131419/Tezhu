@@ -30,8 +30,8 @@ def build():
     if out.returncode:
         sys.exit('讀不到 Code.gs 的清單：' + out.stderr.strip())
     data = json.loads(out.stdout)
-    for path in sorted(glob.glob(os.path.join(SHEN, 'Ep[0-9][0-9] 劇本.md'))):
-        key = 'EP' + os.path.basename(path)[2:4]
+    for path in sorted(glob.glob(os.path.join(SHEN, 'Ep[0-9]*[0-9] 劇本.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p)):
+        key = 'EP' + re.search(r'Ep(\d+)', os.path.basename(path))[1]
         if key in data['DESC_PLAN_'] or key in data['TAG_PLAN_']:
             continue   # Code.gs 已經規劃過的集數（含舊集改過的標題）不動
         md = open(path, encoding='utf-8').read()

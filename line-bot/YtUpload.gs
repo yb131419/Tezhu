@@ -149,8 +149,18 @@ function ytSubFolder_(folder, name) {
 // 從檔名找出集數：EP31 → EP31；一念之間 → LONG；找不到就回傳空字串
 function ytEpKey_(name) {
   if (/一念之間|LONG/i.test(name)) return 'LONG';
-  const m = String(name).match(/EP\s*(\d{1,2})/i);
-  return m ? 'EP' + ('0' + m[1]).slice(-2) : '';
+  return ytEpOf_(name);
+}
+// 文字裡的集數：EP5 → EP05、EP55 → EP55、EP100 → EP100（2026-12-22：以前只認兩位數，EP100 會被當成 EP10）
+function ytEpOf_(s) {
+  const m = String(s || '').match(/EP\s*(\d{1,3})(?!\d)/i);
+  return m ? ytEpPad_(m[1]) : '';
+}
+function ytEpPad_(n) { const s = String(parseInt(n, 10)); return 'EP' + (s.length < 2 ? '0' + s : s); }
+// 依集數排序檔名（EP99 在 EP100 前面）；看不出集數的照檔名排
+function ytByEp_(a, b) {
+  const n = x => { const m = ytEpOf_(x).match(/\d+/); return m ? parseInt(m[0], 10) : 1e6; };
+  return n(a) - n(b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
 // 2026-12-07 彥彬指示「舊的劇本全部先幫我更改」：網頁按「更改全部」沒有反應（預覽太慢，網頁等不到），
@@ -240,6 +250,7 @@ function ytStep_(folder, started) {
       st = ytStart_(folder);
       if (!st) return { keepGoing: false, msg: '' };
     }
+    if (st.waitUntil && Date.now() < st.waitUntil) return { keepGoing: false, msg: '' };   // 等 YouTube 額度恢復
     const r = ytTransfer_(st, started);
     if (!r.finished) {
       ytSaveState_(st);
@@ -320,15 +331,16 @@ function ytCandidates_(folder) {
       const f = fit.next();
       if (/\.(mp4|mov)$/i.test(f.getName())) list.push(f);
     }
-    list.sort((a, b) => (a.getName() < b.getName() ? -1 : a.getName() > b.getName() ? 1 : 0));
+    list.sort((a, b) => ytByEp_(a.getName(), b.getName()));
     list.forEach(f => cands.push({ file: f, parentId: sub.getId(), catName: cname, cat: cat }));
   });
   return cands;
 }
 
 function ytPickNext_(folder) {
+  const cands = ytCandidates_(folder);   // 它也會寫通知紀錄，要先跑完再載入，才不會互相蓋掉
   const noted = ytNotedLoad_();
-  for (const c of ytCandidates_(folder)) {
+  for (const c of cands) {
     const name = c.file.getName();
     const key = ytEpKey_(name);
     const meta = key ? ytMetaFor_(key, c.cat) : null;
@@ -504,7 +516,7 @@ function ytSyncPlaylistVideos_(cat, plId) {
   const prefix = ytNorm_(cat + 'EP');
   const must = (YT_UP_CATS_[cat] || {}).syncMatch || '';   // 真誠同行只補外星人版的集數，若熙版舊影片不動
   // 2026-12-18 起標題從 EP 開始、不再有「真誠同行 」前綴：也認「EPxx｜… #真誠同行」
-  const inCat = (tt) => ytNorm_(tt).indexOf(prefix) >= 0 || (/^\s*EP\d{2}/.test(tt) && tt.indexOf('#' + cat) >= 0);
+  const inCat = (tt) => ytNorm_(tt).indexOf(prefix) >= 0 || (/^\s*EP\d{2,3}/.test(tt) && tt.indexOf('#' + cat) >= 0);
   const mine = listItems(up.uploads, 4).filter(v => v.vid && inCat(v.title) && (!must || v.title.indexOf(must) >= 0));
   if (!mine.length) return '';
   let have = null;
@@ -568,44 +580,48 @@ function ytUploadDone_(res) {
 // 分段傳送：超過時間預算就先停下，進度已存好，下次接著傳
 function ytTransfer_(st, started) {
   if (st.videoId) return { finished: true, videoId: st.videoId };
-  st.retry5xx = 0;
+  let asked = 0;   // 這一輪問過幾次進度
   if (!st.sessionUri) {
-    if (!st.publishAt) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);   // 第一次建立連線時排定公開時間（截止以放進雲端硬碟的時間算），之後重試沿用同一個時間
+    // 第一次建立連線時排定公開時間（截止以放進雲端硬碟的時間算），之後重試沿用同一個時間；
+    // 2026-12-22：拖太久、原本排的時間已經過了（或剩不到 5 分鐘）就重新排，不然 YouTube 會拒收
+    if (!st.publishAt || Date.parse(st.publishAt) < Date.now() + 5 * 60000) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);
     st.sessionUri = ytInit_(st);
     st.offset = 0;
     ytSaveState_(st);
   }
+  const reset = () => { st.sessionUri = ''; st.offset = 0; ytSaveState_(st); return { finished: false }; };
   while (st.offset < st.size) {
     if (Date.now() - started > YT_UP_BUDGET_MS_) return { finished: false };
     const end = Math.min(st.offset + YT_UP_CHUNK_, st.size) - 1;
-    const bytes = ytDownloadRange_(st.fileId, st.offset, end);
-    const res = UrlFetchApp.fetch(st.sessionUri, {
-      method: 'put', muteHttpExceptions: true, contentType: st.mime,
-      headers: { 'Content-Range': 'bytes ' + st.offset + '-' + end + '/' + st.size },
-      payload: bytes,
-    });
-    let code = res.getResponseCode();
-    // 2026-12-16 依 YouTube 官方續傳做法優化：以伺服器回報的 Range 為準（可能只收到一部分），不自己假設整段都收到
-    if (code === 308) { st.offset = ytRangeNext_(res, end + 1); ytSaveState_(st); continue; }
-    if (code === 200 || code === 201) return ytUploadDone_(res);
-    if (code === 404 || code === 410) { st.sessionUri = ''; st.offset = 0; ytSaveState_(st); return { finished: false }; }
-    // 伺服器暫時出錯（5xx）：先問 YouTube 實際收到多少，從那裡接著傳，不算一次失敗（每輪最多問 3 次）
-    if (code >= 500 && (st.retry5xx = (st.retry5xx || 0) + 1) <= 3) {
-      Utilities.sleep(1000 * Math.pow(2, st.retry5xx));
-      const q = UrlFetchApp.fetch(st.sessionUri, {
-        method: 'put', muteHttpExceptions: true, payload: '',
-        headers: { 'Content-Range': 'bytes */' + st.size },
-      });
-      code = q.getResponseCode();
-      if (code === 308) { st.offset = ytRangeNext_(q, 0); ytSaveState_(st); continue; }
-      if (code === 200 || code === 201) return ytUploadDone_(q);
-      if (code === 404 || code === 410) { st.sessionUri = ''; st.offset = 0; ytSaveState_(st); return { finished: false }; }
+    let r = ytPut_(st, 'bytes ' + st.offset + '-' + end + '/' + st.size, ytDownloadRange_(st.fileId, st.offset, end));
+    let next = end + 1;
+    // 伺服器暫時出錯（5xx）或連線中斷（代碼 0）：先問 YouTube 實際收到多少，從那裡接著傳，不算一次失敗（每輪最多問 3 次）
+    while ((!r.code || r.code >= 500) && asked < 3) {
+      asked++;
+      Utilities.sleep(1000 * Math.pow(2, asked));
+      r = ytPut_(st, 'bytes */' + st.size, '');
+      next = 0;
     }
-    throw new Error('第 ' + (Math.floor(st.offset / YT_UP_CHUNK_) + 1) + ' 段上傳失敗（HTTP ' + code + '）：' + ytUpErr_(res));
+    // 2026-12-16 依 YouTube 官方續傳做法優化：以伺服器回報的 Range 為準（可能只收到一部分），不自己假設整段都收到
+    if (r.code === 308) {
+      const got = ytRangeNext_(r.res, next);
+      if (got > st.offset) st.fails = 0;   // 有進度就把失敗次數歸零，長影片不會因為零星失敗被判定失敗
+      st.offset = got; ytSaveState_(st);
+      continue;
+    }
+    if (r.code === 200 || r.code === 201) return ytUploadDone_(r.res);
+    if (r.code === 404 || r.code === 410) return reset();
+    throw new Error('第 ' + (Math.floor(st.offset / YT_UP_CHUNK_) + 1) + ' 段上傳失敗（' + (r.code ? 'HTTP ' + r.code + '）：' + ytUpErr_(r.res) : '連線中斷）：' + r.err));
   }
   // 段落都送完了卻沒有拿到影片 ID：從頭重傳這一支
-  st.sessionUri = ''; st.offset = 0; ytSaveState_(st);
-  return { finished: false };
+  return reset();
+}
+// 送一段到上傳網址；連線中斷時回傳代碼 0，不丟例外
+function ytPut_(st, range, bytes) {
+  try {
+    const res = UrlFetchApp.fetch(st.sessionUri, { method: 'put', muteHttpExceptions: true, contentType: st.mime, headers: { 'Content-Range': range }, payload: bytes });
+    return { code: res.getResponseCode(), res: res };
+  } catch (e) { return { code: 0, err: netSafe_(e && e.message || e).slice(0, 160) }; }
 }
 
 // 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間），每天每個時段只排一支。
@@ -613,49 +629,62 @@ function ytTransfer_(st, started) {
 // （中午最晚 12:30、晚上最晚 21:30）仍算當天；當天時段已過但還在截止前，就排在最快 15 分鐘後公開。
 // 過了截止、或當天已有影片，才往後找第一個空的日子。refMs 沒有時用現在時間。
 const YT_SLOT_CUTOFF_MIN_ = 30;
+const YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;   // 來得及當天的影片，時段過了最多再晚 3 小時公開；更晚就排下一個時段（不會半夜公開）
 function ytNextSlot_(hour, extraDays, refMs) {
   const tz = 'Asia/Taipei';
   const hh = ('0' + hour).slice(-2);
-  const taken = ytScheduledSlots_().filter(x => x.hour === hour).map(x => x.day).concat(extraDays || []);
+  // 晚了一點才公開的（例如 21:45）也算占用當天這個時段
+  const taken = ytScheduledSlots_().filter(x => x.hour >= hour && x.hour < hour + 3).map(x => x.day).concat(extraDays || []);
   const nowMs = Date.now();
   const ref = refMs || nowMs;
   const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後（以現在時間計）
   for (let i = 0; i < 60; i++) {
-    const day = Utilities.formatDate(new Date(ref + i * 864e5), tz, 'yyyy-MM-dd');
-    const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
-    const cutoffMs = slotMs + YT_SLOT_CUTOFF_MIN_ * 60 * 1000;
+    const day = Utilities.formatDate(new Date(nowMs + i * 864e5), tz, 'yyyy-MM-dd');
     if (taken.indexOf(day) >= 0) continue;
-    if (i === 0) {
-      if (ref > cutoffMs) continue;                       // 放進去時今天的截止已過，排下一個時段
-      // 時段還沒到，或在時段後、截止前：排在時段，或最快 15 分鐘後（取較晚者，並進位到整分）
-      const ms = Math.max(slotMs, Math.ceil((nowMs + minLead) / 60000) * 60000);
-      return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd'T'HH:mm':00+08:00'");
+    const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
+    if (slotMs >= nowMs + minLead) {
+      if (i === 0 || ref <= slotMs + YT_SLOT_CUTOFF_MIN_ * 60000) return day + 'T' + hh + ':00:00+08:00';
+      continue;
     }
-    return day + 'T' + hh + ':00:00+08:00';
+    // 時段快到或剛過：截止前就放進來的，最快 15 分鐘後公開（進位到整分）；過了截止就排下一個時段
+    if (ref > slotMs + YT_SLOT_CUTOFF_MIN_ * 60000 || nowMs > slotMs + YT_SLOT_LATE_MS_) continue;
+    const ms = Math.ceil((nowMs + minLead) / 60000) * 60000;
+    return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd'T'HH:mm':00+08:00'");
   }
   throw new Error('找不到可排定的日期');
 }
 
-// 頻道上已經排定公開時間的影片，回傳 [{day: yyyy-MM-dd, hour: 台北時間小時}]
+// 已經占用的時段（排定公開的，加上最近 2 天已公開的集數），回傳 [{day: yyyy-MM-dd, hour: 台北時間小時}]
+// 2026-12-22：改讀上傳清單（1 單位配額，沒有搜尋的延遲）；以前用搜尋（100 單位）而且漏掉「今天已公開」的，可能同一天排兩支
 function ytScheduledSlots_() {
-  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
-  usageAdd_('YT上傳檢查', 'YouTube配額', 100);
-  const sr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50', { muteHttpExceptions: true, headers: auth });
-  if (sr.getResponseCode() !== 200) throw new Error('查詢已排定的影片失敗：' + ytUpErr_(sr));
-  const ids = (JSON.parse(sr.getContentText() || '{}').items || []).map(i => i.id.videoId).filter(Boolean);
+  const auth = { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  usageAdd_('YT上傳檢查', 'YouTube配額', 3);
+  const pr = netFetch_('https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=' + ytUploadsId_(), auth);
+  if (pr.getResponseCode() !== 200) throw new Error('查詢已排定的影片失敗：' + ytUpErr_(pr));
+  const ids = (netJson_(pr).items || []).map(i => (i.contentDetails || {}).videoId).filter(Boolean);
   const out = [];
   if (!ids.length) return out;
-  const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=status&id=' + ids.join(','), { muteHttpExceptions: true, headers: auth });
+  const vr = netFetch_('https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=' + ids.join(','), auth);
   if (vr.getResponseCode() !== 200) throw new Error('查詢影片排程失敗：' + ytUpErr_(vr));
-  (JSON.parse(vr.getContentText() || '{}').items || []).forEach(v => {
-    const pa = v.status && v.status.publishAt;
-    if (!pa) return;
+  (netJson_(vr).items || []).forEach(v => {
+    const sn = v.snippet || {}, s = v.status || {};
+    let at = s.publishAt || '';
+    if (!at && s.privacyStatus === 'public' && ytEpOf_(sn.title) && Date.now() - Date.parse(sn.publishedAt) < 2 * 864e5) at = sn.publishedAt;
+    if (!at) return;
     out.push({
-      day: Utilities.formatDate(new Date(pa), 'Asia/Taipei', 'yyyy-MM-dd'),
-      hour: parseInt(Utilities.formatDate(new Date(pa), 'Asia/Taipei', 'H'), 10),
+      day: Utilities.formatDate(new Date(at), 'Asia/Taipei', 'yyyy-MM-dd'),
+      hour: parseInt(Utilities.formatDate(new Date(at), 'Asia/Taipei', 'H'), 10),
     });
   });
   return out;
+}
+// 自己頻道「上傳的影片」清單 ID
+function ytUploadsId_() {
+  const r = netFetch_('https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (r.getResponseCode() !== 200) throw new Error('查詢頻道失敗：' + ytUpErr_(r));
+  const up = (((netJson_(r).items || [])[0] || {}).contentDetails || {}).relatedPlaylists;
+  if (!up || !up.uploads) throw new Error('找不到頻道的上傳清單');
+  return up.uploads;
 }
 
 function ytHourText_(h, mm) { return (h < 12 ? '上午 ' : h === 12 ? '中午 ' : '晚上 ') + (h > 12 ? h - 12 : h) + ':' + (mm || '00'); }
@@ -665,7 +694,7 @@ function ytPubText_(iso) { return ytHourText_(parseInt(iso.slice(11, 13), 10), i
 // 建立上傳連線，回傳上傳網址（之後每段都送到這個網址）
 function ytInit_(st) {
   usageAdd_('YT上傳', 'YouTube配額', 1600);
-  const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+  const res = netFetch_('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
     method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': st.mime, 'X-Upload-Content-Length': String(st.size) },
     payload: JSON.stringify({
@@ -682,7 +711,7 @@ function ytInit_(st) {
 
 // 從雲端硬碟讀出一段影片內容（start 到 end，含頭尾）
 function ytDownloadRange_(fileId, start, end) {
-  const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + fileId + '?alt=media', {
+  const res = netFetch_('https://www.googleapis.com/drive/v3/files/' + fileId + '?alt=media', {
     muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Range: 'bytes=' + start + '-' + end },
   });
@@ -710,23 +739,42 @@ function ytFinish_(folder, st) {
 }
 
 // 出錯：影片已上傳但移檔失敗，只重試移檔；其他錯誤累計次數，滿 3 次移到「失敗」資料夾
+// 2026-12-22：一直卡在同一步（約 1 小時、連續 4 次）會通知，不再默默重試；YouTube 額度用完不算失敗，2 小時後自動再試
 function ytOnError_(folder, st, e) {
-  const why = String((e && e.message) || e).slice(0, 300);
-  if (!st) return { keepGoing: false, msg: '⚠️ 上傳出錯：' + why };
+  const why = netSafe_((e && e.message) || e).slice(0, 300);
+  if (!st) {
+    ytStuckTell_('挑下一支影片', why);
+    return { keepGoing: false, msg: '⚠️ 上傳出錯：' + why };
+  }
   if (st.videoId) {
     ytSaveState_(st);
+    ytStuckTell_(st.name + '（已上傳到 YouTube，後續整理）', why);
     return { keepGoing: false, msg: '⚠️ ' + st.name + ' 已上傳，但移檔失敗，下次會再試移檔：' + why };
+  }
+  if (/quota|uploadLimitExceeded|exceeded the number of videos/i.test(why)) {
+    st.waitUntil = Date.now() + 2 * 3600 * 1000;
+    ytSaveState_(st);
+    ytNotify_('⏸️ YouTube 今天的上傳額度用完了，' + st.name + ' 先暫停，額度恢復後會自動接著上傳。');
+    return { keepGoing: false, msg: '⏸️ ' + st.name + ' 等 YouTube 額度恢復：' + why };
   }
   st.fails = (st.fails || 0) + 1;
   if (st.fails >= YT_UP_MAX_FAILS_) {
-    ytMoveTo_(st, folder, YT_UP_FAIL_NAME_);
-    ytStateClear_();
-    socLog_('yt', socCatName_(st), 'fail', '上傳失敗，已移到失敗資料夾');
-    ytNotify_('⚠️ ' + st.name + ' 連續失敗 ' + st.fails + ' 次，已移到「失敗」資料夾。\n原因：' + why);
-    return { keepGoing: false, msg: '⚠️ ' + st.name + ' 已移到「失敗」資料夾：' + why };
+    let moved = true;
+    try { ytMoveTo_(st, folder, YT_UP_FAIL_NAME_); } catch (e2) { moved = false; console.error('移到失敗資料夾沒成功（影片可能已被移走或刪除）：' + e2); }
+    ytStateClear_();   // 就算搬不動也要清掉進度，不然後面的影片全部卡住
+    socLog_('yt', socCatName_(st), 'fail', moved ? '上傳失敗，已移到失敗資料夾' : '上傳失敗，影片檔已不在原位置');
+    ytNotify_('⚠️ ' + st.name + ' 連續失敗 ' + st.fails + ' 次，' + (moved ? '已移到「失敗」資料夾。' : '已停止上傳（影片檔不在原來的位置）。') + '\n原因：' + why);
+    return { keepGoing: false, msg: '⚠️ ' + st.name + ' 已停止上傳：' + why };
   }
   ytSaveState_(st);
   return { keepGoing: false, msg: '⚠️ ' + st.name + ' 這次出錯（第 ' + st.fails + ' 次），下次會接著試：' + why };
+}
+// 同一步連續出錯 4 次（每 15 分鐘一次，約 1 小時）才通知；同樣內容 ytNotify_ 一天只送一次
+function ytStuckTell_(what, why) {
+  const cache = CacheService.getScriptCache(), k = 'ytstuck', n = Number(cache.get(k) || 0) + 1;
+  cache.put(k, String(n), 3000);   // 50 分鐘內沒再出錯就歸零
+  console.error('上傳卡住第 ' + n + ' 次：' + what + '：' + why);
+  if (n >= 4) ytNotify_('⚠️ YouTube 自動上傳卡住了：' + what + '\n會繼續自動重試。原因：' + why);
 }
 
 // 這一集的標題、說明、標記：先看清單，沒有再讀劇本檔；都沒有回傳 null（不上傳）
@@ -761,7 +809,7 @@ function ytZhenchenPlan_(key) { return ytSeriesPlan_(key, 'recruit/plans.json');
 function ytSeriesPlan_(key, planPath) {
   try {
     const sha = gitMainSha_();
-    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/' + planPath, { muteHttpExceptions: true });
+    const res = netFetch_('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/' + planPath, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return null;
     const j = JSON.parse(res.getContentText('UTF-8') || '{}');
     const e = j[key];
@@ -774,7 +822,7 @@ function ytPlanFromScript_(key) {
   try {
     const sha = gitMainSha_();
     const path = encodeURI('shen/9x16/' + key.replace('EP', 'Ep') + ' 劇本.md');
-    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/' + path, { muteHttpExceptions: true });
+    const res = netFetch_('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/' + path, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return null;
     const md = res.getContentText('UTF-8').replace(/\r/g, '');
     const t = md.match(/\*\*影片標題\*\*[^\n]*\n```\n([^\n]+)\n```/);
@@ -1192,7 +1240,7 @@ function ytZhenchenBackupOnce_() {
   const rows = [];
   for (let n = 1; n <= 8; n++) {
     const ep = 'EP' + ('0' + n).slice(-2);
-    const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + YT_ZC_BACKUP_SHA_ + '/recruit/' + ep + '.html', { muteHttpExceptions: true });
+    const res = netFetch_('https://raw.githubusercontent.com/yb131419/Tezhu/' + YT_ZC_BACKUP_SHA_ + '/recruit/' + ep + '.html', { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) throw new Error(ep + ' 讀不到（HTTP ' + res.getResponseCode() + '）');
     const m = res.getContentText('UTF-8').match(/<textarea[^>]*>([\s\S]*?)<\/textarea>/);
     const plain = m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&') : '';
@@ -1200,7 +1248,7 @@ function ytZhenchenBackupOnce_() {
     rows.push(['2026-12-13', '真誠同行 ' + ep, '若熙版備份（停用）', plain.split('\n')[0], '', pin,
       '使用者指示「原本的真誠同行劇本刪除，用外星人全面取代」；這是刪除前的完整劇本備份（已上架影片不刪）', '', plain.slice(0, 45000), '', 'recruit/' + ep + '.html（' + YT_ZC_BACKUP_SHA_.slice(0, 7) + '）']);
   }
-  sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  sheetAppend_(sh, rows);
   setProp_('ZC_BACKUP', YT_ZC_BACKUP_SHA_);
 }
 // 一次性（2026-12-13 使用者指示「原本的真誠同行劇本刪除，用外星人全面取代」）：已上傳的外星人版影片（標題有「外星人版 EPxx」），
@@ -1439,12 +1487,13 @@ function ytIgRunQueue_() {
   q = q.filter(x => done.indexOf(ytIgKey_(x.p, x.id)) < 0);   // 已經發過的直接拿掉
   if (q.length !== before) setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const now = Date.now();
-  const idx = q.findIndex(x => x.at <= now && SOC[x.p] && SOC[x.p].ok());
-  if (idx < 0) { ytIgArmKick_(q); return; }
+  const nextDue = () => q.findIndex(x => x.at <= now && SOC[x.p] && SOC[x.p].ok());
+  if (nextDue() < 0) { ytIgArmKick_(q); return; }
   const busy = igState_('IG_JOB');
   if (busy && now - (busy.at || 0) < 30 * 60 * 1000) return;   // 上一則還在發
-  if (busy) ytIgRequeueStuck_(busy, q);   // 卡住：清掉並重排到佇列最後
-  const item = q.splice(idx, 1)[0];
+  if (busy) ytIgRequeueStuck_(busy, q);   // 卡住：清掉並重排到佇列最前面
+  // 2026-12-22：重排會改變順序，一定要重新找「時間到了」的那一筆；以前沿用舊位置，可能把還沒公開的影片提早發出去
+  const item = q.splice(nextDue(), 1)[0];
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   const to = prop_('TG_OWNER_CHAT_ID') ? { p: 'tg', to: prop_('TG_OWNER_CHAT_ID') } : { p: 'line', to: prop_('OWNER_USER_ID') };
   const job = Object.assign({ tries: 0, res: {}, targets: [item.p], items: [{ t: 'video', drive: item.id }],
@@ -1523,7 +1572,7 @@ function ytScheduleExisting() {
     const st = v.status || {};
     if (st.publishAt) return;                       // 已經排定
     if (st.privacyStatus !== 'private') return;     // 已經公開
-    const m = String((v.snippet && v.snippet.title) || '').match(/EP\s*(\d{1,2})/i);
+    const m = ytEpOf_((v.snippet && v.snippet.title) || '').match(/(\d+)/);
     if (!m) return;                                 // 不是 EP 集數的影片
     if (st.uploadStatus !== 'processed') { skipped.push(v.snippet.title.slice(0, 12)); return; }
     todo.push({ id: v.id, ep: parseInt(m[1], 10), status: st });
@@ -1634,7 +1683,7 @@ function ytCoverExportOrRepo_(seriesDir, key) {
 // 封面圖：從 GitHub（固定最新 commit）讀取 covers/<系列>/EPnn.jpg，再上傳到影片的縮圖
 function ytCoverBytes_(seriesDir, key) {
   const sha = gitMainSha_();
-  const res = UrlFetchApp.fetch('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/covers/' + seriesDir + '/' + key + '.jpg', { muteHttpExceptions: true });
+  const res = netFetch_('https://raw.githubusercontent.com/yb131419/Tezhu/' + sha + '/covers/' + seriesDir + '/' + key + '.jpg', { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error('找不到封面圖 ' + seriesDir + '/' + key + '.jpg');
   return res.getContent();
 }
@@ -1672,9 +1721,9 @@ function ytBackfillDriveThumbs(e) {
     const fit = folder.getFiles();
     while (fit.hasNext()) {
       const f = fit.next();
-      const m = f.getName().match(/EP\s*(\d{1,2})/i);
-      if (!m) continue;
-      const k = seriesKey + ':EP' + ('0' + m[1]).slice(-2);
+      const ep = ytEpOf_(f.getName());
+      if (!ep) continue;
+      const k = seriesKey + ':' + ep;
       if (!files[k]) files[k] = f.getId();
     }
     const sit = folder.getFolders();
@@ -1707,10 +1756,9 @@ function ytBackfillDriveThumbs(e) {
     const items = JSON.parse(vr.getContentText() || '{}').items || [];
     for (const v of items) {
       const title = String((v.snippet && v.snippet.title) || '');
-      const m = title.match(/EP\s*(\d{1,2})/i);
+      const key = ytEpOf_(title);
       const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
-      if (!m || !series) continue;
-      const key = 'EP' + ('0' + m[1]).slice(-2);
+      if (!key || !series) continue;
       if (YT_BACKFILL_ONLY_.indexOf(series + ':' + key) < 0) continue;
       if (Date.now() - started > 4.5 * 60 * 1000) { left++; continue; }
       const fileId = files[series + ':' + key];
@@ -1797,7 +1845,7 @@ function ytCoverRows_() {
     // A 欄寫中文系列名也認得（2026-12-22：寫成「與神對話」時配不到影片，封面一直沒換）
     const s0 = String(r[0]).trim(), k = String(r[1]).trim().toUpperCase();
     const s = /與神對話|神對話/.test(s0) ? 'shen' : /真誠同行/.test(s0) ? 'zhenchen' : s0.toLowerCase();
-    if (!s || !/^EP\d{2}$/.test(k) || String(r[4]).indexOf('新版') < 0) return;
+    if (!s || !/^EP\d{2,3}$/.test(k) || String(r[4]).indexOf('新版') < 0) return;
     out.push({ row: i + 1, series: s, key: k, url: String(r[2] || '').trim(), ver: String(r[3] || '').trim(), g: String(r[6] || '') });
   });
   return { sh: sh, rows: out };
@@ -1810,11 +1858,14 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   if (!data.sh || !data.rows.length) return manual ? '封面匯出分頁沒有標「新版」的集數' : '';
   const sh = data.sh;
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm');
-  const okLines = [], failLines = [];
+  const okLines = [], failLines = [], finalFails = [];
   let saved = 0, saveFail = 0;
   // ① 存雲端：G 欄還沒有「這次匯出時間｜已存雲端」的先存（網址只有幾小時效期，所以先做這一步）
   data.rows.forEach(r => {
     if (r.g.indexOf(r.ver + '｜已存雲端') === 0) return;
+    // 同一次匯出已失敗 3 次就停（網址過期再試也沒用），等重新匯出（匯出時間變了）再接著做
+    const tried = r.g.indexOf(r.ver + '｜存雲端失敗') === 0 ? Number((r.g.match(/存雲端失敗×(\d+)/) || [])[1] || 1) : 0;
+    if (tried >= 3 && !manual) return;
     if (saved + saveFail >= saveLimit) return;
     try {
       if (!/^https:\/\//.test(r.url)) throw new Error('沒有匯出網址');
@@ -1827,7 +1878,10 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
       const msg = String((e && e.message) || e).slice(0, 100);
       // 雲端已經有同名檔就不算失敗（之前存過），照樣往下換封面
       if (ytCoverReadFromDrive_(r.series, r.key)) { r.g = r.ver + '｜已存雲端（沿用舊檔）' + now; saved++; }
-      else { saveFail++; r.g = r.ver + '｜存雲端失敗：' + msg; failLines.push('❌ 存雲端 ' + r.key + '：' + msg); }
+      else {
+        saveFail++; r.g = r.ver + '｜存雲端失敗×' + (tried + 1) + '：' + msg; failLines.push('❌ 存雲端 ' + r.key + '（第 ' + (tried + 1) + ' 次）：' + msg);
+        if (tried + 1 >= 3) finalFails.push(r.key);
+      }
     }
     sh.getRange(r.row, 7).setValue(r.g);
   });
@@ -1838,7 +1892,6 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   const pauseUntil = Number(prop_('COVER_THUMB_PAUSE_UNTIL') || 0);
   const paused = Date.now() < pauseUntil;
   let hitLimit = false;
-  const finalFails = [];
   if (todo.length && !paused) {
     const vids = ytMyVideoKeys_();   // { 'shen:EP01': videoId }
     todo.forEach(r => {
@@ -1907,10 +1960,10 @@ function ytMyVideoKeys_() {
     const j = JSON.parse(r.getContentText() || '{}');
     (j.items || []).forEach(x => {
       const sn = x.snippet || {}, title = String(sn.title || ''), vid = sn.resourceId && sn.resourceId.videoId;
-      const m = title.match(/EP\s*(\d{1,2})/i);
+      const ep = ytEpOf_(title);
       const series = /#?真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
-      if (!vid || !m || !series) return;
-      const k = series + ':EP' + ('0' + m[1]).slice(-2);
+      if (!vid || !ep || !series) return;
+      const k = series + ':' + ep;
       if (!map[k]) map[k] = vid;   // 清單由新到舊，同集只取最新上傳的那支
     });
     token = j.nextPageToken || '';
@@ -2163,7 +2216,7 @@ function socTokenEnsure_() {
 // 權杖到期時間（秒）；0 代表不會到期，抓不到就回傳 null
 function socTokenExpiry_(tok) {
   try {
-    const r = UrlFetchApp.fetch('https://graph.facebook.com/' + IG_VER + '/debug_token?input_token=' + encodeURIComponent(tok) + '&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
+    const r = netFetch_('https://graph.facebook.com/' + IG_VER + '/debug_token?input_token=' + encodeURIComponent(tok) + '&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
     const d = (JSON.parse(r.getContentText() || '{}').data) || {};
     return typeof d.expires_at === 'number' ? d.expires_at : null;
   } catch (e) { return null; }
@@ -2183,42 +2236,26 @@ function socTokenCheck_body() {
   const lines = [];
   if (bad.length) lines.push('❌ 權杖已失效（今晚的發文會失敗）：\n' + bad.join('\n') + '\n請重新產生權杖，傳「設定 IG金鑰」「設定 Threads金鑰」「設定 FB金鑰」再設定一次。');
   if (soon.length) lines.push('⏳ 權杖快到期，請提前延長：\n' + soon.join('\n'));
-  ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'), !/⚠️|❌/.test(lines.join('')));
+  // 已失效：每天提醒；只是快到期：三天提醒一次（2026-12-22 以前快到期只寫紀錄、沒有通知到）
+  if (bad.length || throttleDue_('socTokSoon', 3 * 86400000 - 3600000)) ytNotify_('🔑 社群權杖每日檢查\n' + lines.join('\n\n'));
   return lines.join('\n');
 }
 
 // 2026-12-22 修正（EP55 沒上傳）：上傳程式只看分類資料夾，直接放進「已上傳」的影片不會被上傳，原本沒有任何提醒。
 // 每天檢查一次：「已上傳」裡的集數，若頻道上查不到，就通知一次（只通知，不自動上傳）。
-function ytChannelEpSet_() {
-  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
-  const set = {};
-  let token = '';
-  for (let i = 0; i < 4; i++) {
-    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
-    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
-    if (sr.getResponseCode() !== 200) throw new Error('查詢頻道影片失敗：' + ytUpErr_(sr));
-    const j = JSON.parse(sr.getContentText() || '{}');
-    (j.items || []).forEach(x => {
-      const m = String((x.snippet && x.snippet.title) || '').match(/EP\s*(\d{1,2})/i);
-      if (m) set['EP' + ('0' + m[1]).slice(-2)] = true;
-    });
-    token = j.nextPageToken || '';
-    if (!token) break;
-  }
-  return set;
-}
 function ytOrphanDaily_() {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
   if (prop_('ORPHAN_CHECK_DAY') === today) return;
   setProp_('ORPHAN_CHECK_DAY', today);
-  const chan = ytChannelEpSet_();
+  const chan = ytMyVideoKeys_();   // 分系列比對（與神對話、真誠同行都有 EP08），而且只花 1～2 單位配額
   const noted = ytNotedLoad_();
   const folder = ytFolder_();
   const subs = folder.getFolders();
   const lines = [];
   while (subs.hasNext()) {
     const cat = subs.next();
-    if (!ytCatOf_(cat.getName())) continue;
+    const plan = (YT_UP_CATS_[ytCatOf_(cat.getName())] || {}).plans;
+    if (!plan) continue;
     const done = cat.getFoldersByName(YT_UP_DONE_NAME_);
     if (!done.hasNext()) continue;
     const fit = done.next().getFiles();
@@ -2226,7 +2263,7 @@ function ytOrphanDaily_() {
       const f = fit.next();
       const key = ytEpKey_(f.getName());
       if (!key || key === 'LONG' || !/\.(mp4|mov)$/i.test(f.getName())) continue;
-      if (chan[key]) continue;
+      if (chan[(plan === 'shen' ? 'shen' : 'zhenchen') + ':' + key]) continue;
       const k = 'orphan:' + f.getId();
       if (noted.indexOf(k) >= 0) continue;
       noted.push(k);
@@ -2263,6 +2300,9 @@ function ytRequeueOnce_() {
 // 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 7 支，其餘移到垃圾桶（30 天內可還原）。
 // 只動「已上傳」裡已經上傳到 YouTube 的 EPxx 影片；分類資料夾本身、一念之間、還沒上傳的檔案都不動。
 const YT_KEEP_LATEST_ = 7;
+function ytInUse_(id) {
+  return [YT_IG_QUEUE_KEY_, YT_TK_QUEUE_KEY_, 'IG_JOB', 'YT_THUMB_PENDING', YT_UP_STATE_KEY_].some(k => prop_(k).indexOf(id) >= 0);
+}
 function ytKeepLatest_(folder) {
   const out = [];
   const subs = folder.getFolders();
@@ -2280,7 +2320,8 @@ function ytKeepLatest_(folder) {
     }
     if (list.length <= YT_KEEP_LATEST_) continue;
     list.sort((a, b) => b.n - a.n);
-    list.slice(YT_KEEP_LATEST_).forEach(x => { x.f.setTrashed(true); out.push(x.f.getName()); });
+    // 還排著要發 IG／Threads／FB／TikTok 或等封面的影片先留著，等發完再清
+    list.slice(YT_KEEP_LATEST_).filter(x => !ytInUse_(x.f.getId())).forEach(x => { x.f.setTrashed(true); out.push(x.f.getName()); });
   }
   if (out.length) ytNotify_('🗑️ 只保留最近 7 集，已移到垃圾桶（30 天內可還原）：' + out.join('、'), true);
   return out;
