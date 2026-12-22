@@ -13,6 +13,7 @@ const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 200000;        // 單份全文的上限（字）
 const PDL_SUMMARY_IN_ = 40000;       // 產生重點時最多送進 AI 的字數
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
+const PDL_SUMMARY_MS_ = 90 * 1000;   // 重點產生的時間上限（與抽取分開計算）
 const PDL_SEARCH_MS_ = 40 * 1000;    // 全文搜尋的時間上限（超過就回傳部分結果）
 const PDL_ASK_MS_ = 30 * 1000;       // 問答讀全文的時間上限
 const PDL_FAIL_TAG_ = '·v2';         // 失敗標記的版本；改抽取方式時加一版，讓舊的失敗自動重抽
@@ -205,10 +206,12 @@ function pdlSync_(budgetMs) {
       r.failed = true; r.status = '抽取失敗' + PDL_FAIL_TAG_ + '（' + String(e && e.message || e).slice(0, 60) + '）';
     }
   }
-  // 重點：已抽到文字但還沒有重點的，逐份產生（有時間預算）
+  // 重點：已抽到文字但還沒有重點的，逐份產生。原本和抽取共用同一段時間，抽取一拖長重點就永遠排不到（2026-12-22 查出）。
+  // 現在用自己的時間預算（PDL_SUMMARY_MS_），總時間仍在 GAS 6 分鐘內；15 分鐘檢查（budgetMs 0）不產生重點，由觸發器做。
+  const sumStart = Date.now();
   for (const r of rows) {
     if (!r.ok || r.summary) continue;
-    if (Date.now() - started > (budgetMs || 0)) break;
+    if (!budgetMs || Date.now() - sumStart > PDL_SUMMARY_MS_) break;
     r.summary = pdlSummary_((r.full || r.text).slice(0, PDL_SUMMARY_IN_));
   }
   // 孤兒全文檔：PDF 不在資料夾（可能是小莫搬檔時暫時不在）→ 先記下第一次找不到的時間，連續一天都找不到才移到垃圾桶
