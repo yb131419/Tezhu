@@ -4,7 +4,7 @@
 // TikTok 的上傳權限讀不到成效，由每日排程從 Windsor 抄進「TikTok成效」分頁（B2 更新時間），這裡只檢查有沒有更新。
 // 版面：第 1 列標題與版本；第 2～5 列各平台狀態；第 7 列欄名；第 8 列起是資料，新的一批插在最上面。
 const SS_SHEET_ = '社群成效';
-const SS_VER_ = '版本 v1 · 2026-12-22';
+const SS_VER_ = '版本 v2 · 2026-12-23';
 const SS_TK_SHEET_ = 'TikTok成效';
 const SS_FIRST_ROW_ = 8;
 const SS_COLS_ = ['紀錄時間', '平台', '系列', '集數', '發布時間', '觀看', '讚', '留言', '分享', '收藏', '平均觀看秒數', '觸及', '內容開頭', '貼文ID'];
@@ -13,8 +13,8 @@ const SS_KEEP_ROWS_ = 3000;   // 約兩個月，超過的從最舊的刪
 const SS_RUN_MS_ = 100000;    // 一次最多跑多久，沒查完的貼文留空並寫在狀態
 const SS_PLATS_ = [
   { key: 'ig', name: 'IG', row: 2, load: () => ssIg_() },
-  { key: 'th', name: 'Threads', row: 3, load: () => ssTh_() },
   { key: 'fb', name: 'FB', row: 4, load: () => ssFb_() },
+  { key: 'th', name: 'Threads', row: 3, load: () => ssTh_() },   // 排最後：影片串文沒有標籤，要用前兩個平台的開頭句對集數
 ];
 
 function ssSheet_() {
@@ -79,12 +79,15 @@ function ssIg_() {
       avg: m.ig_reels_avg_watch_time === undefined ? undefined : Math.round(m.ig_reels_avg_watch_time / 100) / 10 };   // 毫秒
   });
   out.note = st.note;
+  // 查得到的貼文全都在 14 天內：可能是帳號新、也可能是舊貼文讀不到，寫明範圍
+  if (list.length && list.every(x => x.at >= Date.now() - SS_DAYS_ * 86400000)) out.range = '這個帳號只查得到 ' + list.length + ' 則，最早 ' + ssDate_(Math.min.apply(null, list.map(x => x.at)));
   return out;
 }
 
 function ssTh_() {
   if (!SOC.th.ok()) throw new Error('Threads 金鑰沒有設定');
-  const list = (thCall_('get', 'me/threads', { fields: 'id,text,timestamp', limit: 100 }).data || [])
+  const list = (thCall_('get', 'me/threads', { fields: 'id,text,timestamp,media_type', limit: 100 }).data || [])
+    .filter(x => x.media_type !== 'REPOST_FACADE')   // 轉發別人的，沒有成效
     .map(x => ({ id: x.id, text: x.text, at: Date.parse(x.timestamp) }));
   const st = { i: 0, sets: ['views,likes,replies,reposts,quotes,shares', 'views,likes,replies'] };
   const out = ssEach_(list, x => {
@@ -134,13 +137,31 @@ function ssEpMap_() {
   });
   return map;
 }
+// 貼文開頭第一句（到第一個？或。為止，去掉空白），同一集在各平台都一樣
+function ssKey_(t) {
+  const s = String(t || '').trim().split('\n')[0].replace(/\s+/g, ''), m = /^.{4,38}?[？?。]/.exec(s);
+  return m ? m[0].replace(/[？?。]$/, '') : '';
+}
+// 開頭句 → [系列, 集數]：先收表上之前記過的（真誠同行靠這個），再用與神對話計畫表的說明蓋過去
+function ssKeyMap_(sh) {
+  const map = {}, n = Math.min(600, sh.getLastRow() - SS_FIRST_ROW_ + 1);
+  if (n > 0) sh.getRange(SS_FIRST_ROW_, 3, n, 11).getDisplayValues().forEach(r => {
+    const k = ssKey_(r[10]);
+    if (k && r[0] && r[1] && !map[k]) map[k] = [r[0], r[1]];
+  });
+  try {
+    const d = titlePlans_().desc;
+    Object.keys(d).forEach(ep => String(d[ep]).split('\n').slice(0, 5).forEach(l => { if (/[？?]$/.test(l.trim())) { const k = ssKey_(l); if (k) map[k] = ['與神對話', ep]; } }));
+  } catch (e) { console.error('社群成效讀計畫表失敗：' + e); }
+  return map;
+}
 function ssSeries_(t) { return /真誠同行|外星人/.test(t) ? '真誠同行' : /與神對話/.test(t) ? '與神對話' : ''; }
 
 function ssSync_() {
   const now = Date.now(), day = ssDate_(now).slice(0, 10);
   let done = {};
   try { done = JSON.parse(prop_('SS_DONE') || '{}'); } catch (e) { done = {}; }
-  if (done.day !== day) done = { day: day };
+  if (done.day !== day || done.ver !== SS_VER_) done = { day: day, ver: SS_VER_ };
   const p = SS_PLATS_.find(x => done[x.key] !== 'ok' && (Number(done[x.key]) || 0) < 3);
   if (!p) return '今天都記過了';
   const sh = ssSheet_();
@@ -153,10 +174,11 @@ function ssSync_() {
     sh.getRange(p.row, 1, 1, 2).setValues([[p.name, '⚠️ 讀不到（' + ssDate_(now) + '，今天第 ' + done[p.key] + ' 次）：' + ssErr_(e)]]);
     return p.name + ' 失敗';
   }
-  const eps = ssEpMap_(), blank = v => v === undefined || v === null ? '' : v;
-  const rows = r.rows.sort((a, b) => b.at - a.at).map(x => {
-    const at = ssDate_(x.at), series = ssSeries_(x.text);
-    const ep = (/EP\d{2,3}/.exec(x.text) || [])[0] || (series && eps[series + '|' + at.slice(0, 10)]) || '';
+  const eps = ssEpMap_(), keys = ssKeyMap_(sh), blank = v => v === undefined || v === null ? '' : v;
+  // 沒有文字也沒有觀看的是系統產生的空貼文，不記
+  const rows = r.rows.filter(x => x.text.trim() || x.views).sort((a, b) => b.at - a.at).map(x => {
+    const at = ssDate_(x.at), hit = keys[ssKey_(x.text)] || [], series = ssSeries_(x.text) || hit[0] || '';
+    const ep = (/EP\d{2,3}/.exec(x.text) || [])[0] || (hit[0] === series && hit[1]) || (series && eps[series + '|' + at.slice(0, 10)]) || '';
     return [ssDate_(now), p.name, series, ep, at, blank(x.views), blank(x.likes), blank(x.comments), blank(x.shares), blank(x.saves), blank(x.avg), blank(x.reach),
       "'" + x.text.replace(/\s+/g, ' ').slice(0, 40), "'" + x.id];
   });
@@ -169,7 +191,7 @@ function ssSync_() {
   const noView = rows.filter(x => x[5] === '').length;
   const bad = noView || r.skipped || !rows.length;
   sh.getRange(p.row, 1, 1, 2).setValues([[p.name, (bad ? '⚠️ ' : '正常：') + '已記錄 ' + rows.length + ' 則（' + ssDate_(now) + '）' +
-    (noView ? '；' + noView + ' 則沒有觀看數' + (r.note ? '，原因：' + r.note : '') : '') + (r.skipped ? '；時間不夠，' + r.skipped + ' 則沒查' : '')]]);
+    (noView ? '；' + noView + ' 則沒有觀看數' + (r.note ? '，原因：' + r.note : '') : '') + (r.skipped ? '；時間不夠，' + r.skipped + ' 則沒查' : '') + (r.range ? '；' + r.range : '')]]);
   done[p.key] = 'ok';
   setProp_('SS_DONE', JSON.stringify(done));
   return p.name + ' ' + rows.length + ' 則';
