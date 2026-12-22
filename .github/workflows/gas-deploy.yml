@@ -23,9 +23,18 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 tools/stamp_gas.py
-          git add line-bot/*.gs
-          if git diff --cached --quiet; then echo "版本短碼沒有變動"; else git commit -q -m "GS 檔版本短碼自動更新（部署前）" && git push -q origin HEAD:main; fi
+          # 2026-12-22：推回 main 若被別的推送搶先（non-fast-forward）就重新同步後再算一次短碼，最多 3 次。
+          # 推不上去也不擋部署（部署用的是本次取得的檔案，短碼只影響每日回報提醒）。
+          for i in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 tools/stamp_gas.py
+            git add line-bot/*.gs
+            if git diff --cached --quiet; then echo "版本短碼沒有變動"; break; fi
+            git commit -q -m "GS 檔版本短碼自動更新（部署前）"
+            if git push -q origin HEAD:main; then echo "版本短碼已推回 main"; break; fi
+            echo "推回 main 失敗，第 $i 次，重試"; sleep 5
+          done || true
       # 2026-12-21：部署前先離線試跑載入 line-bot/ 全部 .gs（不呼叫任何真實服務）。
       # 載入失敗就擋下部署，避免像 2026-12-20 那樣上線後整個小乖停擺。
       - name: 試跑 GAS 載入（失敗就擋下部署）
