@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta name="xg-version" content="v c9fdbd4 · 2026/12/22 09:56">
+<meta name="xg-version" content="v 211ff2e · 2026/12/22 10:35">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>私人助理小乖</title>
@@ -1199,13 +1199,27 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
     #view-pdf .pl-hit h3{font-size:14.5px;font-weight:500;margin:0 0 6px;color:var(--ink);word-break:break-all;line-height:1.5;}
     #view-pdf .pl-hit p{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink-soft);}
     #view-pdf .pl-hit a{display:inline-block;margin-top:8px;font-size:12.5px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);}
+    /* 2026-12-22 改版：分類只留一份（2 欄格子，不橫向滑動）；列表延後繪製，滑動與展開更順 */
+    #view-pdf .pl-cats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 2px 6px;}
+    #view-pdf .pl-cat{display:flex;align-items:center;justify-content:space-between;gap:8px;font:inherit;font-size:13.5px;text-align:left;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:16px;padding:13px 14px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;min-width:0;}
+    #view-pdf .pl-cat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+    #view-pdf .pl-cat b{font-family:var(--num);font-weight:600;color:var(--gold-deep);flex:none;}
+    #view-pdf .pl-grp{content-visibility:auto;contain-intrinsic-size:auto 64px;}
+    #view-pdf .pl-item>summary,#view-pdf .pl-grp>summary{transition:background-color .2s ease;}
+    #view-pdf .pl-sec{position:relative;}
+    #view-pdf .pl-bar{flex-wrap:nowrap;}
+    #view-pdf .pl-bar>#plSum{flex:1;min-width:0;line-height:1.5;}
+    #view-pdf .pl-bar>span:last-child{display:flex;gap:8px;flex:none;}
+    #view-pdf .pl-bar>span:last-child button{white-space:nowrap;padding:9px 13px;}
+    @media (max-width:380px){#view-pdf .pl-cats{grid-template-columns:1fr;}}
+    @media (prefers-reduced-motion:reduce){#view-pdf .pl-item>summary,#view-pdf .pl-grp>summary{transition:none;}}
     #view-pdf :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
     @media (prefers-reduced-motion:reduce){#view-pdf .pl-chev{transition:none;}}
     </style>
     <div class="pl-top"><h2>PDF 總整理</h2><div class="pl-sub" id="plTime"></div></div>
-    <form class="pl-ask" onsubmit="return plAsk(event)"><input id="plAskQ" type="text" placeholder="問小乖 PDF 的內容，例如：封面標題怎麼寫" autocomplete="off"><button type="submit">問小乖</button></form>
+    <form class="pl-ask" onsubmit="return plAsk(event)"><input id="plAskQ" type="text" placeholder="問小乖：封面標題怎麼寫" autocomplete="off"><button type="submit">問小乖</button></form>
     <div id="plAns"></div>
-    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="plQ" type="search" placeholder="搜尋檔名或內容" autocomplete="off" oninput="paintPdfLib()" onkeydown="if(event.key==='Enter'){event.preventDefault();plSearchFull();}"></label>
+    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="plQ" type="search" placeholder="搜尋檔名或內容" autocomplete="off" oninput="plQDebounce()" onkeydown="if(event.key==='Enter'){event.preventDefault();plSearchFull();}"></label>
     <div class="pl-bar"><span id="plSum">讀取中…</span><span><button onclick="plSearchFull()">搜全文</button> <button onclick="renderPdfLib(true)">立即刷新</button></span></div>
     <div id="plBody"></div>
     <div class="pl-dock"><button onclick="openView('home')">‹ 回主頁</button></div>
@@ -1931,7 +1945,7 @@ function paintPdfLib(){
     body.innerHTML=seg+'<div class="pl-sec">最新更新</div><div class="pl-grp pl-flat"><div class="pl-list">'+flat.map(x=>itemHtml(x.it,x.c)).join('')+'</div></div>';
     return;
   }
-  let h=seg+'<div class="pl-sec">分類</div><div class="pl-chips">'+cats.map((c,i)=>'<button onclick="plJump('+i+')">'+esc(c.name)+' · '+c.items.length+'</button>').join('')+'</div>';
+  let h=seg+'<div class="pl-sec">分類</div><div class="pl-cats">'+cats.map((c,i)=>'<button class="pl-cat" onclick="plJump('+i+')"><span>'+esc(c.name)+'</span><b>'+c.items.length+'</b></button>').join('')+'</div>';
   h+='<div class="pl-sec">內容</div>';
   cats.forEach((c,i)=>{
     h+='<details class="pl-grp" id="plg'+i+'"'+(q?' open':'')+'><summary><span class="pl-gname">'+esc(c.name)+'</span><span class="pl-count">'+c.items.length+'</span><span class="pl-chev" aria-hidden="true"></span></summary><div class="pl-list">'
@@ -1946,6 +1960,9 @@ function plPoints(t){
   return lines.map(x=>'<div class="pl-pt">'+esc(x.replace(/^[•·\-*\d.、]+\s*/,''))+'</div>').join('');
 }
 let plSort='cat';
+/* 搜尋輸入時不每個字都重畫整頁，停頓 160 毫秒才重畫（打字與滑動都比較順） */
+let plQTimer=null;
+function plQDebounce(){ clearTimeout(plQTimer); plQTimer=setTimeout(paintPdfLib,160); }
 function plSetSort(k){ plSort=k; paintPdfLib(); }
 /* 看全文：打開時才向小乖要完整內容（每份只要一次，存在記憶體裡）；失敗就留著試算表的預覽 */
 let plFullCache={};
