@@ -1940,6 +1940,10 @@ function chanPoints_(text) {
 }
 function chanAdviceFlex_(d, text) {
   const pts = chanPoints_(text);
+  // 第一點之前的那句結論也要放上卡片（以前會不見）
+  const plain = String(text || '').replace(/\*\*|^#+\s*/gm, '').split('\n').map(x => x.trim()).filter(Boolean);
+  const first = plain.findIndex(x => /^\d{1,2}[.、)）]/.test(x));
+  const lead = pts.length && first > 0 ? plain.slice(0, first).join('\n') : '';
   const box = pts.length
     ? { type: 'box', layout: 'vertical', spacing: 'lg', paddingAll: '16px', backgroundColor: '#FFFFFF', cornerRadius: '14px',
         borderWidth: '1px', borderColor: CHCARD_.LINE, contents: pts.map((p, i) => ({ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'flex-start', contents: [
@@ -1952,7 +1956,8 @@ function chanAdviceFlex_(d, text) {
     : { type: 'text', text: String(text || '').replace(/\*\*/g, ''), size: 'sm', color: CHCARD_.INK, wrap: true };
   // 一張卡：上面是頻道數據（訂閱、總觀看、影片數），下面是改善建議
   const stats = { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [chanStat_('訂閱', chanNum_(d.subs)), chanStat_('總觀看', chanNum_(d.views)), chanStat_('影片數', chanNum_(d.videoCount))] };
-  const content = [{ type: 'box', layout: 'vertical', paddingStart: '22px', paddingEnd: '22px', paddingTop: '18px', spacing: 'lg', contents: [stats, box] }];
+  const content = [{ type: 'box', layout: 'vertical', paddingStart: '22px', paddingEnd: '22px', paddingTop: '18px', spacing: 'lg',
+    contents: [stats].concat(lead ? [{ type: 'text', text: lead, size: 'sm', weight: 'bold', color: CHCARD_.INK, wrap: true }] : [], [box]) }];
   const buttons = [{ type: 'button', style: 'primary', color: '#A07C34', height: 'sm', action: { type: 'message', label: '📺 頻道數據', text: CHAN_BTN } },
     { type: 'button', style: 'secondary', height: 'sm', action: { type: 'message', label: '🧪 頻道診斷', text: CHAN_DIAG_BTN } },
     { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '開啟頻道', uri: d.url } }];
@@ -2391,7 +2396,16 @@ function reelMenu_() {
 const YT_BTN = '🎬 貼文改寫YT', YT_CANCEL = '取消';
 const YT_WAIT_MS = 10 * 60 * 1000;
 function ytBare_(s) { return String(s || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, ''); }
+// 使用者按的是按鈕（選單，或卡片上的「分享案例 代號」「刪除見證 代號」「見證案例（5）」「10/20 15:00 開會」這類），不是在回答上一個問題。
+// 等內容的步驟（改說明、貼上行程、記筆記…）都先用這個判斷，免得把按鈕上的字存成內容（2026-12-22 修正）
+const TAP_RE_ = /^(分享案例\w+|(刪除|確定刪除)(見證|案例|這則)?\d{9,}\w*|刪除見證|不刪了?|改說明\w*|查詢案例|新增見證|存好了|見證案例|案例分類|改分類\S{1,12}|試算這張|存成見證|看圖說明|刪好了|復原|刪掉剛剛這筆|\S{1,12}（\d+）|\S{1,12}第\d+頁)$/;
+function tapWord_(flat, extra) {
+  const f = String(flat || '').replace(/^[^\p{L}\p{N}]+/u, '');
+  return TAP_RE_.test(f) || [].concat.apply([], MENU.concat(MENU_GROUPS, QUICK, extra || []))
+    .some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === f);
+}
 function ytMenuWord_(flat) {
+  if (TAP_RE_.test(flat)) return true;
   const words = [].concat.apply([], MENU.concat(MENU_GROUPS, QUICK, [[YT_BTN, YT_CANCEL]], [STRAT_THEMES.map(x => x.btn)]));
   return words.some(b => ytBare_(b) === flat);
 }
@@ -2438,7 +2452,7 @@ function rwAsk_(t, raw) {
     if (prop_('RW_ARTICLE')) return rwWrite_(th);
     return { text: '先把要改寫的文案貼給我，再選主題。', buttons: [[RW_CANCEL]] };
   }
-  if (flat.length <= 12) return null;   // 其他短字（像是點了別的選單）：結束改寫，交給別的功能
+  if (flat.length <= 12 || ytMenuWord_(flat)) { setProp_('RW_STATE', ''); return null; }   // 其他短字（像是點了別的選單）：結束改寫，交給別的功能
   return rwPick_(raw || t);
 }
 function rwPick_(article) {
@@ -2920,7 +2934,7 @@ function reelHeroSetting_(t) {
     const ov = om[1].trim().slice(0, 100);
     if (!ov || /^(預設|恢復預設|改回預設|清除|取消)$/.test(ov)) {
       PropertiesService.getScriptProperties().deleteProperty(PRACTICE_OUTFIT_KEY);
-      return '好，修行版彥彬的服裝改回預設（白色禪服）。';
+      return '好，修行版彥彬的服裝改回預設：' + practiceOutfit_();
     }
     setProp_(PRACTICE_OUTFIT_KEY, ov);
     return '好，修行版彥彬的服裝設定好了：' + ov + '\n\n之後寫修行的短劇，彥彬都穿這個。';
@@ -2986,11 +3000,12 @@ function heroWizard_(t, raw) {
   }
   const step = prop_('HERO_STEP');
   if (!step) return null;
-  const menuWord = [].concat.apply([], MENU.concat(QUICK)).some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === flat);
+  const menuWord = tapWord_(flat);
   if (Number(prop_('HERO_UNTIL')) < Date.now() || menuWord) { heroClear_(); return null; }
   if (flat === '取消') { heroClear_(); return { text: '好，不設定主角了。', buttons: [[REEL_BTN, HERO_BTN, HERO2_BTN]].concat(MENU) }; }
   const v = String(raw || t).trim().replace(/^[^\p{L}\p{N}]+/u, '').trim();   // 按鈕的圖示去掉：「👩 女生」→「女生」
-  const draft = JSON.parse(prop_('HERO_DRAFT') || '{}');
+  let draft = {};
+  try { draft = JSON.parse(prop_('HERO_DRAFT') || '{}') || {}; } catch (e) { draft = {}; }
   if (v && v !== '略過' && v !== '不指定') draft[step] = v.slice(0, step === 'look' ? 200 : 20);
   const i = HERO_ORDER.indexOf(step);
   if (i < HERO_ORDER.length - 1) {
@@ -3061,7 +3076,7 @@ function reelWrite_(k, th, base, pair) {
   return reelTrad_(r);
 }
 // 簡體轉繁體（保險用）：AI 偶爾還是會漏出簡體字，這裡把常見的簡體字換成繁體，遞迴處理整份腳本
-const REEL_S2T = {'这':'這','说':'說','们':'們','个':'個','来':'來','时':'時','会':'會','对':'對','没':'沒','还':'還','让':'讓','给':'給','过':'過','为':'為','与':'與','从':'從','经':'經','发':'發','现':'現','见':'見','样':'樣','问':'問','间':'間','进':'進','动':'動','办':'辦','长':'長','门':'門','气':'氣','边':'邊','应':'應','无':'無','爱':'愛','声':'聲','车':'車','书':'書','东':'東','务':'務','学':'學','开':'開','关':'關','听':'聽','画':'畫','乐':'樂','灿':'燦','烂':'爛','钱':'錢','买':'買','卖':'賣','读':'讀','写':'寫','历':'歷','运':'運','远':'遠','连':'連','图':'圖','头':'頭','脸':'臉','视':'視','观':'觀','变':'變','讲':'講','话':'話','语':'語','请':'請','谁':'誰','贵':'貴','实':'實','带':'帶','当':'當','点':'點','满':'滿','种':'種','维':'維','烦':'煩','显':'顯','体':'體','习':'習','决':'決','处':'處','数':'數','团':'團','围':'圍','电':'電','紧':'緊','锁':'鎖','钟':'鐘','阳':'陽','阴':'陰','险':'險','颜':'顏','饭':'飯','龙':'龍','备':'備','产':'產','启':'啟','将':'將','层':'層','态':'態','线':'線','设':'設','计':'計','报':'報','确':'確','认':'認','资':'資','质':'質','专':'專','业':'業','举':'舉','厂':'廠'};
+const REEL_S2T = {'这':'這','说':'說','们':'們','个':'個','来':'來','时':'時','会':'會','对':'對','没':'沒','还':'還','让':'讓','给':'給','过':'過','为':'為','与':'與','从':'從','经':'經','发':'發','现':'現','见':'見','样':'樣','问':'問','间':'間','进':'進','动':'動','办':'辦','长':'長','门':'門','气':'氣','边':'邊','应':'應','无':'無','爱':'愛','声':'聲','车':'車','书':'書','东':'東','务':'務','学':'學','开':'開','关':'關','听':'聽','画':'畫','乐':'樂','灿':'燦','烂':'爛','钱':'錢','买':'買','卖':'賣','读':'讀','写':'寫','历':'歷','运':'運','远':'遠','连':'連','图':'圖','头':'頭','脸':'臉','视':'視','观':'觀','变':'變','讲':'講','话':'話','语':'語','请':'請','谁':'誰','贵':'貴','实':'實','带':'帶','当':'當','点':'點','满':'滿','种':'種','维':'維','烦':'煩','显':'顯','体':'體','习':'習','决':'決','处':'處','数':'數','团':'團','围':'圍','电':'電','紧':'緊','锁':'鎖','钟':'鐘','阳':'陽','阴':'陰','险':'險','颜':'顏','饭':'飯','龙':'龍','备':'備','产':'產','启':'啟','将':'將','层':'層','态':'態','线':'線','设':'設','计':'計','报':'報','确':'確','认':'認','资':'資','质':'質','专':'專','业':'業','举':'舉','厂':'廠','张':'張','陈':'陳','刘':'劉','师':'師','亲':'親','妈':'媽','爷':'爺','孙':'孫','岁':'歲','饿':'餓','泪':'淚','惊':'驚','叹':'嘆','坏':'壞','怀':'懷','忆':'憶','愿':'願','梦':'夢','愤':'憤','恼':'惱','静':'靜','转':'轉','轻':'輕','换':'換','响':'響','园':'園','圆':'圓','场':'場','墙':'牆','楼':'樓','桥':'橋','树':'樹','灯':'燈','闪':'閃','闭':'閉','闹':'鬧','顿':'頓','顺':'順','须':'須','预':'預','领':'領','题':'題','额':'額','风':'風','飞':'飛','马':'馬','鱼':'魚','鸟':'鳥','单':'單','双':'雙','号':'號','员':'員','导':'導','寻':'尋','尽':'盡','岛':'島','帅':'帥','库':'庫','废':'廢','弹':'彈','归':'歸','录':'錄','忧':'憂','怜':'憐','总':'總','戏':'戲','战':'戰','户':'戶','扑':'撲','执':'執','扩':'擴','扫':'掃','扬':'揚','扰':'擾','抚':'撫','抢':'搶','护':'護','拥':'擁','择':'擇','挂':'掛','挤':'擠','挥':'揮','损':'損','断':'斷','旧':'舊','晓':'曉','暂':'暫','杂':'雜','权':'權','条':'條','极':'極','构':'構','标':'標','栏':'欄','检':'檢','毕':'畢','汤':'湯','沟':'溝','泽':'澤','洁':'潔','浅':'淺','测':'測','浓':'濃','涌':'湧','润':'潤','渐':'漸','温':'溫','湿':'濕','灵':'靈','烧':'燒','热':'熱','牵':'牽','犹':'猶','独':'獨','狭':'狹','猫':'貓','环':'環','畅':'暢','疗':'療','皱':'皺','盖':'蓋','盘':'盤','着':'著','礼':'禮','离':'離','积':'積','称':'稱','稳':'穩','窝':'窩','竞':'競','笔':'筆','笼':'籠','签':'簽','简':'簡','类':'類','红':'紅','级':'級','纪':'紀','纯':'純','纸':'紙','细':'細','终':'終','绍':'紹','结':'結','绕':'繞','绝':'絕','统':'統','继':'繼','续':'續','绿':'綠','缓':'緩','编':'編','缘':'緣','缝':'縫','网':'網','联':'聯','聪':'聰','肤':'膚','胜':'勝','脑':'腦','脚':'腳','腾':'騰','节':'節','荣':'榮','药':'藥','营':'營','蓝':'藍','虑':'慮','虽':'雖','补':'補','衬':'襯','装':'裝','规':'規','觉':'覺','触':'觸','证':'證','评':'評','识':'識','诉':'訴','词':'詞','试':'試','诚':'誠','误':'誤','诺':'諾','课':'課','调':'調','谈':'談','谎':'謊','谢':'謝','贝':'貝','负':'負','责':'責','败':'敗','货':'貨','购':'購','费':'費','贴':'貼','赏':'賞','赖':'賴','赢':'贏','赶':'趕','跃':'躍','踪':'蹤','软':'軟','较':'較','辆':'輛','辈':'輩','辉':'輝','输':'輸','达':'達','迟':'遲','选':'選','递':'遞','遗':'遺','邮':'郵','邻':'鄰','释':'釋','针':'針','铁':'鐵','铃':'鈴','银':'銀','链':'鏈','错':'錯','镜':'鏡','闻':'聞','队':'隊','际':'際','陆':'陸','随':'隨','隐':'隱','难':'難','雾':'霧','项':'項','顾':'顧','飘':'飄','饮':'飲','饰':'飾','饱':'飽','馆':'館','驾':'駕','骂':'罵','骗':'騙','齐':'齊','齿':'齒','吗':'嗎','哑':'啞','喷':'噴','严':'嚴','丽':'麗','义':'義','亏':'虧','仅':'僅','仪':'儀','优':'優','伟':'偉','传':'傳','伤':'傷','债':'債','偿':'償','儿':'兒','兴':'興','养':'養','内':'內','净':'淨','凉':'涼','减':'減','击':'擊','创':'創','别':'別','剧':'劇','劝':'勸','励':'勵','势':'勢','华':'華','协':'協','卫':'衛','却':'卻','县':'縣','参':'參','叶':'葉','吓':'嚇','坚':'堅','块':'塊','坠':'墜','垫':'墊','壮':'壯','妇':'婦','娱':'娛','婴':'嬰','宝':'寶','宠':'寵','审':'審','宽':'寬','宾':'賓','属':'屬','岂':'豈','帮':'幫','帘':'簾','庆':'慶','广':'廣','强':'強','彻':'徹','恋':'戀','恶':'惡','悬':'懸','惯':'慣','拟':'擬','拦':'攔','拨':'撥','挡':'擋','携':'攜','摆':'擺','摇':'搖','摊':'攤','撑':'撐','敌':'敵','晕':'暈','术':'術','机':'機','杀':'殺','欢':'歡','残':'殘','泼':'潑','济':'濟','涂':'塗','涨':'漲','滚':'滾','滩':'灘','炉':'爐','炼':'煉','烟':'煙'};
 function reelTrad_(v) {
   if (typeof v === 'string') return v.replace(/[一-鿿]/g, ch => REEL_S2T[ch] || ch);
   if (Array.isArray(v)) return v.map(reelTrad_);
@@ -3070,7 +3085,7 @@ function reelTrad_(v) {
 }
 // 腳本排成好複製的文字
 function reelText_(r) {
-  const n = '①②③④⑤⑥⑦⑧⑨⑩';
+  const n = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫';
   const s = v => String(v || '').trim();
   // 最上面先放貼文的標題與說明（標題不含 hashtag；說明的最後一行是 hashtag）
   const hash = /#[^\s#]+/g;
@@ -3090,7 +3105,7 @@ function reelText_(r) {
     ch.forEach(c => out.push('・' + s(c.name) + '：' + s(c.look)));
   }
   out.push('', '━━━━━━━━');
-  r.scenes.slice(0, 10).forEach((x, i) => {
+  r.scenes.slice(0, 12).forEach((x, i) => {   // 腳本是 8 到 12 段，最後一段是循環收尾，不能切掉
     out.push('', (n[i] || (i + 1) + '.') + ' ' + s(x.sec).replace(/-/g, '–') + ' 秒' + (s(x.shot) ? '｜' + s(x.shot) : ''));
     if (s(x.visual)) out.push('畫面：' + s(x.visual));
     if (s(x.line)) out.push('台詞：' + s(x.line));
@@ -3129,7 +3144,7 @@ function addPending_(t, raw) {
   const pend = prop_('ADD_PENDING');
   if (pend) {
     setProp_('ADD_PENDING', '');
-    const menuWord = [].concat.apply([], MENU.concat(MENU_GROUPS, QUICK)).some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === flat);
+    const menuWord = tapWord_(flat);
     if (Number(prop_('ADD_UNTIL')) > Date.now() && !menuWord) {
       if (/^(取消|不用|算了)$/.test(flat)) return { text: '好，不新增。', buttons: MENU };
       return { rewrite: (pend === 'event' ? '新增行程：' : '幫我記下筆記：') + (raw || t) };
@@ -3160,8 +3175,8 @@ function pasteEv_(t, raw) {
   }
   if (!pending) return null;
   setProp_('PASTE_UNTIL', '');
-  const menuWord = [].concat.apply([], MENU.concat(MENU_GROUPS, QUICK)).some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === flat);
-  if (menuWord) return null;
+  const menuWord = tapWord_(flat);
+  if (menuWord || /^🗑/u.test(String(raw || '').trim())) return null;   // 按的是「🗑️ 10/20 15:00 開會」就交給刪除，不要又加一筆
   if (/^(取消|不用|算了)$/.test(flat)) return { text: '好，不加行程。', buttons: MENU };
   const text = pastedBody ? pastedBody.trim() : String(raw || t || '').trim();
   let evs = [];
@@ -3288,7 +3303,7 @@ function settingsMenu_(t, raw) {
   const pend = prop_('SET_PENDING');
   if (pend) {
     setProp_('SET_PENDING', '');
-    const menuWord = [].concat.apply([], MENU.concat(SET_BTNS, QUICK)).some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === flat);
+    const menuWord = tapWord_(flat, SET_BTNS);
     if (Number(prop_('SET_UNTIL')) > Date.now() && !menuWord) {
       if (/^(取消|不改|算了)$/.test(flat)) return { text: '好，不改。', buttons: MENU };
       if (pend === 'case') {
@@ -3392,7 +3407,10 @@ function cardLayout_(c, minH) {
   const build = slide => {
     const req = [];
     let k = 0;
-    req.push({ createImage: { objectId: 'xg_cb_' + slide, url: kitUrl_(S.d + 'card3_bg.jpg'), elementProperties: { pageObjectId: slide,
+    const bgUrl = kitUrl_(S.d + 'card3_bg.jpg');
+    // 底圖讀不到就用純色底，不讓整組圖卡失敗（跟 7 張圖卡同樣做法）
+    if (!kitReachable_(bgUrl)) req.push({ updatePageProperties: { objectId: slide, pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_('#F4EEE2') } } } }, fields: 'pageBackgroundFill.solidFill.color' } });
+    else req.push({ createImage: { objectId: 'xg_cb_' + slide, url: bgUrl, elementProperties: { pageObjectId: slide,
       size: { width: { magnitude: W, unit: 'PT' }, height: { magnitude: H, unit: 'PT' } },
       transform: { scaleX: 1, scaleY: 1, translateX: 0, translateY: 0, unit: 'PT' } } } });
     const place = (w, h, x, yy) => ({ pageObjectId: slide,
@@ -3465,14 +3483,16 @@ function sendCardTg_(chatId) {
   const pngs = cardPngs_(c);
   if (!pngs.length) { tgSend_(chatId, cardErrText_()); return false; }
   const files = [];
+  let bad = 0;
   pngs.forEach((png, i) => {
     try { files.push(saveCard_(png)); } catch (e) { console.error(e); }
     const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendPhoto', {
       method: 'post', muteHttpExceptions: true,
       payload: { chat_id: String(chatId), photo: png, caption: stratHead_() + '｜' + ((c.cards || [])[i] || c).title + (pngs.length > 1 ? '（' + (i + 1) + '/' + pngs.length + '）' : '') },
     });
-    if (res.getResponseCode() !== 200) console.error('Telegram 圖卡傳送失敗：' + res.getContentText());
+    if (res.getResponseCode() !== 200) { bad++; console.error('Telegram 圖卡傳送失敗：' + res.getContentText()); }
   });
+  if (bad) tgSend_(chatId, '有 ' + bad + ' 張圖卡沒傳成功' + (files.length ? '，圖卡已存在雲端硬碟「' + STRAT_FOLDER + '」。' : '，再按一次主題試試看。'));
   igRemember_(files, stratText_(c));   // 按「📤 發社群」就發這組
   return true;
 }
@@ -3761,13 +3781,14 @@ function kitClean_(c, th, k, recent) {
     tags: (Array.isArray(c.tags) ? c.tags : S(c.tags).split(/\s+/)).map(s => S(s).trim()).filter(Boolean)
       .filter(s => !STRAT_NO_TAG.test(s)).map(s => s.charAt(0) === '#' ? s : '#' + s).slice(0, 5),
   };
+  const A = v => Array.isArray(v) ? v : v == null || v === '' ? [] : typeof v === 'string' ? v.split('\n').filter(Boolean) : [v];   // AI 有時把清單寫成一段字，不能讓整份失敗
   const P = c.pdf;   // PDF 手冊（沒寫出來就用 7 張圖卡做 PDF）
   kit.pdf = P && Array.isArray(P.actions) && P.actions.length >= 3 ? {
     kicker: S(P.kicker), title: S(P.title) || series, intro: S(P.intro),
-    before: Object.assign({ title: '', lead: '', points: [], note: null }, P.before || {}),
-    actions: P.actions.slice(0, 3).map(a => Object.assign({ step: '', title: '', lead: '', demo: [], demoNote: '', why: '', practice: '', warn: null }, a)),
-    check: Object.assign({ title: '你最常卡在哪一個', lead: '', items: [], note: null }, P.check || {}),
-    final: Object.assign({ title: '今天就開始的三步', steps: [], close: '' }, P.final || {}),
+    before: Object.assign({ title: '', lead: '', note: null }, P.before || {}, { points: A((P.before || {}).points) }),
+    actions: P.actions.slice(0, 3).map(a => Object.assign({ step: '', title: '', lead: '', demo: [], demoNote: '', why: '', practice: '', warn: null }, a, { demo: A((a || {}).demo) })),
+    check: Object.assign({ title: '你最常卡在哪一個', lead: '', note: null }, P.check || {}, { items: A((P.check || {}).items) }),
+    final: Object.assign({ title: '今天就開始的三步', close: '' }, P.final || {}, { steps: A((P.final || {}).steps) }),
   } : null;
   kit.label = '《' + series + '》（留言「' + keyword + '」）';
   kit.cat2 = stratCat2_(k, kit.cat);
@@ -3986,6 +4007,16 @@ function kitCoverLayout_(kit, s, num, W, H) {
   }, null);
 }
 
+// 內文估算高度超過 maxH 時，字級與段距一起等比縮小（最小七成），不要壓到頁尾
+function kitShrink_(paras, width, maxH) {
+  const units = l => Array.from(l).reduce((u, ch) => u + (/[\x20-\x7e]/.test(ch) ? 0.55 : 1), 0);
+  const list = paras.filter(p => p && String(p.t || '') !== '');
+  const high = k => list.reduce((h, p) => h + (p.above || 0) * k + String(p.t).replace(/\*\*|~~/g, '').split('\n')
+    .reduce((n, l) => n + Math.max(1, Math.ceil(units(l) * p.size * k / width)), 0) * p.size * k * (p.ls || 140) / 100 * 1.04, 0);
+  let k = 1;
+  while (k > 0.7 && high(k) > maxH) k -= 0.03;
+  return k === 1 ? list : list.map(p => Object.assign({}, p, { size: Math.round(p.size * k * 10) / 10, above: (p.above || 0) * k }));
+}
 // PDF 實作手冊（A4 直式 595×842）
 // 2026-10-18 重排：封面字體放大、整體置中；內頁所有文字置中，標題與段落對齊同一中線
 function kitPdfLayouts_(kit) {
@@ -4000,12 +4031,12 @@ function kitPdfLayouts_(kit) {
     kitText_(req, slide, slide + '_sm', [X, 54, TW, 26], [{ t: small, size: 16, bold: true, color: C.gold, font: 'Noto Sans TC', align: 'CENTER' }], 'MIDDLE');
     kitText_(req, slide, slide + '_hd', [X, 84, TW, 84], [{ t: title, size: 36, bold: true, color: C.ink, align: 'CENTER', ls: 120 }], 'MIDDLE');
     kitRect_(req, slide, slide + '_rule', MID - 45, 176, 90, 1.5, C.gold);
-    kitText_(req, slide, slide + '_bd', [X, 196, TW, 586], paras, 'TOP');
+    kitText_(req, slide, slide + '_bd', [X, 196, TW, 586], kitShrink_(paras, TW - 15, 572), 'TOP');
     kitText_(req, slide, slide + '_ft', [X, 788, TW, 24], [{ t: cardBy_() + '　　' + ('0' + n).slice(-2), size: 11, color: C.mute, font: 'Noto Sans TC', align: 'CENTER' }], 'MIDDLE');
     return req;
   } });
   const pts = list => [].concat.apply([], (list || []).map((x, i) => [
-    { t: '0' + (i + 1) + '　' + (x.h || ''), size: 21, bold: true, color: C.ink, align: 'CENTER', above: 20 }, txt(x.p, { ls: 155, above: 4 })]));
+    { t: '0' + (i + 1) + '　' + (typeof x === 'string' ? x : x.h || ''), size: 21, bold: true, color: C.ink, align: 'CENTER', above: 20 }, txt(x.p, { ls: 155, above: 4 })]));
   const L = [];
   // 封面：字體放大（標題最大 92），整頁置中
   L.push({ W: W, H: H, build: slide => {
@@ -4138,7 +4169,7 @@ function kitLine_(to) {
     const url = 'https://lh3.googleusercontent.com/d/' + f.getId();
     return { type: 'image', originalContentUrl: url, previewImageUrl: url };
   });
-  const send = msgs => lineApi_('push', { to: to, messages: msgs }, { allow: true });
+  const send = msgs => lineApi_('push', { to: to, messages: msgs }, { allow: true, noFallback: true });   // 失敗時下面會把整組改傳 Telegram，不要重複送
   let code = imgs.length ? send(imgs.slice(0, 5)) : 200;
   if (code === 200) code = send(withQuick_(imgs.slice(5).concat([{ type: 'text', text: (stratHead_() + '｜' + kit.cat2 + '\n\n' + postText_(kit)).slice(0, 5000) },
     { type: 'text', text: kitDoneText_(kit, r) }]).slice(0, 5), [[KIT_BTN, STRAT_SWITCH]].concat(igReady_() ? [[IG_BTN]] : [], MENU)));
@@ -4166,7 +4197,7 @@ function kitTgSend_(chatId, kit, r) {
     const payload = { chat_id: String(chatId), media: JSON.stringify(r.pngs.map((p, i) => ({ type: 'photo', media: 'attach://p' + i, caption: i ? '' : '📕 《' + kit.series + '》' }))) };
     r.pngs.forEach((p, i) => { payload['p' + i] = p; });
     const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendMediaGroup', { method: 'post', muteHttpExceptions: true, payload: payload });
-    if (res.getResponseCode() !== 200) console.error('Telegram 7 張圖卡失敗：' + res.getContentText());
+    if (res.getResponseCode() !== 200) { console.error('Telegram 7 張圖卡失敗：' + res.getContentText()); tgSend_(chatId, '7 張圖卡沒傳成功' + (r.files.length ? '，已存在雲端硬碟「' + KIT_FOLDER + '」。' : '，再按一次主題試試看。')); }
   }
   if (r.pdf) {
     const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendDocument', { method: 'post', muteHttpExceptions: true,
@@ -4225,7 +4256,7 @@ function migrateOldCases_(ss, sh) {
     if (sh.getLastRow() > 1) sh.getRange(2, 10, sh.getLastRow() - 1, 1).getValues().forEach(r => { if (r[0]) have[r[0]] = 1; });
     const rows = old.getRange(2, 1, old.getLastRow() - 1, 6).getValues()
       .filter(r => (r[2] || r[3]) && !(r[2] && have[r[2]]))
-      .map(r => [r[0], '其他', String(r[1] || 'photo'), '', '', String(r[3] || ''), String(r[4] || '').slice(0, 300), '', String(r[5] || ''), String(r[2] || '')])
+      .map(r => [r[0], '其他', String(r[1] || 'photo'), '', '', String(r[3] || ''), String(r[4] || '').slice(0, 300), '', String(r[5] || ''), String(r[2] || ''), ''])   // 要跟 CASE_HEAD 一樣 11 欄，少一欄會整批寫不進去
       .sort((a, b) => (b[0] instanceof Date ? b[0].getTime() : 0) - (a[0] instanceof Date ? a[0].getTime() : 0));
     if (rows.length) {
       const last = sh.getLastRow();
@@ -4613,7 +4644,7 @@ function caseFind_(t, raw) {
   const pend = prop_('CASE_FIND');
   if (pend) {
     setProp_('CASE_FIND', '');
-    const menuWord = [].concat.apply([], MENU.concat(MENU_GROUPS, QUICK)).some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === flat);
+    const menuWord = tapWord_(flat);
     if (Number(prop_('CASE_FIND_UNTIL')) > Date.now() && !menuWord && !/^查詢案例/.test(flat)) {
       if (/^(取消|不用|算了)$/.test(flat)) return { text: '好，不找了。', buttons: MENU };
       q = String(raw || t).trim();
@@ -4672,7 +4703,7 @@ function caseBubble_(c) {
     styles: { body: { backgroundColor: '#FBF8F2' }, footer: { backgroundColor: '#FBF8F2' } },
     body: { type: 'box', layout: 'vertical', paddingAll: '16px', spacing: 'sm', contents: [
       { type: 'text', text: [c.type === 'text' ? TEXT_CAT : c.cat, KIND[c.type] || '', day].filter(Boolean).join(' · '), size: 'xxs', color: '#B08D57', weight: 'bold' },
-      { type: 'text', text: String(c.summary || c.text || '（沒有說明）').replace(/\s+/g, ' ').slice(0, 80), size: 'sm', weight: 'bold', color: '#2A2118', wrap: true, maxLines: 3 },
+      { type: 'text', text: String(c.summary || c.text || '').replace(/\s+/g, ' ').trim().slice(0, 80) || '（沒有說明）', size: 'sm', weight: 'bold', color: '#2A2118', wrap: true, maxLines: 3 },
     ].concat(tags ? [{ type: 'text', text: '🏷️ ' + tags, size: 'xxs', color: '#9A8B74', wrap: true, maxLines: 2 }] : []) },
     footer: { type: 'box', layout: 'horizontal', spacing: 'sm', paddingAll: '12px', paddingTop: '0px', contents: [{
       type: 'box', layout: 'horizontal', justifyContent: 'center', paddingAll: '10px', cornerRadius: '10px', flex: 1,
@@ -4698,7 +4729,7 @@ function caseEdit_(t, raw) {
   const pend = prop_('CASE_EDIT');
   if (pend) {
     setProp_('CASE_EDIT', '');
-    const menuWord = [].concat.apply([], MENU.concat(MENU_GROUPS, QUICK)).some(b => b.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, '') === flat);
+    const menuWord = tapWord_(flat);
     if (Number(prop_('CASE_EDIT_UNTIL')) > Date.now() && !menuWord && !/^改說明/.test(flat)) {
       if (/^(取消|不改|算了)$/.test(flat)) return { text: '好，不改。', buttons: MENU };
       const c = allCases_().find(x => caseKey_(x) === pend);
@@ -4756,16 +4787,17 @@ function shareCase_(key) {
   if (c.type === 'text') return words || '（這則沒有內容）';
   if (CURRENT_TG_CHAT_) { sendTgCase_(CURRENT_TG_CHAT_, c); return '📤 已傳在上面，長按就能轉傳。'; }
   const d = caseDrive_(c);
+  const kind = { photo: '圖片', document: '檔案' }[c.type] || '影片';
   if (!d) {   // 超過 20MB：Telegram 不讓機器人下載，LINE 拿不到 → 直接傳到主人的 Telegram（使用者 2026-10-16：太大也沒連結）
     const tg = prop_('TG_OWNER_CHAT_ID');
     if (tg && prop_('TELEGRAM_BOT_TOKEN')) {
       try {
         const r = JSON.parse(sendTgCase_(tg, c) || '{}');
-        if (r.ok) return '📤 這支' + (c.type === 'photo' ? '圖片' : '影片') + '超過 20MB，LINE 傳不了，已經傳到你的 Telegram 小乖了。\n\n打開 Telegram → 長按這支' + (c.type === 'photo' ? '圖片' : '影片')
+        if (r.ok) return '📤 這個' + kind + (c.type === 'document' ? '' : '超過 20MB，') + 'LINE 傳不了，已經傳到你的 Telegram 小乖了。\n\n打開 Telegram → 長按這個' + kind
           + ' →「分享」就能轉到 LINE，或「存到相簿」再從 LINE 傳。' + (words ? '\n\n' + words : '');
       } catch (e) { console.error('大檔改傳 Telegram 失敗：' + e.message); }
     }
-    return '這個檔案超過 20MB，LINE 傳不了，Telegram 也沒送成功。請到 Telegram 跟小乖說「見證案例」找這一則，長按就能分享。';
+    return '這個' + kind + (c.type === 'document' ? '' : '超過 20MB，') + 'LINE 傳不了，Telegram 也沒送成功。請到 Telegram 跟小乖說「見證案例」找這一則，長按就能分享。';
   }
   if (TALK_MODE_) { TALK_CASES_ = [talkCase_(c, d)]; return '① 按「看' + (c.type === 'photo' ? '圖片' : '影片') + '」確認內容\n② 按「分享到 LINE」\n③ 選要傳給誰，按「傳送」'; }
   CASE_LINE_ = [lineCaseMsg_(c, d)];
@@ -6787,7 +6819,7 @@ function newDeck_(W, H) {
 
 // 把整組繪圖指令等比縮放（位置、大小、字級、欄寬列高），再平移 ox, oy
 function scaleReq_(reqs, sc, ox, oy) {
-  const SIZE_KEYS = { width: 1, height: 1, fontSize: 1, columnWidth: 1, minRowHeight: 1 };
+  const SIZE_KEYS = { width: 1, height: 1, fontSize: 1, columnWidth: 1, minRowHeight: 1, spaceAbove: 1, indentStart: 1, indentFirstLine: 1 };
   const walk = (o, key) => {
     if (Array.isArray(o)) return o.forEach(v => walk(v, key));
     if (!o || typeof o !== 'object') return;
@@ -8842,4 +8874,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'ac09796'; }
+function gasStampCode_() { return 'a094e24'; }
