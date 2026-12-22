@@ -11,6 +11,7 @@ const PDL_SHEET_ = 'PDF總整理';
 const PDL_VER_ = '版本 v2 · 2026-12-22';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 200000;        // 單份全文的上限（字）
+const PDL_MIN_TEXT_ = 20;               // 全文少於這個字數視為沒有文字：不存、不產生重點
 const PDL_SUMMARY_IN_ = 40000;       // 產生重點時最多送進 AI 的字數
 const PDL_BUDGET_MS_ = 4 * 60 * 1000;
 const PDL_SUMMARY_MS_ = 90 * 1000;   // 重點產生的時間上限（與抽取分開計算）
@@ -211,7 +212,7 @@ function pdlSync_(budgetMs) {
     try {
       const t = pdlText_(r.f);
       // 抽到的是空字串：不能當成「已整理」（下一輪會被判成沒抽過，一直重抽、狀態又被改回待抽取）。記成失敗，檔案改過才會再抽。
-      if (!String(t || '').trim()) throw new Error('沒有文字（可能是掃描檔，或 Drive 無法辨識）');
+      if (String(t || '').trim().length < PDL_MIN_TEXT_) throw new Error('沒有文字（可能是掃描檔，或 Drive 無法辨識）');
       try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); }
       r.full = t; r.text = pdlPreview_(t); r.ok = true; r.needText = false; r.status = '已整理（' + now + '）';
       extracted++;
@@ -225,6 +226,8 @@ function pdlSync_(budgetMs) {
   const sumStart = Date.now();
   for (const r of rows) {
     if (!r.ok || r.summary) continue;
+    // 內文太短或是空的，不交給 AI 產生重點（否則會編出看起來不相干的內容）
+    if (String(r.full || r.text || '').trim().length < PDL_MIN_TEXT_) { r.summary = '（沒有文字，無法產生重點）'; continue; }
     if (!budgetMs || Date.now() - sumStart > PDL_SUMMARY_MS_ || Date.now() > started + PDL_SUMMARY_DEADLINE_) break;
     r.summary = pdlSummary_((r.full || r.text).slice(0, PDL_SUMMARY_IN_));
     summaries++;
