@@ -809,38 +809,6 @@ function handleLine_(ev) {
   if (!owner) return;          // 還沒綁定時也不回提示：主人直接傳「綁定 同步密碼」即可
   if (uid !== owner) return;   // 只回主人，其他人不回應
 
-  // 2026-12-22 診斷：LINE 語音卡住沒聲音。打「語音測試」一次回 3 段短音：
-  // 1 m4a（GitHub）、2 mp3（GitHub）、3 小乖語音 mp3（雲端硬碟），看哪段能播就知道是格式還是雲端硬碟的問題
-  if (/^語音測試$/.test(text)) {
-    const base = 'https://yb131419.github.io/Tezhu/voice-test/';
-    const audios = [
-      { type: 'audio', originalContentUrl: base + 'test.m4a', duration: 3000 },
-      { type: 'audio', originalContentUrl: base + 'test.mp3', duration: 3000 },
-    ].concat(lineVoice_('第三段，雲端硬碟的語音測試。'));
-    return reply_(ev.replyToken, '🔧 語音測試：上面依序是\n1️⃣ m4a 短音（GitHub，低音）\n2️⃣ mp3 短音（GitHub，高音）\n3️⃣ 小乖語音 mp3（雲端硬碟）\n每段都按播放，跟我說哪幾段有聲音。', audios, true);
-  }
-
-  // 2026-12-22 診斷第二輪：第一輪 GitHub 的 m4a、mp3 都能播，雲端硬碟的小乖語音卡住。
-  // 打「語音測試2」回 4 段：1 小乖語音原檔放 GitHub；2–4 能播的 mp3 放雲端硬碟，用三種不同網址
-  if (/^語音測試2$/.test(text)) {
-    const base = 'https://yb131419.github.io/Tezhu/voice-test/';
-    const audios = [{ type: 'audio', originalContentUrl: base + 'gptaudio.mp3', duration: 3768 }];
-    try {
-      const it = DriveApp.getFoldersByName(VOICE_FOLDER);
-      const folder = it.hasNext() ? it.next() : DriveApp.createFolder(VOICE_FOLDER);
-      const blob = UrlFetchApp.fetch(base + 'test.mp3').getBlob().setContentType('audio/mpeg').setName('語音測試_' + Date.now() + '.mp3');
-      const f = folder.createFile(blob);
-      f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      const id = f.getId();
-      [
-        'https://drive.usercontent.google.com/download?id=' + id + '&export=download',
-        'https://drive.google.com/uc?export=download&id=' + id,
-        'https://lh3.googleusercontent.com/d/' + id,
-      ].forEach(u => audios.push({ type: 'audio', originalContentUrl: u, duration: 3000 }));
-    } catch (e) { console.error('語音測試2 失敗：' + e.message); }
-    return reply_(ev.replyToken, '🔧 語音測試2：上面依序是\n1️⃣ 小乖的語音原檔（放 GitHub）\n2️⃣ 高音短音（雲端硬碟，現在用的網址）\n3️⃣ 高音短音（雲端硬碟，第二種網址）\n4️⃣ 高音短音（雲端硬碟，第三種網址）\n每段都按播放，跟我說哪幾段有聲音。', audios, true);
-  }
-
   const ytLine = ytsumUrl_(text);   // 貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
   if (ytLine) return ytsumLine_(ev.replyToken, uid, ytLine);
 
@@ -5715,10 +5683,9 @@ function replyOrPush_(uid, replyToken, msg, extra, menu) {
   return code;
 }
 // 語音回覆另外用推播送（使用者 2026-12-22 選的做法；每則語音用 1 則推播額度，失敗就算了，文字已經送出）
-function lineVoiceLater_(uid, ans) {
-  const v = lineVoice_(ans);
-  if (v.length) lineApi_('push', { to: uid, messages: v }, { allow: true, tier: 'must', noFallback: true });
-}
+// 2026-12-22 測試結果：LINE 播不了雲端硬碟上的音檔（三種網址都卡住，同一個檔放 GitHub 就能播）。
+// 使用者選「LINE 只回文字」：LINE 不再送語音（也不用推播額度），語音只在 Telegram
+function lineVoiceLater_(uid, ans) { return; }
 // LINE 快速回覆的按鈕列（已經過 quick_）轉成 items，最多 13 個
 function lineItems_(rows) {
   return capMenu_([].concat.apply([], rows || []), 13).map(lineQuick_);
