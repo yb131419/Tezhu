@@ -803,6 +803,17 @@ function handleLine_(ev) {
   if (!owner) return;          // 還沒綁定時也不回提示：主人直接傳「綁定 同步密碼」即可
   if (uid !== owner) return;   // 只回主人，其他人不回應
 
+  // 2026-12-22 診斷：LINE 語音卡住沒聲音。打「語音測試」一次回 3 段短音：
+  // 1 m4a（GitHub）、2 mp3（GitHub）、3 小乖語音 mp3（雲端硬碟），看哪段能播就知道是格式還是雲端硬碟的問題
+  if (/^語音測試$/.test(text)) {
+    const base = 'https://yb131419.github.io/Tezhu/voice-test/';
+    const audios = [
+      { type: 'audio', originalContentUrl: base + 'test.m4a', duration: 3000 },
+      { type: 'audio', originalContentUrl: base + 'test.mp3', duration: 3000 },
+    ].concat(lineVoice_('第三段，雲端硬碟的語音測試。'));
+    return reply_(ev.replyToken, '🔧 語音測試：上面依序是\n1️⃣ m4a 短音（GitHub，低音）\n2️⃣ mp3 短音（GitHub，高音）\n3️⃣ 小乖語音 mp3（雲端硬碟）\n每段都按播放，跟我說哪幾段有聲音。', audios, true);
+  }
+
   const ytLine = ytsumUrl_(text);   // 貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
   if (ytLine) return ytsumLine_(ev.replyToken, uid, ytLine);
 
