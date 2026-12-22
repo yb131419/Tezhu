@@ -2185,7 +2185,7 @@ function socCardReport_body(test, opt) {
   let png = null;
   try { png = layoutPng_(socCardLayout_(rows, title), '全平台發佈回報_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd_HHmm') + '.png'); } catch (e) { console.error('圖卡失敗：' + e); }
   const owner = prop_('OWNER_USER_ID'), tg = prop_('TG_OWNER_CHAT_ID');
-  if (owner) {
+  if (owner && !(tg && lineQuotaExhausted_())) {   // LINE 額度用完就只走 Telegram，不要兩份
     try {
       if (!png) throw new Error('沒有圖卡');
       const u = shenCardUrl_(png);

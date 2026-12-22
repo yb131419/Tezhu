@@ -150,10 +150,12 @@ function socXhsFromMuse_(files) {
     if (name.indexOf('小紅書') >= 0) plats.push('xhs');
     if (/tiktok|tk/i.test(name)) plats.push('tk');
     if (!plats.length) return;   // 不是平台回報（例如 PDF 總整理、股市、海巡）就不記
-    const fail = /發布失敗|存草稿失敗|未成功|結論[：:][^\n]*失敗/.test(body);
-    const ok = !fail && /已發布|發布成功|已存草稿|存草稿成功/.test(body);
+    // 2026-12-22 起改成「排定公開」：回報格式「已排定（是／否）：是」，或「已存在」（之前就排好了）
+    const fail = /發布失敗|存草稿失敗|排定失敗|未成功|已排定\s*(?:（是[／/]否）)?\s*[：:]\s*否|結論[：:][^\n]*失敗/.test(body);
+    const sched = /已排定\s*(?:（是[／/]否）)?\s*[：:]\s*是|已排定(?!\s*(?:（是|[：:]))|已存在/.test(body);
+    const ok = !fail && (sched || /已發布|發布成功|已存草稿|存草稿成功/.test(body));
     const s = fail ? 'fail' : ok ? 'ok' : 'wait';
-    plats.forEach(p => socLog_(p, name, s, s === 'ok' ? (/已發布|發布成功/.test(body) ? '已發布' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理'));
+    plats.forEach(p => socLog_(p, name, s, s === 'ok' ? (/已發布|發布成功/.test(body) ? '已發布' : sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理'));
   });
 }
 
