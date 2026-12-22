@@ -4958,12 +4958,43 @@ function withVoice_(said, ans) {
 // Whisper 在沒人講話、只有噪音或電視聲時，常會寫出字幕式的句子（例如「字幕志願者」「謝謝觀看」），或照抄提示詞。
 // 這種結果不能當成使用者說的話，回傳空字串，當作沒聽清楚（2026-10-25 使用者回報沒說的話被記進行程）。
 const VOICE_GHOST_ = /志願者|Amara|謝謝觀看|感謝收看|不吝點贊|常用指令|以下是繁體中文|不代表本台|本台立場|字幕由|歡迎訂閱|下集見/;
+// 2026-12-22 使用者選「現在換」：whisper-1 在 2027-02-26 停用，改用 gpt-transcribe。
+// gpt-transcribe 只回 json（沒有 segments），聽不出語言時 languages 是空陣列 → 當作沒聽清楚。
+// 新模型失敗時，2/26 前退回 whisper-1。
+const STT_MODEL_ = 'gpt-transcribe';
+const STT_OLD_END_ = new Date('2027-02-26T00:00:00+08:00');
+const STT_PROMPT_ = '以下是繁體中文（台灣）的語音。常用指令：試算、軍師、智囊軍師、今天行程、今天有什麼行程、行程、查看持倉、持倉、查詢案例、我的待辦、我的筆記、本機找、上網找、案例分類、對話頁、選單、說明、打開LINE、導航到、打電話給、幫我記。';
 function transcribe_(blob, filename) {
   usageAdd_('語音轉文字', 'OpenAI次數', 1);
+  let model = prop_('VOICE_MODEL') || STT_MODEL_;
+  if (model === 'whisper-1') model = STT_MODEL_;   // 舊設定也換成新模型（whisper-1 只當備援）
+  if (model !== 'whisper-1') {
+    try { return transcribeNew_(blob, filename, model); }
+    catch (e) {
+      console.error('gpt-transcribe 失敗：' + e.message);
+      if (new Date() >= STT_OLD_END_) throw e;
+    }
+  }
+  return transcribeWhisper_(blob, filename);
+}
+function transcribeNew_(blob, filename, model) {
   const res = netFetch_('https://api.openai.com/v1/audio/transcriptions', {
     method: 'post', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
-    payload: { file: blob.setName(filename), model: prop_('VOICE_MODEL') || 'whisper-1', language: 'zh', response_format: 'verbose_json', prompt: '以下是繁體中文（台灣）的語音。常用指令：試算、軍師、智囊軍師、今天行程、今天有什麼行程、行程、查看持倉、持倉、查詢案例、我的待辦、我的筆記、本機找、上網找、案例分類、對話頁、選單、說明、打開LINE、導航到、打電話給、幫我記。' },
+    payload: { file: blob.copyBlob().setName(filename), model: model, 'languages[]': 'zh', response_format: 'json', prompt: STT_PROMPT_ },
+  });
+  if (res.getResponseCode() !== 200) throw new Error('語音辨識失敗（' + res.getResponseCode() + '）' + res.getContentText().slice(0, 160));
+  const j = JSON.parse(res.getContentText());
+  if (Array.isArray(j.languages) && !j.languages.length) return '';   // 聽不出有人說話
+  const text = voiceText_(j.text);
+  if (text.length < 2 || VOICE_GHOST_.test(text)) return '';
+  return text;
+}
+function transcribeWhisper_(blob, filename) {
+  const res = netFetch_('https://api.openai.com/v1/audio/transcriptions', {
+    method: 'post', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
+    payload: { file: blob.setName(filename), model: 'whisper-1', language: 'zh', response_format: 'verbose_json', prompt: STT_PROMPT_ },
   });
   if (res.getResponseCode() !== 200) throw new Error('語音辨識失敗（' + res.getResponseCode() + '）');
   const j = JSON.parse(res.getContentText());
