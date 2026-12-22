@@ -3,9 +3,11 @@
 //   1. 雲端「影片總結媒體類型對照.json」：{ "類型": { "<檔案ID>": "影片|圖文|其他" } }，人工核對過的
 //   2. 小莫的「影片總結新資料回流.json」：資料[].標題＋媒體類型（影片內容／圖文內容／待分類），用標題對檔名
 //   3. PDF 內文的「媒體類型：影片內容」這一行
+//   0. 檔名是「影片總結日報」「每日彙整」的整批報表，一律放「其他」，不是單篇
 //   都沒有就放「待確認」，不猜。小莫補好標註後，下一次同步會自動歸位。
 // 對照檔含私人內容的標題，只放雲端，不寫進公開的 GitHub 倉庫。
 const PDM_CAT_RE_ = /^14-影片總結/;
+const PDM_DAILY_RE_ = /影片總結日報|每日彙整/;
 const PDM_MAP_NAME_ = '影片總結媒體類型對照.json';
 const PDM_MUSE_NAME_ = '影片總結新資料回流.json';
 const PDM_CATS_ = { '影片': '14-1 影片總結', '圖文': '14-2 圖文總結', '待確認': '14-3 總結待確認', '其他': '14-4 日報舊版其他' };
@@ -45,6 +47,7 @@ function pdmLoad_() {
 function pdmClassify_(file, text, maps) {
   const own = maps.byId[file.id];
   if (own && PDM_CATS_[own]) return own;
+  if (PDM_DAILY_RE_.test(file.name)) return '其他';
   const k = pdmKey_(file.name);
   const t = maps.byTitle[k] || maps.byTitle[k.replace(/^\d{1,3}/, '').replace(/20\d{6}$/, '')];   // 檔名可能帶編號與日期
   if (t === '影片' || t === '圖文') return t;
