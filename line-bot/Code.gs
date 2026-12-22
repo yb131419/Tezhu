@@ -820,6 +820,27 @@ function handleLine_(ev) {
     return reply_(ev.replyToken, '🔧 語音測試：上面依序是\n1️⃣ m4a 短音（GitHub，低音）\n2️⃣ mp3 短音（GitHub，高音）\n3️⃣ 小乖語音 mp3（雲端硬碟）\n每段都按播放，跟我說哪幾段有聲音。', audios, true);
   }
 
+  // 2026-12-22 診斷第二輪：第一輪 GitHub 的 m4a、mp3 都能播，雲端硬碟的小乖語音卡住。
+  // 打「語音測試2」回 4 段：1 小乖語音原檔放 GitHub；2–4 能播的 mp3 放雲端硬碟，用三種不同網址
+  if (/^語音測試2$/.test(text)) {
+    const base = 'https://yb131419.github.io/Tezhu/voice-test/';
+    const audios = [{ type: 'audio', originalContentUrl: base + 'gptaudio.mp3', duration: 3768 }];
+    try {
+      const it = DriveApp.getFoldersByName(VOICE_FOLDER);
+      const folder = it.hasNext() ? it.next() : DriveApp.createFolder(VOICE_FOLDER);
+      const blob = UrlFetchApp.fetch(base + 'test.mp3').getBlob().setContentType('audio/mpeg').setName('語音測試_' + Date.now() + '.mp3');
+      const f = folder.createFile(blob);
+      f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const id = f.getId();
+      [
+        'https://drive.usercontent.google.com/download?id=' + id + '&export=download',
+        'https://drive.google.com/uc?export=download&id=' + id,
+        'https://lh3.googleusercontent.com/d/' + id,
+      ].forEach(u => audios.push({ type: 'audio', originalContentUrl: u, duration: 3000 }));
+    } catch (e) { console.error('語音測試2 失敗：' + e.message); }
+    return reply_(ev.replyToken, '🔧 語音測試2：上面依序是\n1️⃣ 小乖的語音原檔（放 GitHub）\n2️⃣ 高音短音（雲端硬碟，現在用的網址）\n3️⃣ 高音短音（雲端硬碟，第二種網址）\n4️⃣ 高音短音（雲端硬碟，第三種網址）\n每段都按播放，跟我說哪幾段有聲音。', audios, true);
+  }
+
   const ytLine = ytsumUrl_(text);   // 貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
   if (ytLine) return ytsumLine_(ev.replyToken, uid, ytLine);
 
