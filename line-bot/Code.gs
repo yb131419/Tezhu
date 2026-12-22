@@ -5589,16 +5589,19 @@ function lineApi_(kind, payload, opts) {
     code = res.getResponseCode();
     if (code === 409) code = 200;
   }
-  if (kind === 'push') usageAdd_('LINE推播', 'LINE則數', 1);   // 2026-12-21 用量查詢：每次主動推播記一則
+  if (kind === 'push') { usageAdd_('LINE推播', 'LINE則數', lineMsgCount_(payload)); }   // 2026-12-21 用量查詢：每次主動推播記一則
   if (code !== 200) console.error('LINE ' + kind + ' 失敗：' + res.getContentText());
   // 2026-12-22 LINE 額度用完或推送失敗：彥彬本人的訊息改由 Telegram 送出（同一則只送一次；已經會另外送 Telegram 的呼叫用 noFallback 略過）
   const tgOwner = prop_('TG_OWNER_CHAT_ID');
   if (kind === 'push' && code !== 200 && !(opts && opts.noFallback) && payload && payload.to === prop_('OWNER_USER_ID') && tgOwner && prop_('TELEGRAM_BOT_TOKEN')) {
     try { tgSend_(tgOwner, lineFallbackText_(payload)); } catch (e) { console.error('Telegram 備援失敗：' + e); }
   }
-  if (kind === 'push' && code === 200) { lineQuotaCount_(); usageSyncLineQuota_(); }   // 記額度；每小時最多一次寫進「LINE用量」分頁
+  if (kind === 'push' && code === 200) { lineQuotaCount_(lineMsgCount_(payload)); usageSyncLineQuota_(); }   // 記額度；每小時最多一次寫進「LINE用量」分頁
   return code;
 }
+
+// LINE 額度是「每則訊息」計算：一次推播含幾則 message 就算幾則
+function lineMsgCount_(payload) { return Math.max(1, ((payload && payload.messages) || []).length); }
 
 // LINE 送不出去時，把內容轉成 Telegram 文字（圖卡只留說明）
 function lineFallbackText_(payload) {

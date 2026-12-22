@@ -110,9 +110,9 @@ function lineQuotaCache_() {
   }
   return c;
 }
-function lineQuotaCount_() {
+function lineQuotaCount_(n) {
   const c = lineQuotaCache_();
-  c.used = (Number(c.used) || 0) + 1;
+  c.used = (Number(c.used) || 0) + (Number(n) || 1);
   setProp_('LINE_QUOTA_CACHE', JSON.stringify(c));
 }
 // 剩下的額度夠不夠撐到月底：每天至少留 3 則給重要通知（每日回報、失敗、需要決定的事），再多留 5 則緩衝
