@@ -18,6 +18,39 @@ const PDL_ASK_MS_ = 30 * 1000;       // 問答讀全文的時間上限
 const PDL_FAIL_TAG_ = '·v2';         // 失敗標記的版本；改抽取方式時加一版，讓舊的失敗自動重抽
 const PDL_TICK = 'pdlTick';          // 觸發器要叫的函式名稱（必須跟下面的 function pdlTick 一樣）
 const PDL_TICK_OLD_ = 'pdfLibTick';  // 2026-12-21 曾用錯名字，清掉這種殘留的觸發器
+const PDL_ORPHAN_GRACE_MS_ = 24 * 60 * 60 * 1000;   // 孤兒全文檔要連續這麼久都找不到才移到垃圾桶
+const PDL_SELFTEST_TAG_ = 'selftest-2026-12-22';    // 自我測試的版本標記：改這個字串，下一次同步就會再跑一次
+const PDL_SELFTEST_Q_ = '封面標題怎麼寫';
+
+// 第一次找不到的時間紀錄（{ '<檔案ID>.txt': 毫秒 }），存在指令碼屬性裡，只有程式讀寫
+function pdlLoadMissing_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PDL_MISSING') || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function pdlSaveMissing_(obj) {
+  PropertiesService.getScriptProperties().setProperty('PDL_MISSING', JSON.stringify(obj));
+}
+
+// 部署後自動跑一次「搜全文」與「問小乖」，結果寫在試算表 K 欄（K1 是版本標記，K2 是結果），方便查證
+function pdlSelfTestOnce_(sh) {
+  try {
+    if (String(sh.getRange(1, 11).getValue()) === PDL_SELFTEST_TAG_) return;
+    sh.getRange(1, 11).setValue(PDL_SELFTEST_TAG_);
+    const at = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+    const t0 = Date.now();
+    let search = '搜全文：未跑', ask = '問小乖：未跑';
+    try {
+      const s = pdlSearch_('封面');
+      search = '搜全文：成功，找到 ' + (s.total || 0) + ' 份' + (s.hits && s.hits[0] ? '，第一份《' + s.hits[0].name + '》' : '');
+    } catch (e) { search = '搜全文：失敗（' + String(e && e.message || e).slice(0, 120) + '）'; }
+    try {
+      const a = pdlAsk_(PDL_SELFTEST_Q_);
+      const src = (a.sources || []).slice(0, 3).map(x => '[' + x.n + '] ' + x.name).join('；');
+      ask = '問小乖：成功，出處 ' + (src || '無') + '，回答：' + String(a.answer || '').replace(/\s+/g, ' ').slice(0, 100);
+    } catch (e) { ask = '問小乖：失敗（' + String(e && e.message || e).slice(0, 120) + '）'; }
+    sh.getRange(2, 11).setValue('自我測試 ' + at + '（耗時 ' + Math.round((Date.now() - t0) / 1000) + ' 秒）・' + search + '・' + ask);
+  } catch (e) { console.error('pdl 自我測試失敗：' + e); }
+}
 
 function pdlSheet_() {
   const ss = ss_();
@@ -178,18 +211,27 @@ function pdlSync_(budgetMs) {
     if (Date.now() - started > (budgetMs || 0)) break;
     r.summary = pdlSummary_((r.full || r.text).slice(0, PDL_SUMMARY_IN_));
   }
-  // 孤兒全文檔：PDF 已不在資料夾（移走、刪除、換了 ID）的 .txt 移到垃圾桶，問答與搜尋只看目前清單內的檔案
+  // 孤兒全文檔：PDF 不在資料夾（可能是小莫搬檔時暫時不在）→ 先記下第一次找不到的時間，連續一天都找不到才移到垃圾桶
   // 只有列出的 PDF 不是空的才做，避免清單異常時誤刪
   if (files.length) {
+    const missing = pdlLoadMissing_();
     const live = {};
     files.forEach(f => { live[f.id + '.txt'] = true; });
     Object.keys(txtMap).forEach(name => {
-      if (!live[name]) { try { DriveApp.getFileById(txtMap[name]).setTrashed(true); } catch (e) { console.error('pdl 孤兒全文移除失敗（' + name + '）：' + e); } }
+      if (live[name]) { delete missing[name]; return; }
+      if (!missing[name]) { missing[name] = Date.now(); return; }
+      if (Date.now() - missing[name] >= PDL_ORPHAN_GRACE_MS_) {
+        try { DriveApp.getFileById(txtMap[name]).setTrashed(true); delete missing[name]; }
+        catch (e) { console.error('pdl 孤兒全文移除失敗（' + name + '）：' + e); }
+      }
     });
+    pdlSaveMissing_(missing);
   }
   const kept = rows.filter(r => r.ok && r.keptFromSheet).length;
   const fresh = rows.filter(r => r.ok && !r.keptFromSheet).length;
-  sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・更新於 ' + now);
+  const okN = rows.filter(r => r.ok).length;
+  const fullN = rows.filter(r => r.ok && txtMap[r.f.id + '.txt']).length;   // 已有全文檔的份數
+  sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・全文已存 ' + fullN + ' 份、缺 ' + (okN - fullN) + ' 份・更新於 ' + now);
   const values = rows.map(r => [r.f.cat, r.f.name, Utilities.formatDate(new Date(Date.parse(r.f.mod)), TZ, 'yyyy-MM-dd HH:mm'), r.f.url, r.f.id,
     String(Date.parse(r.f.mod)), r.text, r.status || '待抽取', r.summary || '']);
   const last = Math.max(sh.getLastRow(), 3);
@@ -199,6 +241,7 @@ function pdlSync_(budgetMs) {
     if (sh.getMaxRows() < 2 + values.length) sh.insertRowsAfter(sh.getMaxRows(), 2 + values.length - sh.getMaxRows());
     sh.getRange(3, 1, values.length, 9).setValues(values);
   }
+  pdlSelfTestOnce_(sh);   // 每次部署只跑一次（改 PDL_SELFTEST_TAG_ 才會再跑）；15 分鐘檢查也會跑到，所以不會卡在沒有待抽的時候
   const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary) || r.needText).length;
   return { ok: true, total: rows.length, pending: pending };
 }
