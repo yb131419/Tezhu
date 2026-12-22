@@ -68,17 +68,34 @@ function usageReport_() {
 }
 
 // LINE 官方帳號本月免費則數：查官方 quota 與 consumption（用同一個 Channel Access Token，不寫進程式）
-// 注意：這是 LINE 官方回報的數字；reply（回覆）通常不計額度，主動 push 才計。
+function lineQuotaFetch_() {
+  const h = { headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') }, muteHttpExceptions: true };
+  const q = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota', h).getContentText());
+  const c = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota/consumption', h).getContentText());
+  return { limit: q.type === 'limited' ? Number(q.value) : null, used: Number(c.totalUsage) || 0 };
+}
+
 function lineQuotaText_() {
   try {
-    const h = { headers: { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') }, muteHttpExceptions: true };
-    const q = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota', h).getContentText());
-    const c = JSON.parse(UrlFetchApp.fetch('https://api.line.me/v2/bot/message/quota/consumption', h).getContentText());
-    const limit = q.type === 'limited' ? Number(q.value) : null;
-    const used = Number(c.totalUsage) || 0;
+    const q = lineQuotaFetch_();
     let s = '\n📮 LINE 官方帳號本月額度\n';
-    s += limit ? ('上限 ' + limit + '／已用 ' + used + '／剩餘 ' + Math.max(0, limit - used) + '\n') : ('已用 ' + used + '（無上限方案）\n');
-    if (limit && used >= limit * 0.8) s += '⚠️ 已用超過 80%，請留意月底前是否用完。\n';
+    s += q.limit ? ('上限 ' + q.limit + '／已用 ' + q.used + '／剩餘 ' + Math.max(0, q.limit - q.used) + '\n') : ('已用 ' + q.used + '（無上限方案）\n');
+    if (q.limit && q.used >= q.limit * 0.8) s += '⚠️ 已用超過 80%，請留意月底前是否用完。\n';
     return s;
   } catch (err) { return '\n📮 LINE 額度查詢失敗：' + err.message + '\n'; }
+}
+
+// 把官方額度寫進主試算表「LINE用量」分頁第 2 列（每小時最多一次；第 1 列是標題）
+function usageSyncLineQuota_() {
+  try {
+    const last = Number(prop_('LINE_QUOTA_SYNC_AT')) || 0;
+    if (Date.now() - last < 3600000) return;
+    setProp_('LINE_QUOTA_SYNC_AT', String(Date.now()));
+    const q = lineQuotaFetch_();
+    const ss = ss_();
+    const sh = ss.getSheetByName('LINE用量') || ss.insertSheet('LINE用量');
+    if (sh.getLastRow() === 0) sh.appendRow(['更新時間', '本月上限', '已用', '剩餘', '來源']);
+    const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
+    sh.getRange(2, 1, 1, 5).setValues([[now, q.limit == null ? '無上限' : q.limit, q.used, q.limit == null ? '' : Math.max(0, q.limit - q.used), 'LINE 官方 message/quota 與 consumption']]);
+  } catch (err) { console.error('LINE 額度寫入試算表失敗：' + err.message); }
 }

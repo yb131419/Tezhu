@@ -4074,7 +4074,7 @@ function kitJob() {
   if (!job || !job.k) return;
   setProp_('KIT_RUN', JSON.stringify({ p: job.p, to: job.to, at: Date.now() }));
   const tell = (text, buttons) => job.p === 'line'
-    ? lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], buttons || [[KIT_BTN]]) })
+    ? lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], buttons || [[KIT_BTN]]) }, { allow: true })
     : tgSend_(job.to, { text: text, buttons: buttons || [[KIT_BTN]] });
   try {
     if (job.p === 'line') { LINE_MODE_ = true; CURRENT_TG_CHAT_ = ''; } else { LINE_MODE_ = false; CURRENT_TG_CHAT_ = job.to; }
@@ -4095,7 +4095,7 @@ function kitWatch_() {
   if (!run || Date.now() - run.at < 7 * 60 * 1000) return;
   setProp_('KIT_RUN', '');
   const text = '📕 剛剛的 7張＋PDF 做太久被系統中斷了，沒有做出來。請再按一次主題試試看。';
-  if (run.p === 'line') lineApi_('push', { to: run.to, messages: withQuick_([{ type: 'text', text: text }]) });
+  if (run.p === 'line') lineApi_('push', { to: run.to, messages: withQuick_([{ type: 'text', text: text }]) }, { allow: true });
   else tgSend_(run.to, text);
 }
 // LINE：按下去先回「製作中」，做好再推播（圖卡、文案、PDF 連結），避免回覆逾時
@@ -4108,7 +4108,7 @@ function kitLine_(to) {
     const url = 'https://lh3.googleusercontent.com/d/' + f.getId();
     return { type: 'image', originalContentUrl: url, previewImageUrl: url };
   });
-  const send = msgs => lineApi_('push', { to: to, messages: msgs });
+  const send = msgs => lineApi_('push', { to: to, messages: msgs }, { allow: true });
   let code = imgs.length ? send(imgs.slice(0, 5)) : 200;
   if (code === 200) code = send(withQuick_(imgs.slice(5).concat([{ type: 'text', text: (stratHead_() + '｜' + kit.cat2 + '\n\n' + postText_(kit)).slice(0, 5000) },
     { type: 'text', text: kitDoneText_(kit, r) }]).slice(0, 5), [[KIT_BTN, STRAT_SWITCH]].concat(igReady_() ? [[IG_BTN]] : [], MENU)));
@@ -5556,12 +5556,18 @@ function withQuick_(msgs, buttons) {
   return msgs;
 }
 function push_(to, text) {
-  lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) });
+  lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { allow: true });
 }
 
 // 2026-12-16 優化（照 LINE 官方 Messaging API 與 line-bot-sdk 的重試做法）：推播帶 X-Line-Retry-Key，
 // 遇到 LINE 暫時出錯（5xx）或限流（429）用同一個 Key 重送一次，不會重複收到；409 代表上次其實已送出，當成功。
-function lineApi_(kind, payload) {
+function lineApi_(kind, payload, opts) {
+  // 2026-12-22 彥彬指示「沒必要的回報不要發官方 LINE」：發給彥彬本人的主動推播預設不推，只記錄；
+  // 只有白名單（每日回報、影片上傳／發佈最終結果、重試後仍失敗、需要決定的事、使用者要的結果）才加 allow: true 推送
+  if (kind === 'push' && payload && payload.to === prop_('OWNER_USER_ID') && !(opts && opts.allow)) {
+    console.log('未推 LINE（例行回報，只記錄）：' + JSON.stringify(payload).slice(0, 300));
+    return 200;
+  }
   const headers = { Authorization: 'Bearer ' + prop_('LINE_CHANNEL_ACCESS_TOKEN') };
   if (kind === 'push') headers['X-Line-Retry-Key'] = Utilities.getUuid();
   const send = () => UrlFetchApp.fetch('https://api.line.me/v2/bot/message/' + kind, {
@@ -5578,7 +5584,24 @@ function lineApi_(kind, payload) {
   }
   if (kind === 'push') usageAdd_('LINE推播', 'LINE則數', 1);   // 2026-12-21 用量查詢：每次主動推播記一則
   if (code !== 200) console.error('LINE ' + kind + ' 失敗：' + res.getContentText());
+  // 2026-12-22 LINE 額度用完或推送失敗：彥彬本人的訊息改由 Telegram 送出（同一則只送一次；已經會另外送 Telegram 的呼叫用 noFallback 略過）
+  const tgOwner = prop_('TG_OWNER_CHAT_ID');
+  if (kind === 'push' && code !== 200 && !(opts && opts.noFallback) && payload && payload.to === prop_('OWNER_USER_ID') && tgOwner && prop_('TELEGRAM_BOT_TOKEN')) {
+    try { tgSend_(tgOwner, lineFallbackText_(payload)); } catch (e) { console.error('Telegram 備援失敗：' + e); }
+  }
+  if (kind === 'push' && code === 200) usageSyncLineQuota_();   // 每小時最多一次，把官方額度寫進「LINE用量」分頁
   return code;
+}
+
+// LINE 送不出去時，把內容轉成 Telegram 文字（圖卡只留說明）
+function lineFallbackText_(payload) {
+  const parts = (payload.messages || []).map(m => {
+    if (m.type === 'text') return m.text;
+    if (m.type === 'flex') return m.altText || '';
+    if (m.type === 'image') return '🖼️ 圖片（請到小乖主頁看）';
+    return '';
+  }).filter(Boolean);
+  return '（LINE 暫時送不出，改由 Telegram 送）\n' + parts.join('\n').slice(0, 3800);
 }
 
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
@@ -5620,7 +5643,7 @@ function checkReminders() {
   });
   if (!due.msgs.length) return;
   const note = due.title + '提醒你：\n' + due.msgs.join('\n');
-  if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, note);
+  console.log(note);   // 2026-12-22 頻道每日提示改為只記錄，不推 LINE
   if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tgOwner, note);
 }
 
@@ -7814,7 +7837,7 @@ function igSchedule_(ms) {
   ScriptApp.newTrigger('igJob').timeBased().after(ms).create();
 }
 function igTell_(job, text) {
-  if (job.p === 'line') lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], QUICK) });
+  if (job.p === 'line') lineApi_('push', { to: job.to, messages: withQuick_([{ type: 'text', text: text }], QUICK) }, { allow: true });
   else tgSend_(job.to, text);
 }
 function igJob() {
@@ -8499,7 +8522,7 @@ function autoPostJob() {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (prop_('AUTO_DAY') === today) return;   // 一天只發一篇（重試的那次也不會重複）
   const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
-  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) });
+  const tell = text => tg ? tgSend_(tg, text) : line && lineApi_('push', { to: line, messages: withQuick_([{ type: 'text', text: text }]) }, { allow: true });
   // 上一次排的「5 分鐘後再試」觸發條件用完就刪掉（每天那個不動）
   const rid = prop_('AUTO_RETRY_ID');
   if (rid) { autoTriggers_().filter(x => x.getUniqueId() === rid).forEach(x => ScriptApp.deleteTrigger(x)); setProp_('AUTO_RETRY_ID', ''); }
@@ -8515,7 +8538,7 @@ function autoPostJob() {
     const w = kitWrite_(th.k);
     if (!LAST_KIT_) throw new Error(String(w && w.text || w).slice(0, 120));
     LAST_KIT_.style = kitThemeStyle_(th.k).n;   // 2026-10-17 使用者：五大主題各用配套款式
-    tell('🕗 自動發文：今天的主題是「' + autoName_(th) + '」，圖卡和 PDF 在下面，接著發到社群。');
+    console.log('自動發文開始：' + autoName_(th));   // 2026-12-22 開始的進度不推播，只記錄
     if (tg) kitTg_(tg); else kitLine_(line);
     const post = igState_('IG_LAST');
     if (!post || !post.items || !post.items.length) throw new Error('圖卡沒畫出來');

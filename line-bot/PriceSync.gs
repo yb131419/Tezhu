@@ -122,7 +122,7 @@ function toNum_(v) {
 function notifyOwner_(msg) {
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   try {
-    if (owner) push_(owner, msg.slice(0, 4900));
+    console.log(msg.slice(0, 4900));   // 2026-12-22 例行同步結果只記錄，不推 LINE
     if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tgOwner, msg.slice(0, 4000));
   } catch (e) { console.error('價目表同步推播失敗：' + e); }
 }

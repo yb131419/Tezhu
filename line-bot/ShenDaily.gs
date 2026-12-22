@@ -541,7 +541,7 @@ function shenTgAlbum_(chatId, pngs, caption) {
 // LINE：lineApi_ 會回傳 HTTP 狀態碼，非 200 就丟錯
 function shenLinePush_(to, messages) {
   // 2026-12-20：所有 LINE 回報都帶快速回覆（小莫回報、每日回報、全平台回報），已有的不覆蓋
-  const code = lineApi_('push', { to: to, messages: withQuick_(messages) });
+  const code = lineApi_('push', { to: to, messages: withQuick_(messages) }, { noFallback: true, allow: true });
   console.log('LINE push 回應碼：' + code);
   if (code !== 200) throw new Error('LINE HTTP ' + code);
   return code;
