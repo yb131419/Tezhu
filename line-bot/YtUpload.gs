@@ -882,7 +882,7 @@ function ytTikTokCaption_(st) {
 }
 function ytTikTokQueue_(st, started) {
   if (!prop_('TK_REFRESH')) return;   // TikTok 還沒連結：不排隊，通知裡會提醒
-  const item = { id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st) };
+  const item = { id: st.fileId, name: socCatName_(st), cap: ytTikTokCaption_(st), publishAt: st.publishAt || '' };
   if (Date.now() - started > 2.5 * 60 * 1000) {   // 時間不夠：排進佇列，下一次再送
     let q = []; try { q = JSON.parse(prop_(YT_TK_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     q.push(item); setProp_(YT_TK_QUEUE_KEY_, JSON.stringify(q));
@@ -903,12 +903,12 @@ function ytTkLog_(item, mode, result) {
       mode === 'draft' ? '草稿匣' : mode === 'publish' ? '直接發佈（僅自己可見）' : '', result]);
   } catch (e) { console.error('TikTok 紀錄寫入失敗：' + e); }
 }
-// 2026-12-19 彥彬指示「TikTok 改成跟小紅書一樣」：程式不再直接呼叫 TikTok 發佈 API，改開小莫任務單（存草稿、不發布），
-// 小莫存好草稿後回報，發佈由彥彬自己在 TikTok 按。
+// 2026-12-22 彥彬選「是，每集自動排定」：TikTok 與小紅書每集由小莫排定公開，時間與該集 YouTube 相同；每集只排一次，排之前先查重複。
+// 程式仍不直接呼叫 TikTok 發佈 API，只開小莫任務單；小莫排定後回報。
 function ytTikTokSendOne_(item) {
   if (!item.redo && ytTkDone_().indexOf(item.id) >= 0) return;   // 已經開過單，不重複
   try {
-    museTkTaskCard_({ fileId: item.id, name: item.name, caption: item.cap });
+    museTkTaskCard_({ fileId: item.id, name: item.name, caption: item.cap, publishAt: item.publishAt });
     const d = ytTkDone_(); if (d.indexOf(item.id) < 0) { d.push(item.id); setProp_(YT_TK_DONE_KEY_, JSON.stringify(d.slice(-100))); }
     socLog_('tk', item.name, 'wait', '待小莫處理');
   } catch (e) {
@@ -916,8 +916,27 @@ function ytTikTokSendOne_(item) {
     ytNotify_('⚠️ ' + item.name + ' 的 TikTok 小莫任務單開單失敗：' + why + '\n（YouTube 已正常上傳）');
   }
 }
-// TikTok 小莫任務單（2026-12-19，比照 museXhsTaskCard_）：在雲端硬碟「Muse交接／任務單」開一張【待執行】單，
-// 內含影片連結與 TikTok 文案；小莫到 TikTok 網頁版上傳成草稿（不發布），附草稿截圖回報。
+// 2026-12-22 改為自動排定：任務單說明小莫到 TikTok 網頁版排定公開，時間與該集 YouTube 相同（publishAt），只排一次、排前先查重複。
+// 小莫只在排定失敗、需要登入或掃碼、審核沒過時通知彥彬。
+function museAutoSchedLines_(plat, publishAt, ytLink) {
+  const when = publishAt
+    ? '排定公開時間：' + publishAt + '（台北時間，與該集 YouTube 公開時間相同）'
+    : '排定公開時間：與該集 YouTube 公開時間相同（沒有寫明時間時，請先到 YouTube 後台查該集的排程時間）';
+  return [
+    '- 目標：到' + plat + '網頁版，把這支影片排定公開（不是存草稿），附排定頁截圖回報。',
+    '- ' + when,
+    ytLink ? '- YouTube 連結：' + ytLink : '',
+    '- 規則：',
+    '  1. 每集只排一次。排之前先查「' + plat + '」的排程或內容列表，若這集已經排好，就不再排，直接回報「已存在」。',
+    '  2. 只有排定失敗、需要登入或掃碼、審核沒過，才通知彥彬；其他小進度不回報。',
+    '  3. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
+    '  4. 不提佛；文案不放網址（小紅書外部連結會降低觸及）。',
+    '- 驗收：排定好後，附排定頁截圖存進「回報」資料夾，寫明檔名、排定時間與時間。',
+    '- 回報格式：已排定（是／否）、排定時間、截圖檔名；失敗就寫原因。',
+  ].filter(x => x !== '');
+}
+// TikTok 小莫任務單（2026-12-19 起，2026-12-22 改為自動排定）：在雲端硬碟「Muse交接／任務單」開一張【待執行】單，
+// 內含影片連結與 TikTok 文案；小莫到 TikTok 網頁版排定公開。
 function museTkTaskCard_(st) {
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
   const it = root.getFoldersByName('任務單');
@@ -928,11 +947,10 @@ function museTkTaskCard_(st) {
   const title = '【待執行】' + today + '-TikTok-' + label + '.md';
   const cap = String(st.caption || '').trim() || '（沒有 TikTok 文案，請先補劇本裡的 TikTok 段落）';
   const body = [
-    '# 任務單：' + (st.name || st.fileId) + ' TikTok 存草稿',
+    '# 任務單：' + (st.name || st.fileId) + ' TikTok 排定公開',
     '',
     '狀態：【待執行】（由小乖自動開單，' + (st.videoId ? '影片已上傳 YouTube' : '影片來源見下方') + '）',
     '',
-    '- 目標：到 TikTok 網頁版，把這支影片上傳成草稿（不發布），附草稿截圖回報。',
     '- 影片檔（雲端硬碟）：https://drive.google.com/file/d/' + st.fileId + '/view',
     st.videoId ? '- YouTube 連結（公開時間前是私人）：https://youtu.be/' + st.videoId : '',
     '',
@@ -941,12 +959,7 @@ function museTkTaskCard_(st) {
     cap,
     '```',
     '',
-    '- 限制：',
-    '  1. 只存草稿，不按「發布」。發布由彥彬在 TikTok 檢查後自己按。',
-    '  2. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
-    '  3. 不提佛。',
-    '- 驗收：草稿存好後，附草稿頁截圖存進「回報」資料夾，寫明檔名與時間。',
-    '- 回報格式：已存草稿（是／否）、截圖檔名、遇到的問題（沒有就寫沒有）。',
+    ...museAutoSchedLines_('TikTok', st.publishAt, null),
     ''
   ].filter(x => x !== '').join('\n');
   tasks.createFile(title, body, 'text/markdown');
@@ -2273,7 +2286,8 @@ function ytKeepLatest_(folder) {
   return out;
 }
 
-// 2026-12-19：小紅書沒有給個人創作者的公開上傳 API，所以改由小莫用網頁版把影片存進草稿（不發布）。
+// 2026-12-19：小紅書沒有給個人創作者的公開上傳 API，所以改由小莫用網頁版操作。
+// 2026-12-22 改為自動排定：時間與該集 YouTube 相同，每集只排一次，排前先查重複；只在失敗、要登入或掃碼、審核沒過時通知。
 // 每集上傳成功後，在雲端硬碟「Muse交接／任務單」自動開一張【待執行】任務單，內含影片連結與劇本裡的小紅書文案。
 // 封面還沒有時寫「待補」，之後由封面流程補上連結。
 function museXhsTaskCard_(st) {
@@ -2286,11 +2300,10 @@ function museXhsTaskCard_(st) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
   const title = '【待執行】' + today + '-小紅書-' + (st.epKey || st.name) + '.md';
   const body = [
-    '# 任務單：' + (st.epKey || st.name) + ' 小紅書存草稿',
+    '# 任務單：' + (st.epKey || st.name) + ' 小紅書排定公開',
     '',
     '狀態：【待執行】（由小乖自動開單，影片已上傳 YouTube）',
     '',
-    '- 目標：到小紅書網頁版，把這支影片存進草稿（不發布），附草稿截圖回報。',
     '- 影片檔（雲端硬碟）：https://drive.google.com/file/d/' + st.fileId + '/view',
     '- YouTube 連結（公開時間前是私人）：https://youtu.be/' + st.videoId,
     '- 封面（Canva 設計，可下載 PNG）：' + (ytCoverLink_(st) || '待補（新版封面到位後會補上連結）'),
@@ -2300,12 +2313,7 @@ function museXhsTaskCard_(st) {
     xhs,
     '```',
     '',
-    '- 限制：',
-    '  1. 只存草稿，不按「發布」。發布由彥彬在 App 檢查後自己按。',
-    '  2. 不登入其他帳號，帳密由彥彬本人在小莫裡登入，不進任務單。',
-    '  3. 不提佛、不放網址在文案裡（小紅書外部連結會降低觸及）。',
-    '- 驗收：草稿存好後，附草稿頁截圖存進「回報」資料夾，寫明檔名與時間。',
-    '- 回報格式：已存草稿（是／否）、截圖檔名、遇到的問題（沒有就寫沒有）。',
+    ...museAutoSchedLines_('小紅書', st.publishAt, null),
     ''
   ].join('\n');
   tasks.createFile(title, body, 'text/markdown');
