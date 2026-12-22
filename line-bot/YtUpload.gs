@@ -815,6 +815,16 @@ function ytUpErr_(res) {
 function ytNotify_(text, quiet) {
   // 2026-12-22 減少無意義通知：例行資訊（ℹ️、例行完成）只寫紀錄不推播；失敗、需要決定的才推
   if (quiet || String(text).indexOf('ℹ️') === 0) { console.log(text); return; }
+  // 2026-12-22 同一件事一天只通知一次（例如「放在根目錄」「沒有分類」每 15 分鐘會出現一次，之前會一直洗版）
+  try {
+    const day = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+    let seen = {}; try { seen = JSON.parse(prop_('YT_NOTIFY_SEEN') || '{}'); } catch (e) { seen = {}; }
+    if (seen.day !== day) seen = { day: day, keys: [] };
+    const key = String(text).slice(0, 80);
+    if (seen.keys.indexOf(key) >= 0) { console.log('今天已通知過，略過：' + key); return; }
+    seen.keys.push(key); seen.keys = seen.keys.slice(-200);
+    setProp_('YT_NOTIFY_SEEN', JSON.stringify(seen));
+  } catch (e) { console.error('通知去重失敗：' + e); }
   try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true, tier: /^(✅|📤|🎉)/.test(String(text)) ? 'nice' : 'must' }); } catch (e) { console.error('LINE 通知失敗：' + e); }
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
 }
