@@ -33,10 +33,10 @@ function azureEsc_(s) {
 }
 
 // format：'mp3'（LINE、Telegram）或其他＝ogg opus
-function ttsAzure_(text, format) {
+function ttsAzure_(text, format, voice) {
   const mp3 = format === 'mp3';
   const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-TW'>"
-    + "<voice name='" + (prop_('AZURE_VOICE') || AZURE_VOICE_) + "'><prosody rate='-4%'>" + azureEsc_(text) + '</prosody></voice></speak>';
+    + "<voice name='" + (voice || prop_('AZURE_VOICE') || AZURE_VOICE_) + "'><prosody rate='-4%'>" + azureEsc_(text) + '</prosody></voice></speak>';
   const res = UrlFetchApp.fetch('https://' + prop_('AZURE_TTS_REGION') + '.tts.speech.microsoft.com/cognitiveservices/v1', {
     method: 'post', muteHttpExceptions: true, contentType: 'application/ssml+xml',
     headers: {

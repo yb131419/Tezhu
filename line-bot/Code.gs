@@ -2098,6 +2098,7 @@ function answer_(text) {
   if (vm) return voiceSwitch_(vm[1] || '');
   // 換真人語音：「換聲音」列出可選的聲音按鈕；按「🎤 柔和 shimmer」或打「換聲音 coral」「換回原本的聲音」就換
   const t2 = String(text).replace(/\s+/g, ' ').trim();
+  if (/^試聽(全部)?(的)?(聲音|語音)$/.test(t2.replace(/ /g, ''))) return voiceSample_();   // 2026-12-22：每個女聲各念一句（VoiceSample.gs）
   if (/^(換回)?原本(的)?(聲音|語音)$/.test(t2.replace(/ /g, ''))) return voicePick_('nova');
   const vb = t2.match(/^(?:原本|柔和|溫暖|沉穩|男聲) ([a-z]+)$/i);
   if (vb) return voicePick_(vb[1]);
@@ -4929,7 +4930,7 @@ function voiceMode_() { return prop_('VOICE_REPLY') || 'auto'; }
 
 // 真人語音（OpenAI）：原本是 nova；2026-10-15 使用者要求換回原本，並可自由切換
 const VOICES = [['nova', '原本', '明亮親切'], ['shimmer', '柔和', '輕聲細語'], ['coral', '溫暖', '溫柔有活力'], ['sage', '沉穩', '平靜成熟'], ['ash', '男聲', '穩重的男生']];
-const VOICE_OK = ['nova', 'shimmer', 'coral', 'sage', 'ash', 'alloy', 'ballad', 'verse', 'fable', 'echo', 'onyx'];
+const VOICE_OK = ['nova', 'shimmer', 'coral', 'sage', 'ash', 'alloy', 'ballad', 'verse', 'fable', 'echo', 'onyx', 'marin'];
 function ttsVoice_() {
   if (!prop_('VOICE_RESET_V2')) { setProp_('TTS_VOICE', 'nova'); setProp_('VOICE_RESET_V2', '1'); }   // 一次性換回原本的 nova
   if (!prop_('VOICE_RESET_V4')) { setProp_('TTS_VOICE', 'nova'); setProp_('VOICE_RESET_V3', '1'); setProp_('VOICE_RESET_V4', '1'); }   // 2026-10-17 使用者改要「明亮親切」女聲、說話輕柔（一次性）
