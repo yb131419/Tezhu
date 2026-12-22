@@ -835,7 +835,7 @@ function lineImage_(messageId) {
 function versionAlertPush_(n) {
   const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
   const owner = prop_('OWNER_USER_ID');
-  if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text);
+  if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text, 'nice');
   const tg = prop_('TG_OWNER_CHAT_ID');
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tg, text);
 }
@@ -5555,8 +5555,8 @@ function withQuick_(msgs, buttons) {
   if (last && !last.quickReply && items.length) last.quickReply = { items: items };
   return msgs;
 }
-function push_(to, text) {
-  lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { allow: true });
+function push_(to, text, tier) {
+  lineApi_('push', { to: to, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { allow: true, tier: tier || 'must' });
 }
 
 // 2026-12-16 優化（照 LINE 官方 Messaging API 與 line-bot-sdk 的重試做法）：推播帶 X-Line-Retry-Key，
@@ -5564,6 +5564,13 @@ function push_(to, text) {
 function lineApi_(kind, payload, opts) {
   // 2026-12-22 彥彬指示「沒必要的回報不要發官方 LINE」：發給彥彬本人的主動推播預設不推，只記錄；
   // 只有白名單（每日回報、影片上傳／發佈最終結果、重試後仍失敗、需要決定的事、使用者要的結果）才加 allow: true 推送
+  // 2026-12-22 額度保護：成功類通知（tier: 'nice'）在剩餘額度不夠撐到月底時，不用 LINE，改走 Telegram（已由呼叫端送過的就略過）
+  if (kind === 'push' && payload && payload.to === prop_('OWNER_USER_ID') && opts && opts.allow && opts.tier === 'nice' && !lineQuotaHasRoom_()) {
+    console.log('額度保留給重要通知，這則不用 LINE：' + JSON.stringify(payload).slice(0, 200));
+    const tgO = prop_('TG_OWNER_CHAT_ID');
+    if (!opts.noFallback && tgO && prop_('TELEGRAM_BOT_TOKEN')) { try { tgSend_(tgO, lineFallbackText_(payload)); } catch (e) { console.error('Telegram 備援失敗：' + e); } }
+    return 200;
+  }
   if (kind === 'push' && payload && payload.to === prop_('OWNER_USER_ID') && !(opts && opts.allow)) {
     console.log('未推 LINE（例行回報，只記錄）：' + JSON.stringify(payload).slice(0, 300));
     return 200;
@@ -5589,7 +5596,7 @@ function lineApi_(kind, payload, opts) {
   if (kind === 'push' && code !== 200 && !(opts && opts.noFallback) && payload && payload.to === prop_('OWNER_USER_ID') && tgOwner && prop_('TELEGRAM_BOT_TOKEN')) {
     try { tgSend_(tgOwner, lineFallbackText_(payload)); } catch (e) { console.error('Telegram 備援失敗：' + e); }
   }
-  if (kind === 'push' && code === 200) usageSyncLineQuota_();   // 每小時最多一次，把官方額度寫進「LINE用量」分頁
+  if (kind === 'push' && code === 200) { lineQuotaCount_(); usageSyncLineQuota_(); }   // 記額度；每小時最多一次寫進「LINE用量」分頁
   return code;
 }
 
@@ -5601,7 +5608,7 @@ function lineFallbackText_(payload) {
     if (m.type === 'image') return '🖼️ 圖片（請到小乖主頁看）';
     return '';
   }).filter(Boolean);
-  return '（LINE 暫時送不出，改由 Telegram 送）\n' + parts.join('\n').slice(0, 3800);
+  return '（這則改由 Telegram 送）\n' + parts.join('\n').slice(0, 3800);
 }
 
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */

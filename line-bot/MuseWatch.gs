@@ -19,6 +19,7 @@ function museEnsureTrigger_() {
 }
 
 function museWatch() {
+  try { lineQuotaCache_(); usageSyncLineQuota_(); } catch (e) { console.error('LINE 用量同步失敗：' + e); }   // 2026-12-22 每 5 分鐘順便寫一次官方額度（每小時實際寫入一次）
   // 2026-12-22 彥彬指示「放單後多久沒接就提醒」：先查有沒有放了太久沒回報的任務單（只提醒一次）
   try { museStaleCheck_(); } catch (e) { console.error('小莫未接單檢查失敗：' + e); }
   const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);

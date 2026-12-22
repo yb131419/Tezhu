@@ -99,3 +99,29 @@ function usageSyncLineQuota_() {
     sh.getRange(2, 1, 1, 5).setValues([[now, q.limit == null ? '無上限' : q.limit, q.used, q.limit == null ? '' : Math.max(0, q.limit - q.used), 'LINE 官方 message/quota 與 consumption']]);
   } catch (err) { console.error('LINE 額度寫入試算表失敗：' + err.message); }
 }
+
+// 額度快照（存在 LINE_QUOTA_CACHE，一小時重抓一次；每送出一則主動推播就 +1）
+function lineQuotaCache_() {
+  let c = {};
+  try { c = JSON.parse(prop_('LINE_QUOTA_CACHE') || '{}'); } catch (e) { c = {}; }
+  if (!c.at || Date.now() - c.at > 3600000) {
+    try { const q = lineQuotaFetch_(); c = { limit: q.limit, used: q.used, at: Date.now() }; setProp_('LINE_QUOTA_CACHE', JSON.stringify(c)); }
+    catch (err) { console.error('LINE 額度查詢失敗：' + err.message); }
+  }
+  return c;
+}
+function lineQuotaCount_() {
+  const c = lineQuotaCache_();
+  c.used = (Number(c.used) || 0) + 1;
+  setProp_('LINE_QUOTA_CACHE', JSON.stringify(c));
+}
+// 剩下的額度夠不夠撐到月底：每天至少留 3 則給重要通知（每日回報、失敗、需要決定的事），再多留 5 則緩衝
+function lineQuotaHasRoom_() {
+  const c = lineQuotaCache_();
+  if (c.limit == null || c.limit === undefined) return true;   // 無上限方案或查不到，就照常推
+  const tpe = usageToday_();
+  const y = Number(tpe.slice(0, 4)), m = Number(tpe.slice(5, 7)), d = Number(tpe.slice(8, 10));
+  const lastDay = new Date(y, m, 0).getDate();
+  const daysLeft = lastDay - d + 1;
+  return (Number(c.limit) - (Number(c.used) || 0)) > daysLeft * 3 + 5;
+}

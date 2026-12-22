@@ -815,7 +815,7 @@ function ytUpErr_(res) {
 function ytNotify_(text, quiet) {
   // 2026-12-22 減少無意義通知：例行資訊（ℹ️、例行完成）只寫紀錄不推播；失敗、需要決定的才推
   if (quiet || String(text).indexOf('ℹ️') === 0) { console.log(text); return; }
-  try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true }); } catch (e) { console.error('LINE 通知失敗：' + e); }
+  try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true, tier: /^(✅|📤|🎉)/.test(String(text)) ? 'nice' : 'must' }); } catch (e) { console.error('LINE 通知失敗：' + e); }
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
 }
 
