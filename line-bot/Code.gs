@@ -5011,29 +5011,41 @@ function ttsStyle_() {
     : VOICE_25F_;
 }
 
+// 2026-12-22：gpt-audio 有時只念一兩秒（LINE 實測只有 1.3 秒）。用它回傳的 transcript 檢查有沒有念完，
+// 念太短就重念一次，還是太短就丟錯，讓上層改用舊語音（1/6 前）或只回文字
 function ttsAudio_(text, format, voiceRetry) {
   const fmt = format === 'mp3' ? 'mp3' : 'opus';
-  const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
-    payload: JSON.stringify({
-      model: prop_('AUDIO_TTS_MODEL') || AUDIO_TTS_MODEL_,
-      modalities: ['text', 'audio'], audio: { voice: voiceRetry || audioVoice_(), format: fmt },
-      messages: [
-        { role: 'system', content: '你是朗讀員，不是聊天對象。把使用者給的文字一字不改照念出來：不要回答、不要解釋、不要加字、不要省略。' + ttsStyle_() },
-        { role: 'user', content: '請照念下面這段文字：\n' + text },
-      ],
-    }),
-  });
-  if (res.getResponseCode() !== 200) {
-    // 聲音名稱不被接受時，改用 shimmer（柔和女聲）再試一次
-    if (!voiceRetry && /voice/i.test(res.getContentText())) return ttsAudio_(text, format, 'shimmer');
-    throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
+  const core = s => String(s || '').replace(/[\s\p{P}\p{S}]/gu, '');
+  const want = core(text).length;
+  let best = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
+      payload: JSON.stringify({
+        model: prop_('AUDIO_TTS_MODEL') || AUDIO_TTS_MODEL_,
+        modalities: ['text', 'audio'], audio: { voice: voiceRetry || audioVoice_(), format: fmt },
+        messages: [
+          { role: 'system', content: '你是朗讀員，不是聊天對象。把使用者給的文字從第一個字到最後一個字完整照念：不要回答、不要解釋、不要加字、不要省略、不要只念開頭。' + ttsStyle_() },
+          { role: 'user', content: '請完整照念下面這段文字（全部念完）：\n' + text },
+        ],
+      }),
+    });
+    if (res.getResponseCode() !== 200) {
+      // 聲音名稱不被接受時，改用 shimmer（柔和女聲）再試一次
+      if (!voiceRetry && /voice/i.test(res.getContentText())) return ttsAudio_(text, format, 'shimmer');
+      throw new Error('語音合成失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 200));
+    }
+    const data = JSON.parse(res.getContentText());
+    const audio = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.audio;
+    if (!audio || !audio.data) continue;
+    const got = core(audio.transcript).length;
+    if (!best || got > best.got) best = { b64: audio.data, got: got };
+    if (!audio.transcript || got >= want * 0.75) break;   // 沒給 transcript 就不檢查
   }
-  const data = JSON.parse(res.getContentText());
-  const b64 = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.audio && data.choices[0].message.audio.data;
-  if (!b64) throw new Error('語音合成沒有回傳聲音');
-  return Utilities.newBlob(Utilities.base64Decode(b64), fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
+  if (!best) throw new Error('語音合成沒有回傳聲音');
+  if (best.got && best.got < want * 0.5) throw new Error('新語音沒念完（' + best.got + '／' + want + ' 字）');
+  return Utilities.newBlob(Utilities.base64Decode(best.b64), fmt === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'xiaoguai.' + (fmt === 'mp3' ? 'mp3' : 'ogg'));
 }
 
 // 舊的語音合成（gpt-4o-mini-tts，2027/1/6 停用），只當備用
@@ -5062,7 +5074,8 @@ function lineVoice_(ans) {
     cleanVoice_(folder);
     const file = folder.createFile(tts_(t, 'mp3').setName('小乖語音_' + Date.now() + '.mp3'));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const ms = Math.min(600000, Math.max(1500, t.replace(/\s/g, '').length * 230 + 800));   // 中文大約一秒 4～5 個字
+    // 2026-12-22：長度照實際音檔算（mp3 約 64kbps＝每秒 8000 位元組），不再用字數估
+    const ms = Math.min(600000, Math.max(1000, Math.round(file.getSize() / 8)));
     return [{ type: 'audio', originalContentUrl: 'https://drive.usercontent.google.com/download?id=' + file.getId() + '&export=download', duration: ms }];
   } catch (e) { console.error('LINE 語音回覆失敗：' + e.message); return []; }
 }
