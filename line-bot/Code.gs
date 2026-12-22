@@ -8740,4 +8740,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '37f20cb'; }
+function gasStampCode_() { return 'de6d075'; }
