@@ -516,10 +516,14 @@ function shenTgSend_(chatId, payload) {
 }
 
 // LINE 輪播：每張圖卡一個泡泡（3:4），左右滑動看下一頁；點圖可放大
-function shenCarousel_(urls) {
+// 2026-12-22 額度：文字說明併成輪播最後一張文字卡（同一則推播，LINE 只算一則）；輪播最多 12 張，所以有文字卡時圖卡最多 11 張
+function shenCarousel_(urls, noteText) {
+  const imgs = urls.slice(0, noteText ? 11 : 12).map(u => ({ type: 'bubble', size: 'giga',
+    hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } }));
+  if (noteText) imgs.push({ type: 'bubble', size: 'giga', body: { type: 'box', layout: 'vertical', spacing: 'md', contents: [
+    { type: 'text', text: String(noteText).slice(0, 1800), wrap: true, size: 'sm', color: '#222222' } ] } });
   return { type: 'flex', altText: '小乖每日回報（' + urls.length + ' 頁，左右滑動）',
-    contents: { type: 'carousel', contents: urls.slice(0, 12).map(u => ({ type: 'bubble', size: 'giga',
-      hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } })) } };
+    contents: { type: 'carousel', contents: imgs } };
 }
 
 // Telegram 相簿（sendMediaGroup）：最多 10 張，說明文字放在第一張
@@ -706,7 +710,7 @@ function shenDailyRun_(resend) {
           const tail = { type: 'text', text: '📜 劇本網址：' + SHEN_PAGE_URL + (extraNote ? '\n\n' + extraNote : '') };
           // 2026-12-04 使用者指示「回報改成左右顯示，而不是上下」：多張圖卡放進同一則可左右滑動的輪播
           let carouselOk = false;
-          try { shenLinePush_(owner, withQuick_([shenCarousel_(urls), tail])); carouselOk = true; }
+          try { shenLinePush_(owner, withQuick_([shenCarousel_(urls, tail.text)])); carouselOk = true; }
           catch (e) { console.error('LINE 輪播送不出去，改成一張張送：' + e); }
           if (!carouselOk) {
             // LINE 每次最多 5 則訊息，超過就分批推送
