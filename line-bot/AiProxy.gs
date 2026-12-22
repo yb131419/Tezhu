@@ -39,7 +39,7 @@ function handleAiProxy_(req) {
   });
   if (!aiCountToday_()) return aiJson_({ ok: false, status: 403, error: '今天的 AI 呼叫次數已達上限（' + AI_DAILY_LIMIT + ' 次），明天會自動恢復' });
 
-  const res = UrlFetchApp.fetch('https://api.openai.com/v1/chat/completions', {
+  const res = netFetch_('https://api.openai.com/v1/chat/completions', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + props.getProperty('OPENAI_API_KEY') },
     payload: JSON.stringify(body),

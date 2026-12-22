@@ -69,8 +69,7 @@ function priceSyncRun_body() {
 
   if (changes.length) {
     const log = ss_().getSheetByName(PRICE_LOG_SHEET);
-    if (log) log.getRange(log.getLastRow() + 1, 1, changes.length, 7).setValues(
-      changes.map(c => [today, c.name, c.type, c.oPv, c.oPrice, c.nPv, c.nPrice]));
+    if (log) sheetAppend_(log, changes.map(c => [today, c.name, c.type, c.oPv, c.oPrice, c.nPv, c.nPrice]));
   }
   // 沒有價格變動就不推播（只有來源缺品項時也不推，避免每天重複打擾）
   if (!changes.length) {
@@ -128,4 +127,4 @@ function notifyOwner_(msg) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampPriceSync_() { return '820d20c'; }
+function gasStampPriceSync_() { return '6a5fa43'; }
