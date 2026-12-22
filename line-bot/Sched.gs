@@ -17,13 +17,32 @@ function schedAdd_(name, sec) {
     try {
       const day = usageToday_();
       let st = {}; try { st = JSON.parse(prop_('SCHED_STATS') || '{}'); } catch (e) { st = {}; }
-      if (st.day !== day) st = { day: day, t: {}, synced: st.synced || 0 };
+      if (st.day !== day) {
+        // 2026-12-22：跨日前先把前一天的統計寫進「排程用量」分頁，免得最後一小時的數字遺失
+        if (st.day && st.t && Object.keys(st.t).length) schedFlushDay_(st.day, st.t);
+        st = { day: day, t: {}, synced: st.synced || 0 };
+      }
       const r = st.t[name] || (st.t[name] = { n: 0, s: 0 });
       r.n += 1;
       r.s = Math.round((r.s + sec) * 10) / 10;
       setProp_('SCHED_STATS', JSON.stringify(st));
     } finally { lock.releaseLock(); }
   } catch (e) { console.error('排程量測失敗：' + e); }
+}
+
+// 把某一天的統計寫成分頁列（跨日時呼叫一次）
+function schedFlushDay_(day, t) {
+  try {
+    const ss = ss_();
+    const sh = ss.getSheetByName('排程用量') || ss.insertSheet('排程用量');
+    if (sh.getLastRow() === 0) sh.appendRow(['時間', '日期', '觸發器', '今天次數', '今天總秒數', 'OpenAI次數', 'Gemini次數', 'YouTube配額', 'LINE則數']);
+    let all = {}; try { all = JSON.parse(prop_('USAGE_JSON') || '{}'); } catch (e) { all = {}; }
+    const u = all[day] || {};
+    const sum = svc => Object.keys(u).filter(k => k.split('|')[1] === svc).reduce((a, k) => a + u[k], 0);
+    const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
+    const rows = Object.keys(t).sort().map(n => [now, day, n, t[n].n, t[n].s, sum('OpenAI次數'), sum('Gemini次數'), sum('YouTube配額'), sum('LINE則數')]);
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  } catch (e) { console.error('排程用量跨日寫入失敗：' + e); }
 }
 
 // 每小時寫一次（不用等觸發器）
