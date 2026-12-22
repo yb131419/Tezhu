@@ -8,7 +8,7 @@
 const PDL_FOLDER_NAME_ = '彥彬PDF總整理';
 const PDL_TEXT_FOLDER_NAME_ = 'PDF全文文字檔';
 const PDL_SHEET_ = 'PDF總整理';
-const PDL_VER_ = '版本 v3 · 2026-12-22';
+const PDL_VER_ = '版本 v4 · 2026-12-22';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 1000000;       // 單份全文的上限（字）
 const PDL_RECHECK_BYTES_ = 15000;    // 2026-12-22 以前抽的全文檔可能只到第 80 頁：大於這個大小、又沒有頁數紀錄的，補查一次頁數
@@ -208,6 +208,7 @@ function pdlSync_(budgetMs) {
   if (sh.getLastRow() >= 3) {
     sh.getRange(3, 1, sh.getLastRow() - 2, 10).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
   }
+  pdmApply_(files, old);   // 影片總結分成影片／圖文（PdfMedia.gs）
   const rows = files.map(f => {
     const o = old[f.id];
     const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
