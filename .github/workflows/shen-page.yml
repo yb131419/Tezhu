@@ -13,6 +13,8 @@ on:
       - 'tools/export_plans.py'
       - 'shen-tags.json'
       - 'tools/shen_times.py'
+      - 'tools/build_yinian.py'
+      - 'tools/shen_prompt.py'
       - '.github/workflows/shen-page.yml'
   workflow_dispatch:
 
@@ -33,6 +35,10 @@ jobs:
       # 分段標題的時間（段號｜分:秒–分:秒（秒數）｜景別）依序重新計算，新增或搬動段落也會對齊
       - name: 對齊分段時間
         run: python3 tools/shen_times.py
+
+      # 一念之間長影片：shen/yinian/*.txt → shen/long/一念之間 第N部.md
+      - name: 產生一念之間長影片
+        run: python3 tools/build_yinian.py
 
       - name: 重新產生神劇本頁
         run: python3 tools/build_shen_from_repo.py
@@ -59,6 +65,7 @@ jobs:
             git fetch -q origin main
             git reset -q --hard origin/main
             python3 tools/shen_times.py
+            python3 tools/build_yinian.py
             python3 tools/build_shen_from_repo.py
             python3 tools/export_plans.py
           done

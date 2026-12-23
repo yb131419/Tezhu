@@ -75,11 +75,11 @@ def build_input_html(titles, descs):
                 html.escape(name, quote=False), html.escape(text, quote=False)))
         return out
     ep_of = lambda n: (re.match(r'Ep(\d{2,3})', n).group(1) and 'EP' + re.match(r'Ep(\d{2,3})', n).group(1))
-    long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '*.md')))
+    long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '一念之間 第*部.md')), key=lambda p: int(re.search(r'第(\d+)部', p)[1]), reverse=True)
     p916 = sorted(glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     p169 = sorted(glob.glob(os.path.join(ROOT, 'shen', '16x9', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     parts.append('<h2>一念之間長影片</h2>')
-    parts += items(long_paths, lambda n: 'LONG')
+    parts += items(long_paths, lambda n: '')   # 各部的標題、說明寫在自己的檔案裡；Code.gs 的 LONG 是已上架的第一集，不套用
     parts.append('<h2>直式 9:16（EP26 到 EP01）</h2>')
     parts += items(p916, ep_of)
     parts.append('<h2>橫式 16:9（EP26 到 EP01）</h2>')

@@ -3,7 +3,8 @@
 檢查 shen/9x16、shen/16x9、shen/long 的格式、字數、角色與場景是否一致。
 有問題時列出並以結束碼 1 結束；全部通過結束碼 0。
 規則來源：分段標題「段號｜分:秒–分:秒（秒數）｜景別」、每段至少 4 秒、台詞字數不超過秒數 3 倍、標題主文字連同標點最多 9 字、封面大字 4 到 8 字、
-標籤最多 5 個且含 #與神對話、9:16 為準（16:9 與一念之間的提示詞與台詞要一致）。
+標籤最多 5 個且含 #與神對話、9:16 為準（16:9 的提示詞與台詞要一致）。
+一念之間長影片自成一套（shen/yinian/*.txt → tools/build_yinian.py），不跟單集比對。
 已上架集數的 Code.gs 說明與標記要跟劇本一致，GS 檔版本短碼要是最新（tools/stamp_gas.py），shen-plans.json 要跟 Code.gs 一致（tools/export_plans.py）。
 """
 import re, glob, os, sys, json, subprocess
@@ -146,27 +147,9 @@ def main():
         if re.search(r"(?<!與)神對話", t16): bad(f"EP{ep:02d} 16:9", "系列名稱要寫「與神對話」，不要寫「神對話」")
     for a, eps in acts_seen.items():
         if len(eps) >= 3: bad("動作重複", f"{'、'.join(f'EP{e}' for e in eps)} 說話者動作完全一樣：「{a[:24]}…」，要照台詞寫各自的動作")
-    # 一念之間長影片
-    L = open(os.path.join(R, "long", "神對話 一念之間 長影片.md"), encoding="utf-8").read()
-    chs = list(re.finditer(r"^## 第 (\d+) 章｜EP(\d+)：(.*)$", L, re.M))
-    if len(chs) != len(files9): bad("一念之間", f"章數 {len(chs)}，短劇有 {len(files9)} 集")
-    for i, c in enumerate(chs):
-        ep = int(c[2]); end = chs[i + 1].start() if i + 1 < len(chs) else L.find("## 三、片尾字幕卡")
-        sl = segs(L[c.start():end]); s = canon.get(ep, [])
-        if any(x["ratio"] != "16:9" for x in sl): bad("一念之間", f"第 {c[1]} 章分段標題景別後面要加「｜16:9」")
-        if [x["line"] for x in sl] != [x["line"] for x in s]: bad("一念之間", f"第 {c[1]} 章台詞與 EP{ep:02d} 9:16 不一致")
-        if [x["prompt"] for x in sl] != [x["prompt"].replace("9:16 直式", "16:9 橫式", 1) for x in s]:
-            bad("一念之間", f"第 {c[1]} 章提示詞與 EP{ep:02d} 9:16 不一致")
-        t9 = re.search(rf"EP{ep:02d}｜([^ \n#`]+) #", open(files9[ep - 1], encoding="utf-8").read()) if ep <= len(files9) else None
-        if t9 and c[3].strip() != t9[1]: bad("一念之間", f"第 {c[1]} 章標題「{c[3].strip()}」與 9:16「{t9[1]}」不一致")
-    if re.search(r"(?<!與)#神對話", L): bad("一念之間", "仍有舊標籤 #神對話")
-    n = len(chs); zh = "零一二三四五六七八九十"
-    def num(k):
-        if k >= 100:   # 一百、一百零一、一百一十
-            r = k % 100
-            return zh[k // 100] + "百" + ("" if not r else "零" + zh[r] if r < 10 else ("一" if r < 20 else "") + num(r))
-        return (zh[k // 10] if k >= 20 else "") + ("十" if k >= 10 else "") + (zh[k % 10] if k % 10 else "") if k >= 10 else zh[k]
-    if f"{num(n)}個章節" not in L: bad("一念之間", f"說明的章數沒有寫成「{num(n)}個章節」")
+    # 一念之間長影片（2026-12-23 彥彬選「確認修改」）：一部講一個故事，和單集各自獨立，不再比對單集台詞；規則與最新版由 tools/build_yinian.py 檢查
+    yn = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_yinian.py"), "--check"], capture_output=True, text=True)
+    if yn.returncode: problems.extend([x.lstrip("✗ ") for x in (yn.stdout or yn.stderr).strip().split("\n") if x])
     # 跨集：最近三集的結尾不要太像
     lasts = [canon[e][-1]["line"] for e in sorted(canon)[-3:] if canon[e]]
     for k in ["自在", "放下", "放手"]:
@@ -203,7 +186,6 @@ def main():
     if st.returncode: bad("GS 檔", "版本短碼過期，請執行 python3 tools/stamp_gas.py")
     tt = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "shen_times.py"), "--check"], capture_output=True, text=True)
     if tt.returncode: bad("分段時間", "分段標題的時間要更新，請執行 python3 tools/shen_times.py")
-    if re.search(r"^### [^\n]*\d+–\d+ 秒｜", L, re.M): bad("一念之間", "仍有舊的分段標題寫法")
     ex = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "export_plans.py"), "--check"], capture_output=True, text=True)
     if ex.returncode: bad("shen-plans.json", "跟 Code.gs 的計畫表不一致，請執行 python3 tools/export_plans.py")
     tips = [f"EP{e:02d} 開場是定義式問句：{canon[e][0]['line']}" for e in sorted(canon)
