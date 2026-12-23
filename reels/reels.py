@@ -5,7 +5,7 @@
 
 流程：
   1. 從 Telegram 下載影片
-  2. 用 OpenAI 語音辨識拿到逐句文字與時間
+  2. 用 Breeze 台灣國語模型（在 GitHub 上跑）聽寫，拿到逐句文字與時間；失敗時 2/26 前退回 OpenAI whisper-1
   3. 讓 AI 挑精華句子、改成短句字幕（繁中＋英文）、想開頭標題、重點標籤、重點字卡和貼文文案
   4. ffmpeg 剪接並剪掉講話中間的停頓、轉成 1080×1920（橫的影片上下補模糊背景）、
      燒上字幕與動畫字卡（開頭打字標題、標籤一個個打勾、重點跳出來）、混入配樂（有人說話時音樂自動變小）
@@ -336,13 +336,82 @@ def tg_send_video(chat_id, path, caption, thumb=None):
 
 
 # ---------------- OpenAI ----------------
-def transcribe(audio):
+# 語音辨識：預設用聯發科 Breeze-ASR-25（台灣國語、中英夾雜），在 GitHub 上免費跑，給每句開始結束時間。
+# 失敗時，2027/2/26 前退回 OpenAI whisper-1（之後停用）。REELS_ASR=openai 可直接用舊的。
+ASR = (os.environ.get('REELS_ASR') or 'breeze').strip().lower()
+BREEZE_REPO = 'shdennlin/breeze-asr-25-ct2'
+BREEZE_SUB = 'int8'
+WHISPER1_END = '2027-02-26'
+ASR_PROMPT = '以下是繁體中文（台灣）的口語影片。'
+
+
+def transcribe_breeze(audio):
+    import time
+    from faster_whisper import BatchedInferencePipeline, WhisperModel
+    from huggingface_hub import snapshot_download
+    t0 = time.time()
+    root = snapshot_download(BREEZE_REPO, allow_patterns=[BREEZE_SUB + '/*'])
+    model = WhisperModel(os.path.join(root, BREEZE_SUB), device='cpu', compute_type='int8', cpu_threads=os.cpu_count() or 4)
+    t1 = time.time()
+    import numpy   # 自己用 ffmpeg 解碼成 16kHz 單聲道，不靠 PyAV（版本常對不上）
+    pcm = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', audio, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'],
+                         capture_output=True, check=True).stdout
+    segs, info = BatchedInferencePipeline(model=model).transcribe(
+        numpy.frombuffer(pcm, dtype=numpy.float32), language='zh', initial_prompt=ASR_PROMPT, batch_size=8, beam_size=1,
+        vad_filter=True, word_timestamps=True)
+    out = []
+    for s in segs:   # Breeze 一段常有 30 秒、沒有標點，照停頓切成一句一句
+        out += split_words([(float(w.start), float(w.end), w.word) for w in (s.words or [])]) if s.words else \
+            ([{'start': round(float(s.start), 2), 'end': round(float(s.end), 2), 'text': s.text.strip()}] if s.text.strip() else [])
+    out = merge_short(out)
+    log('Breeze 聽寫：音檔 %.0f 秒、%d 句，載入 %.0f 秒、聽寫 %.0f 秒' % (info.duration, len(out), t1 - t0, time.time() - t1))
+    return out
+
+
+def split_words(words, max_len=16, gap=0.3, hard=24):
+    """把逐字時間點 [(開始, 結束, 字)] 照講話停頓切成短句：停頓夠長就切；超過 max_len 字遇到小停頓也切；
+    超過 hard 字就在最大的停頓切開。"""
+    out, cur = [], []
+
+    def text(ws):
+        return ''.join(w[2] for w in ws).strip()
+
+    def flush(ws):
+        if text(ws):
+            out.append({'start': round(ws[0][0], 2), 'end': round(ws[-1][1], 2), 'text': text(ws)})
+
+    for w in words:
+        pause = w[0] - cur[-1][1] if cur else 0
+        if cur and (pause >= gap and len(text(cur)) >= 4 or pause >= gap / 3 and len(text(cur)) >= max_len):
+            flush(cur)
+            cur = []
+        cur.append(w)
+        if len(text(cur)) > hard and len(cur) > 1:
+            cut = max(range(1, len(cur)), key=lambda i: (cur[i][0] - cur[i - 1][1], i))
+            flush(cur[:cut])
+            cur = cur[cut:]
+    flush(cur)
+    return out
+
+
+def merge_short(segs, short=3, gap=0.5):
+    """兩三個字的尾巴（例如「過來」）接回前一句，免得字幕閃一下就不見。"""
+    out = []
+    for s in segs:
+        if out and len(s['text']) <= short and s['start'] - out[-1]['end'] <= gap:
+            out[-1] = {'start': out[-1]['start'], 'end': s['end'], 'text': out[-1]['text'] + s['text']}
+        else:
+            out.append(dict(s))
+    return out
+
+
+def transcribe_openai(audio):
     out = curl_post([
         'url = "https://api.openai.com/v1/audio/transcriptions"',
         'header = %s' % cq('Authorization: Bearer %s' % os.environ['OPENAI_API_KEY']),
         'form = %s' % cq('file=@%s' % audio), 'form-string = "model=whisper-1"',
         'form-string = "response_format=verbose_json"', 'form-string = "timestamp_granularities[]=segment"',
-        'form-string = %s' % cq('prompt=以下是繁體中文（台灣）的口語影片。'),
+        'form-string = %s' % cq('prompt=' + ASR_PROMPT),
     ])
     try:
         data = json.loads(out)
@@ -353,6 +422,23 @@ def transcribe(audio):
         raise Oops('語音辨識失敗，請稍後再試一次。')
     return [{'start': float(s['start']), 'end': float(s['end']), 'text': s['text'].strip()}
             for s in data['segments'] if s.get('text', '').strip()]
+
+
+def transcribe(audio):
+    import datetime
+    whisper1_ok = bool(os.environ.get('OPENAI_API_KEY')) and \
+        datetime.datetime.utcnow().strftime('%Y-%m-%d') < WHISPER1_END
+    if ASR != 'openai' or not whisper1_ok:
+        try:
+            segs = transcribe_breeze(audio)
+            if segs or not whisper1_ok:
+                return segs
+            log('Breeze 沒聽到內容，改用 whisper-1 再聽一次')
+        except Exception as e:   # 模型下載或執行失敗
+            log('Breeze 聽寫失敗：', repr(e)[:500])
+            if not whisper1_ok:
+                raise Oops('語音辨識失敗，請稍後再試一次。')
+    return transcribe_openai(audio)
 
 
 def ask_ai(system, user, images=None):

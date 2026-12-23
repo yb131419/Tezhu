@@ -63,12 +63,19 @@ jobs:
           path: ~/.u2net
           key: rembg-isnet-general-use
 
+      - name: 台灣國語聽寫模型（Breeze-ASR-25，約 1.5GB，存起來下次不用再下載）
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: breeze-model-int8
+
       - name: 安裝 ffmpeg 與中文字型
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-noto-cjk > /dev/null
           python3 -m pip install -q --break-system-packages edge-tts==7.3.1   # 台灣腔配音（微軟台灣聲音）
           python3 -m pip install -q --break-system-packages opencv-python-headless onnxruntime   # 環繞／標題牆卡片特效（人像去背）
+          python3 -m pip install -q --break-system-packages faster-whisper huggingface_hub   # 台灣國語聽寫（Breeze-ASR-25）
           fc-cache -f > /dev/null
           fc-list :lang=zh-tw family | head -3
 
@@ -77,6 +84,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ vars.REELS_MODEL }}
+          REELS_ASR: ${{ vars.REELS_ASR }}
           CHAT_ID: ${{ inputs.chat_id }}
           FILE_ID: ${{ inputs.file_id }}
           NOTE: ${{ inputs.note }}
