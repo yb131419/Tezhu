@@ -437,7 +437,12 @@ function platRepVideo_(day) {
     return pick;
   } catch (e) { console.error('頻道數據紀錄讀取失敗：' + e); return null; }
 }
-function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) {
+// YouTube 自動更新結果縮成圖卡上的一行（有失敗原因時接在後面）；沒有執行就回傳空字串
+function platYtNote_(ytNote) {
+  const a = Array.from(String(ytNote || '').replace(/^📺\s*YouTube\s*/, '').split('\n').map(x => x.trim()).filter(Boolean).join('；'));
+  return a.length > 90 ? a.slice(0, 89).join('') + '…' : a.join('');
+}
+function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote) {
   const day = platYesterday_();
   const n = platSocialCount_(day);
   const rep = platRepVideo_(day);
@@ -449,7 +454,7 @@ function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, 
     : '最近影片數據：讀不到';
   const soc = k => !n.ok ? '讀不到' : '昨日發文成功 ' + n[k] + ' 則';
   const out = [
-    { label: 'YouTube', icon: PLAT_ICON_URL_ + 'yt.png', items: [line(yt)] },
+    { label: 'YouTube', icon: PLAT_ICON_URL_ + 'yt.png', items: [yt, platYtNote_(ytNote)].filter(Boolean).map(line) },
     { label: 'Instagram', icon: PLAT_ICON_URL_ + 'ig.png', items: [line(soc('IG'))] },
     { label: 'Threads', icon: PLAT_ICON_URL_ + 'th.png', items: [line(soc('Threads'))].concat(((tpStatus && tpStatus.items) || []).slice(0, 1).map(line)) },
     { label: 'Facebook 粉專', icon: PLAT_ICON_URL_ + 'fb.png', items: [line(soc('FB'))] },
@@ -462,7 +467,7 @@ function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, 
   ];
   return out.filter(sec => sec.items.length);
 }
-function platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) {
+function platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote) {
   const n = platSocialCount_(platYesterday_());
   const stats = {
     cells: [
@@ -471,7 +476,7 @@ function platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sys
       [n.ok ? String(n.IG + n.Threads + n.FB) : '讀不到', '昨日發文成功'],
     ],
   };
-  return { stats: stats, sections: platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges) };
+  return { stats: stats, sections: platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote) };
 }
 
 // 把圖卡存進雲端硬碟、設成知道連結的人都能看（LINE 用的圖片網址）
@@ -521,11 +526,10 @@ function shenTgSend_(chatId, payload) {
 
 // LINE 輪播：每張圖卡一個泡泡（3:4），左右滑動看下一頁；點圖可放大
 // 2026-12-22 額度：文字說明併成輪播最後一張文字卡（同一則推播，LINE 只算一則）；輪播最多 12 張，所以有文字卡時圖卡最多 11 張
-function shenCarousel_(urls, noteText) {
-  const imgs = urls.slice(0, noteText ? 11 : 12).map(u => ({ type: 'bubble', size: 'giga',
-    hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } }));
-  if (noteText) imgs.push({ type: 'bubble', size: 'giga', body: { type: 'box', layout: 'vertical', spacing: 'md', contents: [
-    { type: 'text', text: String(noteText).slice(0, 1800), wrap: true, size: 'sm', color: '#222222' } ] } });
+// 2026-12-23 使用者選「拿掉白卡，內容併進圖卡」：輪播只放圖卡，點任何一張就打開劇本頁
+function shenCarousel_(urls) {
+  const imgs = urls.slice(0, 12).map(u => ({ type: 'bubble', size: 'giga',
+    hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '開啟劇本頁', uri: SHEN_PAGE_URL } } }));
   return { type: 'flex', altText: '小乖每日回報（' + urls.length + ' 頁，左右滑動）',
     contents: { type: 'carousel', contents: imgs } };
 }
@@ -624,7 +628,6 @@ function shenDailyRun_(resend) {
   const museStatus = museStatusLines_();   // 2026-12-19：小莫（原 Muse）交接狀態，來自雲端硬碟「Muse交接」
   tpStatus.items = tpStatus.items.concat(thDailyStatusLines_());   // 2026-12-15：每晚 19:00 原創串也放進 Threads 分類
   threadsPatrolEnsureTrigger_();
-  const extraNote = [ytNote, gasNote].filter(Boolean).join('\n\n');
   const parts = [];
   if (chanText) parts.push(chanText);
   pending.forEach(p => parts.push('🌿 與神對話每日迭代（' + p.date + '）\n\n' + p.body + '\n\n📜 劇本網址：' + p.url));
@@ -710,7 +713,7 @@ function shenDailyRun_(resend) {
     const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
     if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文' && l !== '小莫任務' && l !== '小莫回報')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
     const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
-    const plat = platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges);
+    const plat = platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote);
     const pages = scPages_(plat.stats, plat.sections, dateLine);
     const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
     console.log('圖卡：' + pngs.length + ' / ' + pages.length + ' 頁產生成功');
@@ -720,10 +723,11 @@ function shenDailyRun_(resend) {
       const imgs = urls.map(u => ({ type: 'image', originalContentUrl: u, previewImageUrl: u }));
       if (goLine) {
         try {
-          const tail = { type: 'text', text: '📜 劇本網址：' + SHEN_PAGE_URL + (extraNote ? '\n\n' + extraNote : '') };
+          const tail = { type: 'text', text: '📜 劇本網址：' + SHEN_PAGE_URL + (gasNote ? '\n\n' + gasNote : '') };   // 只有圖卡要一張張送時才用
+          // YouTube 自動更新已寫在圖卡上；只有 GS 檔要手動貼上時（需要點連結）才在同一則推播多帶一段文字
           // 2026-12-04 使用者指示「回報改成左右顯示，而不是上下」：多張圖卡放進同一則可左右滑動的輪播
           let carouselOk = false;
-          try { shenLinePush_(owner, withQuick_([shenCarousel_(urls, tail.text)])); carouselOk = true; }
+          try { shenLinePush_(owner, withQuick_([shenCarousel_(urls)].concat(gasNote ? [{ type: 'text', text: gasNote.slice(0, 4800) }] : []))); carouselOk = true; }
           catch (e) { console.error('LINE 輪播送不出去，改成一張張送：' + e); }
           if (!carouselOk) {
             // LINE 每次最多 5 則訊息，超過就分批推送
@@ -745,7 +749,7 @@ function shenDailyRun_(resend) {
             catch (e) { console.error('Telegram 相簿送不出去，改成一張張送：' + e); }
           }
           if (!albumOk) pngs.forEach(p => shenTgSend_(tgOwner, { text: '📜 劇本網址：' + SHEN_PAGE_URL, png: p }));
-          if (extraNote) shenTgSend_(tgOwner, { text: extraNote });
+          if (gasNote) shenTgSend_(tgOwner, { text: gasNote });
           tgOk = true;
         } catch (e) { errs.push('Telegram 圖卡：' + e); }
       }
@@ -908,4 +912,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '150f058'; }
+function gasStampShenDaily_() { return '8a0e8c6'; }
