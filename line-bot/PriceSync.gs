@@ -120,6 +120,7 @@ function toNum_(v) {
 // 推播到小乖的 LINE 與 Telegram（與神對話每日推送相同的管道）
 function notifyOwner_(msg) {
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
+  if (nightHold_(msg)) return;
   try {
     console.log(msg.slice(0, 4900));   // 2026-12-22 例行同步結果只記錄，不推 LINE
     if (tgOwner && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tgOwner, msg.slice(0, 4000));
@@ -127,4 +128,4 @@ function notifyOwner_(msg) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampPriceSync_() { return '6a5fa43'; }
+function gasStampPriceSync_() { return '17e4d7a'; }

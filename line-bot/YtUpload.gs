@@ -191,7 +191,8 @@ function ytUploadNow_body() {
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
   try { if (throttleDue_('cloudVideo', 60 * 60000)) schedPart_('ytUploadNow', '雲端影片紀錄', () => cloudVideoSync_()); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
-  try { schedPart_('ytUploadNow', '自我檢查', () => selfCheck_()); } catch (e) { console.error('自我檢查失敗：' + e); }   // SelfCheck.gs：缺片提醒、貼文核對、試算表備份，每天各一次
+  try { schedPart_('ytUploadNow', '自我檢查', () => selfCheck_()); } catch (e) { console.error('自我檢查失敗：' + e); }   // SelfCheck.gs：缺片提醒、貼文核對、試算表備份、工作有沒有跑，每天各一次
+  try { nightFlush_(); } catch (e) { console.error('夜間通知補送失敗：' + e); }   // Quiet.gs：早上 8 點後把昨晚留下的一般通知合併成一則
   const dailyDue = ytDailyDue_();   // 2026-12-22 分類資料夾、播放清單、頻道說明、只留最近 7 集：每天只做一次（上傳本身仍每 15 分鐘）
   const lock = LockService.getScriptLock();
   if (!schedPart_('ytUploadNow', '等鎖', () => lock.tryLock(10000))) return '上一次上傳還在進行中，這次先不跑。';
@@ -877,6 +878,7 @@ function ytNotify_(text, quiet) {
     seen.keys.push(key); seen.keys = seen.keys.slice(-200);
     setProp_('YT_NOTIFY_SEEN', JSON.stringify(seen));
   } catch (e) { console.error('通知去重失敗：' + e); }
+  if (nightCanWait_(text) && nightHold_(text)) return;   // Quiet.gs：23:00–08:00 的一般通知留到早上
   // 2026-12-23 彥彬「停在發佈的那一則就好」：例行成功通知（✅ 📤 🎉 開頭）不推 LINE，只走 Telegram；
   // 失敗、需要他決定或動手的事照舊推 LINE。影片發佈結果由「全平台發佈回報」圖卡負責，不經過這裡。
   const okOnly = /^(✅|📤|🎉)/.test(String(text));
@@ -2001,7 +2003,7 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   // 2026-12-22：中途進度與會自動重試的失敗不推播；全部做完、或重試三次仍失敗、或手動執行才通知一次
   // 2026-12-23 彥彬「停在發佈的那一則就好」：晚上 LINE 到「全平台發佈回報」為止，封面換成功不再推播（結果看表格 G 欄）；
   // 只有重試三次仍失敗、或手動執行才通知。卡住另由每日卡住檢查通知。
-  if (finalFails.length || manual) ytNotify_(text);
+  if (manual || (finalFails.length && !nightHold_(text))) ytNotify_(text);
   return text;
 }
 // 自己頻道的影片 → { '系列:EPnn': videoId }（用上傳清單，每頁只花 1 單位配額）

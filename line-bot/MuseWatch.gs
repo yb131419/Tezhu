@@ -246,6 +246,7 @@ function museStaleMentioned_(repFiles, tok, createdMs) {
   return false;
 }
 function museStaleCheck_() {
+  if (nightQuiet_()) return 'night';   // 深夜不提醒，早上 8 點後再判斷一次，還沒接才傳
   // 2026-12-23 省執行時間：先只查「48 小時內放的任務單」，沒有要追的就結束；要追的才去看回報。
   // 已經確認有回報的單記在 MUSE_STALE_DONE，下次不用再翻回報內文。
   const tId = smFolderId_('任務單', MUSE_HANDOFF_FOLDER_ID_), rId = smFolderId_(MUSE_REPORT_FOLDER_NAME_, MUSE_HANDOFF_FOLDER_ID_);

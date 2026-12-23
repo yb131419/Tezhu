@@ -847,6 +847,7 @@ function lineImage_(messageId) {
 // 版本數提醒：推給彥彬的 LINE（OWNER_USER_ID）與 Telegram（TG_OWNER_CHAT_ID）
 function versionAlertPush_(n) {
   const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
+  if (nightHold_(text)) return;
   const owner = prop_('OWNER_USER_ID');
   if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text, 'nice');
   const tg = prop_('TG_OWNER_CHAT_ID');
@@ -8596,6 +8597,7 @@ function leadDm_(kw) {
     + '\n2️⃣ 在 LINE 傳「' + kw + '」給我，馬上給你';
 }
 function leadTell_(text) {
+  if (nightHold_(text)) return;   // 深夜先留著，早上合併成一則
   const tg = prop_('TG_OWNER_CHAT_ID'), owner = prop_('OWNER_USER_ID');
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tg, text);
   else if (owner) push_(owner, text);
@@ -8928,4 +8930,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'ef546b5'; }
+function gasStampCode_() { return 'c5e7e26'; }

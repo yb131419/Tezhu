@@ -33,6 +33,7 @@ function thPad_(n) { return (n < 10 ? '0' : '') + n; }
 function thNum_(v) { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s ? Number(s) : 0; }
 function thTell_(text) {
   const tg = prop_('TG_OWNER_CHAT_ID'), line = prop_('OWNER_USER_ID');
+  if (!/發文失敗|串文沒發/.test(text) && nightHold_(text)) return;   // 發文失敗立即送，其他深夜先留著
   // 2026-12-22 例行 Threads 結果併入每日回報，不另外推 LINE
   try { if (tg) tgSend_(tg, text); else console.log(text); } catch (e) { console.error('通知失敗：' + e); }
 }

@@ -3,6 +3,7 @@
    1 備份：主試算表每天複製一份到雲端「小乖試算表備份」，留最近 7 天，舊的移到垃圾桶。
    2 貼文核對：近 14 天發過的 IG、Threads、FB 貼文還在不在，不見就通知（不自動重發）。
    3 缺片提醒：晚上 6 點後查明天 12:00、21:00 有沒有排好影片，沒有就提醒。
+   4 工作有沒有跑：上午 10 點後查每天該跑的工作今天有沒有留下紀錄，11 點還缺才通知。
    通知只走 Telegram，不用 LINE 額度。每件一天最多試 3 次。 */
 const SC_TRIES_ = 3;
 const SC_DAY_MS_ = 86400000;
@@ -14,6 +15,7 @@ const SC_LOG_SINCE_ = Date.parse('2026-12-20T00:00:00+08:00');   // 更早的 IG
 const SC_JOBS_ = [
   { key: 'gap', name: '缺片提醒', from: 18, wait: 30, run: st => scGap_(st) },
   { key: 'post', name: '貼文核對', from: 10, wait: 60, run: () => scPosts_() },
+  { key: 'beat', name: '每日工作有沒有跑', from: 10, wait: 30, run: () => scBeat_() },
   { key: 'bak', name: '試算表備份', from: 4, wait: 60, run: () => scBackup_() },
 ];
 
@@ -25,6 +27,7 @@ function scParse_(s) {
 }
 // 只傳 Telegram；沒送成功就丟出錯誤，讓這件事稍後重試
 function scTell_(text) {
+  if (nightHold_(text)) return;
   const tg = prop_('TG_OWNER_CHAT_ID');
   if (!tg || !tgSend_(tg, text)) throw new Error('Telegram 通知沒有送出');
 }
@@ -181,6 +184,29 @@ function scGap_() {
   scTell_('🎬 明天（' + scFmt_(t, 'MM/dd') + '）還沒有影片：\n' + gaps.map(x => '・' + x.show + ' ' + x.hour + ':00' + (x.s.ep ? '，雲端最新到 EP' + ('0' + x.s.ep).slice(-Math.max(2, String(x.s.ep).length)) : '') +
     (x.s.wait ? '（有 ' + x.s.wait + ' 支待上傳，還沒排到明天）' : '')).join('\n') + '\n影片放進「' + YT_UP_FOLDER_NAME_ + '」對應的資料夾就會自動上傳，時段後 30 分鐘內放進去都算當天。');
   return '已提醒：' + gaps.map(x => x.show).join('、');
+}
+
+/* ---- 4 每日工作有沒有跑 ---- */
+// 只查「每天一定會留下紀錄」的工作；封面、劇本頁沒有新內容時本來就不會有紀錄，不列入
+function scBeatMissing_(day) {
+  const cells = (name, a1) => { const sh = ss_().getSheetByName(name); return sh ? sh.getRange(a1).getDisplayValues() : []; };
+  const tail = (name, cols) => { const sh = ss_().getSheetByName(name), last = sh ? sh.getLastRow() : 0, n = Math.min(10, last); return n ? sh.getRange(last - n + 1, 1, n, cols).getDisplayValues() : []; };
+  const today = s => String(s || '').indexOf(day) >= 0, miss = [];
+  if (prop_('CHAN_DAILY') !== 'off' && !tail('頻道數據紀錄', 1).some(r => today(r[0]))) miss.push('頻道數據（9:15）沒有今天的紀錄');
+  if (!tail('神對話每日摘要', 2).some(r => today(r[0]) && r[1])) miss.push('劇本迭代（2:19）沒有今天的摘要');
+  if (!tail('推送紀錄', 4).some(r => today(r[0]) && (r[2] === '成功' || r[3] === '成功'))) miss.push('每日回報（9:30）沒有送出');
+  if (!cells('TikTok成效', 'B2').some(r => today(r[0]))) miss.push('TikTok 成效（1:41）今天沒有更新');
+  cells('社群成效', 'A2:B4').forEach(r => { const p = { IG: 'ig', Threads: 'th', FB: 'fb' }[r[0]]; if (p && SOC[p].ok() && !(/^正常/.test(r[1]) && today(r[1]))) miss.push(r[0] + ' 成效：' + (/^正常/.test(r[1]) ? '今天沒有更新' : r[1].slice(0, 80))); });
+  const rep = String((cells('劇本優化日報', 'B5')[0] || [''])[0]);
+  if (/找不到|讀不到|失敗/.test(rep)) miss.push('劇本優化日報：' + rep.slice(0, 80));
+  return miss;
+}
+function scBeat_() {
+  const now = Date.now(), miss = scBeatMissing_(scFmt_(now, 'yyyy-MM-dd'));
+  if (!miss.length) return '今天該跑的都跑了';
+  if (Number(scFmt_(now, 'H')) < 11) return null;   // 可能只是晚一點，11 點再確認一次
+  scTell_('🔎 今天有 ' + miss.length + ' 件每日工作沒有完成：\n' + miss.map(x => '・' + x).join('\n'));
+  return '已提醒：' + miss.join('、');
 }
 
 // 手動執行用（編輯器下拉選單）：接著做今天還沒做的檢查
