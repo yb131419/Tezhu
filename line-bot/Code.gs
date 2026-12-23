@@ -5800,6 +5800,7 @@ function checkReminders_body() {
   try { if (throttleDue_('igRefresh', 30 * 60000)) igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   if ((!owner && !tgOwner) || !prop_('SHEET_ID')) return;
+  if (remNothingDue_()) return;   // 2026-12-23 省執行時間：上次看過、資料沒變、下一個提醒還沒到，就不用讀整份資料
   const due = withLock_(() => {
     const d = schedPart_('checkReminders', '讀資料', () => readAll_());
     const now = Date.now();
@@ -5829,6 +5830,7 @@ function checkReminders_body() {
       r.u = now;
     });
     if (msgs.length || purged || hourAdded) writeAll_(d);
+    remNextSet_(d);
     return { msgs: msgs, undo: undo, title: (d.profile && d.profile.title) || '小乖' };
   });
   if (!due.msgs.length) return;
@@ -5847,6 +5849,18 @@ function checkReminders_body() {
     });
     writeAll_(d, true);
   });
+}
+
+// 下一個提醒的時間（REM_NEXT）：只有 checkReminders 完整讀過才會記；任何寫入（writeAll_）都會先清掉。
+// 每 15 分鐘仍完整讀一次，直接在試算表改的資料也看得到。
+function remNextClear_() { PropertiesService.getScriptProperties().deleteProperty('REM_NEXT'); }
+function remNextSet_(d) {
+  const ts = d.reminders.filter(r => !r.fired).map(r => parseAt_(r.at)).filter(Boolean);
+  setProp_('REM_NEXT', JSON.stringify({ at: Date.now(), next: ts.length ? Math.min.apply(null, ts) : 0 }));
+}
+function remNothingDue_() {
+  let m = null; try { m = JSON.parse(prop_('REM_NEXT') || 'null'); } catch (e) { m = null; }
+  return !!m && Date.now() - m.at < 14 * 60000 && (!m.next || m.next > Date.now());
 }
 
 // 過了日期的行程自動刪除（連同它的提醒），記進刪除紀錄，網頁同步時才不會加回來
@@ -7176,6 +7190,7 @@ function readAll_() {
 }
 
 function writeAll_(d, skipCal) {
+  remNextClear_();   // 資料有變：下一次提醒檢查一定完整讀一次
   const ss = ss_();
   COLS.forEach(c => {
     // 最新的在最上面（依建立時間，沒有就用更新時間）
@@ -7185,6 +7200,7 @@ function writeAll_(d, skipCal) {
   });
   replaceRows_(ss.getSheetByName(SHEETS.deleted), Object.keys(d.deleted || {}).map(id => [id, d.deleted[id]]).sort((x, y) => y[1] - x[1]), 2);
   replaceRows_(ss.getSheetByName(SHEETS.profile), [[JSON.stringify(d.profile || {})]], 1);
+  remNextClear_();   // 寫完再清一次，避免寫入途中剛好有人讀到舊資料
   if (!skipCal) gcalSync_(d);   // 批次貼上時不在這裡同步日曆（會拖慢回應），交給每 5 分鐘的提醒檢查補上
 }
 
