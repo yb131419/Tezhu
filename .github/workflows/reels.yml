@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: breeze-asr-25-ct2-int8
+          key: breeze-model-int8
 
       - name: 安裝 ffmpeg 與中文字型
         run: |
