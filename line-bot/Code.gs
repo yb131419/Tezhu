@@ -2121,6 +2121,7 @@ function answer_(text) {
   if (vm) return voiceSwitch_(vm[1] || '');
   // 換真人語音：「換聲音」列出可選的聲音按鈕；按「🎤 柔和 shimmer」或打「換聲音 coral」「換回原本的聲音」就換
   const t2 = String(text).replace(/\s+/g, ' ').trim();
+  if (/^語音檢查$/.test(t2.replace(/ /g, ''))) return voiceCheck_();   // 2026-12-23：查 Telegram 語音為什麼沒出來（VoiceSample.gs）
   if (/^試聽(全部)?(的)?(聲音|語音)$/.test(t2.replace(/ /g, ''))) return voiceSample_();   // 2026-12-22：每個女聲各念一句（VoiceSample.gs）
   if (/^(換回)?原本(的)?(聲音|語音)$/.test(t2.replace(/ /g, ''))) return voicePick_('nova');
   const vb = t2.match(/^(?:原本|柔和|溫暖|沉穩|男聲) ([a-z]+)$/i);
@@ -5178,9 +5179,15 @@ function cleanVoice_(folder) {
 // Telegram 用語音訊息回（失敗就算了，文字已經送出）
 // 2026-12-22：改用 gpt-audio-1.5 後 Telegram 有文字沒語音。改成出 mp3（Telegram 語音收 mp3），
 // 新語音送不出去就退回舊語音（1/6 前），兩種都失敗時傳一行原因，不再默默沒聲音
+// 2026-12-23：使用者回報 Telegram 傳語音只回文字、沒有語音也沒有 🔇。每次結果記下來，打「語音檢查」看得到
+function tgVoiceMark_(what) {
+  try { setProp_('TG_VOICE_LAST', Utilities.formatDate(new Date(), 'Asia/Taipei', 'M/d HH:mm:ss') + '｜' + String(what).slice(0, 300)); } catch (e) {}
+}
 function speakTg_(chatId, ans) {
+  const t0 = Date.now();
   const t = speechText_(ans);
-  if (!t) return;
+  if (!t) return tgVoiceMark_('沒送語音：回覆裡沒有可以念的字');
+  tgVoiceMark_('開始做語音（' + t.length + ' 字）');
   const send = blob => UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendVoice', {
     method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), voice: blob },
   });
@@ -5189,24 +5196,25 @@ function speakTg_(chatId, ans) {
   if (azureReady_()) {   // 2026-12-22：先用微軟台灣女聲曉臻
     try {
       const res = send(ttsAzure_(t, 'mp3'));
-      if (res.getResponseCode() === 200) return;
+      if (res.getResponseCode() === 200) return tgVoiceMark_('曉臻語音送出（' + Math.round((Date.now() - t0) / 1000) + ' 秒）');
       why.push('曉臻語音送不出去（' + res.getContentText().slice(0, 120) + '）');
     } catch (e) { why.push(String(e.message).slice(0, 160)); }
   }
   try {
     usageAdd_('語音合成', 'OpenAI次數', 1);
     const res = send(ttsAudio_(t, 'mp3'));
-    if (res.getResponseCode() === 200) return;
+    if (res.getResponseCode() === 200) return tgVoiceMark_('新語音送出（' + Math.round((Date.now() - t0) / 1000) + ' 秒）');
     why.push('新語音送不出去（' + res.getContentText().slice(0, 120) + '）');
   } catch (e) { why.push('新語音做不出來（' + String(e.message).slice(0, 160) + '）'); }
   if (Date.now() < TTS_OLD_END_) {
     try {
       const res = send(ttsSpeech_(t, 'opus'));
-      if (res.getResponseCode() === 200) { console.error('Telegram 改用舊語音：' + why.join('；')); return; }
+      if (res.getResponseCode() === 200) { console.error('Telegram 改用舊語音：' + why.join('；')); return tgVoiceMark_('改用舊語音送出：' + why.join('；')); }
       why.push('舊語音也送不出去（' + res.getContentText().slice(0, 120) + '）');
     } catch (e) { why.push('舊語音也做不出來（' + String(e.message).slice(0, 160) + '）'); }
   }
   console.error('Telegram 語音失敗：' + why.join('；'));
+  tgVoiceMark_('失敗：' + why.join('；'));
   tgSend_(chatId, '🔇 這次語音沒做出來：' + why.join('；'));
 }
 
@@ -5354,6 +5362,7 @@ function handleTelegram_(update) {
     const carded = sendCardTg_(chatId);   // 智囊軍師：先傳圖卡
     tgSend_(chatId, short ? '🎤 「' + said + '」\n\n' + short : withVoice_(said, ans));
     if (!short && !carded && voiceMode_() !== 'off') speakTg_(chatId, ans);   // 用講的就用講的回
+    else tgVoiceMark_('沒送語音：' + (short ? '這則是試算報表' : carded ? '這則有圖卡' : '語音回覆是「關」'));
     return;
   }
 
