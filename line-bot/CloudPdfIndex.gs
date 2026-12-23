@@ -1,5 +1,5 @@
 // 雲端 PDF 每日整理（2026-12-20 彥彬指示「雲端產出的 PDF 也要每日整理到試算表備用」）
-// ytUploadNow 每 15 分鐘呼叫 cpiSync_()：掃「彥彬｜特助小乖」根資料夾本身與第一層子資料夾裡的 PDF，
+// ytUploadNow 每小時呼叫 cpiSync_()：掃「彥彬｜特助小乖」根資料夾本身與第一層子資料夾裡的 PDF，
 // 只列出最近 3 天修改過的，寫進試算表「雲端PDF每日」分頁（每份一列：檔名、資料夾、修改時間、連結）。
 // 資料夾用名稱查找，不寫死 ID。只寫入這個分頁，不改其他資料。「小莫產出」的影片總結與視訊筆記已由 SummaryReport.gs 處理，這裡略過。
 const CPI_SHEET_ = '雲端PDF每日';
@@ -41,8 +41,10 @@ function cpiSync_() {
   const pdfQ = "mimeType = 'application/pdf' and modifiedTime > '" + since + "'";
   const folders = cpiListFolder_(rootId, "mimeType = 'application/vnd.google-apps.folder'");
   const items = [];
-  cpiListFolder_(rootId, pdfQ).forEach(f => items.push({ f: f, where: '根資料夾' }));
-  folders.forEach(d => cpiListFolder_(d.id, pdfQ).forEach(f => items.push({ f: f, where: d.name })));
+  const where = {};   // 2026-12-23：所有資料夾一次查完，不再一個一個查
+  where[rootId] = '根資料夾';
+  folders.forEach(d => { where[d.id] = d.name; });
+  pdlKids_(Object.keys(where), pdfQ, 'id,name,mimeType,modifiedTime,webViewLink,parents').forEach(f => items.push({ f: f, where: where[(f.parents || [])[0]] || '' }));
   items.sort((a, b) => String(b.f.modifiedTime).localeCompare(String(a.f.modifiedTime)));
   const rows = items.slice(0, CPI_MAX_ROWS_).map(x => [
     x.f.name, x.where, srFmt_(Date.parse(x.f.modifiedTime)), x.f.webViewLink || ('https://drive.google.com/file/d/' + x.f.id + '/view'), '已整理（' + now + '）']);

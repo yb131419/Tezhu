@@ -4,27 +4,32 @@
 //   ・全文存成雲端「PDF全文文字檔」資料夾裡的 <檔案ID>.txt（給「看全文」、全文搜尋、小乖問答讀）
 //   ・試算表「PDF總整理」只留前 2500 字當預覽，加上分類、檔名、重點
 // 內容含個人資訊，所以只經小乖後台（需同步密碼）給主頁讀，不寫進公開的 GitHub 倉庫。
-// 文字抽取比較慢：ytUploadNow 每 15 分鐘呼叫 pdlCheck_()，有還沒抽完的就裝一個 5 分鐘觸發器，全部抽完自動移除。
+// 2026-12-23 省執行時間：ytUploadNow 每小時呼叫 pdlCheck_()，只問雲端「這段時間有沒有 PDF 變動」（一次查詢，不列出全部檔案）；
+// 有變動才裝一個 5 分鐘觸發器 pdlTick 去列出、抽取、寫重點，全部做完自動移除。沒有新檔就什麼都不做。
+// 抽取與重點改成多份同時處理；內容相同（md5 一樣）只是修改時間變了的檔案不重做。
 const PDL_FOLDER_NAME_ = '彥彬PDF總整理';
 const PDL_TEXT_FOLDER_NAME_ = 'PDF全文文字檔';
 const PDL_SHEET_ = 'PDF總整理';
-const PDL_VER_ = '版本 v5 · 2026-12-22';
+const PDL_VER_ = '版本 v6 · 2026-12-23';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 1000000;       // 單份全文的上限（字）
 const PDL_RECHECK_BYTES_ = 15000;    // 2026-12-22 以前抽的全文檔可能只到第 80 頁：大於這個大小、又沒有頁數紀錄的，補查一次頁數
 const PDL_MIN_TEXT_ = 20;               // 全文少於這個字數視為沒有文字：不存、不產生重點
 const PDL_SUMMARY_IN_ = 40000;       // 產生重點時最多送進 AI 的字數
-const PDL_BUDGET_MS_ = 4 * 60 * 1000;
+const PDL_BUDGET_MS_ = 3 * 60 * 1000;
 const PDL_SUMMARY_MS_ = 90 * 1000;   // 重點產生的時間上限（與抽取分開計算）
-const PDL_LIST_EVERY_MS_ = 30 * 60 * 1000;  // 15 分鐘檢查改成最少每 30 分鐘列出一次
-const PDL_EXTRACT_DEADLINE_ = 270 * 1000;   // 從同步開始算，抽取最晚停在這裡（含列出檔案）
-const PDL_SUMMARY_DEADLINE_ = 320 * 1000;   // 從同步開始算，重點最晚停在這裡，之後還要寫回試算表（GAS 上限 6 分鐘）
+const PDL_CHECK_EVERY_MS_ = 60 * 60 * 1000; // 每小時問一次雲端有沒有 PDF 變動
+const PDL_FULL_EVERY_MS_ = 6 * 60 * 60 * 1000;   // 保險：就算沒偵測到變動，每 6 小時也完整列出一次
+const PDL_PAR_ = 5;                  // 同時轉換幾份 PDF
+const PDL_PAR_BYTES_ = 4 * 1024 * 1024;   // 超過這個大小的 PDF 不同時轉，照舊一份一份來
+const PDL_SUM_PAR_ = 8;              // 同時產生幾份重點
+const PDL_EXTRACT_DEADLINE_ = 200 * 1000;   // 從同步開始算，抽取最晚停在這裡（含列出檔案）
+const PDL_SUMMARY_DEADLINE_ = 260 * 1000;   // 從同步開始算，重點最晚停在這裡，之後還要寫回試算表（GAS 上限 6 分鐘）
 const PDL_SEARCH_MS_ = 40 * 1000;    // 全文搜尋的時間上限（超過就回傳部分結果）
 const PDL_ASK_MS_ = 30 * 1000;       // 問答讀全文的時間上限
 const PDL_FAIL_TAG_ = '·v2';         // 失敗標記的版本；改抽取方式時加一版，讓舊的失敗自動重抽
 const PDL_SIDE_TAG_ = '・同名文字檔'; // 狀態裡的記號：已看過同名 .txt，不再重抽
 const PDL_TICK = 'pdlTick';          // 觸發器要叫的函式名稱（必須跟下面的 function pdlTick 一樣）
-const PDL_TICK_OLD_ = 'pdfLibTick';  // 2026-12-21 曾用錯名字，清掉這種殘留的觸發器
 const PDL_ORPHAN_GRACE_MS_ = 24 * 60 * 60 * 1000;   // 孤兒全文檔要連續這麼久都找不到才移到垃圾桶
 const PDL_SELFTEST_TAG_ = 'selftest-2026-12-22';    // 自我測試的版本標記：改這個字串，下一次同步就會再跑一次
 const PDL_SELFTEST_Q_ = '封面標題怎麼寫';
@@ -86,7 +91,7 @@ function pdlTextMap_(textFolderId, zeroOut, sizes) {
   const map = {};
   let token = null;
   do {
-    const r = Drive.Files.list({ q: "'" + textFolderId + "' in parents and trashed = false", pageSize: 200,
+    const r = Drive.Files.list({ q: "'" + textFolderId + "' in parents and trashed = false", pageSize: 1000,
       pageToken: token || undefined, fields: 'nextPageToken,files(id,name,size)', supportsAllDrives: true, includeItemsFromAllDrives: true });
     (r.files || []).forEach(f => { map[f.name] = f.id; if (zeroOut && Number(f.size || 0) === 0) zeroOut[f.name] = true; if (sizes) sizes[f.name] = Number(f.size || 0); });   // 0 位元組的全文檔視為沒有全文（2026-12-22 測試檔被存成 0 位元組）
     token = r.nextPageToken;
@@ -106,41 +111,141 @@ function pdlSaveText_(textFolderId, fileId, text, map) {
   }
 }
 
+// 好幾份新的全文一起存；存成功的在結果上標 saved，沒成功的由 pdlSaveText_ 照舊存一次
+function pdlSaveMany_(textFolderId, ids, res, map) {
+  const list = ids.filter(id => !map[id + '.txt'] && res[id].text.length >= PDL_MIN_TEXT_);
+  if (list.length < 2) return;
+  try {
+    const B = 'pdl' + Utilities.getUuid().replace(/-/g, '');
+    UrlFetchApp.fetchAll(list.map(id => ({
+      url: 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id', method: 'post', headers: pdlAuthHeader_(), muteHttpExceptions: true,
+      contentType: 'multipart/related; boundary=' + B,
+      payload: Utilities.newBlob('--' + B + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: id + '.txt', parents: [textFolderId], mimeType: 'text/plain' }) +
+        '\r\n--' + B + '\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n' + res[id].text + '\r\n--' + B + '--').getBytes(),
+    }))).forEach((r, i) => {
+      if (r.getResponseCode() !== 200) { console.error('pdl 同時存全文失敗（' + list[i] + '）：HTTP ' + r.getResponseCode()); return; }
+      map[list[i] + '.txt'] = JSON.parse(r.getContentText()).id;
+      res[list[i]].saved = true;
+    });
+  } catch (e) { console.error('pdl 同時存全文失敗，改成一份一份存：' + e); }
+}
+
 // 有些 PDF 的中文是畫上去的字形，轉不出文字（2026-12-22 小莫那批 99 份）：改讀同資料夾的同名 .txt
 function pdlHan_(t) { return (String(t || '').match(/\p{Script=Han}/gu) || []).length; }
-function pdlReadBest_(f) {
-  const x = pdlRead_(f.id);
+function pdlReadBest_(f, pre) {
+  const x = pre || pdlRead_(f.id);   // pre：已經和別份一起轉好的結果
   if (!f.side || pdlHan_(x.text) >= PDL_MIN_TEXT_) return x;
   const t = pdlClean_(DriveApp.getFileById(f.side).getBlob().getDataAsString('UTF-8'));
   return pdlHan_(t) >= PDL_MIN_TEXT_ ? { text: t, pages: x.pages, side: true } : x;
+}
+
+// 一次查好幾個資料夾底下的檔案（以前一個資料夾查一次，幾十個資料夾要等將近一分鐘）
+function pdlKids_(ids, typeQ, fields) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 40) {
+    const q = '(' + ids.slice(i, i + 40).map(id => "'" + id + "' in parents").join(' or ') + ') and trashed = false and (' + typeQ + ')';
+    let token = null;
+    do {
+      const r = Drive.Files.list({ q: q, pageSize: 1000, pageToken: token || undefined, fields: 'nextPageToken,files(' + fields + ')', supportsAllDrives: true, includeItemsFromAllDrives: true });
+      (r.files || []).forEach(f => out.push(f));
+      token = r.nextPageToken;
+    } while (token);
+  }
+  return out;
 }
 
 // 列出資料夾裡的 PDF 與子資料夾（最多兩層）
 function pdlCollect_() {
   const rootId = smFolderId_(PDL_FOLDER_NAME_, '');
   if (!rootId) return null;
-  const out = [];
-  const listPdfs = (folderId, cat) => {
-    const from = out.length, side = {};   // side：同資料夾的文字檔 { 不含副檔名的檔名: 檔案ID }
-    let token = null;
-    do {
-      const r = Drive.Files.list({ q: "'" + folderId + "' in parents and trashed = false and (mimeType = 'application/pdf' or mimeType = 'text/plain')", pageSize: 200,
-        pageToken: token || undefined, fields: 'nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink)', supportsAllDrives: true, includeItemsFromAllDrives: true });
-      (r.files || []).forEach(f => f.mimeType === 'text/plain' ? (side[f.name.replace(/\.txt$/i, '')] = f.id) : out.push({ id: f.id, name: f.name, cat: cat, mod: f.modifiedTime, url: f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view') }));
-      token = r.nextPageToken;
-    } while (token);
-    for (let i = from; i < out.length; i++) out[i].side = side[out[i].name.replace(/\.pdf$/i, '')] || '';
-  };
-  const listFolders = folderId => {
-    const r = Drive.Files.list({ q: "'" + folderId + "' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'", pageSize: 200,
-      fields: 'files(id,name)', supportsAllDrives: true, includeItemsFromAllDrives: true });
-    return r.files || [];
-  };
-  listPdfs(rootId, '根目錄');
-  listFolders(rootId).filter(d => d.name !== PDL_TEXT_FOLDER_NAME_).forEach(d => {   // 全文文字檔資料夾不是分類
-    listPdfs(d.id, d.name);
-    listFolders(d.id).forEach(s => listPdfs(s.id, d.name));   // 子資料夾裡的再下一層，分類仍用第一層名稱
+  const DIR = "mimeType = 'application/vnd.google-apps.folder'";
+  const cat = {};   // 資料夾 ID → 分類
+  cat[rootId] = '根目錄';
+  const lv1 = pdlKids_([rootId], DIR, 'id,name').filter(d => d.name !== PDL_TEXT_FOLDER_NAME_);   // 全文文字檔資料夾不是分類
+  lv1.forEach(d => { cat[d.id] = d.name; });
+  if (lv1.length) pdlKids_(lv1.map(d => d.id), DIR, 'id,name,parents').forEach(d => { cat[d.id] = cat[(d.parents || [])[0]] || '根目錄'; });   // 子資料夾裡的再下一層，分類仍用第一層名稱
+  const ids = Object.keys(cat);
+  setProp_('PDL_FOLDERS', ids.length <= 200 ? ids.join(',') : '');   // 給 pdlChanged_ 判斷變動的檔案是不是在這裡面
+  const out = [], side = {};   // side：同資料夾的文字檔 { 資料夾ID|不含副檔名的檔名: 檔案ID }
+  pdlKids_(ids, "mimeType = 'application/pdf' or mimeType = 'text/plain'", 'id,name,mimeType,modifiedTime,webViewLink,md5Checksum,size,parents').forEach(f => {
+    const dir = (f.parents || [])[0] || '';
+    if (f.mimeType === 'text/plain') { side[dir + '|' + f.name.replace(/\.txt$/i, '')] = f.id; return; }
+    out.push({ id: f.id, name: f.name, cat: cat[dir] || '根目錄', dir: dir, mod: f.modifiedTime, md5: f.md5Checksum || '', size: Number(f.size || 0),
+      url: f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view') });
   });
+  out.forEach(f => { f.side = side[f.dir + '|' + f.name.replace(/\.pdf$/i, '')] || ''; });
+  return out;
+}
+
+// 上次問過之後，資料夾裡的 PDF（或同名文字檔、子資料夾）有沒有新增、修改、搬入、丟到垃圾桶。只問雲端的變動紀錄，很快。
+// 查不到或出錯就回傳 true，照舊完整列出一次，不會漏掉新檔。
+function pdlChanged_() {
+  try {
+    const saved = prop_('PDL_CHG_TOKEN');
+    if (!saved) { setProp_('PDL_CHG_TOKEN', Drive.Changes.getStartPageToken().startPageToken); return true; }
+    const dirs = prop_('PDL_FOLDERS').split(',').filter(Boolean);
+    let token = saved, hit = !dirs.length, next = '';
+    for (let i = 0; i < 10 && token; i++) {
+      const r = Drive.Changes.list(token, { pageSize: 1000, includeRemoved: false, fields: 'nextPageToken,newStartPageToken,changes(file(name,mimeType,parents))' });
+      (r.changes || []).forEach(c => {
+        const f = c.file;
+        if (hit || !f || ['application/pdf', 'text/plain', 'application/vnd.google-apps.folder'].indexOf(f.mimeType) < 0) return;
+        if ((f.parents || []).some(p => dirs.indexOf(p) >= 0) && f.name !== PDL_TEXT_FOLDER_NAME_) hit = true;
+      });
+      next = r.newStartPageToken || r.nextPageToken || next;
+      token = r.nextPageToken;
+    }
+    if (next) setProp_('PDL_CHG_TOKEN', next);
+    return hit || !!token;   // 變動多到還沒看完：當成有變動
+  } catch (e) {
+    console.error('PDF 變動查詢失敗，改成完整列出：' + e);
+    PropertiesService.getScriptProperties().deleteProperty('PDL_CHG_TOKEN');
+    return true;
+  }
+}
+
+// 同時轉換好幾份 PDF，回傳 { 檔案ID: { text, pages } }。做法和 pdlRead_ 一樣，只是一起送出。
+// 超過 80 頁、檔案太大、或哪一步失敗的，不放進結果，由呼叫的地方照舊一份一份來。
+function pdlReadMany_(files) {
+  const out = {}, api = 'https://www.googleapis.com/drive/v3/files/', auth = pdlAuthHeader_();
+  const list = files.filter(f => f.size && f.size <= PDL_PAR_BYTES_);
+  if (list.length < 2) return out;
+  const tmp = [];
+  try {
+    const jobs = [];
+    UrlFetchApp.fetchAll(list.map(f => ({ url: api + f.id + '?alt=media', headers: auth, muteHttpExceptions: true }))).forEach((r, i) => {
+      if (r.getResponseCode() !== 200) return;
+      const raw = r.getBlob().getDataAsString('ISO-8859-1');
+      let pages = '頁數未知';
+      try { pages = pdsParse_(raw).pages.length; } catch (e) { console.error('pdl 讀不出頁數（' + list[i].id + '）：' + e); }
+      if (pages !== '頁數未知' && pages > PDS_PAGES_) return;
+      jobs.push({ id: list[i].id, raw: raw, pages: pages });
+    });
+    if (!jobs.length) return out;
+    const B = 'pdl' + Utilities.getUuid().replace(/-/g, '');
+    UrlFetchApp.fetchAll(jobs.map(j => ({
+      url: 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', method: 'post', headers: auth, muteHttpExceptions: true,
+      contentType: 'multipart/related; boundary=' + B,
+      payload: Utilities.newBlob('').setDataFromString('--' + B + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+        JSON.stringify({ name: 'pdl-tmp-' + j.id, mimeType: 'application/vnd.google-apps.document' }) +
+        '\r\n--' + B + '\r\nContent-Type: application/pdf\r\n\r\n' + j.raw + '\r\n--' + B + '--', 'ISO-8859-1').getBytes(),
+    }))).forEach((r, i) => {
+      if (r.getResponseCode() !== 200) { console.error('pdl 同時轉換失敗（' + jobs[i].id + '）：HTTP ' + r.getResponseCode()); return; }
+      jobs[i].tmp = JSON.parse(r.getContentText()).id;
+      tmp.push(jobs[i].tmp);
+    });
+    const ready = jobs.filter(j => j.tmp);
+    if (ready.length) UrlFetchApp.fetchAll(ready.map(j => ({ url: api + j.tmp + '/export?mimeType=text%2Fplain', headers: auth, muteHttpExceptions: true }))).forEach((r, i) => {
+      if (r.getResponseCode() === 200) out[ready[i].id] = { text: pdlClean_(r.getContentText('UTF-8')), pages: ready[i].pages };
+    });
+  } catch (e) {
+    console.error('pdl 同時轉換失敗，改成一份一份來：' + e);
+  } finally {
+    if (tmp.length) {
+      try { UrlFetchApp.fetchAll(tmp.map(id => ({ url: api + id, method: 'delete', headers: auth, muteHttpExceptions: true }))); }
+      catch (e) { console.error('pdl 暫存刪除失敗：' + e); }
+    }
+  }
   return out;
 }
 
@@ -191,16 +296,40 @@ function pdlPreview_(t) {
   return /^[=+\-@]/.test(p) ? "'" + p : p;
 }
 
+const PDL_SUM_SYS_ = '你是整理助手。請用繁體中文（台灣用語）把內容整理成 3 到 5 個重點，每點一行，以「•」開頭，每點不超過 60 字。只根據內容，不要捏造，不要加開場白。';
+const PDL_SUM_OPT_ = { maxTokens: 500, feature: 'PDF總整理' };
+function pdlSummaryFmt_(out) {
+  const t = String(out || '').replace(/\s+$/, '').slice(0, 800);
+  return /^[=+\-@]/.test(t) ? "'" + t : t || '（沒有產生重點，請看全文）';
+}
+
 // 用 OpenAI 把文字整理成 3–5 個重點（繁體中文）。失敗就回傳一個標記，不會一直重試。
 function pdlSummary_(text) {
   try {
-    const out = callOpenAI_('你是整理助手。請用繁體中文（台灣用語）把內容整理成 3 到 5 個重點，每點一行，以「•」開頭，每點不超過 60 字。只根據內容，不要捏造，不要加開場白。', [{ role: 'user', content: text }], false, null, { maxTokens: 500, feature: 'PDF總整理' });
-    const t = String(out || '').replace(/\s+$/, '').slice(0, 800);
-    return /^[=+\-@]/.test(t) ? "'" + t : t || '（沒有產生重點，請看全文）';
+    return pdlSummaryFmt_(callOpenAI_(PDL_SUM_SYS_, [{ role: 'user', content: text }], false, null, PDL_SUM_OPT_));
   } catch (e) {
     console.error('PDF 重點產生失敗：' + e);
     return '（重點產生失敗，請看全文）';
   }
+}
+
+// 好幾份一起產生重點，回傳與 texts 同順序的陣列；個別失敗的改用 pdlSummary_ 單獨再試一次
+function pdlSummaryMany_(texts) {
+  const out = texts.map(() => '');
+  if (texts.length > 1) {
+    try {
+      let n = 0, tk = 0;
+      UrlFetchApp.fetchAll(texts.map(t => aiChatReq_(PDL_SUM_SYS_, [{ role: 'user', content: t }], false, null, PDL_SUM_OPT_))).forEach((r, i) => {
+        if (r.getResponseCode() !== 200) { console.error('PDF 重點 HTTP ' + r.getResponseCode()); return; }
+        const d = JSON.parse(r.getContentText());
+        n++; tk += d.usage && d.usage.total_tokens || 0;
+        out[i] = pdlSummaryFmt_(d.choices && d.choices[0] && d.choices[0].message.content);
+      });
+      if (n) usageAdd_(PDL_SUM_OPT_.feature, 'OpenAI次數', n);
+      if (tk) usageAdd_(PDL_SUM_OPT_.feature, 'OpenAI tokens', tk);
+    } catch (e) { console.error('PDF 重點同時產生失敗，改成一份一份來：' + e); }
+  }
+  return out.map((s, i) => s || pdlSummary_(texts[i]));
 }
 
 // 同步：列出 PDF → 合併舊的抽取結果 → 抽取還沒有內容的、補存缺少的全文（有時間預算）→ 寫回試算表。
@@ -216,14 +345,15 @@ function pdlSync_(budgetMs) {
   const txtZero = {}, txtSize = {};
   const txtMap = pdlTextMap_(textFid, txtZero, txtSize);
   sh.getRange(2, 10).setValue('頁數');
+  sh.getRange(2, 12).setValue('內容指紋');   // L 欄：檔案內容的 md5，修改時間變了但內容一樣就不重做
   const old = {};
   if (sh.getLastRow() >= 3) {
-    sh.getRange(3, 1, sh.getLastRow() - 2, 10).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
+    sh.getRange(3, 1, sh.getLastRow() - 2, 12).getValues().forEach(r => { if (r[4]) old[String(r[4])] = r; });
   }
   pdmApply_(files, old);   // 影片總結分成影片／圖文（PdfMedia.gs）
   const rows = files.map(f => {
     const o = old[f.id];
-    const sameMod = o && String(o[5]) === String(Date.parse(f.mod));
+    const sameMod = o && (String(o[5]) === String(Date.parse(f.mod)) || (!!f.md5 && String(o[11]) === f.md5));
     const garbled = o && f.side && pdlHan_(o[6]) < PDL_MIN_TEXT_ && String(o[7]).indexOf(PDL_SIDE_TAG_) < 0;   // 之前抽不到中文、又有同名文字檔：重抽一次
     const okKeep = sameMod && !garbled && o[6] && String(o[7]).indexOf('已整理') === 0;
     const failKeep = sameMod && !garbled && String(o[7]).indexOf('抽取失敗' + PDL_FAIL_TAG_) === 0;   // 舊版的失敗標記不算，會重抽
@@ -241,6 +371,7 @@ function pdlSync_(budgetMs) {
   // 同時設硬性上限（GAS 單次最多 6 分鐘），超過就停，寫回試算表才不會整次白跑。
   const extStart = Date.now();
   const listSecs = Math.round((extStart - started) / 1000);
+  const todo = rows.filter(r => !r.ok && !r.failed), pre = {};
   let attempted = 0, extracted = 0, exFailed = 0, summaries = 0, checked = 0, refilled = 0;
   for (const r of rows) {
     if ((r.ok && !r.needText && !r.recheck) || r.failed) continue;
@@ -259,6 +390,12 @@ function pdlSync_(budgetMs) {
       }
       continue;
     }
+    if (!r.ok && !pre[r.f.id] && !r.tried) {   // 接下來幾份還沒抽的一起轉；沒轉成的留給下面一份一份來
+      const group = todo.filter(x => !x.ok && !x.failed && !x.tried).slice(0, PDL_PAR_);
+      group.forEach(x => { x.tried = true; });
+      Object.assign(pre, pdlReadMany_(group.map(x => x.f)));
+      pdlSaveMany_(textFid, group.map(x => x.f.id).filter(id => pre[id]), pre, txtMap);
+    }
     attempted++;
     if (r.ok) {   // 只缺全文：重抽一次存全文，預覽與重點沿用原來的
       try { const x = pdlReadBest_(r.f), t = x.text; r.pages = String(x.pages); try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
@@ -267,11 +404,12 @@ function pdlSync_(budgetMs) {
       continue;
     }
     try {
-      const x = pdlReadBest_(r.f), t = x.text;
+      const x = pdlReadBest_(r.f, pre[r.f.id]), t = x.text;
+      delete pre[r.f.id];
       r.pages = String(x.pages);
       // 抽到的是空字串：不能當成「已整理」（下一輪會被判成沒抽過，一直重抽、狀態又被改回待抽取）。記成失敗，檔案改過才會再抽。
       if (String(t || '').trim().length < PDL_MIN_TEXT_) throw new Error('沒有文字（可能是掃描檔，或 Drive 無法辨識）');
-      try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); }
+      if (!x.saved) { try { pdlSaveText_(textFid, r.f.id, t, txtMap); } catch (e) { console.error('pdl 全文存檔失敗（' + r.f.name + '）：' + e); } }
       r.full = t; r.text = pdlPreview_(t); r.ok = true; r.needText = false; r.status = '已整理（' + now + (r.f.side && pdlHan_(r.text) < PDL_MIN_TEXT_ || x.side ? PDL_SIDE_TAG_ : '') + '）';
       extracted++;
     } catch (e) {
@@ -282,13 +420,19 @@ function pdlSync_(budgetMs) {
   // 重點：已抽到文字但還沒有重點的，逐份產生。原本和抽取共用同一段時間，抽取一拖長重點就永遠排不到（2026-12-22 查出）。
   // 現在用自己的時間預算（PDL_SUMMARY_MS_），總時間仍在 GAS 6 分鐘內；15 分鐘檢查（budgetMs 0）不產生重點，由觸發器做。
   const sumStart = Date.now();
+  const sumTodo = [];
   for (const r of rows) {
     if (!r.ok || r.summary) continue;
     // 內文太短或是空的，不交給 AI 產生重點（否則會編出看起來不相干的內容）
     if (String(r.full || r.text || '').trim().length < PDL_MIN_TEXT_) { r.summary = '（沒有文字，無法產生重點）'; continue; }
+    sumTodo.push(r);
+  }
+  for (let i = 0; i < sumTodo.length; i += PDL_SUM_PAR_) {
     if (!budgetMs || Date.now() - sumStart > PDL_SUMMARY_MS_ || Date.now() > started + PDL_SUMMARY_DEADLINE_) break;
-    r.summary = pdlSummary_((r.full || r.text).slice(0, PDL_SUMMARY_IN_));
-    summaries++;
+    const group = sumTodo.slice(i, i + PDL_SUM_PAR_);
+    const res = pdlSummaryMany_(group.map(r => (r.full || r.text).slice(0, PDL_SUMMARY_IN_)));
+    group.forEach((r, k) => { r.summary = res[k]; });
+    summaries += group.length;
   }
   // 孤兒全文檔：PDF 不在資料夾（可能是小莫搬檔時暫時不在）→ 先記下第一次找不到的時間，連續一天都找不到才移到垃圾桶
   // 只有列出的 PDF 不是空的才做，避免清單異常時誤刪
@@ -316,15 +460,17 @@ function pdlSync_(budgetMs) {
   const last = Math.max(sh.getLastRow(), 3);
   // 不先清空整張表：直接覆蓋要寫的範圍，多出來的舊列才清掉（避免中途失敗時內容整片消失）
   if (last - 2 > values.length) sh.getRange(3 + values.length, 1, last - 2 - values.length, 10).clearContent();
+  if (last - 2 > values.length) sh.getRange(3 + values.length, 12, last - 2 - values.length, 1).clearContent();
   if (values.length) {
     if (sh.getMaxRows() < 2 + values.length) sh.insertRowsAfter(sh.getMaxRows(), 2 + values.length - sh.getMaxRows());
     sh.getRange(3, 1, values.length, 10).setValues(values);
+    sh.getRange(3, 12, values.length, 1).setValues(rows.map(r => [r.ok || r.failed ? r.f.md5 : '']));
   }
   pdlSelfTestOnce_(sh);   // 每次部署只跑一次（改 PDL_SELFTEST_TAG_ 才會再跑）；15 分鐘檢查也會跑到，所以不會卡在沒有待抽的時候
   const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary) || r.needText || r.recheck).length;
   if (budgetMs > 0) {   // 最近一次抽取的紀錄，寫在 K4（方便查為什麼沒抽）
     const waiting = rows.filter(r => !r.ok && !r.failed).length;
-    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；補查頁數 ' + checked + ' 份（補齊 ' + refilled + '）；總待辦 ' + pending + ' 份');
+    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；補查頁數 ' + checked + ' 份（補齊 ' + refilled + '）；總待辦 ' + pending + ' 份；共 ' + Math.round((Date.now() - started) / 1000) + ' 秒');
   }
   return { ok: true, total: rows.length, pending: pending };
 }
@@ -341,16 +487,15 @@ function pdlTick_body() {
   return r;
 }
 
-// 15 分鐘檢查（ytUploadNow 呼叫）：只列出與合併（不抽取，很快）；有待抽的就確保 5 分鐘觸發器在跑
+// 定時檢查（ytUploadNow 呼叫）：每小時一次，只問雲端有沒有變動；有才裝 5 分鐘觸發器去做
 function pdlCheck_() {
   try {
-    // 列出全部檔案要 17–31 秒，每 15 分鐘做一次太耗資源：距離上次列出不到 30 分鐘就跳過（抽取的觸發器仍會自己列出）
-    const last = Number(PropertiesService.getScriptProperties().getProperty('PDL_LAST_LIST') || 0);
-    if (Date.now() - last < PDL_LIST_EVERY_MS_) return;
-    const r = pdlSync_(0);
-    ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === PDL_TICK_OLD_) ScriptApp.deleteTrigger(t); });
-    const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === PDL_TICK);
-    if (r.ok && r.pending > 0 && !has) ScriptApp.newTrigger(PDL_TICK).timeBased().everyMinutes(5).create();
+    if (!throttleDue_('pdlCheck', PDL_CHECK_EVERY_MS_)) return;
+    if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === PDL_TICK)) return;   // 還在處理上一批，做完再看
+    const changed = pdlChanged_();
+    const last = Number(prop_('PDL_LAST_LIST') || 0);
+    if (!changed && Date.now() - last < PDL_FULL_EVERY_MS_) return;
+    ScriptApp.newTrigger(PDL_TICK).timeBased().everyMinutes(5).create();
   } catch (e) { console.error('PDF 總整理失敗：' + e); }
 }
 
