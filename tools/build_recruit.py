@@ -525,6 +525,15 @@ ALIEN_SETTING = "夜晚城市天台，玻璃欄杆外是城市燈火，一艘銀
 # 兩人並排坐在靠在一起的兩張椅子上、同一深度、離鏡頭一樣遠，身體轉向對方近距離面對面；EP05 以前已上架不動
 ALIEN_SIDE_FROM = 6
 ALIEN_SETTING_SIDE = "夜晚城市天台，玻璃欄杆外是城市燈火，一艘銀色蛋形飛船停在一旁、艙門微開，兩張椅子並排靠在一起"
+# 水墨夜晚天台（2026-12-24 彥彬「外星人場景 也一樣設計給我」，並在卡片「真誠同行的劇本，要改用這個水墨場景嗎？」選「確認修改，未上架全改」）：
+# EP09 起四成水墨、六成真實；EP08 以前影片已放雲端，不動。參考圖 https://www.canva.com/M/MAHekOjP16g
+ALIEN_INK_FROM = 9
+ALIEN_SETTING_INK = ("夜晚城市高樓天台，畫面六成真實、四成水墨，由近到遠慢慢從真實轉成水墨。"
+                     "真實的部分是近處與中段：深色石板地面微濕、映著淡淡倒影，兩張一樣的米白色布面單人沙發椅在天台中央並排靠在一起，後方是一道弧形玻璃欄杆，"
+                     "右後方欄杆前停著一艘銀色蛋形飛船、艙門微開透出淡藍白光，欄杆外是暖黃色的城市燈火與映著燈光的河面。"
+                     "水墨的部分只在遠景：夜空、雲霧與遠處高樓，像水墨畫一樣墨色濃淡暈開，高樓頂端隱進霧裡。"
+                     "彥彬、外星人、沙發椅、地面、欄杆與飛船完全真實，不帶水墨筆觸，不是插畫；真實與水墨之間自然銜接，沒有明顯分界。色調是墨灰夜色配暖黃燈火，全片相同")
+def alien_ink(ep): return ep in ALIEN_EPS and int(ep[2:]) >= ALIEN_INK_FROM
 def alien_side(ep): return ep in ALIEN_EPS and int(ep[2:]) >= ALIEN_SIDE_FROM
 ALIEN_CHAR = "外星人｜固定小身材，身高固定 110 公分、像小孩子一樣矮小，每段畫面體型大小完全一致，不可忽大忽小；與彥彬同框時，站著頭頂約到彥彬的腰部、坐著頭頂只到彥彬的肩膀下方，外星人的頭比彥彬的頭小、全身明顯比彥彬小一號，比例固定、每段都一樣。可愛的小外星人，淡藍色皮膚、光滑細緻，大大的棕色圓眼睛，尖耳內側粉紅，頭頂兩根發光的短觸角。服裝：米白色毛衣、灰色長褲、米白色鞋。色彩：淡藍、米白、灰、棕眼。表情好奇、友善。"
 
@@ -956,6 +965,8 @@ def seg_cast(ep, n, spk):
                     "外星人不可比彥彬更靠近鏡頭，彥彬也不可比外星人更靠近鏡頭，兩人不可一前一後，畫面裡沒有桌子、沒有杯子與飲料，背景沒有其他桌椅，")
         if ep in ALIEN_EPS and int(ep[2:]) >= ALIEN_ACT_FROM:
             lock = ALIEN_LOCK_NEAR if alien_near(ep, n) else lock.replace("每段鏡頭位置", "每段中景的鏡頭位置")
+        if alien_ink(ep):
+            head = head.replace("兩張椅子上", "兩張米白色單人沙發椅上")
         cast = "，".join(SEG_CHAR[k] for k in ("彥彬", asker(ep)))
         if alien_side(ep): cast = cast.replace("咖啡色", "深棕色").replace("、咖啡、", "、深棕、")  # 提示詞不出現「咖啡」，以免生成咖啡杯
         return (head + lock + cast + f"，{spk}看著{other}說話，{other}看著{spk}專心聽", "近景" if alien_near(ep, n) else "中景")
@@ -1049,7 +1060,7 @@ def seg_prompt(prefix, ep, n, spk, text):
         people = people.replace("表情好奇、友善。", "神情以好奇、友善為底，依本段動作變化。")
         view = "近景（呈現人物的手與神情，拉近與觀眾的距離）" if shot == "近景" else "中景（交代人物與空間的關係）"
         return (f"{prefix}，景別：{view}，運鏡：固定鏡頭不移動，{SETTING[ep]}，{people}"
-                f"本段動作：{a}；{b}。兩人身體朝向對方，全程坐在椅子上，體型大小不變。"
+                f"本段動作：{a}；{b}。兩人身體朝向對方，全程坐在{"沙發椅" if alien_ink(ep) else "椅子"}上，體型大小不變。"
                 f"只有{spk}開口說話，{other}閉口聆聽、嘴唇不動。{spk}用中文說：{quote(text)}。{tail}")
     return (f"{prefix}，景別：{shot}，運鏡：固定鏡頭不移動，{SETTING[ep]}，"
             f"{ch}，{spk}說：{quote(text)}，{tail}")
@@ -1423,7 +1434,7 @@ def index_page(entries):
 if ALIEN_MODE:
     EPS = dict(ALIEN_DATA)
     for k, m in ALIEN_META.items():
-        STORY[k] = m["story"]; EP_TAGS[k] = m["tags"]; PIN[k] = m["pin"]; SETTING[k] = ALIEN_SETTING_SIDE if int(k[2:]) >= ALIEN_SIDE_FROM else ALIEN_SETTING
+        STORY[k] = m["story"]; EP_TAGS[k] = m["tags"]; PIN[k] = m["pin"]; SETTING[k] = ALIEN_SETTING_INK if int(k[2:]) >= ALIEN_INK_FROM else ALIEN_SETTING_SIDE if int(k[2:]) >= ALIEN_SIDE_FROM else ALIEN_SETTING
     SEG_CHAR["外星人"] = ALIEN_CHAR
     TWO_SHOT.clear(); TWO_SHOT.update({(ep, n) for ep in EPS for n in range(1, len(EPS[ep][1]) + 1)})
 
