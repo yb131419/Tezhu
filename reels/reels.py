@@ -363,6 +363,7 @@ def transcribe_breeze(audio):
     for s in segs:   # Breeze 一段常有 30 秒、沒有標點，照停頓切成一句一句
         out += split_words([(float(w.start), float(w.end), w.word) for w in (s.words or [])]) if s.words else \
             ([{'start': round(float(s.start), 2), 'end': round(float(s.end), 2), 'text': s.text.strip()}] if s.text.strip() else [])
+    out = merge_short(out)
     log('Breeze 聽寫：音檔 %.0f 秒、%d 句，載入 %.0f 秒、聽寫 %.0f 秒' % (info.duration, len(out), t1 - t0, time.time() - t1))
     return out
 
@@ -390,6 +391,17 @@ def split_words(words, max_len=16, gap=0.3, hard=24):
             flush(cur[:cut])
             cur = cur[cut:]
     flush(cur)
+    return out
+
+
+def merge_short(segs, short=3, gap=0.5):
+    """兩三個字的尾巴（例如「過來」）接回前一句，免得字幕閃一下就不見。"""
+    out = []
+    for s in segs:
+        if out and len(s['text']) <= short and s['start'] - out[-1]['end'] <= gap:
+            out[-1] = {'start': out[-1]['start'], 'end': s['end'], 'text': out[-1]['text'] + s['text']}
+        else:
+            out.append(dict(s))
     return out
 
 
