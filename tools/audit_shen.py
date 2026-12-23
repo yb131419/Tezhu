@@ -158,7 +158,11 @@ def main():
         if t9 and c[3].strip() != t9[1]: bad("一念之間", f"第 {c[1]} 章標題「{c[3].strip()}」與 9:16「{t9[1]}」不一致")
     if re.search(r"(?<!與)#神對話", L): bad("一念之間", "仍有舊標籤 #神對話")
     n = len(chs); zh = "零一二三四五六七八九十"
-    def num(k): return (zh[k // 10] if k >= 20 else "") + ("十" if k >= 10 else "") + (zh[k % 10] if k % 10 else "") if k >= 10 else zh[k]
+    def num(k):
+        if k >= 100:   # 一百、一百零一、一百一十
+            r = k % 100
+            return zh[k // 100] + "百" + ("" if not r else "零" + zh[r] if r < 10 else ("一" if r < 20 else "") + num(r))
+        return (zh[k // 10] if k >= 20 else "") + ("十" if k >= 10 else "") + (zh[k % 10] if k % 10 else "") if k >= 10 else zh[k]
     if f"{num(n)}個章節" not in L: bad("一念之間", f"說明的章數沒有寫成「{num(n)}個章節」")
     # 跨集：最近三集的結尾不要太像
     lasts = [canon[e][-1]["line"] for e in sorted(canon)[-3:] if canon[e]]
