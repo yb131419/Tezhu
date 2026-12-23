@@ -2116,6 +2116,8 @@ function answer_(text) {
   if (/^語音快捷指令$/.test(text.replace(/\s+/g, ''))) return { text: '🎙️ 語音快捷指令\n到對話頁按「🎙️ 語音快捷指令」，照一步一步的說明做，就能一鍵複製網址。\n做好後到「設定 → 輔助使用 → 語音快捷指令」綁定「嘿 小乖」。', buttons: QUICK };
   if (text === '更多說明') return { text: HELP_MORE, buttons: MENU };
   if (/^(選單|功能選單|功能|主選單|menu)$/i.test(text.replace(/\s+/g, ''))) return menuCard_();
+  const yn = ynAsk_(text);   // 「公開一念之間第N部」按鈕（YinianLong.gs）；放在貼文字的流程前面，才不會被當成內容存起來
+  if (yn) return yn;
   if (/^(對話頁|對話頁面|對話介面|小乖對話|語音頁|🐾小乖|🐾對話頁)$/.test(String(text).replace(/\s+/g, ''))) return talkLink_();
   if (/^(🔎)?(見證庫|見證庫網頁|見證網頁)$/.test(String(text).replace(/\s+/g, ''))) return wallLink_();
   const vm = String(text).replace(/\s+/g, '').match(/^(?:語音回覆|語音對話|用語音回)(開|關|開啟|關閉|自動)?$/);
@@ -8930,4 +8932,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'c5e7e26'; }
+function gasStampCode_() { return 'd80cb31'; }
