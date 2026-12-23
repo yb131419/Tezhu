@@ -5040,13 +5040,19 @@ function voiceSwitch_(w) {
 }
 
 // 把回覆變成講話的稿子：去掉表情符號、符號和網址，太長只念前面
-function speechText_(ans) {
+const SPEECH_MAX_ = 150;   // Telegram 語音只念這麼多字
+function speechText_(ans, max) {
   let t = String(ans && typeof ans === 'object' ? ans.text : ans || '');
   t = t.replace(/\n?要刪掉哪一筆[^\n]*/g, '').replace(/https?:\/\/\S+/g, '')
     .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '')
     .replace(/[*_#`>｜|【】「」]/g, ' ').replace(/[─—=]{2,}/g, ' ').replace(/^[・\-•]\s*/gm, '')
     .replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
-  if (t.length > 600) t = t.slice(0, 600).replace(/[^。！？\n]*$/, '') + '\n其他的請看文字。';
+  // 2026-12-23 使用者選「只念重點」：Telegram 語音回很慢，改成只念前面約 150 字，其餘看文字（捷徑、對話頁照舊 600 字）
+  max = max || 600;
+  if (t.length > max) {
+    const cut = t.slice(0, max), end = cut.replace(/[^。！？!?\n]*$/, '');
+    t = (end.length >= max / 2 ? end : cut) + '\n其他的請看文字。';
+  }
   return t;
 }
 
@@ -5179,7 +5185,7 @@ function cleanVoice_(folder) {
 // 2026-12-22：改用 gpt-audio-1.5 後 Telegram 有文字沒語音。改成出 mp3（Telegram 語音收 mp3），
 // 新語音送不出去就退回舊語音（1/6 前），兩種都失敗時傳一行原因，不再默默沒聲音
 function speakTg_(chatId, ans) {
-  const t = speechText_(ans);
+  const t = speechText_(ans, SPEECH_MAX_);
   if (!t) return;
   const send = blob => UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendVoice', {
     method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), voice: blob },
