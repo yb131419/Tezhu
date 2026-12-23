@@ -4,6 +4,7 @@
   python3 tools/build_yinian.py           產生全部
   python3 tools/build_yinian.py --check   只檢查規則與 .md 是否最新，有問題結束碼 1
 每句一行：「Y 台詞｜說話者動作｜聽的人反應」，Y＝彥彬、F＝佛祖；Y5 這樣寫就是指定 5 秒，不寫就依字數算。
+長度（2026-12-23 彥彬指示「每一段 不要太長 合計3:00～3:30 就好」）：每句最多 15 字、5 秒；整部含片名卡和片尾 3:00 到 3:30。
 一念之間和單集短劇各自獨立：台詞可以取材自單集，但改單集不會動到這裡。
 場景（同日彥彬選「確認修改」）：四成水墨、六成真實；單集維持寫實（tools/shen_prompt.py 的 SCENE）。
 """
@@ -33,6 +34,7 @@ ENV = ["一片竹葉慢慢飄落在青苔上", "薄霧從水面上輕輕移過",
        "幾粒細小的光塵在晨光裡浮動", "青苔上的露水閃了一下", "一根竹枝輕輕彈起", "薄霧繞過遠山，留出一片淡淡的白"]
 BAN = re.compile(r"佛|菩薩|菩提|利他|業力|輪迴|六道|般若|回向|迴向|功德|因果|引果|無常|執念|解脫|布施|忍辱|精進|呼吸|吸氣|吐氣|深吸"
                  r"|[一二三四五六七八九十兩\d]+點(?:了|半|多|鐘)|\d{1,2}:\d{2}")
+MAX_LINE, TOTAL = 15, (180, 210)   # 每句最多字數；整部秒數範圍（含片名卡 4 秒、片尾 5 秒）
 BAN_ACT = ["客廳", "沙發", "床", "書桌", "桌面", "窗", "椅", "辦公室", "手機", "水杯", "合掌", "合十", "淨瓶", "站起", "呼吸"]
 # 「像拍一床被子」這類比喻可以寫；真的把場景搬到室內不行
 OK_ACT = ["像拍一床被子"]
@@ -43,9 +45,8 @@ ZH = "一二三四五六七八九十"
 def clen(s): return len(re.sub(r"\W", "", s))
 
 def secs(w, line):
-    """最少 4 秒、每秒 3 字以內；佛祖的長句多留 1 秒，語速放慢。"""
-    n = clen(line)
-    return max(4, math.ceil(n / 3) + (1 if w == "佛祖" and n >= 15 else 0))
+    """最少 4 秒、每秒 3 字以內。"""
+    return max(4, math.ceil(clen(line) / 3))
 
 def load(path):
     p = {"n": int(re.search(r"第(\d+)部", os.path.basename(path))[1]), "segs": []}
@@ -124,10 +125,13 @@ def check(parts):
         if not 4 <= clen(p["封面"]) <= 8: bad.append(f"{w}：封面大字要 4 到 8 字：{p['封面']}")
         if re.search(r"留言|告訴我", p["置頂"]): bad.append(f"{w}：置頂留言只留一段話，不邀人留言")
         prev, acts = None, set()
+        sec = 9 + sum(x["d"] for _, ls in p["segs"] for x in ls)
+        if not TOTAL[0] <= sec <= TOTAL[1]: bad.append(f"{w}：片長 {mmss(sec)}，要在 3:00 到 3:30")
         for name, ls in p["segs"]:
             for x in ls:
                 l = x["line"]
                 if x["d"] < 4 or clen(l) > x["d"] * 3: bad.append(f"{w}：{clen(l)} 字配 {x['d']} 秒：{l}")
+                if clen(l) > MAX_LINE or x["d"] > 5: bad.append(f"{w}：這句太長（{clen(l)} 字、{x['d']} 秒）：{l}")
                 if BAN.search(l): bad.append(f"{w}：台詞有禁用詞「{BAN.search(l)[0]}」：{l}")
                 if x["who"] == prev: bad.append(f"{w}：同一人連說兩句：{l}")
                 if l in seen: bad.append(f"{w}：台詞和{seen[l]}重複：{l}")
