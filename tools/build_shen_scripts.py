@@ -27,8 +27,9 @@ for m in tokens:
         label = 'EP' + ep.group(1)
         base = 'ep' + ep.group(1) + ('-169' if '16x9' in summary else '-916')
     else:
-        label = '一念之間' if '一念之間' in summary else summary.replace('.md', '')
-        base = 'long'
+        yn = re.search(r'第(\d+)部', summary)
+        label = '第%s部' % yn[1] if yn else summary.replace('.md', '')
+        base = 'long-%s' % yn[1] if yn else 'long'
     item_id = base
     if item_id in ids_seen:
         item_id = base + '-' + str(len(ids_seen))
@@ -131,6 +132,9 @@ def segments_html(body):
 def display_name(it):
     """2026-12-15：9:16 與 16:9 各自的集數標題都標明版本，避免混在一起。只改顯示文字，檔名與來源不變。"""
     name = it['summary'].replace('.md', '').replace(' 16x9', '')
+    if it['id'].startswith('long'):   # 一念之間各部：標題後面加上故事名
+        m = re.search(r'^# 一念之間 第 \d+ 部：(.+)$', it['pre'], re.M)
+        return name + '｜' + m[1] if m else name
     if it['id'].endswith('-169'):
         return name + ' · 16:9 橫式'
     if it['id'].endswith('-916'):
@@ -344,7 +348,7 @@ TEMPLATE = r'''<!doctype html>
     e.preventDefault();
     var d = b.closest('details');
     // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
-    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long.*/, 'YiNianZhiJian_long') + '.md';
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1') + '.md';
     var blob = new Blob([rawOf(d)],{ type: 'text/markdown;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
