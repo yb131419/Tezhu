@@ -191,6 +191,7 @@ function ytUploadNow_body() {
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
   try { if (throttleDue_('cloudVideo', 60 * 60000)) schedPart_('ytUploadNow', '雲端影片紀錄', () => cloudVideoSync_()); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  try { schedPart_('ytUploadNow', '自我檢查', () => selfCheck_()); } catch (e) { console.error('自我檢查失敗：' + e); }   // SelfCheck.gs：缺片提醒、貼文核對、試算表備份，每天各一次
   const dailyDue = ytDailyDue_();   // 2026-12-22 分類資料夾、播放清單、頻道說明、只留最近 7 集：每天只做一次（上傳本身仍每 15 分鐘）
   const lock = LockService.getScriptLock();
   if (!schedPart_('ytUploadNow', '等鎖', () => lock.tryLock(10000))) return '上一次上傳還在進行中，這次先不跑。';
