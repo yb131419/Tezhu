@@ -1,6 +1,6 @@
 /* ============ YouTube 自動上傳（一律私人）：雲端硬碟「全平台自動上傳」（原名 YT自動上傳）資料夾裡的影片 → 上傳到頻道 ============
    未通過審核的 API 專案，上傳的影片會被強制設為「私人」，所以這裡一律用私人上傳。
-   檔名要含集數：例如 EP31.mov、EP32.mp4、一念之間.mp4。
+   檔名要含集數：例如 EP31.mov、EP32.mp4；一念之間長影片寫第幾部（一念之間 第1部.mp4），流程在 YinianLong.gs。
    標題、說明、標記以劇本資料為準：先看 titlePlans_()（Code.gs），沒有的集數再讀 GitHub 上的劇本檔（shen/9x16/EpNN 劇本.md）。
    分段續傳：每次最多跑 4 分鐘，影片每段 8MB，進度存在指令碼屬性，下一次接著傳（不會因超時重複上傳）。
    成功後移到「已上傳」；同一支連續失敗 3 次移到「失敗」。
@@ -49,6 +49,13 @@ const YT_UP_CATS_ = {
     '這個系列不賣產品，只分享陪伴與溝通的心得，不做任何承諾。',
     '',
     '#真誠同行 #外星人 #陪伴 #溝通 #為誰努力 #生活',
+  ].join('\n') },
+  // 2026-12-23 彥彬卡片「確認修改」：一念之間長影片。confirm＝只上傳成私人、不排公開時間、不發其他平台，彥彬按「公開」才公開（YinianLong.gs）
+  '一念之間': { confirm: true, playlist: '一念之間｜一部一個故事的心靈對話', alias: ['一念之間'], ai: true, plans: '', desc: [
+    '《一念之間》是《與神對話》的長篇，一部講一個故事。',
+    '另一半、孩子、爸媽、工作、朋友，都是放在心裡很久、沒有說出口的事。',
+    '',
+    '每一部都可以單獨看，找一段安靜的時間，慢慢聽完。',
   ].join('\n') },
 };
 
@@ -233,7 +240,8 @@ function ytUploadNow_body() {
     const started = Date.now();
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
     const folder = schedPart_('ytUploadNow', '上傳資料夾', () => ytFolder_());
-    if (dailyDue) ytEnsureCatFolders_(folder);
+    const cats = Object.keys(YT_UP_CATS_).join('、');
+    if (dailyDue || prop_('YT_CAT_FOLDERS') !== cats) { ytEnsureCatFolders_(folder); setProp_('YT_CAT_FOLDERS', cats); }   // 有新分類就當輪建立資料夾，不等隔天
     if (dailyDue) { try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 7 集失敗：' + e); } }
     if (dailyDue) { try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); } }
     const out = [];
@@ -242,6 +250,7 @@ function ytUploadNow_body() {
       if (r.msg) out.push(r.msg);
       if (!r.keepGoing) break;
     }
+    try { ynTell_(); } catch (e) { console.error('一念之間通知失敗：' + e); }   // YinianLong.gs：上傳好的長影片請彥彬確認要不要公開
     return out.join('\n\n') || '沒有待上傳的影片。';
   } finally { lock.releaseLock(); }
 }
@@ -284,6 +293,11 @@ function ytStep_(folder, started) {
       }
       st.plDone = true; ytSaveState_(st);
     }
+    if (st.confirm) {   // 一念之間長影片：只上傳成私人，等彥彬按公開，不發其他平台
+      ynUploaded_(st);
+      ytFinish_(folder, st);
+      return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人，等確認公開）：https://youtu.be/' + st.videoId };
+    }
     ytTikTokQueue_(st, started);   // 同一支影片也送 TikTok 草稿匣（失敗不影響 YouTube 結果）
     try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); ['ig', 'th', 'fb'].forEach(p => socLog_(p, st.name, 'fail', '排程失敗：' + String(e && e.message || e).slice(0, 24))); }   // 2026-12-20：失敗也記進回報，不再靜悄悄沒發   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
     try { ytPinQueue_(st); } catch (e) { console.error('置頂留言排程失敗：' + e); }   // 公開時間到了，頻道自動留言（置頂由彥彬手動按）
@@ -314,7 +328,9 @@ function ytCandidates_(folder) {
   const subs = [];
   const sit = folder.getFolders();
   while (sit.hasNext()) subs.push(sit.next());
-  subs.sort((a, b) => (a.getName() < b.getName() ? -1 : a.getName() > b.getName() ? 1 : 0));
+  // 要確認才公開的長影片排最後，不擋有公開時間的短劇
+  const late = f => ((YT_UP_CATS_[ytCatOf_(f.getName())] || {}).confirm ? 1 : 0);
+  subs.sort((a, b) => late(a) - late(b) || (a.getName() < b.getName() ? -1 : a.getName() > b.getName() ? 1 : 0));
   subs.forEach(sub => {
     const sname = sub.getName();
     if (sname === YT_UP_DONE_NAME_ || sname === YT_UP_FAIL_NAME_) return;
@@ -346,17 +362,20 @@ function ytPickNext_(folder) {
   const noted = ytNotedLoad_();
   for (const c of cands) {
     const name = c.file.getName();
+    const part = c.cat.confirm ? ynPartOf_(name) : 0;
     const key = ytEpKey_(name);
-    const meta = key ? ytMetaFor_(key, c.cat) : null;
+    const meta = c.cat.confirm ? (part ? ynMeta_(part) : null) : key ? ytMetaFor_(key, c.cat) : null;
     if (!meta) {
       if (noted.indexOf(name) < 0) {
-        ytNotify_('⚠️ ' + name + '：' + (key ? key + ' 還沒有標題或說明資料' : '檔名看不出集數') + '，所以沒有上傳（資料補上後會自動上傳）。');
+        if (c.cat.confirm) ytNotify_('⚠️ ' + name + '：' + (part ? '找不到一念之間第' + part + '部的劇本' : '檔名看不出是第幾部，請改成「一念之間 第1部」這樣的檔名') + '，所以沒有上傳（改好後會自動上傳）。');
+        else if (key === 'LONG') ytNotify_('⚠️ ' + name + ' 是長影片，請移到「' + YT_UP_FOLDER_NAME_ + '／一念之間」資料夾，移過去就會自動上傳。');
+        else ytNotify_('⚠️ ' + name + '：' + (key ? key + ' 還沒有標題或說明資料' : '檔名看不出集數') + '，所以沒有上傳（資料補上後會自動上傳）。');
         noted.push(name); ytNotedSave_(noted);
       }
       continue;
     }
     let plId = '';
-    if (c.cat.playlist) {
+    if (c.cat.playlist && !c.cat.confirm) {   // 要確認的長影片，公開時才加入播放清單
       plId = ytPlaylistId_(c.catName, c.cat.playlist);
       if (!plId) {
         const k = 'pl:' + c.catName;
@@ -367,7 +386,7 @@ function ytPickNext_(folder) {
         continue;
       }
     }
-    return { file: c.file, parentId: c.parentId, meta: meta, cat: c.cat, catName: c.catName, plId: plId };
+    return { file: c.file, parentId: c.parentId, meta: meta, cat: c.cat, catName: c.catName, plId: plId, part: part };
   }
   return null;
 }
@@ -414,6 +433,7 @@ function ytEnsurePlaylists_(force) {
   const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明', '說明寫入結果']];
   let allOk = true;
   Object.keys(YT_UP_CATS_).forEach(cat => {
+   if (YT_UP_CATS_[cat].confirm) return;   // 一念之間的清單等第一次公開才建立（YinianLong.gs）
    let note = '';
    try {
     const title = YT_UP_CATS_[cat].playlist;
@@ -561,6 +581,7 @@ function ytStart_(folder) {
     size: f.getSize(), offset: 0, sessionUri: '', fails: 0, videoId: '', createdMs: f.getDateCreated().getTime(),
     plId: pick.plId, plDone: !pick.plId, ai: !!pick.cat.ai, hour: pick.cat.hour || 21,
   };
+  if (pick.cat.confirm) { st.confirm = true; st.part = pick.part; st.pin = m.pin || ''; }
   ytSaveState_(st);
   return st;
 }
@@ -588,7 +609,7 @@ function ytTransfer_(st, started) {
   if (!st.sessionUri) {
     // 第一次建立連線時排定公開時間（截止以放進雲端硬碟的時間算），之後重試沿用同一個時間；
     // 2026-12-22：拖太久、原本排的時間已經過了（或剩不到 5 分鐘）就重新排，不然 YouTube 會拒收
-    if (!st.publishAt || Date.parse(st.publishAt) < Date.now() + 5 * 60000) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);
+    if (!st.confirm && (!st.publishAt || Date.parse(st.publishAt) < Date.now() + 5 * 60000)) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);
     st.sessionUri = ytInit_(st);
     st.offset = 0;
     ytSaveState_(st);
@@ -739,7 +760,7 @@ function ytMoveTo_(st, folder, targetName) {
 function ytFinish_(folder, st) {
   ytMoveTo_(st, folder, YT_UP_DONE_NAME_);
   ytStateClear_();
-  socYtPub_(socCatName_(st), st.publishAt);   // 2026-12-11：改成在 13:00／22:00 圖卡回報，不逐則通知
+  if (!st.confirm) socYtPub_(socCatName_(st), st.publishAt);   // 2026-12-11：改成在 13:00／22:00 圖卡回報，不逐則通知
 }
 
 // 出錯：影片已上傳但移檔失敗，只重試移檔；其他錯誤累計次數，滿 3 次移到「失敗」資料夾
