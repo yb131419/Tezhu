@@ -190,26 +190,26 @@ function ytUploadNow_body() {
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
-  try { if (throttleDue_('cloudVideo', 60 * 60000)) cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  try { if (throttleDue_('cloudVideo', 60 * 60000)) schedPart_('ytUploadNow', '雲端影片紀錄', () => cloudVideoSync_()); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
   const dailyDue = ytDailyDue_();   // 2026-12-22 分類資料夾、播放清單、頻道說明、只留最近 7 集：每天只做一次（上傳本身仍每 15 分鐘）
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
+  if (!schedPart_('ytUploadNow', '等鎖', () => lock.tryLock(10000))) return '上一次上傳還在進行中，這次先不跑。';
   try {
     if (dailyDue) ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
-    try { fbRecheckPending_(); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
+    try { schedPart_('ytUploadNow', 'FB待確認', () => fbRecheckPending_()); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
     // 2026-12-19 暫停：使用者判定文字版封面不行，補換與上傳換封面都先停止，等決定方向後再開。
     // 2026-12-19 暫停：絲絨版封面要重做，等確認後再開。
-    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }
+    try { schedPart_('ytUploadNow', '封面檢查', () => ytCoversBackfillOnce_()); } catch (e) { console.error('封面補換失敗：' + e); }
     try { ytRestoreDriveOnce_(); } catch (e) { console.error('封面還原失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
-    try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
+    try { schedPart_('ytUploadNow', 'Threads回覆佇列', () => thReplyRunQueue_()); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { ytRequeueOnce_(); } catch (e) { console.error('EP55 移回失敗：' + e); }
@@ -219,24 +219,24 @@ function ytUploadNow_body() {
     try { if (throttleDue_('socCardEnsure', 60 * 60000)) socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
     try { if (throttleDue_('socTokenEnsure', 60 * 60000)) socTokenEnsure_(); } catch (e) { console.error('權杖檢查觸發器失敗：' + e); }
     try { if (throttleDue_('thDailyEnsure', 60 * 60000)) thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
-    try { if (throttleDue_('srSync', 60 * 60000)) srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
-    try { if (throttleDue_('smSync', 60 * 60000)) smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
-    try { cpiSync_(); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }
-    try { if (throttleDue_('ifSync', 30 * 60000)) ifSync_(); } catch (e) { console.error('迭代素材排隊失敗：' + e); }   // IterationFeed.gs：雲端新 PDF 排給每日迭代讀
-    try { ssSync_(); } catch (e) { console.error('社群成效記錄失敗：' + e); }   // SocialStats.gs：IG、Threads、FB 成效每天記一次，一輪做一個平台
-    pdlCheck_();   // PdfLibrary.gs：彥彬PDF總整理（列出＋合併；文字抽取由 5 分鐘觸發器接著做）
+    try { if (throttleDue_('srSync', 60 * 60000)) schedPart_('ytUploadNow', '劇本日報', () => srSync_(false)); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
+    try { if (throttleDue_('smSync', 60 * 60000)) schedPart_('ytUploadNow', '小莫產出', () => smSync_(false)); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
+    try { if (throttleDue_('cpiSync', 60 * 60000)) schedPart_('ytUploadNow', '雲端PDF每日', () => cpiSync_()); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }
+    try { if (throttleDue_('ifSync', 60 * 60000)) schedPart_('ytUploadNow', '迭代素材', () => ifSync_()); } catch (e) { console.error('迭代素材排隊失敗：' + e); }   // IterationFeed.gs：雲端新 PDF 排給每日迭代讀
+    try { schedPart_('ytUploadNow', '社群成效', () => ssSync_()); } catch (e) { console.error('社群成效記錄失敗：' + e); }   // SocialStats.gs：IG、Threads、FB 成效每天記一次，一輪做一個平台
+    schedPart_('ytUploadNow', 'PDF檢查', () => pdlCheck_());   // PdfLibrary.gs：彥彬PDF總整理（列出＋合併；文字抽取由 5 分鐘觸發器接著做）
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
-    try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
+    try { schedPart_('ytUploadNow', 'IG佇列', () => ytIgRunQueue_()); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
-    const folder = ytFolder_();
+    const folder = schedPart_('ytUploadNow', '上傳資料夾', () => ytFolder_());
     if (dailyDue) ytEnsureCatFolders_(folder);
     if (dailyDue) { try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 7 集失敗：' + e); } }
     if (dailyDue) { try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); } }
     const out = [];
     for (let i = 0; i < 50; i++) {          // 50 只是保險上限，正常用不到
-      const r = ytStep_(folder, started);
+      const r = schedPart_('ytUploadNow', '找影片與上傳', () => ytStep_(folder, started));
       if (r.msg) out.push(r.msg);
       if (!r.keepGoing) break;
     }

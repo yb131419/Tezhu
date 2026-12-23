@@ -10,6 +10,31 @@ function schedWrap_(name, fn) {
   finally { schedAdd_(name, (Date.now() - t0) / 1000); }
 }
 
+// 細項計時：把一次執行裡各步驟花的秒數分開記（只寫進「排程細項」分頁，不併入「排程用量」的合計）
+const SCHED_PARTS_ = {};
+function schedPart_(name, part, fn) {
+  const t0 = Date.now();
+  try { return fn(); }
+  finally {
+    const k = name + '|' + part, r = SCHED_PARTS_[k] || (SCHED_PARTS_[k] = { n: 0, s: 0 });
+    r.n += 1; r.s += (Date.now() - t0) / 1000;
+  }
+}
+// 併進今天的累計（呼叫時已經拿到鎖）
+function schedPartsSave_(day) {
+  const keys = Object.keys(SCHED_PARTS_);
+  if (!keys.length) return;
+  let p = {}; try { p = JSON.parse(prop_('SCHED_PARTS') || '{}'); } catch (e) { p = {}; }
+  if (p.day !== day) p = { day: day, t: {} };
+  keys.forEach(k => {
+    const r = p.t[k] || (p.t[k] = [0, 0]);
+    r[0] += SCHED_PARTS_[k].n;
+    r[1] = Math.round((r[1] + SCHED_PARTS_[k].s) * 10) / 10;
+    delete SCHED_PARTS_[k];
+  });
+  setProp_('SCHED_PARTS', JSON.stringify(p));
+}
+
 function schedAdd_(name, sec) {
   try {
     const lock = LockService.getScriptLock();
@@ -26,6 +51,7 @@ function schedAdd_(name, sec) {
       r.n += 1;
       r.s = Math.round((r.s + sec) * 10) / 10;
       setProp_('SCHED_STATS', JSON.stringify(st));
+      schedPartsSave_(day);
     } finally { lock.releaseLock(); }
   } catch (e) { console.error('排程量測失敗：' + e); }
 }
@@ -67,6 +93,12 @@ function schedSync_() {
       return [now, day, n, r.n, r.s, sum('OpenAI次數'), sum('Gemini次數'), sum('YouTube配額'), sum('LINE則數')];
     });
     sheetAppend_(sh, rows);
+    // 各步驟的秒數：每次整張覆蓋，只留今天
+    let ps = {}; try { ps = JSON.parse(prop_('SCHED_PARTS') || '{}'); } catch (e) { ps = {}; }
+    const psh = ss.getSheetByName('排程細項') || ss.insertSheet('排程細項');
+    const prows = Object.keys(ps.t || {}).map(k => { const a = k.split('|'), r = ps.t[k]; return [now, ps.day, a[0], a[1], r[0], r[1], Math.round(r[1] / r[0] * 10) / 10]; }).sort((a, b) => b[5] - a[5]);
+    psh.clearContents();
+    psh.getRange(1, 1, prows.length + 1, 7).setValues([['時間', '日期', '觸發器', '步驟', '今天次數', '今天總秒數', '平均秒數']].concat(prows));
     // 功能別明細：今天各功能各服務的次數（看 OpenAI 等是哪個功能用掉的）
     const fsh = ss.getSheetByName('用量功能明細') || ss.insertSheet('用量功能明細');
     if (fsh.getLastRow() === 0) fsh.appendRow(['時間', '日期', '功能', '服務', '今天次數']);

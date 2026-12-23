@@ -5795,13 +5795,13 @@ function lineFallbackText_(payload) {
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
 function checkReminders_body() {
   // 2026-12-22 節流：日曆補同步每 15 分鐘、IG 更新每 30 分鐘；提醒本身（下面）仍每 5 分鐘檢查
-  try { if (throttleDue_('gcal', 15 * 60000)) withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }
+  try { if (throttleDue_('gcal', 15 * 60000)) schedPart_('checkReminders', '日曆同步', () => withLock_(() => gcalSync_(readAll_()))); } catch (e) { console.error(e); }
   try { kitWatch_(); } catch (e) { console.error(e); }
   try { if (throttleDue_('igRefresh', 30 * 60000)) igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   if ((!owner && !tgOwner) || !prop_('SHEET_ID')) return;
   const due = withLock_(() => {
-    const d = readAll_();
+    const d = schedPart_('checkReminders', '讀資料', () => readAll_());
     const now = Date.now();
     const msgs = [], undo = [];
     const purged = purgePast_(d);   // 順便把過了日期的行程刪掉
@@ -6936,7 +6936,8 @@ function aiReasoning_(m) { return /^gpt-(5|6)/.test(m); }
 
 // opt：{ maxTokens, temperature, effort }，長篇 JSON（名單包）用，避免被截斷
 // effort：推理程度 none／low／medium，預設 low（指令碼屬性 REASONING_EFFORT 可改）；越高越聰明但越慢
-function callOpenAI_(system, messages, asJson, modelOverride, opt) {
+// 組出一次 OpenAI 對話的請求（單獨送用 callOpenAI_，好幾份一起送用 UrlFetchApp.fetchAll）
+function aiChatReq_(system, messages, asJson, modelOverride, opt) {
   opt = opt || {};
   const model = aiModel_(modelOverride || prop_('MODEL'));
   const body = { model: model, messages: [{ role: 'system', content: system }].concat(messages) };
@@ -6948,11 +6949,16 @@ function callOpenAI_(system, messages, asJson, modelOverride, opt) {
     body.max_tokens = opt.maxTokens || (asJson ? 6000 : 2500);
     body.temperature = opt.temperature != null ? opt.temperature : (asJson ? 0 : 0.6);
   }
-  const res = netFetch_('https://api.openai.com/v1/chat/completions', {
+  return { url: 'https://api.openai.com/v1/chat/completions',
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify(body),
-  });
+  };
+}
+function callOpenAI_(system, messages, asJson, modelOverride, opt) {
+  const req = aiChatReq_(system, messages, asJson, modelOverride, opt), url = req.url;
+  delete req.url;
+  const res = netFetch_(url, req);
   const code = res.getResponseCode();
   if (code === 401) throw new Error('OpenAI 金鑰無效');
   if (code !== 200) {   // 把 OpenAI 回的原因一起顯示（例如圖片網址格式不對），方便找問題
