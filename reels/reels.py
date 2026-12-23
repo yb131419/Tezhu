@@ -353,8 +353,11 @@ def transcribe_breeze(audio):
     root = snapshot_download(BREEZE_REPO, allow_patterns=[BREEZE_SUB + '/*'])
     model = WhisperModel(os.path.join(root, BREEZE_SUB), device='cpu', compute_type='int8', cpu_threads=os.cpu_count() or 4)
     t1 = time.time()
+    import numpy   # 自己用 ffmpeg 解碼成 16kHz 單聲道，不靠 PyAV（版本常對不上）
+    pcm = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', audio, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'],
+                         capture_output=True, check=True).stdout
     segs, info = BatchedInferencePipeline(model=model).transcribe(
-        audio, language='zh', initial_prompt=ASR_PROMPT, batch_size=8, beam_size=1, vad_filter=True)
+        numpy.frombuffer(pcm, dtype=numpy.float32), language='zh', initial_prompt=ASR_PROMPT, batch_size=8, beam_size=1, vad_filter=True)
     out = [{'start': round(float(s.start), 2), 'end': round(float(s.end), 2), 'text': s.text.strip()}
            for s in segs if s.text.strip()]
     log('Breeze 聽寫：音檔 %.0f 秒、%d 句，載入 %.0f 秒、聽寫 %.0f 秒' % (info.duration, len(out), t1 - t0, time.time() - t1))
