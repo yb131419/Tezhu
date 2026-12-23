@@ -110,6 +110,7 @@ jobs:
               print('%6.2f → %6.2f  %s' % (s['start'], s['end'], s['text']))
           assert len(segs) >= 6, len(segs)
           assert all(s['end'] > s['start'] for s in segs)
+          assert max(len(s['text']) for s in segs) <= 30, '句子太長'
           assert all(a['start'] <= b['start'] for a, b in zip(segs, segs[1:]))
           text = ''.join(s['text'] for s in segs)
           for w in ['溫開水', '咀嚼', '睡覺', '團隊']:

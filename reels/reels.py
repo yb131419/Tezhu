@@ -357,10 +357,39 @@ def transcribe_breeze(audio):
     pcm = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', audio, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'],
                          capture_output=True, check=True).stdout
     segs, info = BatchedInferencePipeline(model=model).transcribe(
-        numpy.frombuffer(pcm, dtype=numpy.float32), language='zh', initial_prompt=ASR_PROMPT, batch_size=8, beam_size=1, vad_filter=True)
-    out = [{'start': round(float(s.start), 2), 'end': round(float(s.end), 2), 'text': s.text.strip()}
-           for s in segs if s.text.strip()]
+        numpy.frombuffer(pcm, dtype=numpy.float32), language='zh', initial_prompt=ASR_PROMPT, batch_size=8, beam_size=1,
+        vad_filter=True, word_timestamps=True)
+    out = []
+    for s in segs:   # Breeze 一段常有 30 秒、沒有標點，照停頓切成一句一句
+        out += split_words([(float(w.start), float(w.end), w.word) for w in (s.words or [])]) if s.words else \
+            ([{'start': round(float(s.start), 2), 'end': round(float(s.end), 2), 'text': s.text.strip()}] if s.text.strip() else [])
     log('Breeze 聽寫：音檔 %.0f 秒、%d 句，載入 %.0f 秒、聽寫 %.0f 秒' % (info.duration, len(out), t1 - t0, time.time() - t1))
+    return out
+
+
+def split_words(words, max_len=16, gap=0.3, hard=24):
+    """把逐字時間點 [(開始, 結束, 字)] 照講話停頓切成短句：停頓夠長就切；超過 max_len 字遇到小停頓也切；
+    超過 hard 字就在最大的停頓切開。"""
+    out, cur = [], []
+
+    def text(ws):
+        return ''.join(w[2] for w in ws).strip()
+
+    def flush(ws):
+        if text(ws):
+            out.append({'start': round(ws[0][0], 2), 'end': round(ws[-1][1], 2), 'text': text(ws)})
+
+    for w in words:
+        pause = w[0] - cur[-1][1] if cur else 0
+        if cur and (pause >= gap and len(text(cur)) >= 4 or pause >= gap / 3 and len(text(cur)) >= max_len):
+            flush(cur)
+            cur = []
+        cur.append(w)
+        if len(text(cur)) > hard and len(cur) > 1:
+            cut = max(range(1, len(cur)), key=lambda i: (cur[i][0] - cur[i - 1][1], i))
+            flush(cur[:cut])
+            cur = cur[cut:]
+    flush(cur)
     return out
 
 
