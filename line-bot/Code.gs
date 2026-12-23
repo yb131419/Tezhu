@@ -789,8 +789,9 @@ function handleLine_(ev) {
     const card = cardLine_();   // 智囊軍師的圖卡
     const wantVoice = !rp.short && !card.length && voiceMode_() !== 'off';   // 用講的就用講的回
     // 2026-12-22 使用者選「先回文字、語音另外送」：新語音做得慢，等做完 LINE 的回覆權杖會過期，整則都收不到
-    replyOrPush_(uid, ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), rp.msgs.concat(card, caseLine_()).slice(0, 4), true);
-    if (wantVoice) lineVoiceLater_(uid, ans);
+    // 2026-12-23：語音只念重點後做得快，語音跟文字放在同一則回覆（不用推播額度）；回覆逾時就改推播文字
+    const extras = rp.msgs.concat(card, caseLine_());
+    replyOrPush_(uid, ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), (wantVoice ? lineVoice_(ans) : []).concat(extras).slice(0, 4), true);
     return;
   }
   if (ev.message.type !== 'text') {
@@ -822,8 +823,7 @@ function handleLine_(ev) {
   const card = cardLine_();
   const media = caseLine_();   // 看見證／案例時的圖片、影片
   const wantVoice = !rp.short && !card.length && !media.length && voiceMode_() === 'always' && !/^語音回覆/.test(text);
-  replyOrPush_(uid, ev.replyToken, rp.short || ans, [].concat(rp.msgs, card, media).slice(0, 5), true);
-  if (wantVoice) lineVoiceLater_(uid, ans);   // 語音另外推播（每則用 1 則推播額度）
+  replyOrPush_(uid, ev.replyToken, rp.short || ans, (wantVoice ? lineVoice_(ans) : []).concat(rp.msgs, card, media).slice(0, 4), true);
 }
 
 function lineContent_(messageId) {
@@ -5157,8 +5157,12 @@ function ttsSpeech_(text, format) {
 // LINE 的語音訊息要一個公開網址：存到雲端硬碟「小乖語音回覆」資料夾、設「知道連結的人都能看」
 // （使用者 2026-10-14 打字同意「同意 LINE 語音回覆用公開連結」）；超過 2 天的舊檔自動丟垃圾桶
 const VOICE_FOLDER = '小乖語音回覆';
+// 2026-12-23 使用者：「line 也要回語音」。LINE 播不了雲端硬碟的網址，改經過 Cloudflare 中繼站轉（meta-relay/worker.js 的 /audio/）。
+// 中繼站網址用 VOICE_RELAY，沒設就借用 TikTok 圖卡的 TK_IMG；都沒設就不送語音（只回文字）
+function voiceRelay_() { return prop_('VOICE_RELAY') || prop_('TK_IMG') || ''; }
 function lineVoice_(ans) {
-  const t = speechText_(ans);
+  if (!voiceRelay_()) return [];
+  const t = speechText_(ans, SPEECH_MAX_);   // 跟 Telegram 一樣只念重點，回得比較快
   if (!t) return [];
   try {
     const it = DriveApp.getFoldersByName(VOICE_FOLDER);
@@ -5168,7 +5172,7 @@ function lineVoice_(ans) {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     // 2026-12-22：長度照實際音檔算（mp3 約 64kbps＝每秒 8000 位元組），不再用字數估
     const ms = Math.min(600000, Math.max(1000, Math.round(file.getSize() / 8)));
-    return [{ type: 'audio', originalContentUrl: 'https://drive.usercontent.google.com/download?id=' + file.getId() + '&export=download', duration: ms }];
+    return [{ type: 'audio', originalContentUrl: voiceRelay_() + '/audio/' + file.getId() + '.mp3', duration: ms }];
   } catch (e) { console.error('LINE 語音回覆失敗：' + e.message); return []; }
 }
 
@@ -5719,10 +5723,6 @@ function replyOrPush_(uid, replyToken, msg, extra, menu) {
   }
   return code;
 }
-// 語音回覆另外用推播送（使用者 2026-12-22 選的做法；每則語音用 1 則推播額度，失敗就算了，文字已經送出）
-// 2026-12-22 測試結果：LINE 播不了雲端硬碟上的音檔（三種網址都卡住，同一個檔放 GitHub 就能播）。
-// 使用者選「LINE 只回文字」：LINE 不再送語音（也不用推播額度），語音只在 Telegram
-function lineVoiceLater_(uid, ans) { return; }
 // LINE 快速回覆的按鈕列（已經過 quick_）轉成 items，最多 13 個
 function lineItems_(rows) {
   return capMenu_([].concat.apply([], rows || []), 13).map(lineQuick_);
@@ -7989,6 +7989,13 @@ function igAsk_(t, raw) {
   const tkk = r.match(/^\s*設定\s*(?:TK|TikTok|抖音)\s*(?:金鑰|權杖|key)\s*(\S+)\s+(\S+)\s*$/i);
   if (tkk) return tkSetKey_(tkk[1], tkk[2]);
   if (/^(TK|TikTok)(設定|連結|登入|重新連結)$/i.test(k)) return tkLink_();
+  const vr = r.match(/^\s*設定\s*語音中繼站\s*(\S+)\s*$/);   // 2026-12-23：LINE 語音經過 Cloudflare 中繼站
+  if (vr) {
+    const m = String(vr[1]).match(/^https:\/\/[\w.-]+\.[a-z]{2,}(?=\/|$)/i);
+    if (!m) return '🔊 網址不對，要像 https://xxx.workers.dev 這樣。';
+    setProp_('VOICE_RELAY', m[0]);
+    return '🔊 LINE 語音中繼站設定好了（' + m[0] + '）。傳一則語音給小乖試試看。';
+  }
   const ti = r.match(/^\s*設定\s*(?:TK|TikTok|抖音)\s*圖卡\s*(\S+)\s*$/i);
   if (ti) return tkImgSet_(ti[1]);
   if (/^(TK|TikTok)圖卡(設定)?$/i.test(k)) return tkImgHelp_();
