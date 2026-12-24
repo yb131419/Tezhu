@@ -171,17 +171,30 @@ function museXhsBackfillOnce() {
   return 'backfilled_' + list.length;
 }
 
-// 2026-12-20 小乖主頁「📥 小莫回報」：回傳「回報」資料夾最新 12 則內容，以及試算表「小莫每日PDF」的兩份每日 PDF 內容。只讀，不改檔案。
+// 2026-12-20 小乖主頁「📥 小莫回報」：回傳「回報」資料夾最新的內容，以及試算表「小莫每日PDF」的兩份每日 PDF 內容。只讀，不改檔案。
+// 2026-12-25 改成和進度看板一樣分「進行中／已完成」：回 24 份，並附對應任務單的狀態（task：done＝檔名標【完成】等、open＝還沒標、空白＝找不到對應的單）
+const MUSE_API_MAX_ = 24;
 function museReportsApi_() {
-  const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
-  if (!it.hasNext()) return { ok: false, error: '找不到小莫的「回報」資料夾' };
-  const files = [];
-  const fi = it.next().getFiles();
-  while (fi.hasNext()) files.push(fi.next());
-  files.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
-  const reports = files.slice(0, 12).map(f => ({
-    name: f.getName(), at: museFmt_(f.getLastUpdated()), text: museFileText_(f), url: f.getUrl(),
-  }));
+  const NOT_DIR = "mimeType != 'application/vnd.google-apps.folder'";
+  const repId = smFolderId_(MUSE_REPORT_FOLDER_NAME_, MUSE_HANDOFF_FOLDER_ID_);
+  if (!repId) return { ok: false, error: '找不到小莫的「回報」資料夾' };
+  const files = pdlKids_([repId], NOT_DIR, 'id,name,modifiedTime,webViewLink')
+    .sort((a, b) => Date.parse(b.modifiedTime) - Date.parse(a.modifiedTime)).slice(0, MUSE_API_MAX_);
+  let tasks = [];
+  try {
+    const tId = smFolderId_('任務單', MUSE_HANDOFF_FOLDER_ID_);
+    if (tId) tasks = pdlKids_([tId], NOT_DIR, 'name').map(t => ({
+      norm: museStaleNorm_(t.name), tok: museStaleToken_(t.name), done: /^【(完成|作廢|已過時)】/.test(t.name),
+    }));
+  } catch (e) { console.error('小莫任務單狀態讀取失敗：' + e); }
+  const reports = files.map(f => {
+    const norm = museStaleNorm_(f.name), tok = museStaleToken_(f.name);
+    const hit = tasks.filter(t => t.norm === norm || (tok && t.tok === tok));
+    return {
+      name: f.name, at: museFmt_(new Date(f.modifiedTime)), text: museCachedText_(f), url: f.webViewLink || '',
+      task: !hit.length ? '' : hit.every(t => t.done) ? 'done' : 'open',
+    };
+  });
   const daily = [];
   try {
     const sh = ss_().getSheetByName(SM_SHEET_);
@@ -199,6 +212,18 @@ function museReportsApi_() {
 
 function museFmt_(d) { return Utilities.formatDate(d, 'Asia/Taipei', 'yyyy/MM/dd HH:mm'); }
 
+// 內文依「檔案＋修改時間」暫存 6 小時，沒改過的不用每次重讀雲端
+function museCachedText_(f) {
+  const cache = CacheService.getScriptCache(), k = 'museTxt_' + f.id + '_' + Date.parse(f.modifiedTime);
+  const hit = cache.get(k);
+  if (hit) return hit;
+  let text;
+  try { text = museFileText_(DriveApp.getFileById(f.id)); }
+  catch (e) { console.error('小莫回報開檔失敗：' + e); return '（讀取失敗，請按「開啟原檔」看）'; }
+  if (text.indexOf('（讀取失敗') !== 0) { try { cache.put(k, text, 21600); } catch (e) { console.error('小莫回報暫存失敗：' + e); } }
+  return text;
+}
+
 function museFileText_(f) {
   const mt = f.getMimeType() || '', name = f.getName();
   const isDoc = mt === 'application/vnd.google-apps.document';
@@ -206,7 +231,9 @@ function museFileText_(f) {
   if (!isText) return '（非文字檔，請按「開啟原檔」看）';
   try {
     const body = (isDoc ? f.getAs('text/plain') : f.getBlob()).getDataAsString('UTF-8');
-    return body.replace(/^\uFEFF/, '').trim().slice(0, 12000) || '（內容是空的）';
+    const t = body.replace(/^\uFEFF/, '').trim();
+    // 同一份回報會一直往下補新進度：太長時留開頭和最後面，不能只留開頭
+    return (t.length > 12000 ? t.slice(0, 3000) + '\n\n（中間太長先省略，請按「開啟原檔」看）\n\n' + t.slice(-9000) : t) || '（內容是空的）';
   } catch (e) {
     console.error('小莫回報內容讀取失敗：' + e);
     return '（讀取失敗，請按「開啟原檔」看）';

@@ -512,7 +512,7 @@
   .status-line .dot{margin-top:6px;}
   .ham-fix:focus-visible,.nav-menu :is(a,button):focus-visible{outline:2px solid var(--gold-deep);outline-offset:2px;}
   .hero-hi{padding-right:56px;}
-  .view>.ws-head,.view>.off-top,#view-pdf>.pl-top.pl-top,#view-muse>.mz-top.mz-top{padding-right:70px;min-height:62px;}
+  .view>.ws-head,.view>.off-top,#view-pdf>.pl-top.pl-top{padding-right:70px;min-height:62px;}
   html[data-theme=dark] .ham-fix{background:#1E1A14;color:var(--gold-soft);border-color:rgba(220,195,148,.42);box-shadow:0 10px 24px -8px #000;}
   html[data-theme=dark] .nav-menu{background:rgba(0,0,0,.6);}
   html[data-theme=dark] .nav-panel{background:#1B1712;border-color:rgba(220,195,148,.26);}
@@ -1216,43 +1216,100 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 
 <section id="view-muse" class="view">
     <style>
-    #view-muse{padding-bottom:28px;}
-    #view-muse .mz-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 2px 4px;}
-    #view-muse h2{font-family:var(--serif);font-size:26px;font-weight:600;letter-spacing:4px;margin:0;color:var(--ink);}
-    #view-muse .mz-sub{font-size:11px;color:var(--ink-faint);letter-spacing:.5px;white-space:nowrap;}
-    #view-muse .mz-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 2px 22px;font-size:13px;color:var(--ink-soft);}
-    #view-muse .mz-bar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;}
-    #view-muse .mz-sec{font-family:var(--serif);font-size:12px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:30px 2px 10px;}
-    #view-muse .mz-grp{background:var(--paper-2);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden;}
-    #view-muse .mz-grp[open]{box-shadow:inset 3px 0 0 var(--gold),var(--shadow);}
-    #view-muse summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:18px 18px;-webkit-tap-highlight-color:transparent;}
+    /* 小莫回報：和「小乖進度看板」同一套設計（2026-12-25 彥彬指示）：黑曜石頁首、香檳金細線、明體標題、不用卡片框 */
+    #view-muse{--mz-bg:#fbf8f2;--mz-lift:#f3ecdf;--mz-ink:#2a2118;--mz-mute:#6b6052;--mz-line:rgba(110,82,36,.2);--mz-gold:#7d5b24;--mz-edge:#b8955a;
+      --mz-foil:linear-gradient(168deg,#f7ead0 8%,#cfae74 46%,#f1dfb4 62%,#b8925a 96%);--mz-chip:linear-gradient(168deg,#f3e3bf,#cfae74);
+      --mz-sat:env(safe-area-inset-top,0px);--mz-gut:22px;
+      padding:0;min-height:100vh;background:var(--mz-bg);color:var(--mz-ink);line-height:1.7;letter-spacing:0;line-break:strict;word-break:keep-all;overflow-wrap:anywhere;}
+    html[data-theme=dark] #view-muse{--mz-bg:#12100d;--mz-lift:#1c1814;--mz-ink:#f3ecdd;--mz-mute:#aca290;--mz-line:rgba(233,211,162,.16);--mz-gold:#dcc08b;--mz-edge:#a88a57;}
+    body:has(#view-muse.active){background:#fbf8f2;}
+    html[data-theme=dark] body:has(#view-muse.active){background:#12100d;}
+    .app:has(#view-muse.active){padding-bottom:0;}
+    #view-muse :is(h2,h3,p){margin:0;}
+    #view-muse :is(h2,h3){font-family:var(--serif);font-weight:600;text-wrap:balance;}
+    #view-muse :focus-visible{outline:2px solid var(--mz-gold);outline-offset:2px;}
+    /* 頁首：兩種主題都維持深色；右上角留給固定選單鈕 */
+    #view-muse .mz-hero{background:radial-gradient(120% 90% at 85% 0,#33281b,transparent 62%),#16120e;color:#f3ecdd;padding:calc(var(--mz-sat) + 34px) var(--mz-gut) 20px;border-bottom:1px solid #6f5a37;}
+    #view-muse .mz-brand{min-height:48px;padding-right:62px;display:flex;flex-direction:column;justify-content:center;font-size:13px;line-height:1.6;color:#b3a894;}
+    #view-muse .mz-brand h2{font-size:17px;line-height:1.5;color:#f3ecdd;}
+    #view-muse .mz-big{display:flex;align-items:flex-end;gap:18px;margin:26px 0 22px;}
+    #view-muse .mz-n{font:500 clamp(104px,31vw,148px)/.74 var(--num);font-variant-numeric:lining-nums;letter-spacing:-.03em;padding:.04em .04em .04em 0;background:var(--mz-foil);-webkit-background-clip:text;background-clip:text;color:transparent;}
+    #view-muse .mz-t{white-space:nowrap;font-size:15px;line-height:1.65;color:#d5cab6;}
+    #view-muse .mz-next{font:600 clamp(20px,5.5vw,25px)/1.5 var(--serif);}
+    #view-muse .mz-meter{display:flex;height:3px;gap:3px;margin-top:24px;}
+    #view-muse .mz-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;}
+    #view-muse .mz-legend{display:flex;flex-wrap:wrap;gap:0 16px;font-size:13px;color:#b3a894;}
+    #view-muse .mz-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;}
+    #view-muse .mz-legend em{font:600 17px/1 var(--num);font-variant-numeric:lining-nums;color:#f3ecdd;margin-left:6px;}
+    #view-muse .mz-ref{flex:none;min-height:44px;padding:0;font-size:14px;color:#dcc08b;}
+    #view-muse .mz-ref:disabled{opacity:.6;}
+    /* 分區與類別：捲到和右上角選單鈕同高時讓出右邊 */
+    #view-muse .mz-main{padding:0 var(--mz-gut) 40px;}
+    #view-muse .mz-bar{position:sticky;top:0;z-index:5;margin:0 calc(var(--mz-gut)*-1);padding:0 var(--mz-gut);background:var(--mz-bg);border-bottom:1px solid var(--mz-line);}
+    #view-muse .mz-bar.stuck{padding-right:94px;}
+    #view-muse .mz-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--mz-line);}
+    #view-muse .mz-seg button{min-height:60px;padding:8px 0 4px;display:flex;align-items:baseline;justify-content:center;gap:6px;font:500 16px/44px var(--serif);color:var(--mz-mute);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;}
+    #view-muse .mz-seg span{font:600 21px/1 var(--num);font-variant-numeric:lining-nums;}
+    #view-muse .mz-seg [aria-pressed=true]{color:var(--mz-ink);font-weight:600;border-color:var(--mz-gold);}
+    #view-muse .mz-seg [aria-pressed=true] span{color:var(--mz-gold);}
+    #view-muse .mz-chips{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--mz-gut)*-1);padding-right:var(--mz-gut);}
+    #view-muse .mz-bar.stuck .mz-chips{margin-right:0;}
+    #view-muse .mz-chips::-webkit-scrollbar{display:none;}
+    #view-muse .mz-chips button{flex:none;min-height:46px;padding:0;font-size:14px;color:var(--mz-mute);white-space:nowrap;}
+    #view-muse .mz-chips b{font:600 16px/1 var(--num);font-variant-numeric:lining-nums;margin-left:8px;color:var(--mz-ink);}
+    #view-muse .mz-chips [aria-pressed=true],#view-muse .mz-chips [aria-pressed=true] b{color:var(--mz-gold);}
+    /* 清單 */
+    #view-muse .mz-list{list-style:none;margin:0;padding:0;}
+    #view-muse .mz-item{padding:24px 0 14px;}
+    #view-muse .mz-item+.mz-item{border-top:1px solid var(--mz-line);}
+    #view-muse .mz-meta{display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-size:13px;color:var(--mz-mute);}
+    #view-muse .mz-meta time{flex:none;color:var(--mz-gold);}
+    #view-muse .mz-meta em{display:inline-block;font:500 14px/24px inherit;font-style:normal;white-space:nowrap;padding:0 10px;margin-right:8px;border-radius:2px;color:#f1f7f2;background:#3f6b58;}
+    #view-muse .mz-meta em.l{background:#3d5f86;}
+    #view-muse .mz-meta em.bad{color:#fff;background:#9a3b2a;}
+    #view-muse .mz-item h3{font-size:19px;line-height:1.5;margin:8px 0 2px;}
+    #view-muse .mz-sum{font-size:15px;color:var(--mz-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;}
+    #view-muse summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:var(--mz-gold);}
     #view-muse summary::-webkit-details-marker{display:none;}
-    #view-muse .mz-gname{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--ink);flex:1;}
-    #view-muse .mz-count{font-family:var(--num);font-size:15px;color:var(--gold-deep);min-width:24px;text-align:right;}
-    #view-muse .mz-chev{width:8px;height:8px;border-right:1.5px solid var(--gold-deep);border-bottom:1.5px solid var(--gold-deep);transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s var(--spring,ease);flex:none;}
-    #view-muse .mz-grp[open] .mz-chev{transform:rotate(225deg) translate(-2px,-2px);}
-    #view-muse .mz-list{border-top:1px solid var(--line-2);}
-    #view-muse .mz-card{border-bottom:1px solid var(--line-2);}
-    #view-muse .mz-card:last-child{border-bottom:0;}
-    #view-muse .mz-card summary{padding:15px 18px;display:block;}
-    #view-muse .mz-card summary h3{font-size:14.5px;font-weight:500;margin:0;color:var(--ink);word-break:break-all;line-height:1.5;}
-    #view-muse .mz-card summary .mz-when{display:block;font-size:11px;color:var(--ink-faint);letter-spacing:.5px;margin-top:4px;}
-    #view-muse .mz-inner{padding:0 18px 18px;}
-    #view-muse .mz-meta{font-size:11px;color:var(--gold-deep);letter-spacing:.5px;margin:0 0 10px;}
-    #view-muse .mz-body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.8;color:var(--ink-soft);max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch;}
-    #view-muse .mz-link{display:inline-block;margin-top:14px;font-size:13px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);padding-bottom:2px;}
-    #view-muse .mz-empty{text-align:center;color:var(--ink-faint);padding:36px 0;font-size:14px;}
-    #view-muse .mz-dock{display:flex;justify-content:center;margin:26px 0 4px;}
-    #view-muse .mz-dock button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:999px;padding:9px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-    #view-muse .mz-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 2px 6px;}
-    #view-muse .mz-chips button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;}
-    #view-muse :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
-    @media (prefers-reduced-motion:reduce){#view-muse .mz-chev{transition:none;}}
+    #view-muse summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);}
+    #view-muse details[open] summary::after{transform:translateY(2px) rotate(225deg);}
+    #view-muse .mz-body{padding:4px 0 10px;font-size:15px;line-height:1.8;word-break:normal;}
+    #view-muse .mz-body>*+*{margin-top:10px;}
+    #view-muse .mz-body h4{margin:22px 0 0;font:600 16px/1.6 var(--serif);}
+    #view-muse .mz-body .li{padding-left:16px;position:relative;}
+    #view-muse .mz-body .li::before{content:"";position:absolute;left:2px;top:.8em;width:5px;height:5px;border-radius:50%;background:var(--mz-edge);}
+    #view-muse .mz-body .row{padding:10px 0;border-top:1px solid var(--mz-line);font-size:14px;}
+    #view-muse .mz-body .row span{display:block;color:var(--mz-mute);}
+    #view-muse .mz-body a,#view-muse .mz-link{color:var(--mz-gold);text-underline-offset:3px;}
+    #view-muse .mz-link{display:inline-flex;align-items:center;min-height:44px;font-size:14px;}
+    #view-muse .mz-empty{text-align:center;color:var(--mz-mute);padding:48px 0;}
+    #view-muse .mz-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0;border:solid var(--mz-line);border-width:1px 0;font-size:14px;color:var(--mz-mute);}
+    #view-muse .mz-pager b{font:600 22px/1 var(--num);font-variant-numeric:lining-nums;color:var(--mz-ink);}
+    #view-muse .mz-pager div{display:flex;gap:10px;}
+    #view-muse .mz-pager button{width:48px;height:48px;border:1px solid var(--mz-edge);border-radius:50%;padding:0;display:grid;place-items:center;color:var(--mz-gold);}
+    #view-muse .mz-pager button:disabled{opacity:.3;}
+    #view-muse .mz-pager svg{width:18px;height:18px;}
+    #view-muse .mz-note{font-size:13px;color:var(--mz-mute);margin-top:24px;}
+    #view-muse .mz-home{min-height:48px;padding:0;margin-top:10px;font-size:15px;color:var(--mz-gold);}
+    #view-muse [hidden]{display:none;}
+    @media(max-width:350px){#view-muse{--mz-gut:18px;}#view-muse .mz-seg button{font-size:15px;gap:4px;}}
     </style>
-    <div class="mz-top"><h2>小莫回報</h2><div class="mz-sub" id="mzTime"></div></div>
-    <div class="mz-bar"><span id="mzSum">讀取中…</span><button onclick="renderMuse(true)">立即刷新</button></div>
-    <div id="mzBody"></div>
-    <div class="mz-dock"><button onclick="openView('home')">‹ 回主頁</button></div>
+    <header class="mz-hero">
+      <div class="mz-brand"><h2>小莫回報</h2><span id="mzTime"></span></div>
+      <div class="mz-big"><span class="mz-n" id="mzN">–</span><span class="mz-t">件進行中<br><span id="mzSum" role="status">讀取中…</span></span></div>
+      <p class="mz-next" id="mzNext"></p>
+      <div class="mz-meter" id="mzMeter" aria-hidden="true"></div>
+      <div class="mz-foot"><div class="mz-legend" id="mzLegend"></div><button class="mz-ref" id="mzRef" onclick="renderMuse(true)">立即刷新</button></div>
+    </header>
+    <div class="mz-main">
+      <div id="mzTop"></div>
+      <div class="mz-bar" id="mzBar" hidden>
+        <div class="mz-seg" id="mzSeg" role="group" aria-label="回報分區"></div>
+        <div class="mz-chips" id="mzChips" role="group" aria-label="依類別篩選"></div>
+      </div>
+      <div id="mzBody"></div>
+      <button class="mz-home" onclick="openView('home')">‹ 回主頁</button>
+    </div>
   </section>
 
   <!-- 待辦 -->
@@ -1805,55 +1862,164 @@ function dtLabel(s){
 function timeStr(t){ const d=new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 
 /* ============ 視圖切換 ============ */
-/* 小莫回報：主頁直接讀取（資料來自 MuseWatch.gs 的 museReportsApi_，只讀；雲端連結只當「開啟檔案」） */
-let mzCache=null;
-function mzCat(name){
-  if(/五堂課/.test(name)) return '五堂課';
-  if(/tiktok/i.test(name)) return 'TikTok';
-  if(/小紅書/.test(name)) return '小紅書';
-  if(/橋樑|橋梁/.test(name)) return '橋樑測試';
-  if(/雲端|PDF/i.test(name)) return '雲端 PDF';
-  return '其他';
+/* 小莫回報：主頁直接讀取（資料來自 MuseWatch.gs 的 museReportsApi_，只讀；雲端連結只當「開啟原檔」）
+   2026-12-25 彥彬「小莫回報也要改成跟小乖進度看板一樣」：分成 進行中／已完成／附件紀錄，每頁 5 筆。
+   狀態只從回報內文與任務單檔名（【完成】）判斷；小莫的事由小乖決定，這頁不放要彥彬選的項目。 */
+let mzCache=null, mzRows=[], mzSt={k:'doing',c:'all',p:0};
+const MZ_L={doing:'進行中',done:'已完成',ref:'附件紀錄'};
+const MZ_COL={doing:'#f3ecdd',done:'#cfae74',ref:'#7d6a4c'};
+const MZ_CATS=[
+  ['封面畫面',/封面|畫面/],
+  ['系統營運',/系統|版面|海巡|Drive|橋樑|橋梁/i],
+  ['劇本',/劇本|五堂課/],
+  ['影片總結',/總結|補讀|彙整|手冊|PDF|全文|檔名|內文|用詞|清點|搜集|視訊筆記/i],
+  ['發佈平台',/小紅書|tiktok|EP\d|發布|發佈|排程|改排|FB/i],
+];
+const MZ_ORDER=[...MZ_CATS.map(x=>x[0]),'小莫交辦'];
+// 依詞斷行，避免把「工作」「對話」拆成兩行（和進度看板同一做法）
+const MZ_KEEP=/與神對話|真誠同行|一念之間|知識手冊|小紅書|進行中|已完成/g;
+function mzWords(t){
+  t=String(t);
+  if(!window.Intl||!Intl.Segmenter) return esc(t).replace(/([，。、：；！？」）])/g,'$1<wbr>');
+  const hold=[]; for(const m of t.matchAll(MZ_KEEP)) hold.push([m.index,m.index+m[0].length]);
+  let out='',prev='';
+  for(const g of new Intl.Segmenter('zh-Hant',{granularity:'word'}).segment(t)){
+    const w=g.segment,i=g.index;
+    if(prev&&!/^[，。、：；！？」）／·・…%\s]/.test(w)&&!/[「（\s]$/.test(prev)&&!(/[\x21-\x7e]$/.test(prev)&&/^[\x21-\x7e]/.test(w))&&!hold.some(h=>i>h[0]&&i<h[1])) out+='<wbr>';
+    out+=esc(w); prev=w;
+  }
+  return out;
 }
-function mzCard(title,when,meta,text,url){
-  return '<details class="mz-card"><summary><h3>'+esc(title)+'</h3><span class="mz-when">'+esc(when)+'</span></summary><div class="mz-inner">'
-    +(meta?'<div class="mz-meta">'+esc(meta)+'</div>':'')
-    +'<div class="mz-body">'+esc(text||'（沒有內容）')+'</div>'
-    +(url?'<a class="mz-link" href="'+esc(url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</div></details>';
+// 檔名「20261225-030-標題_回報.md」→ 標題與任務編號
+function mzTitle(name){
+  let t=String(name||'').replace(/^【[^】]*】/,'').replace(/\.(md|txt|pdf|png|jpe?g|csv|json)$/i,'').replace(/^\d{8}-/,'');
+  const no=(t.match(/^(\d{3})-/)||[])[1]||'';
+  t=t.replace(/^\d{3,4}-/,'').replace(/^小[龍莫]-/,'').replace(/^XL-\d+-?/,'')
+    .replace(/_?(收到排程|收到|卡點)?回報$/,'').replace(/_附錄$/,'（附錄）').replace(/_/g,' ').trim();
+  return {t:t||String(name||''),no};
 }
-function mzJump(i){ const el=document.getElementById('mzg'+i); if(!el) return; el.open=true; el.scrollIntoView({behavior:'smooth',block:'start'}); }
+// 同一份回報會一直往下補：有「補讀完成（日期 時間 場）」這種新段落就看最後一段，沒有就看開頭
+function mzLatest(text){
+  const secs=String(text||'').split(/\n(?=#{1,4}\s)/);
+  for(let i=secs.length-1;i>0;i--){
+    const head=secs[i].split('\n')[0];
+    if(/20\d\d-\d\d-\d\d\s*\d\d:\d\d/.test(head)&&(/決定|結案/.test(head)||/結論[：:]/.test(secs[i]))) return secs[i];
+  }
+  return '';
+}
+function mzConclusion(s){
+  const m=s.match(/結論[^\S\n]*[：:]?[^\S\n]*([^\n]*)((?:\n(?!#).*)*)/);
+  const plain=x=>x.replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/[*`#]/g,'').replace(/^\s*(?:[-・•]|\d+\.)\s+/,'').trim();
+  if(m){ const one=[m[1],...m[2].split('\n')].map(plain).find(Boolean); if(one) return one; }
+  return s.split('\n').filter(l=>!/^\s*(#|\||負責人)/.test(l)).map(plain).find(Boolean)||'';
+}
+function mzMd(at){ const m=String(at||'').match(/20\d\d[-\/](\d\d)[-\/](\d\d)(?:\s*(\d\d:\d\d))?/); return m?(+m[1])+'/'+(+m[2])+(m[3]?' '+m[3]:''):''; }
+function mzParse(r){
+  const text=String(r.text||''), {t,no}=mzTitle(r.name), last=mzLatest(text), cur=last||text;
+  const st=((cur.match(/狀態[：:]\s*([^｜|\n]+)/)||text.match(/狀態[：:]\s*([^｜|\n]+)/)||[])[1]||'').split('。')[0];
+  const nx=(cur.match(/下次更新[：:]\s*(20\d\d-\d\d-\d\d(?:\s*\d\d:\d\d)?)/)||[])[1]||'';
+  const file=/\.(png|jpe?g|pdf|csv|json)$/i.test(r.name), ack=/收到(排程)?(回報)?(\.\w+)?$/.test(r.name);
+  let k='done';
+  if(file||ack||/附錄|截圖|備存/.test(r.name)) k='ref';
+  else if(r.task==='done'||/至此結案|本單結案/.test(cur)) k='done';
+  else if(/進行中|未完成|執行中|處理中|接單|已排|等|待/.test(st)) k='doing';
+  else if(/完成|結案/.test(st)) k='done';
+  else if(r.task==='open') k='doing';
+  const head=text.slice(0,300);
+  return {k,t,no,at:mzMd(r.at),next:k==='doing'?nx:'',url:r.url||'',text,
+    long:/小龍/.test(r.name)||/負責人[：:]\s*小龍|[，、]小龍）/.test(last||head),
+    bad:k==='doing'&&(/卡點/.test(r.name)||/卡住|失敗|暫停/.test(st)),
+    c:(MZ_CATS.find(x=>x[1].test(t))||MZ_CATS.find(x=>x[1].test(r.name))||['小莫交辦'])[0],
+    s:file?'':mzConclusion(cur)};
+}
+// 回報內文是 Markdown：轉成手機好讀的樣子（標題、條列、表格一列一塊、網址縮成「開啟連結」）
+function mzBodyHtml(text){
+  const inl=s=>esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s，。；、）)]+)/g,(m,a,u,b)=>'<a href="'+(u||b)+'" target="_blank" rel="noopener">'+(a||'開啟連結')+'</a>')
+    .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'$1');
+  let th=null;
+  return String(text||'').split('\n').map(l=>{
+    l=l.trim();
+    if(/^\|.*\|$/.test(l)){
+      const cs=l.slice(1,-1).split('|').map(x=>x.trim());
+      if(cs.every(x=>/^:?-+:?$/.test(x))) return '';
+      if(!th){ th=cs; return ''; }
+      return '<div class="row"><b>'+inl(cs[0])+'</b>'+cs.slice(1).map((x,i)=>x?'<span>'+inl((th[i+1]?th[i+1]+'：':'')+x)+'</span>':'').join('')+'</div>';
+    }
+    th=null;
+    if(!l||/^-{3,}$/.test(l)) return '';
+    const h=l.match(/^#{1,6}\s+(.*)/); if(h) return '<h4>'+inl(h[1])+'</h4>';
+    const b=l.match(/^[-*・•]\s+(.*)/); if(b) return '<p class="li">'+inl(b[1])+'</p>';
+    return '<p>'+inl(l)+'</p>';
+  }).join('');
+}
 function paintMuse(d){
-  const reps=d.reports||[], daily=d.daily||[];
-  document.getElementById('mzSum').textContent='最新回報 '+reps.length+' 則・每日 PDF '+daily.length+' 份';
-  document.getElementById('mzTime').textContent='更新於 '+(d.at||'');
-  const groups={}, order=[];
-  reps.forEach(r=>{ const c=mzCat(r.name); if(!groups[c]){groups[c]=[];order.push(c);} groups[c].push(r); });
-  let h='<div class="mz-sec">最新回報</div>';
-  h+= reps.length? reps.slice(0,3).map(r=>mzCard(r.name, r.at, '', r.text, r.url)).join('') : '<div class="mz-empty">還沒有回報</div>';
-  h+='<div class="mz-sec">分類</div><div class="mz-chips">'+order.map((c,i)=>'<button onclick="mzJump('+i+')">'+esc(c)+' · '+groups[c].length+'</button>').join('')+'</div>';
-  h+='<div class="mz-sec">項目回報</div>';
-  if(!reps.length) h+='<div class="mz-empty">還沒有回報</div>';
-  order.forEach((c,i)=>{
-    const list=groups[c];
-    h+='<details class="mz-grp" id="mzg'+i+'"><summary><span class="mz-gname">'+esc(c)+'</span><span class="mz-count">'+list.length+'</span><span class="mz-chev" aria-hidden="true"></span></summary><div class="mz-list">'
-      +list.map(r=>mzCard(r.name, r.at, '', r.text, r.url)).join('')+'</div></details>';
-  });
-  h+='<div class="mz-sec">每日 PDF</div>';
-  h+= daily.length? daily.map(r=>'<details class="mz-grp"><summary><span class="mz-gname">'+esc(r.kind||'')+'</span><span class="mz-count">1</span><span class="mz-chev" aria-hidden="true"></span></summary><div class="mz-list">'
-      +mzCard(r.name||r.kind||'', '', r.status||'', r.text, '')+'</div></details>').join('')
-    : '<div class="mz-empty">還沒有每日 PDF</div>';
-  document.getElementById('mzBody').innerHTML=h;
+  const $=i=>document.getElementById(i);
+  mzRows=(d.reports||[]).map(mzParse).concat((d.daily||[]).filter(r=>r.name||r.text).map(r=>{
+    const x=mzParse({name:r.name||r.kind||'',text:r.text,url:''}); return {...x,k:'ref',c:'影片總結',t:mzTitle(r.name||r.kind).t,at:mzMd(r.name)||'每日 PDF',next:'',bad:false,s:r.status||''};
+  }));
+  const n=k=>mzRows.filter(x=>x.k===k).length, bad=mzRows.filter(x=>x.bad).length;
+  $('mzN').textContent=n('doing');
+  $('mzSum').textContent=bad?bad+' 件卡住':'沒有回報卡住的';
+  $('mzTime').textContent=d.at?'更新於 '+mzMd(d.at):'';
+  // 接下來最近的一件：只看回報裡寫明日期時間、而且還沒到的
+  const now=Date.now(), up=mzRows.map(x=>({x,t:x.next.length>10?Date.parse(x.next.replace(/\s+/,'T')+':00+08:00'):0})).filter(o=>o.t>now).sort((a,b)=>a.t-b.t)[0];
+  const top=up?mzMd(up.x.next)+' '+up.x.t:mzRows[0]?'最新：'+mzRows[0].t:'還沒有回報';
+  $('mzNext').innerHTML=mzWords(top);
+  const ks=['done','doing','ref'];
+  $('mzMeter').innerHTML=ks.map(k=>'<span style="flex:'+n(k)+' 0 0;background:'+MZ_COL[k]+'"></span>').join('');
+  $('mzLegend').innerHTML=ks.map(k=>'<span><i style="background:'+MZ_COL[k]+'"></i>'+MZ_L[k]+'<em>'+n(k)+'</em></span>').join('');
+  $('mzBar').hidden=!mzRows.length;
+  mzList();
 }
+function mzList(jump){
+  const $=i=>document.getElementById(i), inK=mzRows.filter(x=>x.k===mzSt.k);
+  const cats=['all',...MZ_ORDER.filter(c=>inK.some(x=>x.c===c))];
+  if(!cats.includes(mzSt.c)) mzSt.c='all';
+  $('mzSeg').innerHTML=Object.keys(MZ_L).map(k=>'<button data-k="'+k+'" aria-pressed="'+(k===mzSt.k)+'">'+MZ_L[k]+'<span>'+mzRows.filter(x=>x.k===k).length+'</span></button>').join('');
+  const sl=$('mzChips').scrollLeft;
+  $('mzChips').innerHTML=cats.map(c=>'<button data-c="'+c+'" aria-pressed="'+(c===mzSt.c)+'">'+(c==='all'?'全部':c)+'<b>'+(c==='all'?inK.length:inK.filter(x=>x.c===c).length)+'</b></button>').join('');
+  $('mzChips').scrollLeft=sl;
+  const rows=inK.filter(x=>mzSt.c==='all'||x.c===mzSt.c).sort((a,b)=>b.bad-a.bad), pages=Math.max(1,Math.ceil(rows.length/5));
+  mzSt.p=Math.min(mzSt.p,pages-1);
+  const arrow=(d,l,off,p)=>'<button data-p="'+d+'" aria-label="'+l+'"'+(off?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg></button>';
+  $('mzBody').innerHTML='<ul class="mz-list">'+(rows.slice(mzSt.p*5,mzSt.p*5+5).map(x=>
+      '<li class="mz-item"><div class="mz-meta"><span>'+(x.bad?'<em class="bad">卡住</em>':'')+'<em'+(x.long?' class="l">小龍':'>小莫')+'</em>'+esc(x.c)+(x.no?'　任務 '+x.no:'')+'</span><time>'+esc(x.next?'下次 '+mzMd(x.next):x.at)+'</time></div>'
+      +'<h3>'+mzWords(x.t)+'</h3>'+(x.s?'<p class="mz-sum">'+mzWords(x.s)+'</p>':'')
+      +(x.text&&!/^（非文字檔/.test(x.text)?'<details><summary>看完整內容</summary><div class="mz-body">'+mzBodyHtml(x.text)+(x.url?'<a class="mz-link" href="'+esc(x.url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</div></details>'
+        :x.url?'<a class="mz-link" href="'+esc(x.url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</li>').join('')
+      ||'<li class="mz-empty">'+(mzRows.length?'這一區目前沒有項目':'還沒有回報')+'</li>')+'</ul>'
+    +(pages>1?'<div class="mz-pager"><span><b>'+(mzSt.p+1)+'</b> / '+pages+' 頁，共 '+rows.length+' 項</span><div>'+arrow(-1,'上一頁',!mzSt.p,'M15 18l-6-6 6-6')+arrow(1,'下一頁',mzSt.p>=pages-1,'M9 18l6-6-6-6')+'</div></div>':'')
+    +'<p class="mz-note">'+mzWords('只列最近更新的 '+(mzCache&&mzCache.reports||[]).length+' 份回報和每日 PDF。進行中或已完成，是依小莫寫的狀態和任務單有沒有標【完成】來分。')+'</p>';
+  // 換頁或換分區時回到清單開頭（分區列在畫面頂端才需要捲）
+  if(jump&&$('mzBar').classList.contains('stuck')) $('mzTop').scrollIntoView({block:'start'});
+  mzStick();
+}
+function mzStick(){
+  if(!document.getElementById('view-muse').classList.contains('active')) return;
+  document.getElementById('mzBar').classList.toggle('stuck',document.getElementById('mzTop').getBoundingClientRect().top<document.getElementById('navBtn').getBoundingClientRect().bottom);
+}
+addEventListener('scroll',mzStick,{passive:true});
+document.getElementById('view-muse').addEventListener('click',e=>{
+  const b=e.target.closest('[data-k],[data-c],[data-p]'); if(!b) return;
+  if(b.dataset.k) mzSt={k:b.dataset.k,c:'all',p:0};
+  else if(b.dataset.c) mzSt={...mzSt,c:b.dataset.c,p:0};
+  else mzSt.p+=+b.dataset.p;
+  const same=b.dataset.k?'[data-k="'+b.dataset.k+'"]':b.dataset.c?'[data-c="'+b.dataset.c+'"]':'[data-p="'+b.dataset.p+'"]';
+  mzList(true);
+  document.querySelector('#view-muse '+same)?.focus({preventScroll:true});   // 重畫後焦點留在原本那顆，鍵盤與朗讀不會跳掉
+});
 async function renderMuse(force){
-  const body=document.getElementById('mzBody'), sum=document.getElementById('mzSum');
-  if(!KEY||!TURL){ sum.textContent='尚未設定'; body.innerHTML='<div class="mz-empty">請先到設定填入小乖網址與同步密碼</div>'; return; }
+  const body=document.getElementById('mzBody'), sum=document.getElementById('mzSum'), ref=document.getElementById('mzRef');
+  const fail=(s,m)=>{ sum.textContent=s; if(mzCache) toast(m); else body.innerHTML='<div class="mz-empty">'+esc(m)+'</div>'; };
+  if(!KEY||!TURL){ fail('尚未設定','請先到設定填入小乖網址與同步密碼'); return; }
   if(mzCache && !force){ paintMuse(mzCache); return; }
-  sum.textContent='讀取中…';
+  sum.textContent='讀取中…'; ref.disabled=true;
   try{
-    const d=await P({action:'museReports',key:KEY},45000);
+    const d=await P({action:'museReports',key:KEY},60000);
     if(!d||!d.ok) throw new Error((d&&d.error)||'讀取失敗');
     mzCache=d; paintMuse(d);
-  }catch(e){ sum.textContent='讀取失敗'; body.innerHTML='<div class="mz-empty">'+esc(e.message||String(e))+'</div>'; }
+  }catch(e){ fail('讀取失敗',e.message||String(e)); }
+  finally{ ref.disabled=false; }
 }
 /* PDF 總整理：主頁直接讀取（資料來自 PdfLibrary.gs 的 pdlApi_，只讀試算表；內容經同步密碼才給） */
 let plCache=null;
