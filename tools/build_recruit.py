@@ -815,10 +815,10 @@ ALIEN_LOCK_NEAR = ("本段是近景，取景拉近，只拍到兩人的腿上，
                    "第 4、6、8 段近景的取景大小完全相同，攝影機在兩人正前方、與兩人距離相同；拉近的是鏡頭，不是把人放大，兩人的體型比例和中景一樣，外星人的頭頂仍只到彥彬的肩膀下方，"
                    "外星人不可比彥彬更靠近鏡頭，彥彬也不可比外星人更靠近鏡頭，兩人不可一前一後，畫面裡沒有桌子、沒有杯子與飲料，背景沒有其他桌椅，")
 
-# 五行格式（2026-12-24 彥彬給「彥彬版影片提示詞模板」，並在卡片「外星人劇本的提示詞，要改成這個模板的格式嗎？」選「確認修改，EP10 起全改」）：
-# EP10 起每段分成畫面、運鏡、動作、台詞、聲音五行，前面加人物、後面加禁止事項。只換寫法，角色、水墨天台場景、台詞與標題不動；EP09 以前維持原樣。
+# 五行格式（2026-12-24 彥彬給「彥彬版影片提示詞模板」，並在卡片「外星人劇本的提示詞，要改成這個模板的格式嗎？」選「確認修改，EP10 起全改」；同日再說「ep09的劇本也改」）：
+# EP09 起每段分成畫面、運鏡、動作、台詞、聲音五行，前面加人物、後面加禁止事項。只換寫法，角色、水墨天台場景、台詞與標題不動；EP08 以前維持原樣。
 # 模板的室內、小桌、茶杯、其他定裝、結尾看鏡頭停 1 秒都不採用。左右位置照模板：外星人在左、彥彬在右。
-ALIEN_TPL_FROM = 10
+ALIEN_TPL_FROM = 9  # 2026-12-24 彥彬「ep09的劇本也改」
 def alien_tpl(ep): return ep in ALIEN_EPS and int(ep[2:]) >= ALIEN_TPL_FROM
 ALIEN_CHECKLIST = [
     "臉和前面幾段是同一張臉，眼鏡、髮型、觸角沒有變",
@@ -1069,7 +1069,7 @@ if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t)
 COPY_JS = "<script>\n(function(){\n  // 複製全文：純文字照舊，另附格式文字（標題、灰色區塊），貼到 Mac 備忘錄可用。\n  var b = document.getElementById('copyall'); if (!b) return;\n  b.addEventListener('click', function(e){\n    e.preventDefault();\n    var txt = document.getElementById('fulltxt').value;\n    var rich = document.getElementById('fullrich').innerHTML.replace(/<div><button[^>]*pcp[^>]*>[^<]*<\\/button><\\/div>/g, '');  // 備忘錄裡不要出現「複製這段」\n    var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };\n    var set = false;\n    var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };\n    document.addEventListener('copy', onCopy);\n    var ta = document.createElement('textarea');\n    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';\n    document.body.appendChild(ta); ta.select();\n    try { document.execCommand('copy'); } catch (err) {}\n    document.removeEventListener('copy', onCopy); document.body.removeChild(ta);\n    if (set) return done();\n    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ b.textContent = '請手動長按複製'; });\n    else b.textContent = '請手動長按複製';\n  });\n})();\n</script>\n"
 
 def alien_tpl_prompt(prefix, ep, n, spk, text):
-    """EP10 起的五行格式。人物、場景、機位沿用 seg_cast() 的定版文字，只重新分行。"""
+    """EP09 起的五行格式。人物、場景、機位沿用 seg_cast() 的定版文字，只重新分行。"""
     ch, shot = seg_cast(ep, n, spk)
     other = asker(ep) if spk == "彥彬" else "彥彬"
     sec = EPS[ep][1][n - 1][0]
@@ -1467,7 +1467,7 @@ ALIEN_VERSIONS = [
     ("v2", "2026-12-18", "拿掉小圓桌和飲料，兩人並排坐、離鏡頭一樣遠。", "EP06 起"),
     ("v3", "2026-12-22", "第 4、6、8 段改拍近景，每段寫好兩人的動作。", "EP09 起"),
     ("v4", "2026-12-24", "場景改成四成水墨、六成真實的天台，椅子換成兩張米白色單人沙發椅。", "EP09 起"),
-    ("v5", "2026-12-24", "提示詞改成模板格式，外星人固定在左、彥彬固定在右，雙腳貼地；設定總表定案。", "EP10 起"),
+    ("v5", "2026-12-24", "提示詞改成模板格式，外星人固定在左、彥彬固定在右，雙腳貼地；設定總表定案。", "EP09 起"),
 ]
 # 道具：台詞提到才拿，每集最多一樣主要道具；新集要用表上沒有的道具，先加進這裡再寫進 ALIEN_ACT
 ALIEN_PROPS = [("手機", "手機", "螢幕背對鏡頭或朝下"), ("畫紙", "畫紙", "紙面背對鏡頭，不出現看得懂的字"), ("舊外套", "舊外套", "彥彬腿上或懷裡，第 10 段可以披在外星人肩上"),
@@ -1516,7 +1516,7 @@ def setting_page():
     last = sorted(EPS)[-1]
     parts = ['<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a></div>',
              '<header><p class="kicker">真誠同行</p><h1>設定總表</h1>',
-             f'<p class="sub">目前版本 {ALIEN_VERSIONS[-1][0]}，{ALIEN_VERSIONS[-1][1]} 定案。EP10 到 {last} 和之後的新集都照這份寫；要改設定，先改這份並留下改版紀錄。</p></header>',
+             f'<p class="sub">目前版本 {ALIEN_VERSIONS[-1][0]}，{ALIEN_VERSIONS[-1][1]} 定案。EP09 到 {last} 和之後的新集都照這份寫；要改設定，先改這份並留下改版紀錄。</p></header>',
              '<nav class="jrow" aria-label="快速導覽"><a class="chip" href="#check">發布前檢查</a><a class="chip" href="#people">人物</a><a class="chip" href="#scene">場景</a><a class="chip" href="#props">道具</a><a class="chip" href="#versions">改版紀錄</a></nav>']
     parts.append(sec("系列定位") + card([
         ("一句話", "外星人問一句，彥彬答一句，把平常說不出口的話說出來。"),
