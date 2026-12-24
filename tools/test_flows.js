@@ -54,11 +54,12 @@ db.GCAL_MAP = JSON.stringify({ gone: ['c1', '2099-01-01', 'x'] });
 fail = 'The calendar event does not exist, or it has already been deleted.'; gcalSync_({ events: [] }); assert.deepStrictEqual(map(), {});
 db.GCAL_MAP = JSON.stringify({ gone: ['c1', '2099-01-01', 'x'] });
 fail = '壞了'; for (let i = 0; i < 5; i++) gcalSync_({ events: [] }); assert.deepStrictEqual(map(), {}, '最多試 5 次');
-/* 4. LINE 語音長度：照音檔的位元率算（Apps Script 的位元組是 -128～127） */
+/* 4. LINE 語音長度：逐格加總（Apps Script 的位元組是 -128～127） */
 const mp3Ms_ = load([fn(code, 'mp3Ms_')], {}, 'mp3Ms_');
-const mp3 = (h, n) => Array.from(new Int8Array(Uint8Array.from(h.concat(Array(n - h.length).fill(0)))));
-assert.strictEqual(mp3Ms_(mp3([0xff, 0xf3, 0x64, 0xc4], 60000)), 10000);   // 24kHz 48kbps
-assert.strictEqual(mp3Ms_(mp3([0xff, 0xf3, 0x84, 0xc4], 80000)), 10000);   // 24kHz 64kbps
-assert.strictEqual(mp3Ms_(mp3([0xff, 0xfb, 0x90, 0x64], 160000)), 10000);  // 44.1kHz 128kbps
-assert.strictEqual(mp3Ms_(mp3([0], 80000)), 10000);
+const frame = (h, len) => h.concat(Array(len - h.length).fill(0));
+const mp3 = frames => Array.from(new Int8Array(Uint8Array.from([].concat(...frames))));
+const voice = Array(100).fill(frame([0xff, 0xf3, 0x64, 0xc4], 144));   // 24kHz 48kbps，每格 24 毫秒
+assert.strictEqual(mp3Ms_(mp3(voice)), 2400);
+assert.strictEqual(mp3Ms_(mp3([frame([0xff, 0xf3, 0x84, 0xc4], 192)].concat(voice))), 2424);   // 檔頭那格位元率不同也不影響
+assert.strictEqual(mp3Ms_(Array(80000).fill(0)), 10000);
 console.log('發文、刪行程、日曆流程測試通過');
