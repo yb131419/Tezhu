@@ -315,20 +315,21 @@ function rptSocial_(win) {
   } catch (e) { console.error('社群發佈紀錄讀取失敗：' + e); out.err = true; }
   return out;
 }
-// TikTok、小紅書由小莫發：只算有寫集數的回報（同一集看最後結果，已發布優先於已排定）；YouTube 上傳失敗也記在這裡
+// TikTok、小紅書由小莫發：只算有寫集數的回報（同一集看最後結果，判斷在 socMuseEps_）；YouTube 上傳失敗也記在這裡
 function rptMuse_(win) {
-  const out = { tk: { pub: [], sched: [], fail: [] }, xhs: { pub: [], sched: [], fail: [] }, yt: { fail: [] }, err: false };
+  const out = { tk: { pub: [], sched: [], due: [], draft: [], fail: [] }, xhs: { pub: [], sched: [], due: [], draft: [], fail: [] }, yt: { fail: [] }, err: false };
   let log = [];
   try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { out.err = true; return out; }
   const from = Date.parse(win.from.replace(' ', 'T') + ':00+08:00'), to = Date.parse(win.to.replace(' ', 'T') + ':00+08:00');
-  const last = {};
-  log.filter(x => out[x.p] && x.t >= from && x.t < to && x.s !== 'wait').forEach(x => {
-    const ep = rptEp_(x.name), k = x.p + '|' + (ep || x.name);
-    if (x.p === 'yt' ? x.s !== 'fail' : !ep) return;
-    if (last[k] && last[k].kind === 'pub') return;
-    last[k] = { p: x.p, ep: ep, name: rptShow_(x.name), info: x.info || '', kind: x.s === 'fail' ? 'fail' : /已發布/.test(x.info) ? 'pub' : 'sched' };
+  // 和「全平台發佈回報」用同一套判斷：小莫回報已公開才算成功；排定的列到公開為止，時間過了沒回報就是「等小莫回報」
+  socMuseEps_(log.filter(x => x.t < to), to).forEach(x => {
+    if (!x.ep || x.kind === 'wait') return;
+    const open = x.kind === 'sched' ? x.at || x.t >= from : x.kind === 'due' ? x.at >= from : x.t >= from;
+    if (open) out[x.p][x.kind].push({ p: x.p, ep: x.ep, name: rptShow_(x.name), info: x.info, at: x.at });
   });
-  Object.keys(last).forEach(k => out[last[k].p][last[k].kind].push(last[k]));
+  const bad = {};
+  log.filter(x => x.p === 'yt' && x.s === 'fail' && x.t >= from && x.t < to).forEach(x => { bad[rptEp_(x.name) || x.name] = { p: 'yt', ep: rptEp_(x.name), name: rptShow_(x.name), info: x.info || '' }; });
+  out.yt.fail = Object.keys(bad).map(k => bad[k]);
   return out;
 }
 // 頻道數據紀錄：最新一批和前一天那批比，算出訂閱、總觀看、各集增加多少
@@ -407,7 +408,9 @@ function rptPlats_(posts, soc, muse, ch, tp) {
     if (bad.length) return out('fail', done.length ? '部分失敗' : '失敗', bad.join('、') + ' 沒發成功');
     if (err) return out('none', '讀不到', more.join('、'));
     if (done.length || more.length) return out('ok', '成功', done.concat(more).join('、'));
-    if (byMuse && mu.sched.length) return out('ok', '已排好', mu.sched.map(f => f.ep).join('、'));
+    if (byMuse && mu.due.length) return out('none', '等小莫回報', mu.due.map(f => f.ep).join('、'));
+    if (byMuse && mu.sched.length) return out('none', '已排程', mu.sched.map(f => f.ep + (f.at ? ' ' + socMd_(f.at) + ' 公開' : '')).join('、'));
+    if (byMuse && mu.draft.length) return out('none', '已存草稿', mu.draft.map(f => f.ep).join('、'));
     // 有新片卻沒有這個平台的結果：照實寫還沒有，不算成功也不算失敗
     return posts.length ? out('none', byMuse ? '等小莫回報' : '還沒有結果', '') : out('none', '沒有發文', '');
   });
@@ -885,4 +888,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '140769b'; }
+function gasStampShenDaily_() { return 'e28a23d'; }

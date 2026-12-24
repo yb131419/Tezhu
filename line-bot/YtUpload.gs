@@ -2068,10 +2068,10 @@ const SOC_LOG_KEY_ = 'SOC_LOG';
 const SOC_CARD_LAST_KEY_ = 'SOC_CARD_LAST';
 const SOC_PLATS_ = [['yt', 'YouTube'], ['ig', 'Instagram'], ['th', 'Threads'], ['fb', 'Facebook'], ['tk', 'TikTok'], ['xhs', '小紅書']];  // 2026-12-19 加小紅書（小莫存草稿，狀態由 MuseWatch 的小莫回報判斷）
 // 記一筆結果：s＝ok／fail；info＝短說明（例如「12:00 已公開」「Reels 已發布」）
-function socLog_(p, name, s, info) {
+function socLog_(p, name, s, info, at) {
   try {
     let a = []; try { a = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { a = []; }
-    a.push({ t: Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) });
+    a.push(Object.assign({ t: Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) }, at ? { at: at } : {}));
     setProp_(SOC_LOG_KEY_, JSON.stringify(a.slice(-60)));
   } catch (e) { console.error('發布紀錄寫入失敗：' + e); }
 }
@@ -2093,19 +2093,49 @@ function socMd_(ms) {
   const d = new Date(ms), today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd'), md = Utilities.formatDate(d, 'Asia/Taipei', 'MM/dd');
   return (md === today ? '' : md + ' ') + socHm_(ms);
 }
+// TikTok、小紅書（小莫發）每一集現在的狀態（2026-12-24 彥彬：「還沒發佈，要一樣顯示已排程」）
+// kind：pub 已公開｜sched 排定、時間還沒到｜due 時間到了但小莫還沒回報｜draft 只存草稿｜fail 失敗｜wait 還沒做
+// 小莫的回報檔名可能是任務單名稱（例如換封面），所以只認集數，名稱用 YouTube 排程裡的「系列 EP」
+function socMuseEps_(log, now) {
+  let pub = []; try { pub = JSON.parse(prop_(SOC_YT_PUB_KEY_) || '[]'); } catch (e) { pub = []; }
+  const epOf = n => (String(n || '').match(/EP\d+/i) || [''])[0].toUpperCase(), last = {};
+  log.filter(x => x.p === 'tk' || x.p === 'xhs').forEach(x => {
+    const ep = epOf(x.name), k = x.p + '|' + (ep || x.name), yt = ep ? pub.filter(v => epOf(v.name) === ep).pop() : null;
+    let kind = x.s === 'fail' ? 'fail' : x.s === 'wait' ? 'wait' : /已排定/.test(x.info) ? 'sched' : /草稿/.test(x.info) ? 'draft' : 'pub';
+    const at = x.at || (yt && yt.at) || 0;
+    if (kind === 'pub' && at > x.t) kind = 'sched';   // 還沒到公開時間就收到的回報，不可能是已公開
+    if (kind === 'sched' && at && at <= now) kind = 'due';
+    const old = last[k];
+    if (old && (old.kind === 'pub' || (kind === 'wait' && old.kind !== 'wait'))) return;
+    const series = /真誠|外星人/.test(x.name) ? '真誠同行 ' : /神對話/.test(x.name) ? '與神對話 ' : '';
+    last[k] = { p: x.p, ep: ep, name: !ep ? x.name : yt ? yt.name : series + ep, kind: kind, at: at, t: x.t, info: x.info || '' };
+  });
+  return Object.keys(last).map(k => last[k]);
+}
 // 整理這一場的資料：每個平台 { st:'ok'|'wait'|'fail'|'none', lines:[] }
 function socCardData_(sinceOverride) {
   const since = sinceOverride || Number(prop_(SOC_CARD_LAST_KEY_) || 0) || (Date.now() - 12 * 3600 * 1000);
   let log = []; try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { log = []; }
-  log = log.filter(x => x.t > since);
+  const now = Date.now(), muse = socMuseEps_(log, now);
+  log = log.filter(x => x.t > since && x.p !== 'tk' && x.p !== 'xhs');
   // 2026-12-14：同一支影片、同一平台後來補發成功，就不再列之前的失敗（只留最後結果）
   const okSet = {}; log.forEach(x => { if (x.s === 'ok') okSet[x.p + '|' + x.name] = 1; });
   log = log.filter(x => x.s === 'ok' || !okSet[x.p + '|' + x.name]);
   const rows = {};
   SOC_PLATS_.forEach(([p]) => rows[p] = { ok: 0, wait: 0, fail: 0, sched: 0, lines: [] });
   log.forEach(x => { const r = rows[x.p]; if (!r) return; r[x.s === 'ok' ? 'ok' : x.s === 'wait' ? 'wait' : 'fail']++; r.lines.push({ s: x.s, text: x.name + '　' + (x.info || (x.s === 'ok' ? '已發布' : '沒成功')) }); });
+  // TikTok、小紅書：排定的一直列到公開為止，時間過了還沒回報就寫「等小莫回報」，回報已公開才算成功
+  muse.forEach(x => {
+    const r = rows[x.p], add = (s, t) => { r[s]++; r.lines.push({ s: s, text: x.name + '　' + t }); };
+    if (x.kind === 'sched' && x.at) add('sched', '排定 ' + socMd_(x.at) + ' 公開');
+    else if (x.kind === 'due') { if (x.at > Math.min(since, now - 86400000)) { add('wait', socMd_(x.at) + ' 已到，等小莫回報'); r.due = true; } }
+    else if (x.t <= since) return;
+    else if (x.kind === 'sched') add('sched', '已排定公開');
+    else if (x.kind === 'draft') { add('sched', '已存草稿，還沒公開'); r.draft = true; }
+    else if (x.kind === 'pub') add('ok', x.at ? socMd_(x.at) + ' 已公開' : '已公開');
+    else add(x.kind, x.info || (x.kind === 'fail' ? '沒成功' : '待小莫處理'));
+  });
   // 處理中／排程中：IG／Threads／FB 佇列、正在發的、TikTok 佇列、YouTube 排定公開
-  const now = Date.now();
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   // 2026-12-11 修正：還沒到時間的（排定明天 12:00 發）是「已排程」，不算處理中，也不蓋過已成功的狀態
   q.forEach(x => { const r = rows[x.p]; if (!r) return;
@@ -2239,7 +2269,7 @@ function socCardLayout_(rows, title) {
       const pl = PILL[r.st];
       const PW = 156;
       d.rect(W - P - 24 - PW, y + 14, PW, 40, pl.fill, pl.line || null, 1.5);
-      d.text(W - P - 24 - PW, y + 14, PW, 40, (p === 'xhs' || p === 'tk') && r.st === 'wait' ? '待小莫處理' : word[r.st], { size: 23, color: pl.text });
+      d.text(W - P - 24 - PW, y + 14, PW, 40, (p === 'xhs' || p === 'tk') && r.st === 'wait' ? (r.due ? '等小莫回報' : '待小莫處理') : r.st === 'sched' && r.draft && r.sched === 1 ? '已存草稿' : word[r.st], { size: 23, color: pl.text });
       lines.forEach((l, i) => d.text(P + 82, y + 50 + i * 32, W - P * 2 - 110, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : l.s === 'sched' ? '#8A7A60' : K.SOFT, align: 'START' }));
       y += h;
     });

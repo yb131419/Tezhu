@@ -133,8 +133,27 @@ function socXhsFromMuse_(files) {
     const sched = /已排定\s*(?:（是[／/]否）)?\s*[：:]\s*是|已排定(?!\s*(?:（是|[：:]))|已存在/.test(body);
     const ok = !fail && (sched || /已發布|發布成功|已存草稿|存草稿成功/.test(body));
     const s = fail ? 'fail' : ok ? 'ok' : 'wait';
-    plats.forEach(p => socLog_(p, name, s, s === 'ok' ? (/已發布|發布成功/.test(body) ? '已發布' : sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理'));
+    // 2026-12-24：檔名沒有集數、也沒照回報格式寫結果的（例如搜集暫停、規則通知），不是發佈結果，不記
+    const ep = (name.match(/EP\d+/i) || [''])[0].toUpperCase();
+    if (!ep && !/已(?:存草稿|排定|發布)\s*(?:（是[／/]否）)?\s*[：:]\s*[是否]/.test(body)) return;
+    // 內文寫了這集還沒到的公開時間，就是「已排定」；「已發布」可能是在講別集
+    const at = s === 'ok' ? museSchedAt_(body, ep) : 0;
+    const info = s === 'ok' ? (!at && /已發布|發布成功/.test(body) ? '已發布' : at || sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理';
+    plats.forEach(p => socLog_(p, (ep ? (/真誠|外星人/.test(name) ? '真誠同行 ' : /神對話/.test(name) ? '與神對話 ' : '') + ep : name), s, info, at));
   });
+}
+
+// 從小莫的回報找「排定／公開時間 2026-12-24 21:00」，回傳毫秒；只收還沒到的時間，寫到別集的那行不算，找不到回 0
+function museSchedAt_(body, ep) {
+  const now = Date.now();
+  for (const l of String(body).split('\n')) {
+    const eps = (l.match(/EP\d+/gi) || []).map(x => x.toUpperCase());
+    if (eps.some(x => x !== ep)) continue;
+    const m = l.match(/(?:排定|公開|定時|排程)[^\n]{0,20}?(20\d\d)-(\d\d)-(\d\d)\s*(\d\d:\d\d)/);
+    const t = m ? Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':00+08:00') : 0;
+    if (t > now) return t;
+  }
+  return 0;
 }
 
 // 2026-12-20 一次性補登：修正前已收到的小莫回報（例如 12/20 EP07 小紅書／TikTok）沒被記進狀態，這裡補登一次。
