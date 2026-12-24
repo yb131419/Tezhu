@@ -512,7 +512,7 @@
   .status-line .dot{margin-top:6px;}
   .ham-fix:focus-visible,.nav-menu :is(a,button):focus-visible{outline:2px solid var(--gold-deep);outline-offset:2px;}
   .hero-hi{padding-right:56px;}
-  .view>.ws-head,.view>.off-top,#view-pdf>.pl-top.pl-top{padding-right:70px;min-height:62px;}
+  .view>.ws-head,.view>.off-top{padding-right:70px;min-height:62px;}
   html[data-theme=dark] .ham-fix{background:#1E1A14;color:var(--gold-soft);border-color:rgba(220,195,148,.42);box-shadow:0 10px 24px -8px #000;}
   html[data-theme=dark] .nav-menu{background:rgba(0,0,0,.6);}
   html[data-theme=dark] .nav-panel{background:#1B1712;border-color:rgba(220,195,148,.26);}
@@ -1127,172 +1127,140 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 
 <section id="view-pdf" class="view">
     <style>
-    #view-pdf{padding-bottom:28px;}
-    #view-pdf .pl-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 2px 4px;}
-    #view-pdf .pl-top h2{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:2px;margin:0;color:var(--ink);}
-    #view-pdf .pl-sub{font-size:11px;color:var(--ink-faint);letter-spacing:.5px;white-space:nowrap;}
-    #view-pdf .pl-search{display:flex;align-items:center;gap:10px;margin:16px 2px 12px;background:var(--paper-2);border:1px solid var(--line);border-radius:999px;padding:0 16px;box-shadow:var(--shadow);}
-    #view-pdf .pl-search input{flex:1;font:inherit;font-size:15px;border:0;outline:0;background:transparent;color:var(--ink);padding:13px 0;min-width:0;}
-    #view-pdf .pl-search input::placeholder{color:var(--ink-faint);}
-    #view-pdf .pl-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 2px 14px;font-size:13px;color:var(--ink-soft);}
-    #view-pdf .pl-bar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;}
-    #view-pdf .pl-sec{font-family:var(--serif);font-size:12px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:24px 2px 10px;}
-    #view-pdf .pl-chips{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none;}
-    #view-pdf .pl-chips::-webkit-scrollbar{display:none;}
-    #view-pdf .pl-chips button{flex:none;font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;white-space:nowrap;}
-    #view-pdf .pl-grp{background:var(--paper-2);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden;scroll-margin-top:12px;}
-    #view-pdf .pl-grp[open]{box-shadow:inset 3px 0 0 var(--gold),var(--shadow);}
-    #view-pdf .pl-grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:17px 18px;-webkit-tap-highlight-color:transparent;}
-    #view-pdf .pl-grp>summary::-webkit-details-marker{display:none;}
-    #view-pdf .pl-gname{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--ink);flex:1;line-height:1.4;word-break:break-all;}
-    #view-pdf .pl-count{font-family:var(--num);font-size:15px;color:var(--gold-deep);min-width:24px;text-align:right;}
-    #view-pdf .pl-chev{width:8px;height:8px;border-right:1.5px solid var(--gold-deep);border-bottom:1.5px solid var(--gold-deep);transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s ease;flex:none;}
-    #view-pdf .pl-grp[open] .pl-chev{transform:rotate(225deg) translate(-2px,-2px);}
-    #view-pdf .pl-list{border-top:1px solid var(--line-2);}
-    #view-pdf .pl-item{border-bottom:1px solid var(--line-2);}
-    #view-pdf .pl-item:last-child{border-bottom:0;}
-    #view-pdf .pl-item>summary{list-style:none;cursor:pointer;padding:15px 18px;-webkit-tap-highlight-color:transparent;}
-    #view-pdf .pl-item>summary::-webkit-details-marker{display:none;}
-    #view-pdf .pl-item>summary h3{font-size:14.5px;font-weight:500;margin:0;color:var(--ink);line-height:1.55;word-break:break-all;}
-    #view-pdf .pl-when{display:block;font-size:11px;color:var(--ink-faint);letter-spacing:.5px;margin-top:4px;}
-    #view-pdf .pl-inner{padding:0 18px 18px;}
-    #view-pdf .pl-body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.85;color:var(--ink-soft);max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch;}
-    #view-pdf .pl-warn{font-size:13px;color:var(--gold-deep);}
-    #view-pdf .pl-sum{display:flex;flex-direction:column;gap:10px;margin:2px 0 14px;}
-    #view-pdf .pl-pt{position:relative;padding-left:20px;font-size:14.5px;line-height:1.75;color:var(--ink);}
-    #view-pdf .pl-pt::before{content:"";position:absolute;left:2px;top:.62em;width:7px;height:7px;transform:rotate(45deg);background:linear-gradient(135deg,var(--gold-soft),var(--gold-deep));}
-    #view-pdf .pl-seg{display:flex;gap:8px;margin:0 2px 14px;background:var(--paper-2);border:1px solid var(--line);border-radius:999px;padding:4px;box-shadow:var(--shadow);}
-    #view-pdf .pl-seg button{flex:1;font:inherit;font-size:13.5px;letter-spacing:.5px;border:0;background:transparent;color:var(--ink-soft);border-radius:999px;padding:9px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-    #view-pdf .pl-seg button.on{background:linear-gradient(135deg,var(--gold-soft),var(--gold-deep));color:#1a1510;font-weight:600;}
-    #view-pdf .pl-full{border-top:1px solid var(--line-2);padding-top:12px;}
-    #view-pdf .pl-full>summary{list-style:none;cursor:pointer;font-size:13px;color:var(--gold-deep);letter-spacing:.5px;}
-    #view-pdf .pl-full>summary::-webkit-details-marker{display:none;}
-    #view-pdf .pl-full[open]>summary{margin-bottom:10px;}
-    #view-pdf .pl-link{display:inline-block;margin-top:14px;font-size:13px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);padding-bottom:2px;}
-    #view-pdf .pl-empty{text-align:center;color:var(--ink-faint);padding:36px 0;font-size:14px;}
-    #view-pdf .pl-dock{display:flex;justify-content:center;margin:26px 0 4px;}
-    #view-pdf .pl-dock button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:999px;padding:9px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-    #view-pdf .pl-ask{display:flex;align-items:center;gap:8px;margin:16px 2px 0;background:var(--paper-2);border:1px solid var(--line);border-radius:999px;padding:0 6px 0 16px;box-shadow:var(--shadow);}
-    #view-pdf .pl-ask input{flex:1;font:inherit;font-size:15px;border:0;outline:0;background:transparent;color:var(--ink);padding:13px 0;min-width:0;}
-    #view-pdf .pl-ask input::placeholder{color:var(--ink-faint);}
-    #view-pdf .pl-ask button{font:inherit;font-size:13.5px;letter-spacing:.5px;border:0;border-radius:999px;padding:10px 18px;background:linear-gradient(135deg,var(--gold-soft),var(--gold-deep));color:#1a1510;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-    #view-pdf .pl-ans{margin:14px 2px 4px;background:var(--paper-2);border:1px solid var(--line);border-radius:20px;box-shadow:inset 3px 0 0 var(--gold),var(--shadow);padding:16px 18px;}
-    #view-pdf .pl-ans-q{font-family:var(--serif);font-size:13.5px;color:var(--gold-deep);letter-spacing:.5px;margin-bottom:8px;}
-    #view-pdf .pl-ans-a{font-size:14.5px;line-height:1.8;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
-    #view-pdf .pl-ans-src{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;}
-    #view-pdf .pl-ans-src a{color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);padding-bottom:1px;}
-    #view-pdf .pl-hit{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:14px 18px;margin-bottom:10px;}
-    #view-pdf .pl-hit h3{font-size:14.5px;font-weight:500;margin:0 0 6px;color:var(--ink);word-break:break-all;line-height:1.5;}
-    #view-pdf .pl-hit p{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink-soft);}
-    #view-pdf .pl-hit a{display:inline-block;margin-top:8px;font-size:12.5px;color:var(--gold-deep);text-decoration:none;border-bottom:1px solid var(--gold-soft);}
-    /* 2026-12-22 改版：分類只留一份（2 欄格子，不橫向滑動）；列表延後繪製，滑動與展開更順 */
-    #view-pdf .pl-cats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 2px 6px;}
-    #view-pdf .pl-cat{display:flex;align-items:center;justify-content:space-between;gap:8px;font:inherit;font-size:13.5px;text-align:left;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:16px;padding:13px 14px;cursor:pointer;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;min-width:0;}
-    #view-pdf .pl-cat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
-    #view-pdf .pl-cat b{font-family:var(--num);font-weight:600;color:var(--gold-deep);flex:none;}
-    #view-pdf .pl-grp{content-visibility:auto;contain-intrinsic-size:auto 64px;}
-    #view-pdf .pl-item>summary,#view-pdf .pl-grp>summary{transition:background-color .2s ease;}
-    #view-pdf .pl-sec{position:relative;}
-    #view-pdf .pl-bar{flex-wrap:nowrap;}
-    #view-pdf .pl-bar>#plSum{flex:1;min-width:0;line-height:1.5;}
-    #view-pdf .pl-bar>span:last-child{display:flex;gap:8px;flex:none;}
-    #view-pdf .pl-bar>button{white-space:nowrap;padding:9px 13px;}
-    #view-pdf .pl-ask .pl-alt{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);box-shadow:none;margin-left:-2px;}
-    #view-pdf .pl-ask input{min-width:0;}
-    #view-pdf .pl-back{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);margin:6px 2px 4px;-webkit-tap-highlight-color:transparent;}
-    #view-pdf .pl-list.pl-flat{margin-top:6px;}
-    @media (max-width:380px){#view-pdf .pl-cats{grid-template-columns:1fr;}}
-    @media (prefers-reduced-motion:reduce){#view-pdf .pl-item>summary,#view-pdf .pl-grp>summary{transition:none;}}
-    #view-pdf :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
-    @media (prefers-reduced-motion:reduce){#view-pdf .pl-chev{transition:none;}}
+    /* 版面沿用下面小莫回報的 mz- 樣式（進度看板同款），這裡只放這頁多出來的：搜尋、分類目錄、全文 */
+    #view-pdf .mz-n.w4{font-size:clamp(78px,23vw,112px);}
+    #view-pdf .mz-next{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+    #view-pdf .pl-ask{padding:22px 0 24px;}
+    #view-pdf .pl-ask input{display:block;width:100%;min-height:52px;padding:0;border:0;border-bottom:1px solid var(--mz-edge);border-radius:0;background:none;font:inherit;font-size:17px;color:var(--mz-ink);-webkit-appearance:none;appearance:none;}
+    #view-pdf .pl-ask input:focus{outline:0;border-bottom-color:var(--mz-gold);box-shadow:0 1px 0 var(--mz-gold);}
+    #view-pdf .pl-ask input::placeholder{color:var(--mz-mute);opacity:1;}
+    #view-pdf .pl-ask div{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;}
+    #view-pdf .pl-ask button{min-height:48px;padding:0;font:600 16px/1.5 var(--serif);border:1px solid var(--mz-edge);border-radius:2px;color:var(--mz-gold);}
+    #view-pdf .pl-ask button[type=submit]{background:var(--mz-chip);color:#2a1f10;}
+    #view-pdf .pl-ans{padding:18px 0 20px;border-top:1px solid var(--mz-line);}
+    #view-pdf .pl-ans h3{font-size:19px;line-height:1.5;}
+    #view-pdf .pl-ans-a{margin-top:8px;font-size:16px;line-height:1.85;white-space:pre-wrap;word-break:normal;}
+    #view-pdf .pl-ans-src{margin-top:12px;font-size:14px;}
+    #view-pdf .pl-ans-src a{display:block;padding:11px 0;border-top:1px solid var(--mz-line);color:var(--mz-gold);text-decoration:none;}
+    #view-pdf .mz-bar .mz-seg{grid-template-columns:1fr 1fr;border-bottom:0;}
+    #view-pdf .pl-msg{padding-top:20px;font-size:14px;color:var(--mz-mute);}
+    #view-pdf .pl-cats{list-style:none;margin:0;padding:6px 0 0;}
+    #view-pdf .pl-cats li+li{border-top:1px solid var(--mz-line);}
+    #view-pdf .pl-cats button{width:100%;min-height:60px;padding:10px 0;display:grid;grid-template-columns:46px minmax(0,1fr) auto 48px;align-items:baseline;gap:0 8px;text-align:left;color:var(--mz-ink);}
+    #view-pdf .pl-cats i{font:500 18px/1 var(--num);font-variant-numeric:lining-nums;color:var(--mz-gold);}
+    #view-pdf .pl-cats span{font:600 17px/1.5 var(--serif);}
+    #view-pdf .pl-cats time{font-size:13px;color:var(--mz-mute);}
+    #view-pdf .pl-cats b{font:600 21px/1 var(--num);font-variant-numeric:lining-nums;text-align:right;}
+    #view-pdf .pl-cats button:active{background:var(--mz-lift);}
+    #view-pdf .pl-back{min-height:48px;margin-top:12px;padding:0;font-size:15px;color:var(--mz-gold);}
+    #view-pdf .pl-in{font-size:23px;line-height:1.4;padding-bottom:4px;}
+    #view-pdf .pl-item:has(>details[open])>.mz-sum{display:none;}
+    #view-pdf .mz-item .mz-meta em{background:#6b5a3c;}
+    #view-pdf .pl-full{border-top:1px solid var(--mz-line);}
+    #view-pdf .pl-body{white-space:pre-wrap;font-size:15px;line-height:1.85;max-height:60vh;overflow:auto;-webkit-overflow-scrolling:touch;}
+    #view-pdf .pl-warn{font-size:14px;color:var(--mz-gold);}
+    #view-pdf .mz-pager label{display:flex;align-items:center;gap:6px;}
+    #view-pdf .mz-pager select{min-height:44px;min-width:52px;padding:0 4px;border:0;border-bottom:1px solid var(--mz-edge);border-radius:0;background:none;font:600 20px/1 var(--num);font-variant-numeric:lining-nums;color:var(--mz-ink);text-align:center;}
     </style>
-    <div class="pl-top"><h2>PDF 總整理</h2><div class="pl-sub" id="plTime"></div></div>
-    <form class="pl-ask" onsubmit="return plSearchSubmit(event)"><input id="plQ" type="search" placeholder="搜尋或問小乖" autocomplete="off" enterkeyhint="search" oninput="plQDebounce()"><button type="submit">搜全文</button><button type="button" class="pl-alt" onclick="plAsk()">問小乖</button></form>
-    <div id="plAns"></div>
-    <div class="pl-bar"><span id="plSum">讀取中…</span><button onclick="renderPdfLib(true)">立即刷新</button></div>
-    <div id="plBody"></div>
-    <div class="pl-dock"><button onclick="openView('home')">‹ 回主頁</button></div>
+    <header class="mz-hero">
+      <div class="mz-brand"><h2>PDF 總整理</h2><span id="plTime"></span></div>
+      <div class="mz-big"><span class="mz-n" id="plN">–</span><span class="mz-t">份 PDF<br><span id="plSum" role="status">讀取中…</span></span></div>
+      <p class="mz-next" id="plNext"></p>
+      <div class="mz-meter" id="plMeter" aria-hidden="true"></div>
+      <div class="mz-foot"><div class="mz-legend" id="plLegend"></div><button class="mz-ref" id="plRef" onclick="renderPdfLib(true)">立即刷新</button></div>
+    </header>
+    <div class="mz-main">
+      <form class="pl-ask" onsubmit="return plSearchSubmit(event)">
+        <input id="plQ" type="search" placeholder="輸入關鍵字，或直接問問題" aria-label="搜尋 PDF 或問小乖" autocomplete="off" enterkeyhint="search" oninput="plQDebounce()">
+        <div><button type="submit">搜全文</button><button type="button" onclick="plAsk()">問小乖</button></div>
+      </form>
+      <div id="plAns" role="status"></div>
+      <div id="plTop"></div>
+      <div class="mz-bar" id="plBar" hidden><div class="mz-seg" id="plSeg" role="group" aria-label="排序方式"></div></div>
+      <div id="plBody"></div>
+      <button class="mz-home" onclick="openView('home')">‹ 回主頁</button>
+    </div>
   </section>
 
 <section id="view-muse" class="view">
     <style>
-    /* 小莫回報：和「小乖進度看板」同一套設計（2026-12-25 彥彬指示）：黑曜石頁首、香檳金細線、明體標題、不用卡片框 */
-    #view-muse{--mz-bg:#fbf8f2;--mz-lift:#f3ecdf;--mz-ink:#2a2118;--mz-mute:#6b6052;--mz-line:rgba(110,82,36,.2);--mz-gold:#7d5b24;--mz-edge:#b8955a;
+    /* 小莫回報、PDF 總整理共用：和「小乖進度看板」同一套設計（2026-12-25 彥彬指示）：黑曜石頁首、香檳金細線、明體標題、不用卡片框 */
+    :is(#view-muse,#view-pdf){--mz-bg:#fbf8f2;--mz-lift:#f3ecdf;--mz-ink:#2a2118;--mz-mute:#6b6052;--mz-line:rgba(110,82,36,.2);--mz-gold:#7d5b24;--mz-edge:#b8955a;
       --mz-foil:linear-gradient(168deg,#f7ead0 8%,#cfae74 46%,#f1dfb4 62%,#b8925a 96%);--mz-chip:linear-gradient(168deg,#f3e3bf,#cfae74);
       --mz-sat:env(safe-area-inset-top,0px);--mz-gut:22px;
       padding:0;min-height:100vh;background:var(--mz-bg);color:var(--mz-ink);line-height:1.7;letter-spacing:0;line-break:strict;word-break:keep-all;overflow-wrap:anywhere;}
-    html[data-theme=dark] #view-muse{--mz-bg:#12100d;--mz-lift:#1c1814;--mz-ink:#f3ecdd;--mz-mute:#aca290;--mz-line:rgba(233,211,162,.16);--mz-gold:#dcc08b;--mz-edge:#a88a57;}
-    body:has(#view-muse.active){background:#fbf8f2;}
-    html[data-theme=dark] body:has(#view-muse.active){background:#12100d;}
-    .app:has(#view-muse.active){padding-bottom:0;}
-    #view-muse :is(h2,h3,p){margin:0;}
-    #view-muse :is(h2,h3){font-family:var(--serif);font-weight:600;text-wrap:balance;}
-    #view-muse :focus-visible{outline:2px solid var(--mz-gold);outline-offset:2px;}
+    html[data-theme=dark] :is(#view-muse,#view-pdf){--mz-bg:#12100d;--mz-lift:#1c1814;--mz-ink:#f3ecdd;--mz-mute:#aca290;--mz-line:rgba(233,211,162,.16);--mz-gold:#dcc08b;--mz-edge:#a88a57;}
+    body:has(:is(#view-muse,#view-pdf).active){background:#fbf8f2;}
+    html[data-theme=dark] body:has(:is(#view-muse,#view-pdf).active){background:#12100d;}
+    .app:has(:is(#view-muse,#view-pdf).active){padding-bottom:0;}
+    :is(#view-muse,#view-pdf) :is(h2,h3,p){margin:0;}
+    :is(#view-muse,#view-pdf) :is(h2,h3){font-family:var(--serif);font-weight:600;text-wrap:balance;}
+    :is(#view-muse,#view-pdf) :focus-visible{outline:2px solid var(--mz-gold);outline-offset:2px;}
     /* 頁首：兩種主題都維持深色；右上角留給固定選單鈕 */
-    #view-muse .mz-hero{background:radial-gradient(120% 90% at 85% 0,#33281b,transparent 62%),#16120e;color:#f3ecdd;padding:calc(var(--mz-sat) + 34px) var(--mz-gut) 20px;border-bottom:1px solid #6f5a37;}
-    #view-muse .mz-brand{min-height:48px;padding-right:62px;display:flex;flex-direction:column;justify-content:center;font-size:13px;line-height:1.6;color:#b3a894;}
-    #view-muse .mz-brand h2{font-size:17px;line-height:1.5;color:#f3ecdd;}
-    #view-muse .mz-big{display:flex;align-items:flex-end;gap:18px;margin:26px 0 22px;}
-    #view-muse .mz-n{font:500 clamp(104px,31vw,148px)/.74 var(--num);font-variant-numeric:lining-nums;letter-spacing:-.03em;padding:.04em .04em .04em 0;background:var(--mz-foil);-webkit-background-clip:text;background-clip:text;color:transparent;}
-    #view-muse .mz-t{white-space:nowrap;font-size:15px;line-height:1.65;color:#d5cab6;}
-    #view-muse .mz-next{font:600 clamp(20px,5.5vw,25px)/1.5 var(--serif);}
-    #view-muse .mz-meter{display:flex;height:3px;gap:3px;margin-top:24px;}
-    #view-muse .mz-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;}
-    #view-muse .mz-legend{display:flex;flex-wrap:wrap;gap:0 16px;font-size:13px;color:#b3a894;}
-    #view-muse .mz-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;}
-    #view-muse .mz-legend em{font:600 17px/1 var(--num);font-variant-numeric:lining-nums;color:#f3ecdd;margin-left:6px;}
-    #view-muse .mz-ref{flex:none;min-height:44px;padding:0;font-size:14px;color:#dcc08b;}
-    #view-muse .mz-ref:disabled{opacity:.6;}
+    :is(#view-muse,#view-pdf) .mz-hero{background:radial-gradient(120% 90% at 85% 0,#33281b,transparent 62%),#16120e;color:#f3ecdd;padding:calc(var(--mz-sat) + 34px) var(--mz-gut) 20px;border-bottom:1px solid #6f5a37;}
+    :is(#view-muse,#view-pdf) .mz-brand{min-height:48px;padding-right:62px;display:flex;flex-direction:column;justify-content:center;font-size:13px;line-height:1.6;color:#b3a894;}
+    :is(#view-muse,#view-pdf) .mz-brand h2{font-size:17px;line-height:1.5;color:#f3ecdd;}
+    :is(#view-muse,#view-pdf) .mz-big{display:flex;align-items:flex-end;gap:18px;margin:26px 0 22px;}
+    :is(#view-muse,#view-pdf) .mz-n{font:500 clamp(104px,31vw,148px)/.74 var(--num);font-variant-numeric:lining-nums;letter-spacing:-.03em;padding:.04em .04em .04em 0;background:var(--mz-foil);-webkit-background-clip:text;background-clip:text;color:transparent;}
+    :is(#view-muse,#view-pdf) .mz-t{white-space:nowrap;font-size:15px;line-height:1.65;color:#d5cab6;}
+    :is(#view-muse,#view-pdf) .mz-next{font:600 clamp(20px,5.5vw,25px)/1.5 var(--serif);}
+    :is(#view-muse,#view-pdf) .mz-meter{display:flex;height:3px;gap:3px;margin-top:24px;}
+    :is(#view-muse,#view-pdf) .mz-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;}
+    :is(#view-muse,#view-pdf) .mz-legend{display:flex;flex-wrap:wrap;gap:0 16px;font-size:13px;color:#b3a894;}
+    :is(#view-muse,#view-pdf) .mz-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;}
+    :is(#view-muse,#view-pdf) .mz-legend em{font:600 17px/1 var(--num);font-variant-numeric:lining-nums;color:#f3ecdd;margin-left:6px;}
+    :is(#view-muse,#view-pdf) .mz-ref{flex:none;min-height:44px;padding:0;font-size:14px;color:#dcc08b;}
+    :is(#view-muse,#view-pdf) .mz-ref:disabled{opacity:.6;}
     /* 分區與類別：捲到和右上角選單鈕同高時讓出右邊 */
-    #view-muse .mz-main{padding:0 var(--mz-gut) 40px;}
-    #view-muse .mz-bar{position:sticky;top:0;z-index:5;margin:0 calc(var(--mz-gut)*-1);padding:0 var(--mz-gut);background:var(--mz-bg);border-bottom:1px solid var(--mz-line);}
-    #view-muse .mz-bar.stuck{padding-right:94px;}
-    #view-muse .mz-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--mz-line);}
-    #view-muse .mz-seg button{min-height:60px;padding:8px 0 4px;display:flex;align-items:baseline;justify-content:center;gap:6px;font:500 16px/44px var(--serif);color:var(--mz-mute);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;}
-    #view-muse .mz-seg span{font:600 21px/1 var(--num);font-variant-numeric:lining-nums;}
-    #view-muse .mz-seg [aria-pressed=true]{color:var(--mz-ink);font-weight:600;border-color:var(--mz-gold);}
-    #view-muse .mz-seg [aria-pressed=true] span{color:var(--mz-gold);}
-    #view-muse .mz-chips{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--mz-gut)*-1);padding-right:var(--mz-gut);}
-    #view-muse .mz-bar.stuck .mz-chips{margin-right:0;}
-    #view-muse .mz-chips::-webkit-scrollbar{display:none;}
-    #view-muse .mz-chips button{flex:none;min-height:46px;padding:0;font-size:14px;color:var(--mz-mute);white-space:nowrap;}
-    #view-muse .mz-chips b{font:600 16px/1 var(--num);font-variant-numeric:lining-nums;margin-left:8px;color:var(--mz-ink);}
-    #view-muse .mz-chips [aria-pressed=true],#view-muse .mz-chips [aria-pressed=true] b{color:var(--mz-gold);}
+    :is(#view-muse,#view-pdf) .mz-main{padding:0 var(--mz-gut) 40px;}
+    :is(#view-muse,#view-pdf) .mz-bar{position:sticky;top:0;z-index:5;margin:0 calc(var(--mz-gut)*-1);padding:0 var(--mz-gut);background:var(--mz-bg);border-bottom:1px solid var(--mz-line);}
+    :is(#view-muse,#view-pdf) .mz-bar.stuck{padding-right:94px;}
+    :is(#view-muse,#view-pdf) .mz-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--mz-line);}
+    :is(#view-muse,#view-pdf) .mz-seg button{min-height:60px;padding:8px 0 4px;display:flex;align-items:baseline;justify-content:center;gap:6px;font:500 16px/44px var(--serif);color:var(--mz-mute);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;}
+    :is(#view-muse,#view-pdf) .mz-seg span{font:600 21px/1 var(--num);font-variant-numeric:lining-nums;}
+    :is(#view-muse,#view-pdf) .mz-seg [aria-pressed=true]{color:var(--mz-ink);font-weight:600;border-color:var(--mz-gold);}
+    :is(#view-muse,#view-pdf) .mz-seg [aria-pressed=true] span{color:var(--mz-gold);}
+    :is(#view-muse,#view-pdf) .mz-chips{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--mz-gut)*-1);padding-right:var(--mz-gut);}
+    :is(#view-muse,#view-pdf) .mz-bar.stuck .mz-chips{margin-right:0;}
+    :is(#view-muse,#view-pdf) .mz-chips::-webkit-scrollbar{display:none;}
+    :is(#view-muse,#view-pdf) .mz-chips button{flex:none;min-height:46px;padding:0;font-size:14px;color:var(--mz-mute);white-space:nowrap;}
+    :is(#view-muse,#view-pdf) .mz-chips b{font:600 16px/1 var(--num);font-variant-numeric:lining-nums;margin-left:8px;color:var(--mz-ink);}
+    :is(#view-muse,#view-pdf) .mz-chips [aria-pressed=true],:is(#view-muse,#view-pdf) .mz-chips [aria-pressed=true] b{color:var(--mz-gold);}
     /* 清單 */
-    #view-muse .mz-list{list-style:none;margin:0;padding:0;}
-    #view-muse .mz-item{padding:24px 0 14px;}
-    #view-muse .mz-item+.mz-item{border-top:1px solid var(--mz-line);}
-    #view-muse .mz-meta{display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-size:13px;color:var(--mz-mute);}
-    #view-muse .mz-meta time{flex:none;color:var(--mz-gold);}
-    #view-muse .mz-meta em{display:inline-block;font:500 14px/24px inherit;font-style:normal;white-space:nowrap;padding:0 10px;margin-right:8px;border-radius:2px;color:#f1f7f2;background:#3f6b58;}
-    #view-muse .mz-meta em.l{background:#3d5f86;}
-    #view-muse .mz-meta em.bad{color:#fff;background:#9a3b2a;}
-    #view-muse .mz-item h3{font-size:19px;line-height:1.5;margin:8px 0 2px;}
-    #view-muse .mz-sum{font-size:15px;color:var(--mz-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;}
-    #view-muse summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:var(--mz-gold);}
-    #view-muse summary::-webkit-details-marker{display:none;}
-    #view-muse summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);}
-    #view-muse details[open] summary::after{transform:translateY(2px) rotate(225deg);}
-    #view-muse .mz-body{padding:4px 0 10px;font-size:15px;line-height:1.8;word-break:normal;}
-    #view-muse .mz-body>*+*{margin-top:10px;}
-    #view-muse .mz-body h4{margin:22px 0 0;font:600 16px/1.6 var(--serif);}
-    #view-muse .mz-body .li{padding-left:16px;position:relative;}
-    #view-muse .mz-body .li::before{content:"";position:absolute;left:2px;top:.8em;width:5px;height:5px;border-radius:50%;background:var(--mz-edge);}
-    #view-muse .mz-body .row{padding:10px 0;border-top:1px solid var(--mz-line);font-size:14px;}
-    #view-muse .mz-body .row span{display:block;color:var(--mz-mute);}
-    #view-muse .mz-body a,#view-muse .mz-link{color:var(--mz-gold);text-underline-offset:3px;}
-    #view-muse .mz-link{display:inline-flex;align-items:center;min-height:44px;font-size:14px;}
-    #view-muse .mz-empty{text-align:center;color:var(--mz-mute);padding:48px 0;}
-    #view-muse .mz-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0;border:solid var(--mz-line);border-width:1px 0;font-size:14px;color:var(--mz-mute);}
-    #view-muse .mz-pager b{font:600 22px/1 var(--num);font-variant-numeric:lining-nums;color:var(--mz-ink);}
-    #view-muse .mz-pager div{display:flex;gap:10px;}
-    #view-muse .mz-pager button{width:48px;height:48px;border:1px solid var(--mz-edge);border-radius:50%;padding:0;display:grid;place-items:center;color:var(--mz-gold);}
-    #view-muse .mz-pager button:disabled{opacity:.3;}
-    #view-muse .mz-pager svg{width:18px;height:18px;}
-    #view-muse .mz-note{font-size:13px;color:var(--mz-mute);margin-top:24px;}
-    #view-muse .mz-home{min-height:48px;padding:0;margin-top:10px;font-size:15px;color:var(--mz-gold);}
-    #view-muse [hidden]{display:none;}
-    @media(max-width:350px){#view-muse{--mz-gut:18px;}#view-muse .mz-seg button{font-size:15px;gap:4px;}}
+    :is(#view-muse,#view-pdf) .mz-list{list-style:none;margin:0;padding:0;}
+    :is(#view-muse,#view-pdf) .mz-item{padding:24px 0 14px;}
+    :is(#view-muse,#view-pdf) .mz-item+.mz-item{border-top:1px solid var(--mz-line);}
+    :is(#view-muse,#view-pdf) .mz-meta{display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-size:13px;color:var(--mz-mute);}
+    :is(#view-muse,#view-pdf) .mz-meta time{flex:none;color:var(--mz-gold);}
+    :is(#view-muse,#view-pdf) .mz-meta em{display:inline-block;font:500 14px/24px inherit;font-style:normal;white-space:nowrap;padding:0 10px;margin-right:8px;border-radius:2px;color:#f1f7f2;background:#3f6b58;}
+    :is(#view-muse,#view-pdf) .mz-meta em.l{background:#3d5f86;}
+    :is(#view-muse,#view-pdf) .mz-meta em.bad{color:#fff;background:#9a3b2a;}
+    :is(#view-muse,#view-pdf) .mz-item h3{font-size:19px;line-height:1.5;margin:8px 0 2px;}
+    :is(#view-muse,#view-pdf) .mz-sum{font-size:15px;color:var(--mz-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;}
+    :is(#view-muse,#view-pdf) summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:var(--mz-gold);}
+    :is(#view-muse,#view-pdf) summary::-webkit-details-marker{display:none;}
+    :is(#view-muse,#view-pdf) summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);}
+    :is(#view-muse,#view-pdf) details[open]>summary::after{transform:translateY(2px) rotate(225deg);}
+    :is(#view-muse,#view-pdf) .mz-body{padding:4px 0 10px;font-size:15px;line-height:1.8;word-break:normal;}
+    :is(#view-muse,#view-pdf) .mz-body>*+*{margin-top:10px;}
+    :is(#view-muse,#view-pdf) .mz-body h4{margin:22px 0 0;font:600 16px/1.6 var(--serif);}
+    :is(#view-muse,#view-pdf) .mz-body .li{padding-left:16px;position:relative;}
+    :is(#view-muse,#view-pdf) .mz-body .li::before{content:"";position:absolute;left:2px;top:.8em;width:5px;height:5px;border-radius:50%;background:var(--mz-edge);}
+    :is(#view-muse,#view-pdf) .mz-body .row{padding:10px 0;border-top:1px solid var(--mz-line);font-size:14px;}
+    :is(#view-muse,#view-pdf) .mz-body .row span{display:block;color:var(--mz-mute);}
+    :is(#view-muse,#view-pdf) .mz-body a,:is(#view-muse,#view-pdf) .mz-link{color:var(--mz-gold);text-underline-offset:3px;}
+    :is(#view-muse,#view-pdf) .mz-link{display:inline-flex;align-items:center;min-height:44px;font-size:14px;}
+    :is(#view-muse,#view-pdf) .mz-empty{text-align:center;color:var(--mz-mute);padding:48px 0;}
+    :is(#view-muse,#view-pdf) .mz-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0;border:solid var(--mz-line);border-width:1px 0;font-size:14px;color:var(--mz-mute);}
+    :is(#view-muse,#view-pdf) .mz-pager b{font:600 22px/1 var(--num);font-variant-numeric:lining-nums;color:var(--mz-ink);}
+    :is(#view-muse,#view-pdf) .mz-pager div{display:flex;gap:10px;}
+    :is(#view-muse,#view-pdf) .mz-pager button{width:48px;height:48px;border:1px solid var(--mz-edge);border-radius:50%;padding:0;display:grid;place-items:center;color:var(--mz-gold);}
+    :is(#view-muse,#view-pdf) .mz-pager button:disabled{opacity:.3;}
+    :is(#view-muse,#view-pdf) .mz-pager svg{width:18px;height:18px;}
+    :is(#view-muse,#view-pdf) .mz-note{font-size:13px;color:var(--mz-mute);margin-top:24px;}
+    :is(#view-muse,#view-pdf) .mz-home{min-height:48px;padding:0;margin-top:10px;font-size:15px;color:var(--mz-gold);}
+    :is(#view-muse,#view-pdf) [hidden]{display:none;}
+    @media(max-width:350px){:is(#view-muse,#view-pdf){--mz-gut:18px;}:is(#view-muse,#view-pdf) .mz-seg button{font-size:15px;gap:4px;}}
     </style>
     <header class="mz-hero">
       <div class="mz-brand"><h2>小莫回報</h2><span id="mzTime"></span></div>
@@ -1995,8 +1963,9 @@ function mzList(jump){
   mzStick();
 }
 function mzStick(){
-  if(!document.getElementById('view-muse').classList.contains('active')) return;
-  document.getElementById('mzBar').classList.toggle('stuck',document.getElementById('mzTop').getBoundingClientRect().top<document.getElementById('navBtn').getBoundingClientRect().bottom);
+  if(!document.querySelector('#view-muse.active,#view-pdf.active')) return;
+  const p=document.getElementById('view-pdf').classList.contains('active')?'pl':'mz';   // 小莫回報與 PDF 總整理共用
+  document.getElementById(p+'Bar').classList.toggle('stuck',document.getElementById(p+'Top').getBoundingClientRect().top<document.getElementById('navBtn').getBoundingClientRect().bottom);
 }
 addEventListener('scroll',mzStick,{passive:true});
 document.getElementById('view-muse').addEventListener('click',e=>{
@@ -2021,77 +1990,101 @@ async function renderMuse(force){
   }catch(e){ fail('讀取失敗',e.message||String(e)); }
   finally{ ref.disabled=false; }
 }
-/* PDF 總整理：主頁直接讀取（資料來自 PdfLibrary.gs 的 pdlApi_，只讀試算表；內容經同步密碼才給） */
-let plCache=null;
+/* PDF 總整理：主頁直接讀取（資料來自 PdfLibrary.gs 的 pdlApi_，只讀試算表；內容經同步密碼才給）
+   2026-12-25 彥彬「PDF 總整理也要改」：版面和小莫回報、進度看板同一套。
+   正常排序＝分類目錄，點一類進去看檔案；最新更新或有搜尋字＝直接列檔案。每頁 10 份。 */
+let plCache=null, plCat='', plSort='cat', plP=0, plSeq=0;   // plCat 存分類名稱，刷新後順序變了也不會跳到別類
+const PL_L={cat:'正常排序',new:'最新更新'}, PL_PER=10;
+function plName(c){ const m=String(c).match(/^(\d+(?:-\d+)?)[-\s]\s*(.+)$/); return m?{no:m[1],t:m[2]}:{no:'',t:String(c)}; }
+function plTitle(n){ return String(n||'').replace(/\.pdf$/i,'').replace(/_/g,' '); }
 async function renderPdfLib(force){
-  const body=document.getElementById('plBody'), sum=document.getElementById('plSum');
-  if(!KEY||!TURL){ sum.textContent='尚未設定'; body.innerHTML='<div class="pl-empty">請先到設定填入小乖網址與同步密碼</div>'; return; }
+  const body=document.getElementById('plBody'), sum=document.getElementById('plSum'), ref=document.getElementById('plRef');
+  const fail=(s,m)=>{ if(plCache){ paintPdfLib(); toast(m); } else { sum.textContent=s; body.innerHTML='<div class="mz-empty">'+esc(m)+'</div>'; } };
+  if(!KEY||!TURL){ fail('尚未設定','請先到設定填入小乖網址與同步密碼'); return; }
   if(plCache && !force){ paintPdfLib(); return; }
-  sum.textContent='讀取中…';
+  sum.textContent='讀取中…'; ref.disabled=true;
   try{
     const d=await P({action:'pdfLib',key:KEY},45000);
     if(!d||!d.ok) throw new Error((d&&d.error)||'讀取失敗');
     plCache=d; paintPdfLib();
-  }catch(e){ sum.textContent='讀取失敗'; body.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
+  }catch(e){ fail('讀取失敗',e.message||String(e)); }
+  finally{ ref.disabled=false; }
 }
-/* 2026-12-22 改版：只有一份分類。首頁＝2 欄分類格子；點一格進該類的檔案列表（可返回）；
-   有搜尋字或選「最新更新」時直接列檔案，不再重複列分類。 */
-let plCat=-1;   // -1 = 分類首頁；>=0 = 第幾類
-function paintPdfLib(){
-  const d=plCache, body=document.getElementById('plBody'), sum=document.getElementById('plSum');
-  if(!d){ return; }
-  const q=(document.getElementById('plQ').value||'').trim().toLowerCase();
-  const all=d.cats||[];
-  const total=all.reduce((n,c)=>n+(c.items||[]).length,0);
-  const hit=it=>!q||it.name.toLowerCase().indexOf(q)>=0||(it.text||'').toLowerCase().indexOf(q)>=0;
-  const itemHtml=(it,label)=>'<details class="pl-item"><summary><h3>'+esc(it.name)+'</h3><span class="pl-when">'+(label?esc(label)+' ・ ':'')+esc(it.mod)+(it.ready?'':'・整理中')+'</span></summary><div class="pl-inner">'
+function plItemHtml(it,cat){
+  const pts=plPoints(it.summary), one=String(it.summary||'').split('\n').map(plClean).find(Boolean)||'';
+  return '<li class="mz-item pl-item"><div class="mz-meta">'+(it.ready&&!cat?'':'<span>'+(it.ready?'':'<em>還沒整理好</em>')+esc(cat?plName(cat).t:'')+'</span>')+'<time>'+esc(mzMd(it.mod)||it.mod)+'</time></div>'
+    +'<h3>'+mzWords(plTitle(it.name))+'</h3>'
     +(it.ready
-      ? '<div class="pl-sum">'+plPoints(it.summary)+'</div>'
-        +'<details class="pl-full" ontoggle="plFull(this,\''+esc(it.id||'')+'\')"><summary>看全文</summary><div class="pl-body">'+esc(it.text||'（沒有文字內容，請按開啟原檔）')+'</div></details>'
-      : '<div class="pl-warn">這份還沒整理完成，稍後再重新整理。</div>')
-    +(it.url?'<a class="pl-link" href="'+esc(it.url)+'" target="_blank" rel="noopener">開啟原檔</a>':'')+'</div></details>';
-  const pend=d.pending?'・'+d.pending+' 份整理中':'';
-  document.getElementById('plTime').textContent='更新於 '+(d.at||'');
-  // 搜尋或最新更新：直接列檔案
+      ? (one?'<p class="mz-sum">'+mzWords(one)+'</p>':'')
+        +'<details><summary>看重點與全文</summary><div class="mz-body">'+pts
+        +'<details class="pl-full" ontoggle="plFull(this,\''+esc(it.id||'')+'\')"><summary>看全文</summary><div class="pl-body" tabindex="0">'+esc(it.text||'（沒有文字內容，請按開啟原檔）')+'</div></details>'
+        +plLink(it.url)+'</div></details>'
+      : plLink(it.url))+'</li>';
+}
+function plLink(u){ return u?'<a class="mz-link" href="'+esc(u)+'" target="_blank" rel="noopener">開啟原檔</a>':''; }
+function paintPdfLib(jump){
+  const $=i=>document.getElementById(i), d=plCache;
+  if(!d) return;
+  plSeq++;   // 畫面換了，還在路上的全文搜尋結果就不要再蓋上來
+  const all=d.cats||[], flat=all.flatMap(c=>(c.items||[]).map(it=>({it,c:c.name}))), byNew=(a,b)=>String(b.it.mod).localeCompare(String(a.it.mod));
+  // 頁首
+  const total=flat.length, newest=flat.slice().sort(byNew)[0];
+  $('plN').textContent=total; $('plN').classList.toggle('w4',total>999);
+  $('plSum').textContent='分成 '+all.length+' 類';
+  $('plTime').textContent='更新於 '+mzMd(d.at)+(d.pending?'，'+d.pending+' 份還沒整理好':'');
+  $('plNext').innerHTML=mzWords(newest?'最新：'+plTitle(newest.it.name):'還沒有資料');
+  const big=all.map(c=>({t:plName(c.name).t,n:(c.items||[]).length})).sort((a,b)=>b.n-a.n), parts=big.slice(0,2), rest=big.slice(2).reduce((n,x)=>n+x.n,0), col=['#cfae74','#f3ecdd','#7d6a4c'];
+  if(rest) parts.push({t:'其他',n:rest});
+  $('plMeter').innerHTML=parts.map((x,i)=>'<span style="flex:'+x.n+' 0 0;background:'+col[i]+'"></span>').join('');
+  $('plLegend').innerHTML=parts.map((x,i)=>'<span><i style="background:'+col[i]+'"></i>'+esc(x.t)+'<em>'+x.n+'</em></span>').join('');
+  $('plBar').hidden=!total;
+  $('plSeg').innerHTML=Object.keys(PL_L).map(k=>'<button data-s="'+k+'" aria-pressed="'+(k===plSort)+'">'+PL_L[k]+'</button>').join('');
+  // 內容
+  const q=$('plQ').value.trim().toLowerCase(), cat=!q&&plSort==='cat'&&all.find(c=>c.name===plCat);
+  let html='', rows;
   if(q||plSort==='new'){
-    const seg='<div class="pl-seg"><button class="'+(plSort==='cat'?'on':'')+'" onclick="plSetSort(\'cat\')">正常排序</button><button class="'+(plSort==='new'?'on':'')+'" onclick="plSetSort(\'new\')">最新更新</button></div>';
-    const flat=[];
-    all.forEach(c=>(c.items||[]).filter(hit).forEach(it=>flat.push({it:it,c:c.name})));
-    if(plSort==='new') flat.sort((a,b)=>String(b.it.mod).localeCompare(String(a.it.mod)));
-    sum.textContent=(q?'找到 '+flat.length+' 份':'共 '+total+' 份')+pend;
-    body.innerHTML=seg+(flat.length
-      ? '<div class="pl-list pl-flat">'+flat.map(x=>itemHtml(x.it,x.c)).join('')+'</div>'
-      : '<div class="pl-empty">'+(q?'沒有符合的內容':'還沒有資料')+'</div>');
-    return;
+    rows=flat.filter(x=>!q||(x.it.name+'\n'+(x.it.text||'')).toLowerCase().includes(q));
+    if(plSort==='new') rows.sort(byNew);
+    if(q) html='<p class="pl-msg" role="status">檔名和開頭內容符合的有 '+rows.length+' 份。要找整份內容，請按「搜全文」。</p>';
+  }else if(cat){
+    rows=(cat.items||[]).map(it=>({it,c:''}));
+    html='<button class="pl-back" data-cat="">‹ 所有分類</button><h3 class="pl-in">'+mzWords(plName(cat.name).t)+'</h3>';
   }
-  // 某一類的檔案列表
-  if(plCat>=0 && all[plCat]){
-    const c=all[plCat], items=c.items||[];
-    sum.textContent='「'+c.name+'」'+items.length+' 份'+pend;
-    body.innerHTML='<button class="pl-back" onclick="plShowCats()">‹ 返回分類</button>'
-      +'<div class="pl-sec">'+esc(c.name)+'</div><div class="pl-list pl-flat">'+items.map(it=>itemHtml(it,'')).join('')+'</div>';
-    return;
+  if(rows){
+    const pages=Math.max(1,Math.ceil(rows.length/PL_PER)); plP=Math.min(plP,pages-1);
+    const arrow=(d,l,off,p)=>'<button data-p="'+d+'" aria-label="'+l+'"'+(off?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg></button>';
+    html+='<ul class="mz-list">'+(rows.slice(plP*PL_PER,(plP+1)*PL_PER).map(x=>plItemHtml(x.it,x.c)).join('')||'<li class="mz-empty">'+(q?'沒有符合的內容':'還沒有資料')+'</li>')+'</ul>'
+      +(pages>1?'<div class="mz-pager"><label><select id="plPage" aria-label="跳到第幾頁">'+Array.from({length:pages},(_,i)=>'<option value="'+i+'"'+(i===plP?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select>/ '+pages+' 頁，共 '+rows.length+' 份</label><div>'+arrow(-1,'上一頁',!plP,'M15 18l-6-6 6-6')+arrow(1,'下一頁',plP>=pages-1,'M9 18l6-6-6-6')+'</div></div>':'');
+  }else{
+    html='<ul class="pl-cats">'+all.map(c=>{ const n=plName(c.name), last=(c.items||[]).reduce((m,x)=>x.mod>m?x.mod:m,'');
+      return '<li><button data-cat="'+esc(c.name)+'"><i>'+esc(n.no)+'</i><span>'+mzWords(n.t)+'</span><time>'+esc(mzMd(last).split(' ')[0])+'</time><b aria-label="'+(c.items||[]).length+' 份">'+(c.items||[]).length+'</b></button></li>'; }).join('')+'</ul>'
+      +(all.length?'<p class="mz-note">'+mzWords('日期是那一類最近一次更新。')+'</p>':'<div class="mz-empty">還沒有資料</div>');
   }
-  // 分類首頁：2 欄格子，點一格進該類
-  const seg='<div class="pl-seg"><button class="'+(plSort==='cat'?'on':'')+'" onclick="plSetSort(\'cat\')">正常排序</button><button class="'+(plSort==='new'?'on':'')+'" onclick="plSetSort(\'new\')">最新更新</button></div>';
-  sum.textContent='共 '+total+' 份・分 '+all.length+' 類'+pend;
-  body.innerHTML=seg+'<div class="pl-sec">分類</div><div class="pl-cats">'
-    +all.map((c,i)=>'<button class="pl-cat" onclick="plOpenCat('+i+')"><span>'+esc(c.name)+'</span><b>'+(c.items||[]).length+'</b></button>').join('')
-    +'</div>';
+  $('plBody').innerHTML=html;
+  if(jump) $('plTop').scrollIntoView({block:'start'});
+  mzStick();
 }
-function plOpenCat(i){ plCat=i; paintPdfLib(); document.getElementById('plBody').scrollIntoView({block:'start'}); }
-function plShowCats(){ plCat=-1; paintPdfLib(); document.getElementById('plBody').scrollIntoView({block:'start'}); }
+document.getElementById('view-pdf').addEventListener('click',e=>{
+  const b=e.target.closest('[data-s],[data-cat],[data-p]'); if(!b) return;
+  const x=b.dataset; let same='';
+  if(x.s){ plSort=x.s; plCat=''; plP=0; same='[data-s="'+x.s+'"]'; }
+  else if('cat' in x){ same=x.cat?'.pl-back':'[data-cat="'+CSS.escape(plCat)+'"]'; plCat=x.cat; plP=0; }
+  else{ plP+=+x.p; same='[data-p="'+x.p+'"]'; }
+  paintPdfLib(!x.s||document.getElementById('plBar').classList.contains('stuck'));
+  const f=document.querySelector('#view-pdf '+same);
+  f?.focus({preventScroll:true});   // 重畫後焦點不會跳掉
+  if('cat' in x&&!x.cat) f?.scrollIntoView({block:'center'});   // 回目錄時停在剛剛那一類
+});
+document.getElementById('view-pdf').addEventListener('change',e=>{ if(e.target.id==='plPage'){ plP=+e.target.value; paintPdfLib(true); } });
 function plSearchSubmit(ev){ ev.preventDefault(); clearTimeout(plQTimer); plSearchFull(); return false; }   // 按搜全文時取消還沒跑的即時篩選，免得蓋掉結果
+function plClean(x){ return x.trim().replace(/^(?:[•·\-*、]|\d+[.、])+\s*/,''); }
 function plPoints(t){
-  const lines=String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
-  if(!lines.length) return '<div class="pl-warn">（還沒有重點）</div>';
-  return lines.map(x=>'<div class="pl-pt">'+esc(x.replace(/^[•·\-*\d.、]+\s*/,''))+'</div>').join('');
+  const lines=String(t||'').split('\n').map(plClean).filter(Boolean);
+  return lines.length?lines.map(x=>'<p class="li">'+esc(x)+'</p>').join(''):'<p class="pl-warn">還沒有重點，可以直接看全文。</p>';
 }
-let plSort='cat';
 /* 搜尋輸入時不每個字都重畫整頁，停頓 160 毫秒才重畫（打字與滑動都比較順） */
 let plQTimer=null;
-function plQDebounce(){ clearTimeout(plQTimer); plQTimer=setTimeout(paintPdfLib,160); }
-function plSetSort(k){ plSort=k; paintPdfLib(); }
+function plQDebounce(){ clearTimeout(plQTimer); plQTimer=setTimeout(()=>{ plP=0; paintPdfLib(); },160); }
 /* 看全文：打開時才向小乖要完整內容（每份只要一次，存在記憶體裡）；失敗就留著試算表的預覽 */
 let plFullCache={};
 async function plFull(el,id){
@@ -2108,37 +2101,34 @@ async function plFull(el,id){
   }catch(e){ box.dataset.full=''; tip.textContent='全文沒有讀到，目前只有開頭。收合再打開會重讀。（'+e.message+'）'; }
 }
 /* 問小乖：只根據 PDF 內容回答，附出處 */
-async function plAsk(ev){
-  if(ev&&ev.preventDefault) ev.preventDefault();
+async function plAsk(){
   const inp=document.getElementById('plQ'), out=document.getElementById('plAns');
-  const q=(inp.value||'').trim();
-  if(!q) return false;
-  if(!KEY||!TURL){ out.innerHTML='<div class="pl-empty">請先到設定填入小乖網址與同步密碼</div>'; return false; }
-  out.innerHTML='<div class="pl-ans"><div class="pl-ans-q">'+esc(q)+'</div><div class="pl-ans-a pl-warn">小乖查 PDF 中…</div></div>';
+  const q=inp.value.trim(), box=(h)=>{ out.innerHTML='<div class="pl-ans"><h3>'+mzWords(q)+'</h3>'+h+'</div>'; };
+  if(!q){ toast('請先輸入想問的問題'); inp.focus(); return; }
+  if(!KEY||!TURL){ box('<p class="pl-warn">請先到設定填入小乖網址與同步密碼</p>'); return; }
+  box('<p class="pl-warn">小乖查 PDF 中…</p>');
   try{
     const d=await P({action:'pdfAsk',key:KEY,q:q},90000);
     if(!d||!d.ok) throw new Error(d&&d.error||'問答失敗');
-    const src=(d.sources||[]).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+s.n+'] '+esc(s.name)+'</a>').join('');
-    out.innerHTML='<div class="pl-ans"><div class="pl-ans-q">'+esc(q)+'</div><div class="pl-ans-a">'+esc(d.answer||'')+'</div>'+(src?'<div class="pl-ans-src">'+src+'</div>':'')+(d.partial?'<div class="pl-warn" style="margin-top:8px">部分文件還沒讀完，可能漏掉內容</div>':'')+'</div>';
-  }catch(e){ out.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
-  return false;
+    const src=(d.sources||[]).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+s.n+'] '+esc(plTitle(s.name))+'</a>').join('');
+    box('<div class="pl-ans-a">'+esc(d.answer||'')+'</div>'+(src?'<div class="pl-ans-src">'+src+'</div>':'')+(d.partial?'<p class="pl-warn">部分文件還沒讀完，可能漏掉內容</p>':''));
+  }catch(e){ box('<p class="pl-warn">'+esc(e.message||String(e))+'</p>'); }
 }
 /* 全文搜尋：搜每份 PDF 的完整內容（比搜預覽更全） */
 async function plSearchFull(){
-  const q=(document.getElementById('plQ').value||'').trim();
-  const body=document.getElementById('plBody'), sum=document.getElementById('plSum');
+  const q=document.getElementById('plQ').value.trim(), body=document.getElementById('plBody');
   if(!q){ paintPdfLib(); return; }
-  if(!KEY||!TURL){ body.innerHTML='<div class="pl-empty">請先到設定填入小乖網址與同步密碼</div>'; return; }
-  sum.textContent='搜尋全文中…';
+  if(!KEY||!TURL){ body.innerHTML='<div class="mz-empty">請先到設定填入小乖網址與同步密碼</div>'; return; }
+  const seq=++plSeq;
+  body.innerHTML='<p class="pl-msg" role="status">搜尋全文中…</p>';
   try{
     const d=await P({action:'pdfSearch',key:KEY,q:q},60000);
+    if(seq!==plSeq) return;
     if(!d||!d.ok) throw new Error(d&&d.error||'搜尋失敗');
-    const hits=d.hits||[];
-    sum.textContent='全文找到 '+(d.total||hits.length)+' 份'+(d.partial?'（部分文件還沒讀完，可再搜一次）':'');
-    body.innerHTML=(hits.length
-      ? '<div class="pl-sec">全文搜尋結果</div>'+hits.map(h=>'<div class="pl-hit"><h3>'+esc(h.name)+'</h3><p>'+esc(h.snippet||'')+'</p><a href="'+esc(h.url)+'" target="_blank" rel="noopener">開啟原檔</a></div>').join('')
-      : '<div class="pl-empty">全文裡沒有找到「'+esc(q)+'」</div>');
-  }catch(e){ sum.textContent='搜尋失敗'; body.innerHTML='<div class="pl-empty">'+esc(e.message||String(e))+'</div>'; }
+    const hits=d.hits||[], n=d.total||hits.length;
+    body.innerHTML='<p class="pl-msg" role="status">'+(n?'全文找到 '+n+' 份'+(n>hits.length?'，先列前 '+hits.length+' 份':''):'全文裡沒有找到「'+esc(q)+'」')+(d.partial?'。部分文件還沒讀完，可以再搜一次':'')+'</p>'
+      +'<ul class="mz-list">'+hits.map(h=>'<li class="mz-item">'+(h.cat?'<div class="mz-meta"><span>'+esc(plName(h.cat).t)+'</span></div>':'')+'<h3>'+mzWords(plTitle(h.name))+'</h3><p class="mz-sum">'+mzWords(h.snippet||'')+'</p>'+plLink(h.url)+'</li>').join('')+'</ul>';
+  }catch(e){ if(seq===plSeq) body.innerHTML='<div class="mz-empty">'+esc(e.message||String(e))+'</div>'; }
 }
 function openView(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
