@@ -946,6 +946,10 @@ CSS = """
   .ep-list a:hover .card,.ep-list a:active .card{border-color:var(--gold-soft);}
   .ep-list .seg-head{margin-bottom:2px;}
   .ep-list .ttl{font-family:var(--serif);font-size:18px;font-weight:700;letter-spacing:1px;}
+  h2.sec{scroll-margin-top:16px;}
+  .ck{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:10px 0;border-top:1px solid var(--line);font-size:17px;cursor:pointer;}
+  .ck input{flex:0 0 auto;width:24px;height:24px;margin:2px 0 0;accent-color:var(--gold);}
+  .ck b{display:block;color:var(--gold-deep);}
   .note{margin-top:26px;font-size:13px;color:var(--ink-faint);border-top:1px solid var(--line);padding-top:14px;}
   a{color:var(--gold-deep);}
   :focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
@@ -1305,7 +1309,8 @@ def ep_page(ep, title, segs):
                          f'<pre class="prompt">{esc(prompt)}</pre></details>')
     if alien_tpl(ep):
         parts.append('<div class="sec">產片後檢查</div><div class="card"><div class="line">每段做好後逐項看，有一項不合格就只重做那一段。</div>' +
-                     "".join(f'<div class="line">□ {i}. {esc(x)}</div>' for i, x in enumerate(ALIEN_CHECKLIST, 1)) + '</div>')
+                     "".join(f'<div class="line">□ {i}. {esc(x)}</div>' for i, x in enumerate(ALIEN_CHECKLIST, 1)) +
+                     '<div class="bar"><a class="cat" href="setting.html#check">全集做好後，看發布前檢查</a></div></div>')
     # 三、YouTube 發布內容
     parts.append('<div class="sec">三、YouTube 發布內容</div><div class="card">'
                  f'<div class="line"><b>影片標題</b></div><pre class="prompt">{esc(yt_title)}</pre>'
@@ -1454,6 +1459,106 @@ def esc_plain(x):
     return html.escape(x, quote=False)
 
 
+# ── 設定總表（2026-12-24 彥彬在卡片「真誠同行要加上設定總表、檢查表和重做紀錄嗎?」選「確認修改」；來源：彥彬版影片提示詞模板（上下集）的上集）──
+# recruit/setting.html 由這裡和上面的角色、場景常數一起產生，所以總表和提示詞永遠一致。設定要改就改常數，並在 ALIEN_VERSIONS 補一列。
+# 重做紀錄放在試算表分頁「真誠同行重做紀錄」（試算表網址不寫在公開頁面）。
+ALIEN_VERSIONS = [
+    ("v1", "2026-12-13", "真誠同行改成外星人問、彥彬答，場景是夜晚天台。", "EP01 起"),
+    ("v2", "2026-12-18", "拿掉小圓桌和飲料，兩人並排坐、離鏡頭一樣遠。", "EP06 起"),
+    ("v3", "2026-12-22", "第 4、6、8 段改拍近景，每段寫好兩人的動作。", "EP09 起"),
+    ("v4", "2026-12-24", "場景改成四成水墨、六成真實的天台，椅子換成兩張米白色單人沙發椅。", "EP09 起"),
+    ("v5", "2026-12-24", "提示詞改成模板格式，外星人固定在左、彥彬固定在右，雙腳貼地；設定總表定案。", "EP10 起"),
+]
+# 道具：台詞提到才拿，每集最多一樣主要道具；新集要用表上沒有的道具，先加進這裡再寫進 ALIEN_ACT
+ALIEN_PROPS = [("手機", "手機", "螢幕背對鏡頭或朝下"), ("畫紙", "畫紙", "紙面背對鏡頭，不出現看得懂的字"), ("舊外套", "舊外套", "彥彬腿上或懷裡，第 10 段可以披在外星人肩上"),
+               ("本子", "本子", "內頁不對著鏡頭"), ("牽繩", "狗牽繩", "在彥彬手上，畫面裡沒有狗"), ("蠟燭", "一小包蠟燭", "在彥彬手上，沒有點燃")]
+ALIEN_PUBLISH_CHECK = [
+    ("人物", "臉、髮型、眼鏡、衣服和設定總表一樣，沒有多出人物"),
+    ("道具", "只有這一集寫到的道具，沒有多出來、也沒有變形"),
+    ("平行戲", "這個系列每集獨立，沒有平行戲，直接打勾"),
+    ("劇本", "台詞和劇本頁一樣，沒有賣產品、沒有承諾、沒有談療效"),
+    ("分鏡與秒數", "10 段都在、順序對，全片約 57 秒"),
+    ("畫面", "每一段都過了「產片後檢查」8 項"),
+    ("字幕", "有加字幕的話：每句對得上聲音、沒有錯字、不遮臉不遮嘴；沒加就直接打勾"),
+    ("聲音", "兩人的聲音清楚；有配音樂的話，沒有蓋過人聲"),
+    ("封面", "TikTok 和小紅書用同一張，大字一眼看得清楚，和劇本頁的封面大字相同"),
+    ("發布", "中午 12:00 的那一集沒放錯，TikTok 和小紅書開了 AI 內容標示，置頂留言準備好"),
+]
+
+def alien_props():
+    """從 ALIEN_ACT 找出每樣道具用在哪幾集。"""
+    out = []
+    for key, name, rule in ALIEN_PROPS:
+        eps = [ep for ep in sorted(ALIEN_ACT) if any(key in a + b for a, b in ALIEN_ACT[ep])]
+        if eps: out.append((name, "、".join(eps), rule))
+    return out
+
+BIBLE_JS = """<script>
+(function(){
+  var K='recruit-publish-check', boxes=[].slice.call(document.querySelectorAll('.ck input')), stat=document.getElementById('ckstat');
+  function load(){ try { return JSON.parse(localStorage.getItem(K) || '[]'); } catch(e) { return []; } }
+  function show(){ var n=boxes.filter(function(b){return b.checked;}).length; stat.textContent = n===boxes.length ? '10 項都過了，可以發布' : ('已勾 ' + n + ' 項，還有 ' + (boxes.length-n) + ' 項'); }
+  function save(){ try { localStorage.setItem(K, JSON.stringify(boxes.map(function(b){return b.checked;}))); } catch(e) {} show(); }
+  load().forEach(function(v,i){ if(boxes[i]) boxes[i].checked=v; });
+  boxes.forEach(function(b){ b.addEventListener('change', save); });
+  document.getElementById('ckclear').addEventListener('click', function(){ boxes.forEach(function(b){ b.checked=false; }); save(); });
+  show();
+})();
+</script>"""
+
+def setting_page():
+    esc = lambda x: html.escape(x, quote=False)
+    def card(rows, head=""):
+        return ('<div class="card">' + (f'<div class="seg-head">{esc(head)}</div>' if head else "") +
+                "".join(f'<div class="line"><b>{esc(k)}：</b>{esc(v)}</div>' for k, v in rows) + '</div>')
+    sec = lambda t, i="": f'<h2 class="sec"{" id=" + chr(34) + i + chr(34) if i else ""}>{esc(t)}</h2>'
+    who = lambda k: SEG_CHAR[k].split("｜", 1)[1].replace("咖啡色", "深棕色").replace("、咖啡、", "、深棕、")
+    last = sorted(EPS)[-1]
+    parts = ['<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a></div>',
+             '<header><p class="kicker">真誠同行</p><h1>設定總表</h1>',
+             f'<p class="sub">目前版本 {ALIEN_VERSIONS[-1][0]}，{ALIEN_VERSIONS[-1][1]} 定案。EP10 到 {last} 和之後的新集都照這份寫；要改設定，先改這份並留下改版紀錄。</p></header>',
+             '<nav class="jrow" aria-label="快速導覽"><a class="chip" href="#check">發布前檢查</a><a class="chip" href="#people">人物</a><a class="chip" href="#scene">場景</a><a class="chip" href="#props">道具</a><a class="chip" href="#versions">改版紀錄</a></nav>']
+    parts.append(sec("系列定位") + card([
+        ("一句話", "外星人問一句，彥彬答一句，把平常說不出口的話說出來。"),
+        ("每集在做什麼", "一件生活小事，從外星人好奇的提問開始，最後停在彥彬的一句真心話，並能接回第一句。"),
+        ("題材", "貪、嗔、痴、慢、疑五種心情輪流，用生活的說法講，不寫出這五個字。"),
+        ("格式", "約 57 秒、10 段，秒數依序是 4、6、6、5、6、5、6、8、4、7；直式 9:16 與橫式 16:9 台詞相同。"),
+        ("發布", "每天一集，中午 12:00。")]))
+    parts.append(sec("不能違反的規則") + card([
+        ("一", "單數段外星人問，雙數段彥彬答，只有說話的人動嘴。"),
+        ("二", "台詞字數不超過秒數的 3 倍，像真人說話，一次只講一件事。"),
+        ("三", "不賣產品、不承諾、不談療效。"),
+        ("四", "同一集不重複，也不和別集說一樣的話。"),
+        ("五", "沒寫進這份總表的人物和道具，不放進畫面。")]))
+    parts.append(sec("人物", "people") + card([("外型與服裝", who("彥彬")), ("說話方式", "短句、口語，會承認自己也會在意、也會後悔。"), ("位置", "固定在畫面右邊。"), ("不能變", "同一張臉，不美化，不變年輕或變老。")], "彥彬") +
+                 card([("外型與服裝", who("外星人")), ("說話方式", "一次問一個問題，好奇、直接，沒有責備。"), ("位置", "固定在畫面左邊。"), ("不能變", "每段一樣大，不比彥彬更靠近鏡頭。衣服只有米白色毛衣這一套。")], "外星人"))
+    parts.append(sec("場景與鏡頭", "scene") + card([
+        ("場景", ALIEN_SETTING_INK + "。"), ("坐姿", "兩人並排坐在兩張沙發椅上，身體轉向對方，離鏡頭一樣遠，雙腳平貼地面。全片不站起來。"),
+        ("中景", "第 1、2、3、5、7、9、10 段，全身入鏡，每段同一個機位。"), ("近景", "第 4、6、8 段，只拍到腿上，臉、雙手和觸角都看得清楚。"),
+        ("運鏡", "固定鏡頭，每段只有一種運鏡。"), ("結尾", "兩人看著對方，不看鏡頭，方便影片從頭循環。")]))
+    parts.append(sec("道具", "props") + card([("固定", "兩張米白色單人沙發椅、右後方一艘銀色蛋形飛船。沒有桌子、杯子和飲料。")] +
+                 [(n, f"{e}。{r}。") for n, e, r in alien_props()]))
+    parts.append(sec("聲音、字幕與封面") + card([
+        ("聲音", "只有兩人說話的聲音，生成時不加音樂。"), ("字幕", "不讓影片工具生成任何文字。後製字幕的字級還沒有定，要加字幕時先定字級再做。"),
+        ("標題", "最多 9 個字，不用標點，有「外星人」。"), ("封面", "大字和標題相同，TikTok 與小紅書用同一張。")]))
+    parts.append(sec("用不到的欄位") + card([("能力與等級", "無"), ("武器", "無"), ("平行戲", "無，每集獨立")]))
+    parts.append(sec("每集製作順序") + card([
+        ("1", "先寫一句話：誰、在意什麼、最後說出哪句真心話，再對照這份總表。"), ("2", "寫台詞、數字數，再產生每段提示詞。"),
+        ("3", "一段一段生成，每段做好就看「產片後檢查」8 項，不合格只重做那一段。"), ("4", "剪接、做封面，看完下面 10 項再發布。"),
+        ("5", "把重做幾段、為什麼重做，記到試算表的「真誠同行重做紀錄」分頁。")]))
+    parts.append(sec("發布前檢查", "check") + '<div class="card"><div id="ckstat" class="jstat" role="status"></div>' +
+                 "".join(f'<label class="ck"><input type="checkbox"><span><b>{esc(k)}</b>{esc(v)}</span></label>' for k, v in ALIEN_PUBLISH_CHECK) +
+                 '<div class="bar"><button type="button" class="cp" id="ckclear">換下一集，全部清掉</button></div></div>')
+    parts.append(sec("改版紀錄", "versions") + '<div class="card">' +
+                 "".join(f'<div class="line"><b>{v}｜{d}：</b>{esc(t)}{e}適用。</div>' for v, d, t, e in reversed(ALIEN_VERSIONS)) +
+                 '<div class="jstat">已經上架的集數不因改版重做。</div></div>')
+    parts.append(sec("和模板不一樣的地方") + card([
+        ("外星人衣服", "模板寫淡藍針織或銀白連身衣，這裡維持米白色毛衣。"), ("場景", "模板範例是室內小桌，這裡維持水墨天台，沒有桌子和茶杯。"),
+        ("結尾", "模板範例是看鏡頭停 1 秒，這裡維持看著對方。"), ("段數", "模板範例是 4 段，這裡維持 10 段。"), ("推近鏡頭", "模板範例有緩慢推近，這裡全部用固定鏡頭。")]))
+    parts.append('<div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
+    parts.append(BIBLE_JS)
+    return page("真誠同行｜設定總表", "\n".join(parts))
+
 def index_page(entries):
     nav = ('<div class="top"><a class="back" href="../Assistant.html">‹ 回小乖主頁</a></div>'
            '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">與神對話</a>'
@@ -1465,6 +1570,7 @@ def index_page(entries):
             f'<div class="jrow">{chips}</div><div id="jstat" class="jstat">共 {len(entries)} 集</div></nav>')
     parts = ['<div class="wrap">', nav, '<header><p class="kicker">真誠同行</p><h1>真誠同行劇本全集</h1>',
              '<p class="sub">先問再說、尊重選擇、不給壓力。每集約 57 秒，最新的集數排在最上面。點上方集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。</p></header>',
+             '<nav class="cats" aria-label="製作資料"><a class="cat" href="setting.html">設定總表</a><a class="cat" href="setting.html#check">發布前檢查</a></nav>',
              jump]
     esc = lambda x: html.escape(x, quote=False)
     for ep, title in entries:
@@ -1534,6 +1640,8 @@ for ep, (title, segs) in EPS.items():
 entries = [(ep, EPS[ep][0]) for ep in sorted(EPS, reverse=True)]
 (OUT / "index.html").write_text(brand(index_page(entries)), encoding="utf-8")
 print("index ok")
+(OUT / "setting.html").write_text(brand(setting_page()), encoding="utf-8")
+print("setting ok")
 
 # recruit/plans.json：YT 自動上傳讀這份（標題、說明、標記），由上面的劇本資料產生，跟頁面永遠一致
 def plans_entry(ep):
