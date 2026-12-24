@@ -77,15 +77,14 @@ button.go:disabled{opacity:.5;cursor:default}
       '})();<\/script>';
     return out.replace(/<\/head>/i, guard + '</head>');
   }
-  // 版本標示：低調的小字，貼在主頁右下角（只做標示用，不影響操作）
-  // 顯示主頁本身的版本（主頁檔裡的 xg-version），沒有才顯示入口頁的版本
-  function stampTag(html){
-    var m = /<meta name="xg-version" content="([^"]+)">/.exec(html || "");
-    return '<div style="position:fixed;right:8px;bottom:4px;font:11px/1 sans-serif;letter-spacing:.5px;color:#8a7d66;opacity:.5;pointer-events:none;z-index:2147483000">' + (m ? m[1] : STAMP) + (fromCache ? '　⚠ 連線失敗，顯示的是上次的版本' : '') + '</div>';
+  // 版本號顯示在主頁最下面（homeBuild），不再浮在卡片上；只有連線失敗、顯示舊版時才在底部提醒
+  function stampTag(){
+    if (!fromCache) return '';
+    return '<div style="position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 10px);transform:translateX(-50%);white-space:nowrap;font:12px/1 sans-serif;padding:8px 14px;border-radius:999px;background:#1a1510;color:#e9d9b0;pointer-events:none;z-index:2147483000">⚠ 連線失敗，顯示的是上次的版本</div>';
   }
   function show(html){
     var out = lockZoom(html);
-    out = out.replace(/<\/body>/i, stampTag(html) + '</body>');
+    out = out.replace(/<\/body>/i, stampTag() + '</body>');
     document.open(); document.write(out); document.close();
   }
 
