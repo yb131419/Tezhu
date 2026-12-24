@@ -7130,6 +7130,8 @@ function applyActions_(d, acts) {
           done.push('☑️ 完成待辦：' + label);
         } else {
           d[c].splice(i, 1); d.deleted[id] = now;
+          // 行程刪了，它的提醒也要一起刪，不然時間到還會跳「1 小時後」
+          if (c === 'events') d.reminders = d.reminders.filter(r => { if (r.src === id) { d.deleted[r.id] = now; return false; } return true; });
           done.push('🗑️ 刪除' + names[c] + '：' + label);
         }
         return true;
@@ -7281,8 +7283,15 @@ function gcalSync_(d) {
     let cal = null, ops = 0, changed = false;
     const calendar = () => cal || (cal = CalendarApp.getDefaultCalendar());
     const drop = id => {
-      try { const ce = CalendarApp.getEventById(map[id][0]); if (ce) ce.deleteEvent(); } catch (e) { console.error('日曆刪除失敗：' + e.message); }
-      delete map[id]; changed = true; ops++;
+      changed = true; ops++;
+      try { const ce = CalendarApp.getEventById(map[id][0]); if (ce) ce.deleteEvent(); }
+      catch (e) {
+        console.error('日曆刪除失敗：' + e.message);
+        // 日曆一時連不上：先記著下次再刪（最多 5 次），不然舊行程會留在日曆變成兩筆；本來就不在日曆上的直接放掉
+        const n = (map[id][3] || 0) + 1;
+        if (n < 5 && !/not exist|already been deleted|不存在|已刪除|已遭刪除/i.test(String(e.message))) { map[id][3] = n; return; }
+      }
+      delete map[id];
     };
     Object.keys(map).forEach(id => {
       const e = live[id];
@@ -8150,10 +8159,13 @@ function igJob_body() {
     if (!job.caps) { job.caps = socCaps_(job); save(); }   // 2026-12-07：依平台改寫文案（只做一次，重試沿用）
   } catch (err) {
     console.error('發文準備失敗：' + err.message);
-    setProp_('IG_JOB', '');
-    igCleanup_(job);
-    if (job.auto) { try { ytIgKickLocked_(); } catch (e) { console.error('IG 接續派送失敗：' + e); } }
-    return igTell_(job, '📤 這次沒發出去：' + String(err.message).slice(0, 300) + '\n\n可以再按一次「' + IG_BTN + '」試試。');
+    if (!job.auto) {
+      setProp_('IG_JOB', '');
+      igCleanup_(job);
+      return igTell_(job, '📤 這次沒發出去：' + String(err.message).slice(0, 300) + '\n\n可以再按一次「' + IG_BTN + '」試試。');
+    }
+    // 自動發文：記成這次失敗，跟發文失敗走同一條路（自動再排 2 次、寫進紀錄），不然這一集就漏發了
+    job.targets.forEach(t => { job.res[t] = { err: '準備影片失敗：' + noTok_(String(err.message)).slice(0, 180) }; });
   }
   for (const t of job.targets) {
     const r = job.res[t] = job.res[t] || {};
@@ -8981,4 +8993,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '58fe53b'; }
+function gasStampCode_() { return 'f2aa50e'; }
