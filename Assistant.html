@@ -157,8 +157,9 @@ button.go:disabled{opacity:.5;cursor:default}
     document.addEventListener("visibilitychange", function(){ if (!document.hidden && pending && atRest()) location.reload(); });
   }
   function atRest(){
-    var home = $("view-home"), box = $("heroInput"), el = document.activeElement;
-    return !!home && home.classList.contains("active") && !(box && box.value.trim()) &&
+    // 只在純看的頁面（主頁、小莫回報、PDF、辦公室）自動換；對話、設定、編輯中的頁面不動
+    var view = document.querySelector(".view.active"), box = $("heroInput"), el = document.activeElement;
+    return !!view && /^view-(home|muse|pdf|office)$/.test(view.id) && !(box && box.value.trim()) &&
       !(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) && !document.querySelector("#ytm.open");
   }
   function newVersion(){

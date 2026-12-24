@@ -2000,7 +2000,7 @@ function openView(v){
   window.scrollTo(0,0);
   document.body.classList.toggle("chat-mode",v==="chat");
   ({home:renderHome, todos:renderTodos, schedule:renderEvents, reminders:renderReminders,
-    notes:renderNotes, chat:()=>{}, settings:fillSettings, office:renderOffice, muse:renderMuse, pdf:renderPdfLib})[v]?.();
+    notes:renderNotes, chat:()=>{}, settings:fillSettings, office:()=>renderOffice() /* 定義在後面的 script，網址帶 #muse 直接開頁時還沒載入 */, muse:renderMuse, pdf:renderPdfLib})[v]?.();
 }
 function toggleHeader(){ document.getElementById("topbar").classList.toggle("min"); }
 // 2026-12-20：LINE／Telegram 快速回覆的「📥 小莫」打開主頁時，直接進「小莫回報」
