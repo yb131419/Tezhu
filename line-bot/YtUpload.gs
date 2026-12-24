@@ -221,7 +221,6 @@ function ytUploadNow_body() {
     try { schedPart_('ytUploadNow', 'Threads回覆佇列', () => thReplyRunQueue_()); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
-    try { ytRequeueOnce_(); } catch (e) { console.error('EP55 移回失敗：' + e); }
     try { ytOrphanDaily_(); } catch (e) { console.error('已上傳檢查失敗：' + e); }
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
@@ -760,6 +759,7 @@ function ytMoveTo_(st, folder, targetName) {
 function ytFinish_(folder, st) {
   ytMoveTo_(st, folder, YT_UP_DONE_NAME_);
   ytStateClear_();
+  setProp_('COVER_WAIT_UNTIL', '0');   // 有新影片上架：下一輪就去換封面，不等一小時
   if (!st.confirm) socYtPub_(socCatName_(st), st.publishAt);   // 2026-12-11：改成在 13:00／22:00 圖卡回報，不逐則通知
 }
 
@@ -1972,7 +1972,9 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   const pauseUntil = Number(prop_('COVER_THUMB_PAUSE_UNTIL') || 0);
   const paused = Date.now() < pauseUntil;
   let hitLimit = false;
-  if (todo.length && !paused) {
+  // 剩下的都是「影片還沒上傳」時，一小時才查一次頻道（2026-12-24：原本每 15 分鐘查一次，是最花時間的步驟）；存了新封面或有影片剛上架會馬上查
+  const onlyWaiting = !manual && !saved && Date.now() < Number(prop_('COVER_WAIT_UNTIL') || 0);
+  if (todo.length && !paused && !onlyWaiting) {
     const vids = ytMyVideoKeys_();   // { 'shen:EP01': videoId }
     todo.forEach(r => {
       const vid = vids[r.series + ':' + r.key];
@@ -2001,6 +2003,7 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
       }
       sh.getRange(r.row, 7).setValue(r.g);
     });
+    setProp_('COVER_WAIT_UNTIL', String(waiting === todo.length ? Date.now() + 55 * 60000 : 0));
   }
   const remain = data.rows.filter(r => r.g.indexOf('已換封面') < 0 && !/失敗×[3-9]/.test(r.g) && r.g.indexOf('存雲端失敗') < 0).length - waiting;
   // 每日回報用：累計今天的成功／失敗數
@@ -2385,30 +2388,6 @@ function ytOrphanDaily_() {
   if (noted.length) ytNotedSave_(noted);
   if (lines.length) ytNotify_('⚠️ 「已上傳」裡有影片，但頻道上查不到，所以不會自動上傳：\n' + lines.join('\n') + '\n如果要上傳，請把檔案移回分類資料夾（例如「與神對話」）。');
 }
-// 2026-12-22 一次性（彥彬指示）：EP55 直接放進「已上傳」，移回「與神對話」讓原本流程上傳（排 12/24 21:00）。
-// 移之前先確認頻道上沒有 EP55，避免重複上傳。
-const YT_REQUEUE_TAG_ = 'requeue-ep55-2026-12-22';
-function ytRequeueOnce_() {
-  if (prop_('REQUEUE_ONCE') === YT_REQUEUE_TAG_) return;
-  const file = DriveApp.getFileById('1Y7tt5Gh8b8oKLx3aD3Icw_nRMN3Jv6K9');
-  const parents = file.getParents();
-  if (!parents.hasNext()) return;
-  const done = parents.next();
-  if (done.getName() !== YT_UP_DONE_NAME_) { setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_); return; }
-  const gp = done.getParents();
-  if (!gp.hasNext()) return;
-  const cat = gp.next();
-  if (ytChannelEpSet_().EP55) {
-    setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
-    ytNotify_('⚠️ EP55 頻道上已經有影片，沒有重新上傳，請確認是否重複。');
-    return;
-  }
-  cat.addFile(file);
-  done.removeFile(file);
-  setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
-  ytNotify_('📤 EP55 已從「已上傳」移回「' + cat.getName() + '」，下一輪自動上傳（排 12/24 21:00）。');
-}
-
 // 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 7 支，其餘移到垃圾桶（30 天內可還原）。
 // 只動「已上傳」裡已經上傳到 YouTube 的 EPxx 影片；分類資料夾本身、一念之間、還沒上傳的檔案都不動。
 const YT_KEEP_LATEST_ = 7;
