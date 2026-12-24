@@ -66,6 +66,11 @@ def main():
         ep = int(re.search(r"Ep(\d+)", p)[1]); w = f"EP{ep:02d} 9:16"
         t = open(p, encoding="utf-8").read(); s = segs(t); canon[ep] = s
         if len(s) != 10: bad(w, f"段數 {len(s)}，應為 10")
+        # 2026-12-24 使用者指示「從ep59開始…劇本 不要超過一分鐘 字數 也不要太多」：全片約 48 秒（留接段與字幕卡的時間），台詞合計最多 120 字
+        if ep >= 59 and s:
+            total, words = s[-1]["b"], sum(clen(x["line"]) for x in s)
+            if total > 50: bad(w, f"全片 {total} 秒，EP59 起最多 50 秒")
+            if words > 120: bad(w, f"台詞合計 {words} 字，EP59 起最多 120 字")
         if any(x["ratio"] != "9:16" for x in s): bad(w, "分段標題景別後面要加「｜9:16」")
         for i, x in enumerate(s):
             d = x["b"] - x["a"]
