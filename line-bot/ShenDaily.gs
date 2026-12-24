@@ -310,7 +310,7 @@ function rptSocial_(win) {
     });
     Object.keys(last).map(k => last[k]).forEach(x => {
       if (x.t.indexOf('成功') === 0) out.posts.push(x);
-      else out.fail.push({ p: x.p, text: x.p + ' 發文失敗（' + x.name + '），原因：' + rptWhy_(x.t) + (/會自動再試/.test(x.t) ? '，正在自動再試' : ''), key: rptWhy_(x.t) === '金鑰過期' });
+      else out.fail.push({ p: x.p, name: x.name, text: x.p + ' 發文失敗（' + x.name + '），原因：' + rptWhy_(x.t) + (/會自動再試/.test(x.t) ? '，正在自動再試' : ''), key: rptWhy_(x.t) === '金鑰過期' });
     });
   } catch (e) { console.error('社群發佈紀錄讀取失敗：' + e); out.err = true; }
   return out;
@@ -393,6 +393,26 @@ function rptPosts_(win, soc, muse, ch) {
   return out;
 }
 
+// 六平台固定都列（2026-12-24 使用者指示「維持六平台顯示」）：這次發了什麼、成功或失敗；沒發的也看得出來
+const RPT_SIX_ = [['YouTube', 'yt'], ['IG', 'ig'], ['Threads', 'th'], ['FB', 'fb'], ['TikTok', 'tk'], ['小紅書', 'xhs']];
+function rptPlats_(posts, soc, muse, ch, tp) {
+  const label = x => x.ep ? (x.series === '真誠同行' ? '真誠同行 ' : '') + x.ep : Array.from(x.name).slice(0, 10).join('');
+  return RPT_SIX_.map(p => {
+    const mu = muse[p[1]], byMuse = p[1] === 'tk' || p[1] === 'xhs';
+    const done = posts.filter(x => x.plats.indexOf(p[0]) >= 0).map(label);
+    const bad = (mu ? mu.fail.map(f => f.ep || f.name) : []).concat(soc.fail.filter(f => f.p === p[0]).map(f => f.name.replace(/^與神對話\s*/, '')));
+    const err = p[1] === 'yt' ? !ch : byMuse ? muse.err : soc.err;
+    const out = (st, word, text) => ({ icon: PLAT_ICON_URL_ + p[1] + '.png', name: p[0], st: st, word: word, text: text });
+    const more = p[1] === 'th' ? [tp.own ? '串文 ' + tp.own + ' 篇' : '', tp.patrol ? '回覆 ' + tp.patrol + ' 則' : ''].filter(Boolean) : [];
+    if (bad.length) return out('fail', done.length ? '部分失敗' : '失敗', bad.join('、') + ' 沒發成功');
+    if (err) return out('none', '讀不到', more.join('、'));
+    if (done.length || more.length) return out('ok', '成功', done.concat(more).join('、'));
+    if (byMuse && mu.sched.length) return out('ok', '已排好', mu.sched.map(f => f.ep).join('、'));
+    // 有新片卻沒有這個平台的結果：照實寫還沒有，不算成功也不算失敗
+    return posts.length ? out('none', byMuse ? '等小莫回報' : '還沒有結果', '') : out('none', '沒有發文', '');
+  });
+}
+
 function rptData_(o) {
   const win = rptWindow_(o.today), ok = [], fail = [], todo = [];
   const icon = p => PLAT_ICON_URL_ + p + '.png';
@@ -400,13 +420,11 @@ function rptData_(o) {
   let ch = null;
   try { ch = rptChannel_(); } catch (e) { console.error('頻道數據紀錄讀取失敗：' + e); }
 
-  // 成功：先列上架了哪一集、上到哪些平台，再列調整了什麼
-  rptPosts_(win, soc, muse, ch).forEach(x => ok.push({ text: '上架 ' + x.name, sub: x.plats.join('、'), strong: true }));
-  if (tp.date === o.today && tp.own) ok.push({ icon: icon('th'), text: 'Threads 自己的串文 ' + tp.own + ' 篇' });
-  if (tp.date === o.today && tp.patrol) ok.push({ icon: icon('th'), text: 'Threads 回覆別人 ' + tp.patrol + ' 則' });
+  // 成功：先列上架了哪一集，再列調整了什麼（上到哪些平台看最上面的六平台）
+  const posts = rptPosts_(win, soc, muse, ch);
+  posts.forEach(x => ok.push({ text: '上架 ' + x.name, strong: true }));
   [['TikTok ', 'tk'], ['小紅書', 'xhs']].forEach(x => {
     const m = muse[x[1]];
-    if (!m.pub.length && m.sched.length) ok.push({ icon: icon(x[1]), text: x[0] + '排好 ' + m.sched.map(f => f.ep).join('、') + '，時間到自動發' });
     m.fail.forEach(f => fail.push({ icon: icon(x[1]), text: x[0] + '發文失敗（' + f.ep + '），原因：' + (/^沒成功$|^$/.test(f.info) ? '小莫沒發成功' : rptWhy_(f.info)) }));
   });
   const yt = String(o.ytNote || ''), cnt = k => Number((yt.match(new RegExp(k + ' (\\d+) 支')) || [])[1] || 0);
@@ -448,7 +466,7 @@ function rptData_(o) {
   of(/要你處理|待處理/).split(/[。\n]/).map(x => x.replace(/^[\s・•\-\d.、]+/, '').trim()).filter(x => x && !/^(無|沒有|不用處理)$/.test(x))
     .filter(x => { const e = rptEp_(x); return !e || !todo.some(t => rptEp_(t.text) === e && /真誠同行/.test(t.text) === /真誠同行/.test(x)); })
     .forEach(x => todo.push({ text: x }));
-  return { ok: ok, fail: fail, ch: ch, todo: todo };
+  return { ok: ok, fail: fail, ch: ch, todo: todo, plats: rptPlats_(posts, soc, muse, ch, tp.date === o.today ? tp : {}) };
 }
 function rptNum_(n) { return n == null ? '讀不到' : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function rptDiff_(d) { return d == null ? '' : d > 0 ? '+' + rptNum_(d) : d < 0 ? '−' + rptNum_(-d) : ''; }
@@ -467,7 +485,7 @@ function rptSections_(r) {
   ];
 }
 function rptText_(r) {
-  return rptSections_(r).map(s => s.emoji + ' ' + s.label + '\n' + s.rows.map(x => '・' + x.text + (x.sub ? '\n　' + x.sub : '') + (x.val ? '：' + x.val + (x.diff ? '（' + x.diff + '）' : '') : '')).join('\n')).join('\n\n');
+  return '六平台\n' + r.plats.map(x => '・' + x.name + '：' + x.word + (x.text ? '（' + x.text + '）' : '')).join('\n') + '\n\n' + rptSections_(r).map(s => s.emoji + ' ' + s.label + '\n' + s.rows.map(x => '・' + x.text + (x.val ? '：' + x.val + (x.diff ? '（' + x.diff + '）' : '') : '')).join('\n')).join('\n\n');
 }
 
 // 分頁：一個分類放得進新的一頁就不拆開；真的太長才接到下一頁
@@ -476,13 +494,14 @@ const RPT_TOP1_ = 370, RPT_TOP_ = 246, RPT_END_ = 1116, RPT_HEAD_ = 58, RPT_GAP_
 function rptRowH_(x) {
   if (x.val) return x.big ? 60 : 46;
   const w = Array.from(x.text).reduce((n, c) => n + (c === ' ' ? 0.25 : /[!-~]/.test(c) ? 0.6 : 1), 0) * 30;
-  return Math.ceil(w / (SC_PW - SC_PAD * 2 - 50 - 24)) * 42 + (x.sub ? 46 : 4);
+  return Math.ceil(w / (SC_PW - SC_PAD * 2 - 50 - 24)) * 42 + 4;
 }
 function rptPages_(r, dateLine) {
   const secs = rptSections_(r), pages = [];
   let y = 0, cur = null;
   const open = () => { cur = { blocks: [], index: pages.length + 1 }; pages.push(cur); y = cur.index === 1 ? RPT_TOP1_ : RPT_TOP_; };
   open();
+  r.plats.forEach(x => { cur.blocks.push({ plat: x, y: y }); y += 46; });
   secs.forEach(s => {
     const all = RPT_HEAD_ + s.rows.reduce((n, x) => n + rptRowH_(x), 0), gap = () => cur.blocks.length ? RPT_GAP_ : 0;
     if (y + gap() + all > RPT_END_ && cur.blocks.length && (all <= RPT_END_ - RPT_TOP_ || y + gap() + RPT_HEAD_ + 100 > RPT_END_)) open();
@@ -522,6 +541,15 @@ function rptPageLayout_(page) {
         d.text(SC_PAD + 50, b.y, IN - 50, 54, b.head.label + (b.more ? '（續）' : ''), { font: SERIF, size: 36, bold: true, color: b.head.color, align: 'START', middle: true });
         return;
       }
+      if (b.plat) {
+        const x = b.plat, c = { ok: '#4F7350', fail: '#9C4A3A', none: SC_.MUTE }[x.st];
+        d.image(SC_PAD + 6, b.y + 7, 32, 32, x.icon);
+        d.text(SC_PAD + 50, b.y, 150, 46, x.name, { font: SANS, size: 28, bold: true, color: SC_.INK, align: 'START', middle: true });
+        d.text(SC_PAD + 200, b.y, 400, 46, x.text || ' ', { font: SANS, size: 26, color: SC_.SOFT, align: 'START', middle: true });
+        d.text(SC_PAD + 596, b.y, 160, 46, x.word, { font: SANS, size: 28, bold: true, color: c, align: 'END', middle: true });
+        d.rect(SC_PAD + 6, b.y + 45, IN - 6, 1, SC_.RULE, null);
+        return;
+      }
       const r = b.row;
       if (r.val) {
         const size = r.big ? 34 : 28;
@@ -534,7 +562,6 @@ function rptPageLayout_(page) {
       if (r.icon) d.image(SC_PAD + 6, b.y + 7, 32, 32, r.icon);
       else d.rect(SC_PAD + 18, b.y + 18, 9, 9, b.color, null);
       d.text(SC_PAD + 50, b.y - 4, IN - 50, b.h, r.text, { font: SANS, size: 30, bold: !!r.strong, color: SC_.INK, align: 'START' });
-      if (r.sub) d.text(SC_PAD + 50, b.y + b.h - 50, IN - 50, 44, r.sub, { font: SANS, size: 26, color: SC_.SOFT, align: 'START' });
     });
     if (page.index === page.total) d.text(40, H - 82, W - 80, 38, '劇本網址　' + SHEN_PAGE_URL, { font: SANS, size: 20, color: SC_.MUTE });
   });
@@ -858,4 +885,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '795eb5e'; }
+function gasStampShenDaily_() { return '140769b'; }
