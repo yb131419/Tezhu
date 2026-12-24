@@ -367,8 +367,8 @@ function rptShort_(t) {
 function rptGaps_(today) {
   const slots = ytScheduledSlots_(), stock = scStock_();
   return [['真誠同行', '真誠同行'], ['神對話', '與神對話']].filter(x => {
-    const h = YT_UP_CATS_[x[0]].hour, s = stock[x[0]];
-    return s && s.ep && !s.wait && !slots.some(a => a.day === today && a.hour >= h && a.hour < h + 3);
+    const s = stock[x[0]];
+    return s && s.ep && !s.wait && !ytSlotTaken_(slots, YT_UP_CATS_[x[0]].hour, today);
   }).map(x => x[1] + ' EP' + ('0' + (stock[x[0]].ep + 1)).slice(-Math.max(2, String(stock[x[0]].ep + 1).length)));
 }
 
