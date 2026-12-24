@@ -2,7 +2,7 @@
    跟著 ytUploadNow 每 15 分鐘呼叫 selfCheck_()，一輪最多做一件事，每件每天一次：
    1 備份：主試算表每天複製一份到雲端「小乖試算表備份」，留最近 7 天，舊的移到垃圾桶。
    2 貼文核對：近 14 天發過的 IG、Threads、FB 貼文還在不在，不見就通知（不自動重發）。
-   3 缺片提醒：晚上 6 點後查明天 12:00、21:00 有沒有排好影片，沒有就提醒。
+   3 缺片提醒：晚上 6 點後查明天 12:00、21:00（試行期間 18:00）有沒有排好影片，沒有就提醒。
    4 工作有沒有跑：上午 10 點後查每天該跑的工作今天有沒有留下紀錄，11 點還缺才通知。
    通知只走 Telegram，不用 LINE 額度。每件一天最多試 3 次。 */
 const SC_TRIES_ = 3;
@@ -176,8 +176,8 @@ function scStock_() {
 }
 function scGap_() {
   const t = Date.now() + SC_DAY_MS_, day = scFmt_(t, 'yyyy-MM-dd'), slots = ytScheduledSlots_(), stock = scStock_();
-  const gaps = [['真誠同行', '真誠同行'], ['神對話', '與神對話']].map(x => ({ show: x[1], hour: YT_UP_CATS_[x[0]].hour, s: stock[x[0]] || { wait: 0, ep: 0 } }))
-    .filter(x => !slots.some(a => a.day === day && a.hour >= x.hour && a.hour < x.hour + 3));
+  const gaps = [['真誠同行', '真誠同行'], ['神對話', '與神對話']].map(x => ({ show: x[1], hour: ytHourOn_(YT_UP_CATS_[x[0]].hour, day), base: YT_UP_CATS_[x[0]].hour, s: stock[x[0]] || { wait: 0, ep: 0 } }))
+    .filter(x => !ytSlotTaken_(slots, x.base, day));
   if (!gaps.length) return '明天的影片都排好了';
   // 還有影片在排隊上傳：晚上 9 點半前先等，下一輪再看
   if (gaps.some(x => x.s.wait) && Number(scFmt_(Date.now(), 'Hmm')) < 2130) return null;

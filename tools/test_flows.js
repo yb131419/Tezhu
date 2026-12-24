@@ -62,4 +62,22 @@ const voice = Array(100).fill(frame([0xff, 0xf3, 0x64, 0xc4], 144));   // 24kHz 
 assert.strictEqual(mp3Ms_(mp3(voice)), 2400);
 assert.strictEqual(mp3Ms_(mp3([frame([0xff, 0xf3, 0x84, 0xc4], 192)].concat(voice))), 2424);   // 檔頭那格位元率不同也不影響
 assert.strictEqual(mp3Ms_(Array(80000).fill(0)), 10000);
-console.log('發文、刪行程、日曆流程測試通過');
+/* 5. 公開時段：12/28～1/10 與神對話 18:00，前後都是 21:00；真誠同行一律 12:00 */
+const trial = yt.match(/^const YT_HOUR_TRIAL_ = .*$/m)[0];
+const fmtTw = (d, tz, f) => { const s = new Date(d.getTime() + 8 * 3600000).toISOString(); return f === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 16) + ':00+08:00'; };
+const slotAt = (now, hour, slots, ref) => {
+  const ms = Date.parse(now + '+08:00');
+  const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } };
+  return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', trial, fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytNextSlot_')],
+    { Date: FakeDate, Utilities: { formatDate: fmtTw }, ytScheduledSlots_: () => slots || [] }, 'ytNextSlot_')(hour, null, ref ? Date.parse(ref + '+08:00') : ms);
+};
+const on = (day, hour) => ({ day: day, hour: hour });
+assert.strictEqual(slotAt('2026-12-27T10:00:00', 21), '2026-12-27T21:00:00+08:00');
+assert.strictEqual(slotAt('2026-12-27T10:00:00', 21, [on('2026-12-27', 21)]), '2026-12-28T18:00:00+08:00');
+assert.strictEqual(slotAt('2026-12-28T18:40:00', 21, [], '2026-12-28T18:25:00'), '2026-12-28T18:55:00+08:00', '18:30 前放進雲端算當天');
+assert.strictEqual(slotAt('2026-12-28T18:40:00', 21, [], '2026-12-28T18:35:00'), '2026-12-29T18:00:00+08:00', '18:30 後排隔天');
+assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 21)]), '2026-12-29T18:00:00+08:00', '當天已排 21:00 不能再排一支');
+assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 12)]), '2026-12-28T18:00:00+08:00', '真誠同行不佔晚上時段');
+assert.strictEqual(slotAt('2027-01-10T19:00:00', 21), '2027-01-11T21:00:00+08:00', '1/11 回到 21:00');
+assert.strictEqual(slotAt('2026-12-28T10:00:00', 12), '2026-12-28T12:00:00+08:00');
+console.log('發文、刪行程、日曆、公開時段流程測試通過');
