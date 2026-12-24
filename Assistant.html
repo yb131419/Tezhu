@@ -48,7 +48,7 @@ button.go:disabled{opacity:.5;cursor:default}
   var LAST_KEY  = "xg_last_html_v1";  // 最後一次成功打開的主頁內容（連線失敗時備用）
   var TIMEOUT_MS = 45000;             // 超過這個時間沒回應就停止等待（2026-12-22 由 25 秒加長，避免手機慢時誤用舊版）
   var fromCache = false;              // 這次顯示的是不是上次留下的舊版（連線失敗時）
-  var STAMP = "v 71a6248 · 2026/12/25 00:44";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
+  var STAMP = "v 71a6248 · 2026/12/25 00:50";                    // 版本標示（由 tools/stamp_gate.py 自動更新）
   var $ = function(id){ return document.getElementById(id); };
 
   function today(){ var d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); }
