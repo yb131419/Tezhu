@@ -5220,12 +5220,23 @@ function lineVoice_(ans) {
     const it = DriveApp.getFoldersByName(VOICE_FOLDER);
     const folder = it.hasNext() ? it.next() : DriveApp.createFolder(VOICE_FOLDER);
     cleanVoice_(folder);
-    const file = folder.createFile(tts_(t, 'mp3').setName('小乖語音_' + Date.now() + '.mp3'));
+    const blob = tts_(t, 'mp3').setName('小乖語音_' + Date.now() + '.mp3');
+    const file = folder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    // 2026-12-22：長度照實際音檔算（mp3 約 64kbps＝每秒 8000 位元組），不再用字數估
-    const ms = Math.min(600000, Math.max(1000, Math.round(file.getSize() / 8)));
+    const ms = Math.min(600000, Math.max(1000, mp3Ms_(blob.getBytes())));
     return [{ type: 'audio', originalContentUrl: voiceRelay_() + '/audio/' + file.getId() + '.mp3', duration: ms }];
   } catch (e) { console.error('LINE 語音回覆失敗：' + e.message); return []; }
+}
+
+// mp3 長度（毫秒）：從音檔開頭讀位元率來算（OpenAI 約 64kbps、微軟曉臻 48kbps，不能用同一個數字）；讀不到就當 64kbps
+function mp3Ms_(b) {
+  const V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  let kbps = 0;
+  for (let i = 0; i < Math.min(b.length - 2, 4096) && !kbps; i++) {
+    if ((b[i] & 0xff) !== 0xff || (b[i + 1] & 0xe6) !== 0xe2) continue;   // 影格開頭（Layer III）
+    kbps = ((b[i + 1] & 0x18) === 0x18 ? V1 : V2)[(b[i + 2] >> 4) & 0x0f] || 0;
+  }
+  return Math.round(b.length * 8 / (kbps || 64));
 }
 
 function cleanVoice_(folder) {
@@ -8993,4 +9004,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'f2aa50e'; }
+function gasStampCode_() { return '693d165'; }

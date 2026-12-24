@@ -1,5 +1,5 @@
-// 測試 Code.gs 三段流程（全部用假的服務，不會真的發文或動日曆）：
-// 1. 自動發文準備影片失敗要重排  2. 對話刪行程要連提醒一起刪  3. 日曆刪除失敗要留著下次再刪。執行：node tools/test_flows.js
+// 測試 Code.gs 四段流程（全部用假的服務，不會真的發文或動日曆）：
+// 1. 自動發文準備影片失敗要重排  2. 對話刪行程要連提醒一起刪  3. 日曆刪除失敗要留著下次再刪  4. LINE 語音長度。執行：node tools/test_flows.js
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const src = f => fs.readFileSync(path.join(__dirname, '../line-bot', f), 'utf8');
 const code = src('Code.gs'), yt = src('YtUpload.gs');
@@ -54,4 +54,11 @@ db.GCAL_MAP = JSON.stringify({ gone: ['c1', '2099-01-01', 'x'] });
 fail = 'The calendar event does not exist, or it has already been deleted.'; gcalSync_({ events: [] }); assert.deepStrictEqual(map(), {});
 db.GCAL_MAP = JSON.stringify({ gone: ['c1', '2099-01-01', 'x'] });
 fail = '壞了'; for (let i = 0; i < 5; i++) gcalSync_({ events: [] }); assert.deepStrictEqual(map(), {}, '最多試 5 次');
+/* 4. LINE 語音長度：照音檔的位元率算（Apps Script 的位元組是 -128～127） */
+const mp3Ms_ = load([fn(code, 'mp3Ms_')], {}, 'mp3Ms_');
+const mp3 = (h, n) => Array.from(new Int8Array(Uint8Array.from(h.concat(Array(n - h.length).fill(0)))));
+assert.strictEqual(mp3Ms_(mp3([0xff, 0xf3, 0x64, 0xc4], 60000)), 10000);   // 24kHz 48kbps
+assert.strictEqual(mp3Ms_(mp3([0xff, 0xf3, 0x84, 0xc4], 80000)), 10000);   // 24kHz 64kbps
+assert.strictEqual(mp3Ms_(mp3([0xff, 0xfb, 0x90, 0x64], 160000)), 10000);  // 44.1kHz 128kbps
+assert.strictEqual(mp3Ms_(mp3([0], 80000)), 10000);
 console.log('發文、刪行程、日曆流程測試通過');
