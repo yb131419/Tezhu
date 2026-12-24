@@ -5228,15 +5228,19 @@ function lineVoice_(ans) {
   } catch (e) { console.error('LINE 語音回覆失敗：' + e.message); return []; }
 }
 
-// mp3 長度（毫秒）：從音檔開頭讀位元率來算（OpenAI 約 64kbps、微軟曉臻 48kbps，不能用同一個數字）；讀不到就當 64kbps
+// mp3 長度（毫秒）：把每一格的時間加起來（OpenAI、微軟曉臻的位元率不同，檔頭那格也常跟聲音不同，不能用一個數字換算）；讀不到就當 64kbps
 function mp3Ms_(b) {
   const V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
-  let kbps = 0;
-  for (let i = 0; i < Math.min(b.length - 2, 4096) && !kbps; i++) {
-    if ((b[i] & 0xff) !== 0xff || (b[i + 1] & 0xe6) !== 0xe2) continue;   // 影格開頭（Layer III）
-    kbps = ((b[i + 1] & 0x18) === 0x18 ? V1 : V2)[(b[i + 2] >> 4) & 0x0f] || 0;
+  let ms = 0, i = 0;
+  while (i < b.length - 3) {
+    const v = (b[i + 1] >> 3) & 3, k = ((v === 3 ? V1 : V2)[(b[i + 2] >> 4) & 15] || 0) * 1000;
+    const hz = [44100, 48000, 32000][(b[i + 2] >> 2) & 3] / (v === 3 ? 1 : v === 2 ? 2 : 4);
+    if ((b[i] & 0xff) !== 0xff || (b[i + 1] & 0xe6) !== 0xe2 || v === 1 || !k || !hz) { i++; continue; }   // 不是影格開頭（Layer III）
+    const n = v === 3 ? 1152 : 576;
+    ms += n / hz * 1000;
+    i += Math.floor(n / 8 * k / hz) + ((b[i + 2] >> 1) & 1);
   }
-  return Math.round(b.length * 8 / (kbps || 64));
+  return Math.round(ms || b.length / 8);
 }
 
 function cleanVoice_(folder) {
@@ -9004,4 +9008,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '693d165'; }
+function gasStampCode_() { return '284f3ba'; }
