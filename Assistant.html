@@ -82,10 +82,17 @@ button.go:disabled{opacity:.5;cursor:default}
     if (!fromCache) return '';
     return '<div style="position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 10px);transform:translateX(-50%);white-space:nowrap;font:12px/1 sans-serif;padding:8px 14px;border-radius:999px;background:#1a1510;color:#e9d9b0;pointer-events:none;z-index:2147483000">⚠ 連線失敗，顯示的是上次的版本</div>';
   }
-  function show(html){
+  // 一定要等入口頁讀完才換成主頁：還在讀取時 document.open() 會被瀏覽器忽略，
+  // 入口頁的置中排版（body flex）就會留在主頁上，整頁被撐成 500 寬、往左偏（2026-12-25 修正）
+  function show(html, after){
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function(){ show(html, after); }, { once: true });
+      return;
+    }
     var out = lockZoom(html);
     out = out.replace(/<\/body>/i, stampTag() + '</body>');
     document.open(); document.write(out); document.close();
+    if (after) after();
   }
 
   // 畫面切換：已登錄時不顯示密碼輸入框，只顯示載入中
@@ -143,6 +150,25 @@ button.go:disabled{opacity:.5;cursor:default}
 
   // 2026-12-22：已登錄時先立刻顯示手機上次的版本，背景再抓最新版；抓到不同的版本，右下角出現「有新版」，點了才換，不打斷正在看的內容
   function stampOf(h){ var m = /<meta name="xg-version" content="([^"]+)">/.exec(h || ""); return m ? m[1] : ""; }
+  // 新版自動套用：還沒碰過畫面就直接換；已經在用就先出現「有新版」，切出去再回來、而且沒有打到一半的內容時自動換
+  var touched = false, pending = false;
+  function watchUse(){
+    ["touchstart", "pointerdown", "keydown"].forEach(function(t){ window.addEventListener(t, function(){ touched = true; }, { passive: true, capture: true }); });
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden && pending && atRest()) location.reload(); });
+  }
+  function atRest(){
+    var home = $("view-home"), box = $("heroInput"), el = document.activeElement;
+    return !!home && home.classList.contains("active") && !(box && box.value.trim()) &&
+      !(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) && !document.querySelector("#ytm.open");
+  }
+  function newVersion(){
+    var recent = 0;
+    try { recent = Number(sessionStorage.getItem("xg_auto_at") || 0); } catch(e){ recent = Date.now(); }
+    if (!touched && atRest() && Date.now() - recent > 60000) {   // 一分鐘內只自動換一次，避免一直重新整理
+      try { sessionStorage.setItem("xg_auto_at", String(Date.now())); location.reload(); return; } catch(e){}
+    }
+    pending = true; addUpdatePill();
+  }
   function addUpdatePill(){
     if (document.getElementById("xg-new")) return;
     var b = document.createElement("button");
@@ -156,7 +182,7 @@ button.go:disabled{opacity:.5;cursor:default}
     if (!last) { openApp(url, key, true); return; }
     var base = url.replace(/\?.*$/, "");
     var shown = stampOf(last);
-    show(last);   // 先立刻顯示上次的版本，不等網路
+    show(last, watchUse);   // 先立刻顯示上次的版本，不等網路
     fetch(base, {
       method: "POST",
       headers: {"Content-Type": "text/plain"},
@@ -164,7 +190,7 @@ button.go:disabled{opacity:.5;cursor:default}
     }).then(function(r){ return r.text(); }).then(function(html){
       if (html.indexOf("<html") < 0) return;   // 暫時失敗或密碼問題：維持上次的版本，不打擾
       saveUnlock(base, key, html);
-      if (stampOf(html) !== shown) addUpdatePill();
+      if (stampOf(html) !== shown) newVersion();
     }).catch(function(){});
   }
 

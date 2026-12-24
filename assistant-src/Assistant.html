@@ -15,29 +15,6 @@
 <link rel="manifest" href="manifest-assistant.json">
 <link rel="apple-touch-icon" sizes="180x180" href="xiaoguai-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="xiaoguai-icon-192.png">
-<script>
-// 版面寬度守門（2026-12-25）：iPhone 有時會把版面算成 980 寬（畫面只有 393），整頁就會往左偏、右邊被切掉。
-// 發現版面比畫面寬，就重新套用 viewport，並先把頁面寬度鎖成畫面寬度、捲回最左邊。
-(function(){
-  const vv=window.visualViewport, root=document.documentElement; if(!vv) return;
-  const BASE="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no";
-  let tries=0;
-  function fit(){
-    const w=Math.round(vv.width*vv.scale), wide=root.clientWidth>w+1;
-    root.style.width=wide?w+"px":"";
-    if(!wide){ tries=0; return; }
-    if(window.scrollX) window.scrollTo(0,window.scrollY);
-    const m=document.querySelector("meta[name=viewport]");
-    if(m && tries<6){ tries++; m.content=BASE+(tries%2?", viewport-fit=auto":""); setTimeout(fit,250); }
-  }
-  ["resize","orientationchange","pageshow","load"].forEach(t=>window.addEventListener(t,fit));
-  window.addEventListener("scroll",()=>{ if(window.scrollX) fit(); },{passive:true});
-  document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ tries=0; fit(); } });
-  document.addEventListener("DOMContentLoaded",fit);
-  vv.addEventListener("resize",fit);
-  [300,1500,4000].forEach(t=>setTimeout(fit,t));
-})();
-</script>
 <script>try{const t=localStorage.getItem("xg_theme");if(t==="dark")document.documentElement.dataset.theme="dark";}catch(e){}</script>
 <style>
   :root{
