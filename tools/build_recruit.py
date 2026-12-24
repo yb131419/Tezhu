@@ -563,7 +563,7 @@ ALIEN_ACT = {
   ("外星人看著彥彬，兩隻小手放在胸前，語氣溫柔，等他想一想", "彥彬看著他，慢慢安靜下來"),
   ("彥彬按在胸口的手沒有放下，眼神柔和下來，看著遠處燈火，語氣放慢，聲音裡有感謝", "外星人露出淺淺的笑，觸角亮了一點"),
   ("外星人歪著頭，嘴角彎彎的，語氣輕快", "彥彬低下頭，不好意思地笑了"),
-  ("彥彬轉頭看著外星人，肩膀放鬆，語氣輕而篤定，說完自己笑了", "外星人開心地晃了晃雙腳，觸角一閃一閃"),
+  ("彥彬轉頭看著外星人，肩膀放鬆，語氣輕而篤定，說完自己笑了", "外星人開心地點點頭，觸角一閃一閃"),
  ],
  "EP11": [
   ("外星人伸長脖子看彥彬的手機，再抬頭看他，語氣好奇", "彥彬右手拿著手機，螢幕背對鏡頭，拇指一直往下滑"),
@@ -599,7 +599,7 @@ ALIEN_ACT = {
   ("外星人指了指他腿上的手機，語氣沒有責備，眼神心疼", "彥彬低頭看著腿上的手機，愣住"),
   ("彥彬雙手握著手機，螢幕朝下，先點一下頭，聲音有點哽，越說越慢，眼眶泛紅", "外星人把小手放在彥彬的手背上"),
   ("外星人抬頭看著彥彬，語氣溫柔，觸角輕輕亮起", "彥彬抬起頭，看向遠處一格一格亮著的窗"),
-  ("彥彬把手機螢幕朝下放在腿上，看著遠處的一盞燈，肩膀放鬆，語氣溫暖踏實，嘴角上揚", "外星人也看向那盞燈，開心地笑，小腳晃了晃"),
+  ("彥彬把手機螢幕朝下放在腿上，看著遠處的一盞燈，肩膀放鬆，語氣溫暖踏實，嘴角上揚", "外星人也看向那盞燈，開心地笑，觸角一閃一閃"),
  ],
  "EP14": [
   ("外星人伸出小手指著彥彬的襯衫，再抬頭看他，滿臉疑惑", "彥彬低頭拉了拉襯衫下襬，衣角有一小片濕痕"),
@@ -671,7 +671,7 @@ ALIEN_ACT = {
   ("外星人兩隻小手捧成一個小碗的樣子，抬頭看他，語氣期待", "彥彬喉頭動了一下，眼眶開始紅"),
   ("彥彬兩隻手虛虛捧在身前，像接過那袋包子，停了一下才說，聲音有點哽，眼眶泛紅，嘴角卻往上", "外星人觸角慢慢亮起來，露出感動的表情"),
   ("外星人湊近一點，語氣很輕，像怕答案是冷掉了", "彥彬看著他，慢慢笑出來"),
-  ("彥彬笑著點頭，肩膀放鬆，語氣溫暖滿足，像還嘗得到那個味道", "外星人開心地摸摸小肚子，小腳晃了晃"),
+  ("彥彬笑著點頭，肩膀放鬆，語氣溫暖滿足，像還嘗得到那個味道", "外星人開心地摸摸小肚子，觸角亮起來"),
  ],
  "EP20": [
   ("外星人兩隻小手做出搬重物的樣子，皺著臉用力，再抬頭看彥彬，語氣好奇", "彥彬揉著自己的肩膀，偷偷皺眉"),
@@ -707,7 +707,7 @@ ALIEN_ACT = {
   ("外星人指著彥彬手裡的手機，語氣溫柔好奇", "彥彬拿起手機看照片，螢幕背對鏡頭"),
   ("彥彬看著手機，螢幕背對鏡頭，慢慢抬起一隻手，學照片裡的人輕輕揮，眼眶泛紅，語氣越來越慢", "外星人也舉起小手，跟著輕輕揮"),
   ("外星人歪著頭，嘴角彎彎的，語氣很輕", "彥彬把手機螢幕朝下放在腿上，笑著搖頭"),
-  ("彥彬往椅背一靠，雙腿放鬆伸直，看著遠處燈火，語氣慢而滿足", "外星人也學他往後靠，小腳懸空晃呀晃"),
+  ("彥彬往椅背一靠，雙手放鬆擺在腿上，看著遠處燈火，語氣慢而滿足", "外星人也學他往後靠，把兩隻小手擺在腿上"),
  ],
  "EP23": [
   ("外星人歪著頭看彥彬的笑臉，自己也跟著笑，語氣好奇", "彥彬雙手拿著手機，螢幕背對鏡頭，看得笑出來"),
@@ -731,7 +731,7 @@ ALIEN_ACT = {
   ("外星人兩隻小手做出開門的樣子，語氣好奇", "彥彬的拳頭慢慢鬆開，眼神變了"),
   ("彥彬雙手在胸前輕輕抱著，像抱著一條跳繩，學小女孩的語氣，聲音越來越輕，眼眶微微泛紅", "外星人觸角慢慢垂下，再慢慢亮起來"),
   ("外星人把小手靠近自己的耳朵，又放下來，嘴角彎彎的，語氣很輕", "彥彬看著他，不好意思地笑了"),
-  ("彥彬靠著椅背抬頭往上看，手指在腿上跟著節奏一下一下輕點，語氣溫柔", "外星人也抬頭看，小腳跟著節奏晃，觸角一閃一閃"),
+  ("彥彬靠著椅背抬頭往上看，手指在腿上跟著節奏一下一下輕點，語氣溫柔", "外星人也抬頭看，小手跟著節奏輕輕拍腿，觸角一閃一閃"),
  ],
  "EP25": [
   ("外星人高高舉起小手揮了揮，再轉頭看彥彬，語氣好奇", "彥彬把臉別開，縮著肩膀"),
@@ -803,7 +803,7 @@ ALIEN_ACT = {
   ("外星人湊近看著彥彬的臉，語氣擔心，聲音很小", "彥彬擺棋子的手停在半空"),
   ("彥彬的手慢慢放回腿上，看著遠處巷子的燈火，語氣很慢，聲音哽住，眼眶泛紅", "外星人的眼睛越睜越大，觸角慢慢亮起來"),
   ("外星人小聲問，像已經猜到答案，嘴角彎彎的", "彥彬用手背按了一下眼角，低頭笑了"),
-  ("彥彬抬起頭，做出把一顆棋子輕輕放下的樣子，含著淚笑，語氣溫柔", "外星人也做出放棋子的樣子，開心地晃了晃小腳"),
+  ("彥彬抬起頭，做出把一顆棋子輕輕放下的樣子，含著淚笑，語氣溫柔", "外星人也做出放棋子的樣子，開心地笑"),
  ],
 }
 ALIEN_ACT_FROM = 9  # EP08 以前影片已做好，提示詞維持原樣
@@ -814,6 +814,22 @@ def alien_near(ep, n): return ep in ALIEN_EPS and int(ep[2:]) >= ALIEN_ACT_FROM 
 ALIEN_LOCK_NEAR = ("本段是近景，取景拉近，只拍到兩人的腿上，椅腳與鞋子在畫面外；彥彬與外星人的臉、雙手都清楚可見，彥彬的頭頂與外星人的兩根觸角完整入鏡、不裁切；"
                    "第 4、6、8 段近景的取景大小完全相同，攝影機在兩人正前方、與兩人距離相同；拉近的是鏡頭，不是把人放大，兩人的體型比例和中景一樣，外星人的頭頂仍只到彥彬的肩膀下方，"
                    "外星人不可比彥彬更靠近鏡頭，彥彬也不可比外星人更靠近鏡頭，兩人不可一前一後，畫面裡沒有桌子、沒有杯子與飲料，背景沒有其他桌椅，")
+
+# 五行格式（2026-12-24 彥彬給「彥彬版影片提示詞模板」，並在卡片「外星人劇本的提示詞，要改成這個模板的格式嗎？」選「確認修改，EP10 起全改」）：
+# EP10 起每段分成畫面、運鏡、動作、台詞、聲音五行，前面加人物、後面加禁止事項。只換寫法，角色、水墨天台場景、台詞與標題不動；EP09 以前維持原樣。
+# 模板的室內、小桌、茶杯、其他定裝、結尾看鏡頭停 1 秒都不採用。左右位置照模板：外星人在左、彥彬在右。
+ALIEN_TPL_FROM = 10
+def alien_tpl(ep): return ep in ALIEN_EPS and int(ep[2:]) >= ALIEN_TPL_FROM
+ALIEN_CHECKLIST = [
+    "臉和前面幾段是同一張臉，眼鏡、髮型、觸角沒有變",
+    "衣服沒有變：彥彬是白色格紋襯衫，外星人是米白色毛衣",
+    "兩人的頭和外星人的觸角完整入鏡，沒有被裁掉或擋住",
+    "兩張沙發椅完整，兩人好好坐在椅面上",
+    "中景兩人雙腳貼地，沒有懸空（第 4、6、8 段近景看不到腳，不用看）",
+    "只有說話的人動嘴，另一位嘴巴閉著",
+    "畫面沒有字幕、浮水印或亂碼，也沒有多出人物、手指或道具",
+    "比例正確，外星人在左、彥彬在右，外星人沒有變大或變小",
+]
 
 # 外星人版獨立（2026-12-12 使用者選「獨立成新系列，EP08 移出」）：原外星人 EP08 的資料已搬進 ALIEN_DATA／ALIEN_META 的 EP01，
 # 真誠同行 EP08 起照常是若熙問、彥彬答（2026-12-13 每日迭代補 n+4）。
@@ -922,7 +938,7 @@ CSS = """
   details.item[open]>summary::after{transform:rotate(90deg);}
   details.item .bar{padding:0 18px 12px;}
   details.item pre{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;margin:0;padding:14px 18px 20px;border-top:1px solid var(--line);}
-  pre.prompt{white-space:pre-wrap;word-break:break-word;background:#0f0d0a;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7;margin:6px 0 10px;}
+  pre.prompt{white-space:pre-wrap;word-break:break-word;background:#0f0d0a;color:#F1EADB;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7;margin:6px 0 10px;}
   .line b{color:var(--gold-deep);font-weight:700;margin-right:2px;}
   .scene{color:var(--ink-soft);font-size:14px;font-style:italic;}
   .ep-list a{display:block;text-decoration:none;color:var(--ink);}
@@ -1048,8 +1064,32 @@ if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t)
 });})();</script>"""
 COPY_JS = "<script>\n(function(){\n  // 複製全文：純文字照舊，另附格式文字（標題、灰色區塊），貼到 Mac 備忘錄可用。\n  var b = document.getElementById('copyall'); if (!b) return;\n  b.addEventListener('click', function(e){\n    e.preventDefault();\n    var txt = document.getElementById('fulltxt').value;\n    var rich = document.getElementById('fullrich').innerHTML.replace(/<div><button[^>]*pcp[^>]*>[^<]*<\\/button><\\/div>/g, '');  // 備忘錄裡不要出現「複製這段」\n    var done = function(){ b.textContent = '已複製 ✓'; b.classList.add('done'); setTimeout(function(){ b.textContent = '複製全文'; b.classList.remove('done'); }, 1600); };\n    var set = false;\n    var onCopy = function(ev){ ev.clipboardData.setData('text/plain', txt); ev.clipboardData.setData('text/html', rich); ev.preventDefault(); set = true; };\n    document.addEventListener('copy', onCopy);\n    var ta = document.createElement('textarea');\n    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';\n    document.body.appendChild(ta); ta.select();\n    try { document.execCommand('copy'); } catch (err) {}\n    document.removeEventListener('copy', onCopy); document.body.removeChild(ta);\n    if (set) return done();\n    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ b.textContent = '請手動長按複製'; });\n    else b.textContent = '請手動長按複製';\n  });\n})();\n</script>\n"
 
+def alien_tpl_prompt(prefix, ep, n, spk, text):
+    """EP10 起的五行格式。人物、場景、機位沿用 seg_cast() 的定版文字，只重新分行。"""
+    ch, shot = seg_cast(ep, n, spk)
+    other = asker(ep) if spk == "彥彬" else "彥彬"
+    sec = EPS[ep][1][n - 1][0]
+    a, b = ALIEN_ACT[ep][n - 1]
+    body = ch[:ch.rindex(f"，{spk}看著{other}說話，")].replace("。，", "。")
+    k = body.index("彥彬｜")
+    place, people = body[:k].rstrip("，"), body[k:].rstrip("。").replace("表情好奇、友善", "神情以好奇、友善為底，依本段動作變化")
+    near = shot == "近景"
+    view = "近景（呈現人物的手與神情，拉近與觀眾的距離）" if near else "中景（交代人物與空間的關係）"
+    feet = "" if near else "兩人雙腳平貼地面、不懸空，"
+    return "\n".join([
+        f"{prefix}，本段約 {sec} 秒。",
+        f"【人物】畫面裡只有兩位，全片同一張臉、同一套衣服。{people}。",
+        f"【畫面】景別：{view}。{SETTING[ep]}。{place}。外星人固定在畫面左邊，彥彬固定在畫面右邊，全片不交換。{light(ep)}，紀錄片隨手拍風格。",
+        "【運鏡】固定鏡頭不移動，整段只有這一種運鏡。",
+        f"【動作】{a}；{b}。兩人身體朝向對方，全程坐在沙發椅上，{feet}體型大小不變。",
+        f"【台詞】只有{spk}開口說話，{other}閉口聆聽、嘴唇不動。{spk}用中文說：{quote(text)}",
+        "【聲音】只有人聲，聲音乾淨，沒有背景雜音，沒有背景音樂。",
+        "【禁止事項】不產生任何文字、字幕、水印；不多出人物、手指，也不多出動作裡沒寫到的道具；不變臉、不換衣服；沙發椅不消失、不變形；不加慢動作、不加轉場特效。",
+    ])
+
 def seg_prompt(prefix, ep, n, spk, text):
-    """一段的完整提示詞。EP09 起先寫清楚人物，再寫這一段兩個人各自的動作與神情（ALIEN_ACT），並指定只有說話的人開口。"""
+    """一段的完整提示詞。EP09 起先寫清楚人物，再寫這一段兩個人各自的動作與神情（ALIEN_ACT），並指定只有說話的人開口。EP10 起改用五行格式。"""
+    if alien_tpl(ep): return alien_tpl_prompt(prefix, ep, n, spk, text)
     ch, shot = seg_cast(ep, n, spk)
     tail = (f"{light(ep)}，紀錄片隨手拍風格，"
             "無字幕、無文字、無對白字幕、無水印，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
@@ -1080,6 +1120,9 @@ def alien_act_check():
             if alien_near(ep, n):
                 for w in ("腳", "膝蓋", "鞋"):
                     assert w not in a + b, f"{ep} 第 {n} 段是近景，只拍到腿上，動作不要寫「{w}」"
+            if alien_tpl(ep):
+                for w in ("懸空", "晃了晃小腳", "晃了晃雙腳", "小腳晃", "小腳跟著", "起身", "站起"):
+                    assert w not in a + b, f"{ep} 第 {n} 段要坐好、腳貼地，動作不要寫「{w}」"
             for w in ("咖啡", "杯", "桌", "呼吸", "一前一後"):
                 assert w not in a + b, f"{ep} 第 {n} 段動作出現「{w}」"
 
@@ -1155,6 +1198,11 @@ def full_script(ep, title, segs):
             L.append(("h3", f"{n}｜0:{start:02d}–0:{end:02d}（{sec} 秒）｜{shot}｜{prefix.split()[0]}"))
             L.append(("p", f"{spk}：{text}"))
             L.append(("code", prompt))
+    if alien_tpl(ep):
+        L.append(("h2", "產片後檢查"))
+        L.append(("p", "每段做好後逐項看，有一項不合格就只重做那一段。"))
+        for i, x in enumerate(ALIEN_CHECKLIST, 1):
+            L.append(("p", f"□ {i}. {x}"))
     L.append(("h2", "三、YouTube 發布內容"))
     L.append(("h3", "影片標題")); L.append(("code", yt_title))
     L.append(("h3", "影片說明")); L.append(("code", desc))
@@ -1255,6 +1303,9 @@ def ep_page(ep, title, segs):
             parts.append(f'<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}｜{prefix.split()[0]}</span></span></summary>'
                          f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>'
                          f'<pre class="prompt">{esc(prompt)}</pre></details>')
+    if alien_tpl(ep):
+        parts.append('<div class="sec">產片後檢查</div><div class="card"><div class="line">每段做好後逐項看，有一項不合格就只重做那一段。</div>' +
+                     "".join(f'<div class="line">□ {i}. {esc(x)}</div>' for i, x in enumerate(ALIEN_CHECKLIST, 1)) + '</div>')
     # 三、YouTube 發布內容
     parts.append('<div class="sec">三、YouTube 發布內容</div><div class="card">'
                  f'<div class="line"><b>影片標題</b></div><pre class="prompt">{esc(yt_title)}</pre>'
