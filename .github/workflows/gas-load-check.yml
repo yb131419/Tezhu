@@ -32,3 +32,5 @@ jobs:
         run: node tools/gas_load_check.js
       - name: 設定值分段存取測試
         run: node tools/test_props.js
+      - name: 發文、刪行程、日曆流程測試
+        run: node tools/test_flows.js
