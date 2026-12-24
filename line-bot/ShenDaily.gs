@@ -9,10 +9,8 @@ const SHEN_CARD_FOLDER = '每日回報圖卡';
 // 配色沿用小乖的象牙白香檳金（和試算報表、對話頁一致）
 const SC_ = { BG: '#F4EFE6', CARD: '#FBF8F2', BOX: '#FFFDF8', GOLD: '#C9A56A', GOLD_D: '#8E6D3A', FRAME: '#E3D3B0',
   INK: '#2A2118', SOFT: '#7A6A55', MUTE: '#9A8A70', RULE: '#E6DCC8', BRAND: '#A8834A' };
-const SC_NUMS = ['一', '二', '三', '四', '五', '六'];
 // 3:4 直式圖卡尺寸（PT）與版面常數
 const SC_PW = 900, SC_PH = 1200, SC_PAD = 72;
-const SC_BODY = 30, SC_MUTE = 26, SC_LABEL = 28;
 
 // 只需要執行一次（在編輯器選「shenDailyOn」按執行）：建立分頁與標題列，並設定每天 9:30 的時間觸發器
 function shenDailyOn() {
@@ -69,26 +67,6 @@ function shenChunks_(text, max) {
   return out;
 }
 
-// 把迭代摘要拆成幾列：開頭結論（lead）、①②… 各一列（num）、最後「不確定」一列（muted）
-function shenCardItems_(body) {
-  const s = String(body || '').replace(/\r/g, '').replace(/\n+/g, ' ').trim();
-  if (!s) return [];
-  const out = [];
-  // 只認最後一次出現的「不確定：」（句中的「仍不確定」不算）
-  const ui = Math.max(s.lastIndexOf('不確定：'), s.lastIndexOf('不確定:'));
-  const tail = ui >= 0 ? s.slice(ui).trim() : '';
-  const main = ui >= 0 ? s.slice(0, ui) : s;
-  const ci = main.search(/[①②③④⑤⑥⑦⑧⑨]/);
-  const lead = (ci >= 0 ? main.slice(0, ci) : main).replace(/(頻道)?改善建議[：:]?\s*$/, '').trim();
-  const rest = ci >= 0 ? main.slice(ci) : '';
-  if (lead) out.push({ num: '', text: lead, lead: true });
-  rest.split(/(?=[①②③④⑤⑥⑦⑧⑨])/).forEach(seg => {
-    const m = seg.match(/^([①②③④⑤⑥⑦⑧⑨])\s*([\s\S]*)$/);
-    if (m) out.push({ num: m[1], text: m[2].replace(/[；;]\s*$/, '').trim() });
-  });
-  if (tail) out.push({ num: '', text: tail, muted: true });
-  return out.length ? out : [{ num: '', text: s, lead: true }];
-}
 
 // 2026-12-06 使用者指示「每日回報也要把真誠同行納入進去」：摘要沒寫【真誠同行】時，從雲端硬碟待上傳資料夾
 // 與「頻道數據紀錄」整理上架狀態和影片數據。讀不到的部分略過，不影響神對話回報。
@@ -162,7 +140,9 @@ function threadsPatrolStatus_() {
     }
     const todo = String(r[9] || '').trim();
     out.push('限流：' + (r[7] || '未記錄') + inter + (todo && !/^無$/.test(todo) ? '｜待處理 ' + todo.replace(/\s+/g, ' ').slice(0, 30) : ''));
-    return { date: date, items: out };
+    const cnt = re => Number((String(r[6] || '').match(re) || [])[1] || 0);
+    return { date: date, items: out, patrol: cnt(/海巡\s*(\d+)/), own: cnt(/自己的串文\s*(\d+)/),
+      limited: /^是/.test(String(r[7] || '').trim()), todo: (todo.match(/D\d+/g) || []).length };
   } catch (e) {
     console.error('讀取 Threads 海巡回報失敗：' + e);
     return { date: '', items: ['讀不到 Threads 海巡回報：' + String(e && e.message || e).slice(0, 80)] };
@@ -203,21 +183,6 @@ function shenSummarySections_(body) {
   });
   return out;
 }
-// 建議區：用 ①②… 或 1. 2. 分點
-function shenNumItems_(text) {
-  const s = String(text || '').trim();
-  const marks = '①②③④⑤⑥⑦⑧⑨';
-  const norm = s.replace(/(^|\s)([1-9])[.、．]\s*/g, (all, sp, d) => sp + marks[Number(d) - 1]);
-  const ci = norm.search(/[①②③④⑤⑥⑦⑧⑨]/);
-  const out = [];
-  const lead = (ci >= 0 ? norm.slice(0, ci) : norm).trim();
-  if (lead) out.push({ num: '', text: lead });
-  if (ci >= 0) norm.slice(ci).split(/(?=[①②③④⑤⑥⑦⑧⑨])/).forEach(seg => {
-    const m = seg.match(/^([①②③④⑤⑥⑦⑧⑨])\s*([\s\S]*)$/);
-    if (m && m[2].trim()) out.push({ num: m[1], text: m[2].replace(/[；;]\s*$/, '').trim() });
-  });
-  return out;
-}
 // 最近 24 小時 GitHub 上 line-bot/ 的更動（含自動部署、修錯、新功能；不含自動產生的版本短碼提交）。連不上就回傳 null。
 function gasRecentChanges_(skipNums) {
   try {
@@ -253,12 +218,6 @@ function sysUpgradeChanges_() {
       .filter(Boolean);
     return { items: items, nums: nums };
   } catch (e) { console.error('系統升級查詢失敗：' + e); return null; }
-}
-
-// 把一段結論依句號拆成幾句，讓手機上一句一行好讀
-function scSentences_(t) {
-  // 句末標點後面接右引號、括號時不拆（例如「……？」）
-  return String(t).split(/(?<=[。！？])(?![」』）])/).map(x => x.trim()).filter(Boolean);
 }
 
 // 圖卡共用的版面外框：{ W, H, build(slideId) }，交給 layoutPng_ 畫成 PNG。
@@ -302,181 +261,283 @@ function shenCardPage_(W, H, draw) {
   return { W: W, H: H, build: build };
 }
 
-// 內文區塊的高度估算（CJK 約一字一個字級寬）；回傳行數
-function scLines_(text, size, width) {
-  const cpl = Math.max(6, Math.floor((width - 15) / size));   // 文字框左右各有約 7PT 內距，不扣掉會少算一行、跟下一列疊在一起
-  return String(text).split('\n').reduce((n, seg) => n + Math.max(1, Math.ceil(Array.from(seg).length / cpl)), 0);
-}
-
-// 把各區（今日重點／熱門歸納／頻道改善建議）攤平成一列列區塊，每個區塊帶高度
-function scBlocksFromSections_(sections) {
-  const blocks = [];
-  sections.forEach((sec, si) => {
-    sec.items.forEach((it, ii) => {
-      const size = it.muted ? SC_MUTE : SC_BODY;
-      const width = SC_PW - SC_PAD * 2 - (it.num ? 64 : 0);
-      const textH = scLines_(it.text, size, width) * Math.round(size * 1.5) + 10;
-      const head = ii === 0 ? 52 + (si > 0 ? 36 : 0) : 0;
-      blocks.push({ label: ii === 0 ? sec.label : null, icon: ii === 0 ? (sec.icon || '') : '', gap: ii === 0 && si > 0, num: it.num || '',
-        text: it.text, size: size, muted: !!it.muted, textH: textH, h: head + textH });
-    });
-  });
-  return blocks;
-}
-
-// 依高度把區塊分頁：第 1 頁有數字方塊（較高），之後每頁版面較寬
-function scPages_(stats, sections, dateLine) {
-  const blocks = scBlocksFromSections_(sections);
-  const pages = [];
-  let cur = [];
-  let used = 0;
-  const avail = p => SC_PH - 130 - (p === 0 && stats ? 600 : 300);
-  blocks.forEach(b => {
-    if (cur.length && used + b.h > avail(pages.length)) { pages.push(cur); cur = []; used = 0; }
-    cur.push(b);
-    used += b.h;
-  });
-  if (cur.length || !pages.length) pages.push(cur);
-  return pages.map((bl, i) => ({ blocks: bl, stats: i === 0 ? stats : null, index: i + 1, total: pages.length, dateLine: dateLine }));
-}
-
-// 一頁 3:4 圖卡：頂部品牌列＋標題＋日期；第 1 頁有三個數字方塊；內容依區分行排列；底部劇本網址
-function scPageLayout_(page) {
-  const W = SC_PW, H = SC_PH;
-  return shenCardPage_(W, H, d => {
-    const pg = page.total > 1 ? '　' + page.index + ' / ' + page.total : '';
-    d.text(40, 50, W - 80, 40, 'XIAOGUAI · 小乖每日回報' + pg, { font: 'Noto Sans TC', size: 26, bold: true, color: SC_.BRAND });
-    d.text(40, 100, W - 80, 110, '每日回報', { font: 'Noto Serif TC', size: 72, bold: true, color: SC_.INK, middle: true });
-    d.text(40, 212, W - 80, 50, page.dateLine, { font: 'Noto Sans TC', size: 30, color: SC_.SOFT });
-    d.rect(SC_PAD, 276, W - SC_PAD * 2, 1, SC_.GOLD, null);
-    let y = 306;
-    if (page.stats) {
-      const s = page.stats;
-      const cells = s.cells || [[s.subs, '訂閱數'], [s.avg, '最近影片平均觀看'], [s.pct, '平均看了']];
-      cells.forEach((c, i) => {
-        const x = SC_PAD + i * 258;
-        d.rect(x, 306, 240, 240, SC_.BOX, SC_.FRAME);
-        d.text(x, 336, 240, 110, c[0], { font: 'Noto Serif TC', size: 58, bold: true, color: SC_.INK, middle: true });
-        d.text(x + 8, 452, 224, 76, c[1], { font: 'Noto Sans TC', size: 26, color: SC_.SOFT });
-      });
-      y = 606;
-    }
-    page.blocks.forEach(b => {
-      if (b.gap) y += 36;
-      if (b.label) {
-        const lx = b.icon ? SC_PAD + 44 : SC_PAD;
-        if (b.icon) d.image(SC_PAD, y + 4, 36, 36, b.icon);
-        d.text(lx, y, W - lx - SC_PAD, 44, b.label, { font: 'Noto Sans TC', size: SC_LABEL, bold: true, color: SC_.BRAND, align: 'START' });
-        y += 52;
-      }
-      if (b.num) {
-        d.text(SC_PAD, y, 64, b.textH, b.num, { font: 'Noto Sans TC', size: b.size, bold: true, color: SC_.BRAND, align: 'START' });
-        d.text(SC_PAD + 64, y, W - SC_PAD * 2 - 64, b.textH, b.text, { font: 'Noto Sans TC', size: b.size, color: SC_.INK, align: 'START' });
-      } else {
-        d.text(SC_PAD, y, W - SC_PAD * 2, b.textH, b.text, { font: 'Noto Sans TC', size: b.size,
-          color: b.muted ? SC_.MUTE : SC_.INK, align: 'START' });
-      }
-      y += b.textH;
-    });
-    d.text(40, H - 110, W - 80, 40, '劇本網址　' + SHEN_PAGE_URL, { font: 'Noto Sans TC', size: 22, color: SC_.MUTE });
-  });
-}
 
 
-// ============ 全平台重點（2026-12-21 使用者確認）：YouTube、Instagram、Threads、Facebook、TikTok、小紅書 ============
-// 數字全部來自試算表與 YouTube 統計；讀不到的一律寫「讀不到」，不用假數字。發文數以「昨天」為準。
+
+
+// 平台標誌（2026-12-21 使用者確認）
 const PLAT_ICON_URL_ = 'https://raw.githubusercontent.com/yb131419/Tezhu/main/assets/soc-icons/';
 function platDay_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Taipei', 'yyyy-MM-dd');
   return String(v || '').slice(0, 10);
 }
-function platYesterday_() {
-  return Utilities.formatDate(new Date(Date.now() - 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
+
+// ============ 每日回報內容（2026-12-24 使用者確認）：成功／失敗／數據／要你處理，一句一行 ============
+// 只寫真的做了的事；沒做、查不到的整行拿掉。讀不到的來源寫進「失敗」，不會誤報成「今天沒有失敗」。
+// 統計時間：昨天 9:30 到今天 9:30，每天接著算，不重複也不漏。
+const RPT_EPS_ = 8;   // 各集觀看列最近幾集
+const RPT_PLATS_ = [['IG', 'ig'], ['Threads', 'th'], ['FB', 'fb']];
+function rptStamp_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
+  return String(v || '').trim().replace(/ (\d):/, ' 0$1:').slice(0, 16);
 }
-// 社群發佈紀錄：昨天各平台成功的則數（IG、Threads、FB）
-function platSocialCount_(day) {
-  const out = { IG: 0, Threads: 0, FB: 0, ok: false };
+function rptWindow_(today) {
+  const y = Utilities.formatDate(new Date(Date.parse(today + 'T12:00:00+08:00') - 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
+  return { from: y + ' 09:30', to: today + ' 09:30', day: y };
+}
+function rptEp_(name) { return (String(name || '').match(/EP\d+/i) || [''])[0].toUpperCase(); }
+function rptShow_(name) { return String(name || '').replace(/\.[A-Za-z0-9]{2,4}$/, '').trim(); }
+// 平台回傳的英文錯誤改成看得懂的一句話
+function rptWhy_(t) {
+  const s = String(t || '').replace(/^失敗[：:]\s*/, '').replace(/（會自動再試）/, '').trim();
+  if (/金鑰|權杖|token|OAuth/i.test(s)) return '金鑰過期';
+  if (/unknown|unexpected|retry your request/i.test(s)) return '平台暫時出錯';
+  const a = Array.from(s.split(/[。\n]/)[0]);
+  return a.length ? (a.length > 30 ? a.slice(0, 29).join('') + '…' : a.join('')) : '平台沒有說明原因';
+}
+
+// 社群發佈紀錄：同一支影片在同一平台只看最後結果（重試後成功就算成功）
+function rptSocial_(win) {
+  const out = { posts: [], fail: [], err: false };
   try {
     const sh = ss_().getSheetByName('社群發佈紀錄');
-    if (sh && sh.getLastRow() >= 2) {
-      sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(r => {
-        if (platDay_(r[0]) !== day || String(r[4]).indexOf('成功') !== 0) return;
-        const p = String(r[1]);
-        if (out[p] != null) out[p]++;
-      });
-    }
-    out.ok = true;
-  } catch (e) { console.error('社群發佈紀錄讀取失敗：' + e); }
+    if (!sh || sh.getLastRow() < 2) return out;
+    const n = Math.min(400, sh.getLastRow() - 1), last = {};
+    sh.getRange(sh.getLastRow() - n + 1, 1, n, 5).getValues().forEach(r => {
+      const at = rptStamp_(r[0]), p = String(r[1]), t = String(r[4]);
+      if (at < win.from || at >= win.to || !RPT_PLATS_.some(a => a[0] === p) || !/^(成功|失敗)/.test(t)) return;
+      last[p + '|' + r[2]] = { p: p, name: rptShow_(r[2]), t: t };
+    });
+    Object.keys(last).map(k => last[k]).forEach(x => {
+      if (x.t.indexOf('成功') === 0) out.posts.push(x);
+      else out.fail.push({ p: x.p, text: x.p + ' 發文失敗（' + x.name + '），原因：' + rptWhy_(x.t) + (/會自動再試/.test(x.t) ? '，正在自動再試' : ''), key: rptWhy_(x.t) === '金鑰過期' });
+    });
+  } catch (e) { console.error('社群發佈紀錄讀取失敗：' + e); out.err = true; }
   return out;
 }
-// TikTok、小紅書由小莫排定公開（2026-12-22 起）：從小莫的回報整理昨天到現在的結果（SOC_LOG，MuseWatch 寫入）
-function platMuseLines_(p) {
+// TikTok、小紅書由小莫發：只算有寫集數的回報（同一集看最後結果，已發布優先於已排定）；YouTube 上傳失敗也記在這裡
+function rptMuse_(win) {
+  const out = { tk: { pub: [], sched: [], fail: [] }, xhs: { pub: [], sched: [], fail: [] }, yt: { fail: [] }, err: false };
   let log = [];
-  try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { return ['讀不到']; }
-  const from = Date.parse(platYesterday_() + 'T00:00:00+08:00');
-  const last = {};   // 同一件只看最後一次的結果
-  log.filter(x => x.p === p && x.t >= from).forEach(x => { last[x.name] = x; });
-  const n = s => Object.keys(last).filter(k => last[k].s === s).length;
-  const parts = [[n('ok'), '完成 '], [n('wait'), '待小莫處理 '], [n('fail'), '沒成功 ']].filter(x => x[0]).map(x => x[1] + x[0] + ' 則');
-  return [parts.length ? '昨天到現在：' + parts.join('、') : '昨天到現在沒有小莫的回報'];
+  try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { out.err = true; return out; }
+  const from = Date.parse(win.from.replace(' ', 'T') + ':00+08:00'), to = Date.parse(win.to.replace(' ', 'T') + ':00+08:00');
+  const last = {};
+  log.filter(x => out[x.p] && x.t >= from && x.t < to && x.s !== 'wait').forEach(x => {
+    const ep = rptEp_(x.name), k = x.p + '|' + (ep || x.name);
+    if (x.p === 'yt' ? x.s !== 'fail' : !ep) return;
+    if (last[k] && last[k].kind === 'pub') return;
+    last[k] = { p: x.p, ep: ep, name: rptShow_(x.name), info: x.info || '', kind: x.s === 'fail' ? 'fail' : /已發布/.test(x.info) ? 'pub' : 'sched' };
+  });
+  Object.keys(last).forEach(k => out[last[k].p][last[k].kind].push(last[k]));
+  return out;
 }
-// 頻道數據紀錄：挑一支「上架至少一天」的最新影片（不用舊集數的固定值）
-function platRepVideo_(day) {
-  try {
-    const sh = ss_().getSheetByName('頻道數據紀錄');
-    if (!sh || sh.getLastRow() < 2) return null;
-    const rows = sh.getRange(Math.max(2, sh.getLastRow() - 400), 1, Math.min(401, sh.getLastRow() - 1), 9).getValues();
-    let pick = null;
-    rows.forEach(r => {
-      const at = r[3] instanceof Date ? Utilities.formatDate(r[3], 'Asia/Taipei', 'yyyy-MM-dd HH:mm') : String(r[3] || '');
-      const pub = at.slice(0, 10);
-      if (!r[2] || !pub || pub >= day) return;   // 上架未滿一天就跳過
-      if (pick && at < pick.at) return;   // 每批紀錄是新的影片排前面，要比上架時間，不能直接拿最後一列（會變成最舊的那支）
-      pick = { at: at, title: String(r[2]).split('#')[0].trim(), views: r[4], pct: r[8] };   // 同一支影片取最後一次紀錄
-    });
-    return pick;
-  } catch (e) { console.error('頻道數據紀錄讀取失敗：' + e); return null; }
+// 頻道數據紀錄：最新一批和前一天那批比，算出訂閱、總觀看、各集增加多少
+function rptChannel_() {
+  const sh = ss_().getSheetByName('頻道數據紀錄');
+  if (!sh || sh.getLastRow() < 2) return null;
+  const n = Math.min(400, sh.getLastRow() - 1);
+  const rows = sh.getRange(sh.getLastRow() - n + 1, 1, n, 11).getValues().map(r => ({ at: rptStamp_(r[0]), id: String(r[1]), title: String(r[2]), pub: rptStamp_(r[3]), views: Number(r[4]), subs: r[9], total: r[10] }));
+  const at = rows[rows.length - 1].at, day = at.slice(0, 10), cur = rows.filter(r => r.at === at);
+  const old = rows.filter(r => r.at.slice(0, 10) < day), prevAt = old.length ? old[old.length - 1].at : '';
+  const prev = {}; old.filter(r => r.at === prevAt).forEach(r => { prev[r.id] = r; });
+  const p0 = old.length ? old[old.length - 1] : null;
+  const num = v => v === '' || v == null || isNaN(Number(v)) ? null : Number(v);
+  const diff = (a, b) => a == null || b == null ? null : a - b;
+  return { day: day, prevAt: prevAt || '9999', subs: num(cur[0].subs), total: num(cur[0].total), dSubs: p0 ? diff(num(cur[0].subs), num(p0.subs)) : null, dTotal: p0 ? diff(num(cur[0].total), num(p0.total)) : null,
+    eps: cur.slice().sort((a, b) => a.pub < b.pub ? 1 : -1).map(r => ({ title: r.title, pub: r.pub, views: r.views, d: prev[r.id] ? r.views - prev[r.id].views : null })) };
 }
-// YouTube 自動更新結果縮成圖卡上的一行（有失敗原因時接在後面）；沒有執行就回傳空字串
-function platYtNote_(ytNote) {
-  const a = Array.from(String(ytNote || '').replace(/^📺\s*YouTube\s*/, '').split('\n').map(x => x.trim()).filter(Boolean).join('；'));
-  return a.length > 90 ? a.slice(0, 89).join('') + '…' : a.join('');
+// 「EP08｜外星人問我記不記仇 #真誠同行」→「真誠同行 EP08　外星人問我記不記仇」
+function rptEpName_(title) {
+  const t = String(title), zc = /真誠同行/.test(t), m = t.split('#')[0].replace(/^(與神對話|真誠同行)\s*/, '').split('｜');
+  const a = Array.from((m[1] || '').trim());
+  return (zc ? '真誠同行 ' : '') + m[0].trim() + (a.length ? '　' + (a.length > 12 ? a.slice(0, 11).join('') + '…' : a.join('')) : '');
 }
-function platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote) {
-  const day = platYesterday_();
-  const n = platSocialCount_(day);
-  const rep = platRepVideo_(day);
-  const pick = l => (sections.find(s => s.label === l) || { items: [] }).items;
-  const line = t => ({ num: '・', text: t });
-  const short = t => { const a = Array.from(String(t).replace(/\s*\(#\d+\)$/, '')); return a.length > 45 ? a.slice(0, 44).join('') + '…' : a.join(''); };
-  const yt = rep
-    ? '最近影片 ' + String(rep.title).slice(0, 18) + '：觀看 ' + (rep.views != null ? rep.views : '讀不到') + '，平均看了 ' + (rep.pct != null && rep.pct !== '' ? Math.round(Number(rep.pct)) + '%' : '還沒有數據')
-    : '最近影片數據：讀不到';
-  const soc = k => !n.ok ? '讀不到' : '昨日發文成功 ' + n[k] + ' 則';
-  const out = [
-    { label: 'YouTube', icon: PLAT_ICON_URL_ + 'yt.png', items: [yt, platYtNote_(ytNote)].filter(Boolean).map(line) },
-    { label: 'Instagram', icon: PLAT_ICON_URL_ + 'ig.png', items: [line(soc('IG'))] },
-    { label: 'Threads', icon: PLAT_ICON_URL_ + 'th.png', items: [line(soc('Threads'))].concat(((tpStatus && tpStatus.items) || []).slice(0, 1).map(line)) },
-    { label: 'Facebook 粉專', icon: PLAT_ICON_URL_ + 'fb.png', items: [line(soc('FB'))] },
-    { label: 'TikTok', icon: PLAT_ICON_URL_ + 'tk.png', items: platMuseLines_('tk').map(line) },
-    { label: '小紅書', icon: PLAT_ICON_URL_ + 'xhs.png', items: platMuseLines_('xhs').map(line) },
-    { label: '真誠同行', items: (zcStatus || []).slice(0, 2).map(line) },
-    { label: '劇本', items: pick('劇本').slice(0, 2) },
-    { label: 'GAS 更新', items: (gasChanges === null ? ['查不到 GitHub 的更動紀錄'] : gasChanges.length ? gasChanges.map(short) : ['沒有更動']).slice(0, 2).map(line) },
-    { label: '系統升級', items: (sysUp === null ? ['查不到 GitHub 的升級紀錄'] : sysUp.items.length ? sysUp.items.map(short) : ['沒有升級']).slice(0, 2).map(line) },
-  ];
-  return out.filter(sec => sec.items.length);
+// 劇本摘要裡真的有改的句子（每句只留第一段，沒改、不用改的不列）
+function rptChanged_(text, pre) {
+  return String(text || '').split(/[。；\n]/).map(x => x.replace(/^[\s・•\-\d.、]+/, '').split('，')[0].trim())
+    .filter(x => /改成|改了|改好|新增|補到|補好|換成|寫好|修好|更新/.test(x) && !/沒|未|不用|還/.test(x))
+    .map(x => (pre && x.indexOf(pre) < 0 ? pre + ' ' : '') + x);
 }
-function platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote) {
-  const n = platSocialCount_(platYesterday_());
-  const stats = {
-    cells: [
-      [chanSt && chanSt.subs ? chanSt.subs : '讀不到', 'YouTube 訂閱'],
-      [chanSt && chanSt.views && chanSt.views !== '—' ? chanSt.views : '讀不到', 'YouTube 總觀看'],
-      [n.ok ? String(n.IG + n.Threads + n.FB) : '讀不到', '昨日發文成功'],
-    ],
+function rptShort_(t) {
+  const s = String(t || '').replace(/\s*\(#\d+\)\s*$/, '').replace(/。$/, '').trim();
+  return Array.from(s).length > 18 ? s.split(/[：；，、]/)[0] : s;   // 前面加「小乖更新：」後剛好一行
+}
+// 今天沒排到影片、雲端也沒有待上傳的系列（和傍晚的缺片提醒同一套判斷）
+function rptGaps_(today) {
+  const slots = ytScheduledSlots_(), stock = scStock_();
+  return [['真誠同行', '真誠同行'], ['神對話', '與神對話']].filter(x => {
+    const h = YT_UP_CATS_[x[0]].hour, s = stock[x[0]];
+    return s && s.ep && !s.wait && !slots.some(a => a.day === today && a.hour >= h && a.hour < h + 3);
+  }).map(x => x[1] + ' EP' + ('0' + (stock[x[0]].ep + 1)).slice(-Math.max(2, String(stock[x[0]].ep + 1).length)));
+}
+
+// 昨天上架的每一集：系列、集數、標題、上到哪些平台（同一集合成一筆，照 YouTube → 小紅書 排）
+function rptPosts_(win, soc, muse, ch) {
+  const zc = t => /真誠同行/.test(t) ? '真誠同行' : '與神對話';
+  const eps = ch ? ch.eps : [], out = [];
+  const put = (series, ep, raw, plat) => {
+    // 小莫的回報只有集數：先對這次已知的集數，再對頻道上最新的同號集數
+    if (ep && !series) series = (out.find(x => x.ep === ep) || {}).series || (v => v ? zc(v.title) : '')(eps.find(v => rptEp_(v.title) === ep));
+    const key = ep ? series + ' ' + ep : raw;
+    let it = out.find(x => x.key === key);
+    if (!it) {
+      const v = ep && eps.find(v => rptEp_(v.title) === ep && zc(v.title) === series), t = v ? (v.title.split('#')[0].split('｜')[1] || '').trim() : '';
+      out.push(it = { key: key, ep: ep, series: series, name: key.trim() + (t ? '｜' + t : ''), plats: [] });
+    }
+    if (it.plats.indexOf(plat) < 0) it.plats.push(plat);
   };
-  return { stats: stats, sections: platSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote) };
+  eps.filter(x => x.pub >= win.from && x.pub < win.to).forEach(x => put(rptEp_(x.title) ? zc(x.title) : '', rptEp_(x.title), rptShow_(x.title.split('#')[0]), 'YouTube'));
+  RPT_PLATS_.forEach(p => soc.posts.filter(x => x.p === p[0]).forEach(x => put(rptEp_(x.name) ? zc(x.name) : '', rptEp_(x.name), x.name, x.p)));
+  muse.tk.pub.forEach(x => put(/真誠/.test(x.name) ? '真誠同行' : '', x.ep, x.name, 'TikTok'));
+  muse.xhs.pub.forEach(x => put(/真誠/.test(x.name) ? '真誠同行' : '', x.ep, x.name, '小紅書'));
+  return out;
+}
+
+function rptData_(o) {
+  const win = rptWindow_(o.today), ok = [], fail = [], todo = [];
+  const icon = p => PLAT_ICON_URL_ + p + '.png';
+  const soc = rptSocial_(win), muse = rptMuse_(win), tp = o.tp || {};
+  let ch = null;
+  try { ch = rptChannel_(); } catch (e) { console.error('頻道數據紀錄讀取失敗：' + e); }
+
+  // 成功：先列上架了哪一集、上到哪些平台，再列調整了什麼
+  rptPosts_(win, soc, muse, ch).forEach(x => ok.push({ text: '上架 ' + x.name, sub: x.plats.join('、'), strong: true }));
+  if (tp.date === o.today && tp.own) ok.push({ icon: icon('th'), text: 'Threads 自己的串文 ' + tp.own + ' 篇' });
+  if (tp.date === o.today && tp.patrol) ok.push({ icon: icon('th'), text: 'Threads 回覆別人 ' + tp.patrol + ' 則' });
+  [['TikTok ', 'tk'], ['小紅書', 'xhs']].forEach(x => {
+    const m = muse[x[1]];
+    if (!m.pub.length && m.sched.length) ok.push({ icon: icon(x[1]), text: x[0] + '排好 ' + m.sched.map(f => f.ep).join('、') + '，時間到自動發' });
+    m.fail.forEach(f => fail.push({ icon: icon(x[1]), text: x[0] + '發文失敗（' + f.ep + '），原因：' + (/^沒成功$|^$/.test(f.info) ? '小莫沒發成功' : rptWhy_(f.info)) }));
+  });
+  const yt = String(o.ytNote || ''), cnt = k => Number((yt.match(new RegExp(k + ' (\\d+) 支')) || [])[1] || 0);
+  // 第二行是集數清單「EP54（說明、標記）」，直接寫改了哪一集；有失敗時清單分不出哪支成功，改寫支數
+  const upd = ['標題', '說明', '標記'].filter(k => cnt(k)).map(k => k + '更新 ' + cnt(k) + ' 支'), eps = (/沒改成功/.test(yt) ? '' : yt.split('\n')[1] || '').match(/[^、（）]+（[^）]+）/g) || [];
+  if (upd.length) ok.push({ icon: icon('yt'), text: 'YouTube ' + (eps.length ? '改好 ' + eps.slice(0, 2).join('、') + (eps.length > 2 ? ' 等 ' + eps.length + ' 支' : '') : upd.join('、')) });
+  const secs = (o.bodies || []).reduce((a, b) => a.concat(shenSummarySections_(b) || []), []);
+  const of = re => secs.filter(x => re.test(x.label)).map(x => x.raw).join('\n');
+  rptChanged_(of(/劇本/)).concat(rptChanged_(of(/真誠同行/), '真誠同行')).slice(0, 4).forEach(t => ok.push({ text: t }));
+  // 小乖自己的更新：摘要的白話句子優先，沒寫才用 GitHub 的標題；最多三行
+  const gasTxt = of(/GAS/i).split(/[。\n]/).map(x => x.trim()).filter(x => x && !/沒有更動|沒有更新/.test(x));
+  gasTxt.length || (o.gasChanges || []).forEach(x => gasTxt.push(x));
+  ((o.sysUp && o.sysUp.items) || []).forEach(x => gasTxt.push(x));
+  gasTxt.slice(0, 3).forEach(t => ok.push({ text: '小乖更新：' + rptShort_(t) }));
+  if (gasTxt.length > 3) ok.push({ text: '小乖另外更新 ' + (gasTxt.length - 3) + ' 項' });
+
+  // 失敗
+  soc.fail.forEach(f => fail.push({ icon: icon(RPT_PLATS_.find(x => x[0] === f.p)[1]), text: f.text }));
+  muse.yt.fail.forEach(f => fail.push({ icon: icon('yt'), text: 'YouTube 上傳失敗（' + f.name + '），原因：' + rptWhy_(f.info) }));
+  const bad = yt.split('\n').find(l => /^沒改成功/.test(l));
+  if (bad) fail.push({ icon: icon('yt'), text: 'YouTube 有影片沒改成功，原因：' + rptWhy_(bad.replace(/^沒改成功[的：:]*/, '')) });
+  else if (/沒有完成/.test(yt)) fail.push({ icon: icon('yt'), text: 'YouTube 自動更新沒完成，原因：' + rptWhy_(yt.split('：').slice(1).join('：')) });
+  if (tp.date === o.today && tp.limited) fail.push({ icon: icon('th'), text: 'Threads 海巡被限流，先停下來' });
+  if (soc.err || muse.err) fail.push({ text: '讀不到發文紀錄，昨天發了幾則還不確定' });
+  if (!ch) fail.push({ text: '讀不到頻道數據' });
+  else if (ch.day !== o.today) fail.push({ text: '今天的頻道數據沒更新，先放 ' + ch.day.slice(5).replace('-', '/') + ' 的' });
+  if (!o.scriptReady) fail.push({ text: '劇本摘要還沒寫好，會放進下一次回報' });
+
+  // 要你處理
+  soc.fail.filter(f => f.key).map(f => f.p).filter((p, i, a) => a.indexOf(p) === i).forEach(p => todo.push({ text: '重新產生 ' + p + ' 金鑰，才能繼續自動發文' }));
+  try { rptGaps_(o.today).forEach(t => todo.push({ text: t + ' 的影片要放進雲端' })); }
+  catch (e) { console.error('缺片查詢失敗：' + e); fail.push({ text: '查不到今天的影片有沒有排好' }); }
+  if (tp.date === o.today && tp.todo) todo.push({ text: 'Threads 有 ' + tp.todo + ' 則回覆等你按確認' });
+  if (typeof ynParts_ === 'function') ynParts_().forEach(n => {
+    const r = ynLoad_(n);
+    if (r && r.vid && !r.pub && Date.now() - (r.up || 0) < 3 * 86400000) todo.push({ text: ynName_(n) + '已上傳，等你決定要不要公開' });
+  });
+  if (o.gasNote) todo.push({ text: '小乖有程式要手動貼上，連結在下面的訊息' });
+  of(/要你處理|待處理/).split(/[。\n]/).map(x => x.replace(/^[\s・•\-\d.、]+/, '').trim()).filter(x => x && !/^(無|沒有|不用處理)$/.test(x))
+    .filter(x => { const e = rptEp_(x); return !e || !todo.some(t => rptEp_(t.text) === e && /真誠同行/.test(t.text) === /真誠同行/.test(x)); })
+    .forEach(x => todo.push({ text: x }));
+  return { ok: ok, fail: fail, ch: ch, todo: todo };
+}
+function rptNum_(n) { return n == null ? '讀不到' : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function rptDiff_(d) { return d == null ? '' : d > 0 ? '+' + rptNum_(d) : d < 0 ? '−' + rptNum_(-d) : ''; }
+
+// 四個分類的列；圖卡和純文字備援共用，內容才會一致
+function rptSections_(r) {
+  const ch = r.ch, rows = [];
+  rows.push({ text: '訂閱', val: rptNum_(ch && ch.subs), diff: ch ? rptDiff_(ch.dSubs) : '', big: true });
+  rows.push({ text: '總觀看', val: rptNum_(ch && ch.total), diff: ch ? rptDiff_(ch.dTotal) : '', big: true });
+  if (ch) ch.eps.slice(0, RPT_EPS_).forEach(x => rows.push({ text: rptEpName_(x.title), val: rptNum_(x.views), diff: x.d == null ? (x.pub >= ch.prevAt ? '新上架' : '') : rptDiff_(x.d) }));
+  return [
+    { key: 'ok', emoji: '✅', label: '成功', color: '#4F7350', rows: r.ok.length ? r.ok : [{ text: '昨天到今早沒有新的發文或調整' }] },
+    { key: 'fail', emoji: '❌', label: '失敗', color: '#9C4A3A', rows: r.fail.length ? r.fail : [{ text: '今天沒有失敗' }] },
+    { key: 'data', emoji: '📊', label: '數據', color: '#A8834A', rows: rows },
+    { key: 'todo', emoji: '✋', label: '要你處理', color: '#2A2118', rows: r.todo.length ? r.todo : [{ text: '不用處理' }] },
+  ];
+}
+function rptText_(r) {
+  return rptSections_(r).map(s => s.emoji + ' ' + s.label + '\n' + s.rows.map(x => '・' + x.text + (x.sub ? '\n　' + x.sub : '') + (x.val ? '：' + x.val + (x.diff ? '（' + x.diff + '）' : '') : '')).join('\n')).join('\n\n');
+}
+
+// 分頁：一個分類放得進新的一頁就不拆開；真的太長才接到下一頁
+const RPT_TOP1_ = 370, RPT_TOP_ = 246, RPT_END_ = 1116, RPT_HEAD_ = 58, RPT_GAP_ = 26;
+// 一行放得下幾個字：英文、數字約 0.6 個中文字寬，全部當中文算會多留一行空白
+function rptRowH_(x) {
+  if (x.val) return x.big ? 60 : 46;
+  const w = Array.from(x.text).reduce((n, c) => n + (c === ' ' ? 0.25 : /[!-~]/.test(c) ? 0.6 : 1), 0) * 30;
+  return Math.ceil(w / (SC_PW - SC_PAD * 2 - 50 - 24)) * 42 + (x.sub ? 46 : 4);
+}
+function rptPages_(r, dateLine) {
+  const secs = rptSections_(r), pages = [];
+  let y = 0, cur = null;
+  const open = () => { cur = { blocks: [], index: pages.length + 1 }; pages.push(cur); y = cur.index === 1 ? RPT_TOP1_ : RPT_TOP_; };
+  open();
+  secs.forEach(s => {
+    const all = RPT_HEAD_ + s.rows.reduce((n, x) => n + rptRowH_(x), 0), gap = () => cur.blocks.length ? RPT_GAP_ : 0;
+    if (y + gap() + all > RPT_END_ && cur.blocks.length && (all <= RPT_END_ - RPT_TOP_ || y + gap() + RPT_HEAD_ + 100 > RPT_END_)) open();
+    y += gap();
+    const head = more => { cur.blocks.push({ head: s, more: more, y: y }); y += RPT_HEAD_; };
+    head(false);
+    s.rows.forEach(x => {
+      const h = rptRowH_(x);
+      if (y + h > RPT_END_) { open(); head(true); }
+      cur.blocks.push({ row: x, y: y, h: h, color: s.color });
+      y += h;
+    });
+  });
+  const count = { ok: r.ok.length, fail: r.fail.length, todo: r.todo.length };
+  pages.forEach(p => { p.total = pages.length; p.dateLine = dateLine; p.count = p.index === 1 ? count : null; });
+  return pages;
+}
+function rptPageLayout_(page) {
+  const W = SC_PW, H = SC_PH, IN = W - SC_PAD * 2, SANS = 'Noto Sans TC', SERIF = 'Noto Serif TC';
+  return shenCardPage_(W, H, d => {
+    d.text(40, 42, W - 80, 38, 'XIAOGUAI · 小乖' + (page.total > 1 ? '　' + page.index + ' / ' + page.total : ''), { font: SANS, size: 22, bold: true, color: SC_.BRAND });
+    d.text(40, 80, W - 80, 86, '每日回報', { font: SERIF, size: 58, bold: true, color: SC_.INK, middle: true });
+    d.text(40, 166, W - 80, 44, page.dateLine, { font: SANS, size: 26, color: SC_.SOFT });
+    d.rect(SC_PAD, 222, IN, 1, SC_.GOLD, null);
+    if (page.count) {
+      const w = (IN - 32) / 3;
+      [[page.count.ok, '成功', '#4F7350'], [page.count.fail, '失敗', '#9C4A3A'], [page.count.todo, '要你處理', '#2A2118']].forEach((c, i) => {
+        const x = SC_PAD + i * (w + 16);
+        d.rect(x, 240, w, 108, SC_.BOX, SC_.FRAME);
+        d.text(x, 240, w, 70, String(c[0]), { font: SERIF, size: 48, bold: true, color: c[0] ? c[2] : SC_.MUTE, middle: true });
+        d.text(x, 304, w, 40, c[1], { font: SANS, size: 24, color: SC_.SOFT });
+      });
+    }
+    page.blocks.forEach(b => {
+      if (b.head) {
+        d.image(SC_PAD, b.y + 6, 42, 42, PLAT_ICON_URL_ + 'rp-' + b.head.key + '.png');
+        d.text(SC_PAD + 50, b.y, IN - 50, 54, b.head.label + (b.more ? '（續）' : ''), { font: SERIF, size: 36, bold: true, color: b.head.color, align: 'START', middle: true });
+        return;
+      }
+      const r = b.row;
+      if (r.val) {
+        const size = r.big ? 34 : 28;
+        d.text(SC_PAD, b.y, 500, b.h, r.text, { font: SANS, size: r.big ? 30 : 26, color: SC_.INK, align: 'START', middle: true });
+        d.text(SC_PAD + 490, b.y, 150, b.h, r.val, { font: SERIF, size: size, bold: true, color: SC_.INK, align: 'END', middle: true });
+        if (r.diff) d.text(SC_PAD + 636, b.y, 120, b.h, r.diff, { font: SANS, size: 22, color: SC_.GOLD_D, align: 'START', middle: true });
+        d.rect(SC_PAD + 6, b.y + b.h - 1, IN - 6, 1, SC_.RULE, null);
+        return;
+      }
+      if (r.icon) d.image(SC_PAD + 6, b.y + 7, 32, 32, r.icon);
+      else d.rect(SC_PAD + 18, b.y + 18, 9, 9, b.color, null);
+      d.text(SC_PAD + 50, b.y - 4, IN - 50, b.h, r.text, { font: SANS, size: 30, bold: !!r.strong, color: SC_.INK, align: 'START' });
+      if (r.sub) d.text(SC_PAD + 50, b.y + b.h - 50, IN - 50, 44, r.sub, { font: SANS, size: 26, color: SC_.SOFT, align: 'START' });
+    });
+    if (page.index === page.total) d.text(40, H - 82, W - 80, 38, '劇本網址　' + SHEN_PAGE_URL, { font: SANS, size: 20, color: SC_.MUTE });
+  });
 }
 
 // 把圖卡存進雲端硬碟、設成知道連結的人都能看（LINE 用的圖片網址）
@@ -488,19 +549,6 @@ function shenCardUrl_(png) {
   return 'https://lh3.googleusercontent.com/d/' + file.getId();
 }
 
-// 每日回報要帶上「劇本關鍵字」分頁的前幾名（最新一次搜尋字詞，依觀看次數排序）；沒有資料就回傳空字串
-function shenKeywordLine_() {
-  const kw = ss_().getSheetByName(CHAN_KEYWORD_SHEET);
-  if (!kw || kw.getLastRow() < 2) return '';
-  const rows = kw.getRange(2, 1, kw.getLastRow() - 1, 3).getValues()
-    .filter(r => String(r[1] || '').trim())
-    .sort((a, b) => Number(b[2]) - Number(a[2]))
-    .slice(0, 5);
-  if (!rows.length) return '';
-  const t0 = rows[0][0];
-  const when = t0 instanceof Date ? Utilities.formatDate(t0, 'Asia/Taipei', 'yyyy-MM-dd') : String(t0 || '').trim();
-  return '劇本關鍵字（' + when + '）：' + rows.map(r => String(r[1]).trim() + ' ' + Number(r[2]) + ' 次').join('、');
-}
 
 // 推送失敗：不寫推送時間，把原因寫進「推送錯誤」欄，之後手動再執行就會重試
 function shenPushFail_(sh, pending, stamp, reason) {
@@ -596,7 +644,6 @@ function shenDailyRun_(resend) {
   const stamp = () => Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
   const cm = JSON.parse(prop_('CHAN_DAILY_MSG') || 'null');
   const chanText = !resend && cm && cm.d === today ? cm.t : '';
-  const chanSt = !resend && cm && cm.d === today ? cm.st : null;
   const sh = ss_().getSheetByName(SHEN_DAILY_SHEET);
   const pending = [];
   if (sh && sh.getLastRow() >= 2) {
@@ -610,12 +657,11 @@ function shenDailyRun_(resend) {
   // 2026-12-22 修正：缺當天摘要也照送已有的分類，並在「劇本」標明還沒好（不再默默不送）
   const scriptReady = pending.some(p => platDay_(p.date) === today);
   let pageCount = 0;
-  const kwLine = shenKeywordLine_();
   // 每日迭代後自動套用 YouTube 標題、說明、標記（2026-11-27）：計畫表以 GitHub 上的 shen-plans.json 為準，
   // 原內容備份在「標題更改紀錄」分頁；只在排程時執行，手動重送不改。
-  let ytNote = '';
+  let ytNote = '', ytFull = '';
   if (!resend && typeof titleAutoApply_ === 'function') {
-    try { ytNote = ytShort_(titleAutoApply_().text); }
+    try { ytFull = titleAutoApply_().text; ytNote = ytShort_(ytFull); }
     catch (e) { ytNote = '📺 YouTube 自動更新沒有完成：' + String(e && e.message || e).slice(0, 80); }
     console.log(ytNote);
   }
@@ -623,24 +669,10 @@ function shenDailyRun_(resend) {
   const gasNote = gasUpdateNote_();
   const sysUp = sysUpgradeChanges_();
   const gasChanges = gasRecentChanges_(sysUp ? sysUp.nums : null);
-  const zcStatus = zhenchenStatus_();
   const tpStatus = threadsPatrolStatus_();
-  const museStatus = museStatusLines_();   // 2026-12-19：小莫（原 Muse）交接狀態，來自雲端硬碟「Muse交接」
-  tpStatus.items = tpStatus.items.concat(thDailyStatusLines_());   // 2026-12-15：每晚 19:00 原創串也放進 Threads 分類
   threadsPatrolEnsureTrigger_();
-  const parts = [];
-  if (chanText) parts.push(chanText);
-  pending.forEach(p => parts.push('🌿 與神對話每日迭代（' + p.date + '）\n\n' + p.body + '\n\n📜 劇本網址：' + p.url));
-  if (kwLine) parts.push('🔎 ' + kwLine);
-  if (ytNote) parts.push(ytNote);
-  if (!pending.some(p => /【GAS/i.test(p.body))) parts.push('🛠 GAS 更新（最近 24 小時）\n' + (gasChanges === null ? '查不到 GitHub 的更動紀錄。'
-    : gasChanges.length ? gasChanges.map(x => '・' + x).join('\n') : '沒有更動。'));
-  if (!pending.some(p => /【系統升級/.test(p.body))) parts.push('⬆️ 系統升級（最近 24 小時）\n' + (sysUp === null ? '查不到 GitHub 的升級紀錄。'
-    : sysUp.items.length ? sysUp.items.map(x => '・' + x).join('\n') : '沒有升級。'));
-  if (!pending.some(p => /【真誠同行/.test(p.body)) && zcStatus.length) parts.push('🤝 真誠同行\n' + zcStatus.map(x => '・' + x).join('\n'));
-  if (!pending.some(p => /【Threads/.test(p.body)) && tpStatus.items.length) parts.push('🧵 Threads 海巡／發文\n' + tpStatus.items.map(x => '・' + x).join('\n'));
-  if (gasNote) parts.push(gasNote);
-  const msg = parts.join('\n\n━━━━━━━━\n\n') + '\n\n' + verTag_();
+  const rpt = rptData_({ today: today, bodies: pending.map(p => p.body), scriptReady: scriptReady, ytNote: ytFull || ytNote, tp: tpStatus, gasNote: gasNote, gasChanges: gasChanges, sysUp: sysUp });
+  const msg = rptText_(rpt) + '\n\n📜 劇本網址：' + SHEN_PAGE_URL + (gasNote ? '\n\n' + gasNote : '') + '\n\n' + verTag_();
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   const tgOn = !!(tgOwner && prop_('TELEGRAM_BOT_TOKEN'));
   console.log('推送目標：LINE ' + (owner ? '已設定' : '未設定（OWNER_USER_ID 空白）') + '，Telegram ' + (tgOn ? '已設定' : '未設定（TG_OWNER_CHAT_ID 或 TELEGRAM_BOT_TOKEN 空白）'));
@@ -664,58 +696,9 @@ function shenDailyRun_(resend) {
   if (!goTg) tgOk = true;
   const lineWord = !owner ? '未啟用' : lineFull ? '額度用完，改走 Telegram' : '成功';
   try {
-    // 把摘要拆成幾區：劇本、數據、熱門歸納（劇本關鍵字）、GAS 更新、頻道改善建議（①–⑨）；「不確定」的內容不上圖卡
-    const byLabel = {};
-    const add = (label, list) => { if (list && list.length) byLabel[label] = (byLabel[label] || []).concat(list); };
-    // 2026-12-11 使用者指示「每日回報訊息太長，改成簡易回報重點式，細節不用」：每個分類最多 2 行、每行約 45 字
-    const clip = (t, n) => { const a = Array.from(String(t).replace(/\s+/g, ' ').trim()); n = n || 45; return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); };
-    const bullets = text => scSentences_(text).slice(0, 2).map(x => ({ num: '・', text: clip(x) }));
-    const legacy = [];
-    pending.forEach(p => {
-      const ss = shenSummarySections_(p.body);
-      if (!ss) { shenCardItems_(p.body).forEach(it => legacy.push(it)); return; }
-      ss.forEach(x => {
-        if (/建議/.test(x.label)) add('頻道改善建議', shenNumItems_(x.raw || x.text).filter(it => it.num).map(it => ({ num: it.num, text: clip(scSentences_(String(it.text).split('\n')[0])[0] || it.text) })));
-        else if (/GAS/i.test(x.label)) add('GAS 更新', bullets(x.text));
-        else if (/升級/.test(x.label)) add('系統升級', bullets(x.text));
-        else if (/真誠同行/.test(x.label)) add('真誠同行', bullets(x.text));
-        else if (/Threads|海巡/.test(x.label)) add('Threads 海巡／發文', bullets(x.text));
-        else add(x.label, bullets(x.text));
-      });
-    });
-    const leads = legacy.filter(it => it.lead);
-    const kw = legacy.filter(it => it.muted && String(it.text).indexOf('劇本關鍵字') === 0);
-    add('今日重點', leads.reduce((a, it) => a.concat(bullets(it.text)), []));
-    add('頻道改善建議', legacy.filter(it => it.num).map(it => ({ num: it.num, text: it.text })));
-    const kwText = kw.length ? String(kw[0].text) : kwLine;
-    if (kwText) add('熱門歸納', [{ num: '・', text: clip('搜尋字詞：' + kwText.replace(/^劇本關鍵字[^：]*：/, '').split('、').map(x => x.trim()).filter(Boolean).slice(0, 3).join('、')) }]);
-    // GAS 更新：摘要沒寫就從 GitHub 查最近 24 小時 line-bot/ 的更動；有檔案要手動貼上時加一行提醒
-    if (!byLabel['GAS 更新']) add('GAS 更新', gasChanges === null ? [{ num: '・', text: '查不到 GitHub 的更動紀錄。' }]
-      : gasChanges.length ? gasChanges.map(x => ({ num: '・', text: clip(x.replace(/\s*\(#\d+\)$/, '')) })) : [{ num: '・', text: '沒有更動' }]);
-    if (gasNote) byLabel['GAS 更新'].unshift({ num: '・', text: '有 GS 檔要手動貼上，見下方文字訊息' });
-    // 系統升級（2026-12-17）：摘要沒寫就列最近 24 小時合併、掛「系統升級」標籤的 PR
-    if (!byLabel['系統升級']) add('系統升級', sysUp === null ? [{ num: '・', text: '查不到 GitHub 的升級紀錄。' }]
-      : sysUp.items.length ? sysUp.items.map(x => ({ num: '・', text: clip(x.replace(/\s*\(#\d+\)$/, '')) })) : [{ num: '・', text: '沒有升級' }]);
-    // 真誠同行（2026-12-06）：摘要沒寫就用 zhenchenStatus_() 的上架狀態與數據
-    if (!byLabel['真誠同行'] && zcStatus.length) add('真誠同行', zcStatus.map(x => ({ num: '・', text: clip(x, 60) })));
-    // Threads 海巡（2026-12-10）：摘要沒寫就讀海巡資料庫「每日回報」最後一列
-    if (!byLabel['Threads 海巡／發文'] && tpStatus.items.length) add('Threads 海巡／發文', tpStatus.items.map(x => ({ num: '・', text: x })));
-    if (!byLabel['小莫任務'] && museStatus.length) add('小莫任務', museStatus);
-    // 2026-12-20：小莫回報一天一次，併入每日回報（不再每則推圖卡）
-    const museRep = museDailyLines_();
-    if (museRep.length) add('小莫回報', museRep);
-    // 2026-12-20：數據區第一行放每天實際的頻道總觀看（與 EP 數據並列）
-    if (chanSt && chanSt.views && chanSt.views !== '—') byLabel['數據'] = [{ num: '・', text: '頻道總觀看 ' + chanSt.views + ' 次' }].concat(byLabel['數據'] || []);
-    if (!byLabel['劇本'] && !scriptReady) add('劇本', [{ num: '・', text: '今天的劇本摘要還沒好，會放進下一次的每日回報' }]);
-    const ORDER = ['今日重點', '劇本', '數據', '熱門歸納', '真誠同行', 'Threads 海巡／發文', '小莫任務', '小莫回報', 'GAS 更新', '系統升級', '頻道改善建議'];
-    Object.keys(byLabel).forEach(l => { byLabel[l] = byLabel[l].slice(0, 2); });
-    const labels = Object.keys(byLabel).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
-    const sections = labels.map(l => ({ label: l, items: byLabel[l] }));
-    if (!labels.some(l => l !== 'GAS 更新' && l !== '系統升級' && l !== '真誠同行' && l !== 'Threads 海巡／發文' && l !== '小莫任務' && l !== '小莫回報')) sections.unshift({ label: '今日重點', items: [{ text: '今天還沒有新的與神對話迭代建議。' }] });
-    const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日') + ' ・ 每日回報';
-    const plat = platformSections_(chanSt, sections, tpStatus, zcStatus, museStatus, sysUp, gasChanges, ytNote);
-    const pages = scPages_(plat.stats, plat.sections, dateLine);
-    const pngs = pages.map((p, i) => layoutPng_(scPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
+    const dateLine = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy 年 M 月 d 日');
+    const pages = rptPages_(rpt, dateLine);
+    const pngs = pages.map((p, i) => layoutPng_(rptPageLayout_(p), '每日回報_' + today + '_' + (i + 1) + '.png')).filter(Boolean);
     console.log('圖卡：' + pngs.length + ' / ' + pages.length + ' 頁產生成功');
     pageCount = pngs.length;
     if (pngs.length === pages.length) {
@@ -839,43 +822,6 @@ const GAS_REPO_ = 'yb131419/Tezhu';
 // 小莫（原 Muse）任務狀態（2026-12-19）：讀雲端硬碟「Muse交接（任務單與回報）」的三個子資料夾。
 // 任務單/ 每個檔一件任務；有「驗收」檔就看最後一次寫的是「通過」或「退回」；只有「回報」沒有驗收＝待驗收；都沒有＝新任務。
 const MUSE_HANDOFF_FOLDER_ID_ = '1QTvuoCKHLFKtc2uiMbmSKruvD9JMa60M';
-function museStatusLines_() {
-  try {
-    const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
-    const listOf_ = name => {
-      const it = root.getFoldersByName(name);
-      if (!it.hasNext()) return [];
-      const out = [];
-      const fi = it.next().getFiles();
-      while (fi.hasNext()) { const f = fi.next(); out.push({ base: f.getName().replace(/\.md$/i, '').replace(/_(回報|驗收)$/, ''), file: f }); }
-      return out;
-    };
-    const tasks = listOf_('任務單'), reps = listOf_('回報'), accs = listOf_('驗收');
-    const repSet = new Set(reps.map(r => r.base));
-    const accResult = {};
-    accs.forEach(a => {
-      const txt = a.file.getBlob().getDataAsString('UTF-8');
-      accResult[a.base] = txt.lastIndexOf('通過') > txt.lastIndexOf('退回') ? '已完成' : '退回';
-    });
-    const st = { 新任務: [], 待驗收: [], 已完成: [], 退回: [] };
-    tasks.forEach(t => {
-      const r = accResult[t.base];
-      if (r === '已完成') st.已完成.push(t.base);
-      else if (r === '退回') st.退回.push(t.base);
-      else if (repSet.has(t.base)) st.待驗收.push(t.base);
-      else st.新任務.push(t.base);
-    });
-    if (!tasks.length) return [];
-    const clip_ = t => { const a = Array.from(String(t)); return a.length > 45 ? a.slice(0, 44).join('') + '…' : a.join(''); };
-    const lines = [{ num: '・', text: `新任務 ${st.新任務.length}｜待驗收 ${st.待驗收.length}｜已完成 ${st.已完成.length}｜退回 ${st.退回.length}` }];
-    const open = [].concat(st.退回.map(x => '退回：' + x), st.待驗收.map(x => '待驗收：' + x), st.新任務.map(x => '新任務：' + x));
-    if (open.length) lines.push({ num: '・', text: clip_(open[0]) });
-    return lines;
-  } catch (e) {
-    console.error('小莫任務狀態讀取失敗：' + e);
-    return [{ num: '・', text: '查不到小莫的交接資料夾。' }];
-  }
-}
 
 function gasFiles_() {
   return [
@@ -912,4 +858,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '8a0e8c6'; }
+function gasStampShenDaily_() { return '795eb5e'; }

@@ -63,24 +63,6 @@ function museLinkMsg_(items, total) {
   return head + '\n\n' + body + '\n\n📄 檔案：\n' + names + more + '\n\n完整內容請到小乖主頁「📥 小莫回報」看：\n' + TALK_PAGE + '\n\n需要驗收時，把檔名告訴小乖。';
 }
 
-// 2026-12-20 每日回報用：過去 24 小時小莫交來的回報（檔名），併入 9:30 每日回報，一天一次
-function museDailyLines_() {
-  try {
-    const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
-    if (!it.hasNext()) return [];
-    const since = Date.now() - 24 * 3600 * 1000;
-    const names = [];
-    const fi = it.next().getFiles();
-    while (fi.hasNext()) { const f = fi.next(); if (f.getLastUpdated().getTime() > since) names.push(f.getName()); }
-    if (!names.length) return [];
-    const clip_ = t => { const a = Array.from(String(t)); return a.length > 30 ? a.slice(0, 29).join('') + '…' : a.join(''); };
-    return [{ num: '・', text: '過去 24 小時小莫交來 ' + names.length + ' 件：' + names.slice(0, 3).map(clip_).join('、') + (names.length > 3 ? ' 等' : '') }];
-  } catch (e) {
-    console.error('小莫回報每日摘要失敗：' + e);
-    return [];
-  }
-}
-
 // 2026-12-20 去重用：記下已推送的「檔名|內容雜湊」，只留最近 80 筆（指令碼屬性上限約 9KB）
 function museKey_(f) {
   let h = '';
