@@ -60,53 +60,6 @@
   button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
   textarea,input,select{font-family:inherit;}
 
-  /* ---------- Header ---------- */
-  .topbar{
-    position:sticky;top:0;z-index:50;
-    background:linear-gradient(168deg,#2E2415 0%,#1E1A14 78%);color:#fff;
-    padding:20px 20px 21px;
-    border-radius:0 0 28px 28px;
-    box-shadow:0 10px 30px rgba(30,25,18,.22);
-  }
-  .topbar::after{
-    content:"";position:absolute;left:20px;right:20px;bottom:0;height:1px;
-    background:linear-gradient(90deg,transparent,rgba(217,184,115,.55) 18%,rgba(217,184,115,.55) 82%,transparent);
-  }
-  .topbar .row{display:flex;align-items:center;gap:12px;position:relative;}
-  .brand-tag{
-    font-size:11px;letter-spacing:4px;color:var(--gold-soft);
-    text-transform:uppercase;font-weight:700;
-    display:flex;align-items:center;gap:7px;
-  }
-  .brand-tag::before{content:"";width:14px;height:1px;background:var(--gold-soft);display:inline-block;}
-  .title-edit{
-    flex:1;font-size:24px;font-weight:800;letter-spacing:.5px;
-    background:transparent;border:none;color:#fff;outline:none;
-    border-bottom:1.5px dashed transparent;padding:3px 0;min-width:0;
-  }
-  .title-edit:focus{border-bottom-color:var(--gold-soft);}
-  .gear,.hdr-toggle{
-    width:46px;height:46px;border-radius:14px;flex:0 0 auto;
-    background:rgba(255,255,255,.1);display:grid;place-items:center;color:#fff;
-    transition:background .15s,transform .1s,box-shadow .15s;
-    border:1px solid rgba(217,184,115,.22);
-  }
-  .gear svg,.hdr-toggle svg{width:22px;height:22px;display:block;}
-  .gear:active,.hdr-toggle:active{background:rgba(217,184,115,.22);transform:scale(.93);box-shadow:0 0 0 3px var(--gold-wash);}
-  .chev-ic{transition:transform .2s;}
-  .topbar.min .chev-ic{transform:rotate(180deg);}
-  .topbar.min{padding:8px 16px;border-radius:0 0 18px 18px;}
-  .topbar.min .brand-tag,.topbar.min .status-line,.topbar.min .title-edit{display:none;}
-  .topbar.min .row{margin-top:0!important;justify-content:flex-end;gap:8px;}
-  .topbar.min .mini-title{display:block;}
-  .mini-title{display:none;flex:1;font-size:15px;font-weight:800;color:#fff;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .status-line{
-    margin-top:13px;font-size:12.5px;color:rgba(255,255,255,.68);
-    display:flex;align-items:center;gap:7px;
-    background:rgba(255,255,255,.06);padding:10px 13px;border-radius:13px;
-    border:1px solid rgba(255,255,255,.07);
-  }
   .dot{width:8px;height:8px;border-radius:50%;background:#E0613B;flex:0 0 auto;}
   .dot.on{background:#4ED9A0;box-shadow:0 0 0 3px rgba(78,217,160,.2);animation:pulse 2.6s ease-in-out infinite;}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(78,217,160,.2);}50%{box-shadow:0 0 0 6px rgba(78,217,160,.08);}}
@@ -166,7 +119,7 @@
   .t-row:last-child{border-bottom:none;}
   .t-pin{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
   .t-time{font-size:12px;font-weight:800;color:var(--ink-faint);min-width:44px;}
-  .t-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .t-text{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.5;overflow-wrap:anywhere;}
   .t-empty{font-size:13px;color:var(--ink-faint);padding:16px 4px;text-align:center;}
 
   /* ---------- 功能入口 ---------- */
@@ -258,7 +211,7 @@
 
   /* ---------- 對話 ---------- */
   /* 聊天視窗：全螢幕版面 */
-  body.chat-mode .topbar{display:none;}
+  body.chat-mode .ham-fix,body.chat-mode .nav-menu{display:none;}
   body.chat-mode .app{max-width:760px;padding-bottom:0;}
   /* 對話頁鋪滿可見畫面：用 fixed 貼齊上下，輸入列一定貼齊底部導覽列（LINE／Safari 不留空白） */
   body.chat-mode #view-chat.active{position:fixed;top:0;right:0;bottom:0;left:0;height:auto;min-height:0;max-height:none;margin:0 auto;max-width:760px;width:100%;overflow:hidden;}
@@ -392,19 +345,6 @@
   }
   ::selection{background:rgba(176,141,87,.28);}
 
-  /* 頂欄：霧面黑曜石 + 金色細線 */
-  .topbar{background:rgba(255,253,248,.9);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);
-    border-radius:0 0 26px 26px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6);padding:18px 20px 18px;}
-  .topbar::after{left:28px;right:28px;background:linear-gradient(90deg,transparent,rgba(220,195,148,.7),transparent);}
-  .brand-tag{font-family:var(--num);font-size:12px;letter-spacing:6px;font-weight:600;color:var(--gold-deep);}
-  .brand-tag::before{width:22px;background:linear-gradient(90deg,transparent,var(--gold-soft));}
-  .title-edit,.mini-title{font-family:var(--serif);font-weight:700;letter-spacing:3px;}
-  .title-edit{font-size:26px;background:none;color:var(--ink);caret-color:var(--gold-deep);}
-  .mini-title{color:var(--ink);}
-  .gear,.hdr-toggle{background:rgba(255,255,255,.7);border:1px solid rgba(176,141,87,.34);border-radius:50%;color:var(--gold-deep);width:44px;height:44px;}
-  .gear svg,.hdr-toggle svg{width:20px;height:20px;}
-  .status-line{background:transparent;border:none;border-top:1px solid rgba(176,141,87,.2);border-radius:0;padding:12px 2px 0;
-    color:var(--ink-soft);font-size:12px;letter-spacing:.6px;}
   .dot.on{background:#C9A56A;box-shadow:0 0 0 3px rgba(201,165,106,.2);animation:goldpulse 2.8s ease-in-out infinite;}
   @keyframes goldpulse{0%,100%{box-shadow:0 0 0 3px rgba(201,165,106,.22);}50%{box-shadow:0 0 0 7px rgba(201,165,106,.05);}}
 
@@ -502,7 +442,7 @@
   .save-main{background:var(--onyx);color:var(--gold-soft);font-family:var(--serif);letter-spacing:4px;border:1px solid rgba(220,195,148,.35);}
   .toast{background:rgba(18,16,13,.94);color:#F3EEE5;border:1px solid rgba(220,195,148,.35);letter-spacing:.5px;}
   .build-tag{font-family:var(--num);letter-spacing:3px;color:var(--ink-faint);}
-  .t-time,.count,.le-no,.build-tag,.brand-tag{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1;}
+  .t-time,.count,.le-no,.build-tag{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1;}
 
   :root{--up:#2F7D57;--dn:#B4513A;}
   html[data-theme=dark]{--up:#6FD3A0;--dn:#F08E7A;}
@@ -517,13 +457,7 @@
     --shadow:0 1px 0 rgba(255,255,255,.03) inset, 0 14px 34px -16px rgba(0,0,0,.8);}
   html[data-theme=dark] body{background:
       radial-gradient(ellipse 120% 55% at 50% -10%, rgba(201,165,106,.16), transparent 60%), var(--paper);}
-  html[data-theme=dark] .topbar{background:rgba(10,9,7,.88);border-bottom:1px solid rgba(220,195,148,.14);}
   html[data-theme=dark] .hero{background:linear-gradient(160deg,#211D17 0%,#14110E 70%);}
-  html[data-theme=dark] .brand-tag{color:var(--gold-soft);}
-  html[data-theme=dark] .mini-title{color:#fff;}
-  html[data-theme=dark] .title-edit{background:var(--champagne);-webkit-background-clip:text;background-clip:text;color:transparent;}
-  html[data-theme=dark] .gear,html[data-theme=dark] .hdr-toggle{background:rgba(255,255,255,.04);border-color:rgba(220,195,148,.28);color:var(--gold-soft);}
-  html[data-theme=dark] .status-line{border-top-color:rgba(220,195,148,.12);color:rgba(243,238,229,.6);}
   html[data-theme=dark] .hero{border-color:rgba(220,195,148,.28);}
   html[data-theme=dark] .hero::after{border-color:rgba(220,195,148,.12);}
   html[data-theme=dark] .hero-hi{background:var(--champagne);-webkit-background-clip:text;background-clip:text;color:transparent;}
@@ -543,6 +477,47 @@
   html[data-theme=dark] .tag.hot{background:rgba(224,97,59,.2);color:#F0A285;}
   html[data-theme=dark] .lightbox{background:rgba(0,0,0,.92);}
 
+  /* ---------- 固定漢堡選單（2026-12-25 取代頂部橫條；位置在問候卡右上角，捲動時不動） ---------- */
+  :root{--ham-top:calc(env(safe-area-inset-top,0px) + 34px);--ham-right:max(32px,calc(50vw - 218px));}
+  .ham-fix{position:fixed;top:var(--ham-top);right:var(--ham-right);z-index:61;width:48px;height:48px;border-radius:50%;padding:0;
+    display:grid;place-items:center;color:var(--gold-deep);background:#FFFDF8;border:1px solid rgba(154,116,64,.42);
+    box-shadow:0 10px 24px -10px rgba(60,44,20,.45);transition:transform .12s;-webkit-tap-highlight-color:transparent;}
+  .ham-fix:active{transform:scale(.94);}
+  .ham-fix i{grid-area:1/1;width:18px;height:1.8px;border-radius:2px;background:currentColor;transition:transform .22s var(--ease-out),opacity .15s;}
+  .ham-fix i:nth-child(1){transform:translateY(-6px);} .ham-fix i:nth-child(3){transform:translateY(6px);}
+  .ham-fix[aria-expanded=true] i:nth-child(1){transform:rotate(45deg);}
+  .ham-fix[aria-expanded=true] i:nth-child(2){opacity:0;}
+  .ham-fix[aria-expanded=true] i:nth-child(3){transform:rotate(-45deg);}
+  .nav-menu{position:fixed;inset:0;z-index:60;background:rgba(20,16,10,.42);}
+  .nav-menu[hidden]{display:none;}
+  .nav-panel{position:absolute;top:calc(var(--ham-top) - 14px);right:calc(var(--ham-right) - 14px);width:min(336px,calc(100vw - 36px));
+    max-height:calc(100dvh - var(--ham-top) - 10px);overflow-y:auto;overscroll-behavior:contain;border-radius:28px;padding:20px 20px 14px;
+    background:var(--paper-2);border:1px solid rgba(154,116,64,.3);box-shadow:0 34px 70px -24px rgba(20,16,10,.6);
+    transform-origin:calc(100% - 38px) 38px;animation:navopen .2s var(--ease-out);}
+  @keyframes navopen{from{opacity:0;transform:scale(.94);}to{opacity:1;transform:none;}}
+  .nav-name{display:block;margin-right:58px;}
+  .nav-name span{display:block;font-size:13px;color:var(--ink-soft);}
+  .title-edit{width:100%;min-width:0;padding:2px 0 6px;font-family:var(--serif);font-size:21px;font-weight:700;letter-spacing:1px;
+    color:var(--ink);background:none;border:0;border-bottom:1px dashed rgba(154,116,64,.5);border-radius:0;outline:none;caret-color:var(--gold-deep);}
+  .title-edit:focus{border-bottom:1px solid var(--gold-deep);}
+  .nav-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:14px 0 8px;}
+  .nav-grid>*{display:flex;align-items:center;min-height:48px;padding:0 2px;font-size:16px;font-weight:600;color:var(--ink);text-align:left;text-decoration:none;border-bottom:1px solid var(--line);}
+  .nav-grid>[aria-current=page]{color:var(--gold-deep);}
+  .nav-grid>[aria-current=page]::after{content:"";width:6px;height:6px;margin-left:8px;border-radius:50%;background:var(--gold);}
+  .nav-grid>*:active,.nav-set button:active{background:rgba(201,165,106,.16);}
+  .nav-set{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
+  .nav-set button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:24px;border:1px solid rgba(154,116,64,.4);color:var(--gold-deep);font-size:15px;font-weight:600;}
+  .nav-set svg{width:19px;height:19px;flex:none;}
+  .status-line{display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:13px;line-height:1.55;color:var(--ink-soft);}
+  .status-line .dot{margin-top:6px;}
+  .ham-fix:focus-visible,.nav-menu :is(a,button):focus-visible{outline:2px solid var(--gold-deep);outline-offset:2px;}
+  .hero-hi{padding-right:56px;}
+  .view>.ws-head,.view>.off-top,#view-pdf>.pl-top.pl-top,#view-muse>.mz-top.mz-top{padding-right:70px;min-height:62px;}
+  html[data-theme=dark] .ham-fix{background:#1E1A14;color:var(--gold-soft);border-color:rgba(220,195,148,.42);box-shadow:0 10px 24px -8px #000;}
+  html[data-theme=dark] .nav-menu{background:rgba(0,0,0,.6);}
+  html[data-theme=dark] .nav-panel{background:#1B1712;border-color:rgba(220,195,148,.26);}
+  html[data-theme=dark] :is(.nav-set button,.nav-grid>[aria-current=page]){color:var(--gold-soft);}
+  @media (prefers-reduced-motion:reduce){.nav-panel{animation:none;}.ham-fix,.ham-fix i{transition:none;}}
 </style>
 
 <style id="talk-chat-css">
@@ -1071,26 +1046,31 @@ html:not([data-theme=dark]) #ytm .ytm-box{background:#FFFDF8;color:#3b2a20;borde
 <body>
 <div class="app">
 
-  <header class="topbar min" id="topbar">
-    <div class="brand-tag">私人助理 · ASSISTANT</div>
-    <div class="row" style="margin-top:4px;">
-      <span class="mini-title" id="miniTitle">小乖</span>
-      <input id="titleInput" class="title-edit" value="小乖" maxlength="20" spellcheck="false">
-      <button class="hdr-toggle" onclick="toggleHeader()" aria-label="收合標題">
-        <svg class="chev-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
-      </button>
-      <button class="gear" id="themeBtn" onclick="toggleTheme()" aria-label="切換白色／黑色">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
-      </button>
-      <button class="gear" onclick="openView('settings')" aria-label="設定">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-      </button>
-    </div>
-    <div class="status-line">
-      <span class="dot" id="keyDot"></span>
-      <span id="keyStatus">尚未連接 — 請到設定填入小乖網址與同步密碼</span>
-    </div>
-  </header>
+  <!-- 固定漢堡選單：頁面、名字、深淺色、設定與連線狀態都收在這裡 -->
+  <button class="ham-fix" id="navBtn" type="button" aria-label="打開選單" aria-expanded="false" aria-controls="navMenu" onclick="navToggle()"><i></i><i></i><i></i></button>
+  <div class="nav-menu" id="navMenu" hidden>
+    <nav class="nav-panel" aria-label="小乖選單">
+      <label class="nav-name"><span>助理名字</span><input id="titleInput" class="title-edit" value="小乖" maxlength="20" spellcheck="false"></label>
+      <div class="nav-grid">
+        <button type="button" data-v="home">主頁</button>
+        <button type="button" data-v="chat">和小乖聊聊</button>
+        <button type="button" data-v="todos">待辦清單</button>
+        <button type="button" data-v="schedule">行程表</button>
+        <button type="button" data-v="reminders">提醒</button>
+        <button type="button" data-v="notes">筆記</button>
+        <button type="button" data-v="muse">小莫回報</button>
+        <button type="button" data-v="pdf">PDF總整理</button>
+        <button type="button" data-v="office">辦公室</button>
+        <a href="ShenScripts.html">劇本</a>
+        <a href="https://claude.ai/artifact/PVQkHDTM9uXHmAZMMsgiGf" target="_blank" rel="noopener noreferrer">進度看板</a>
+      </div>
+      <div class="nav-set">
+        <button id="themeBtn" type="button" onclick="toggleTheme()"></button>
+        <button type="button" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>設定</button>
+      </div>
+      <div class="status-line"><span class="dot" id="keyDot"></span><span id="keyStatus">尚未連接，請到設定填入小乖網址與同步密碼</span></div>
+    </nav>
+  </div>
 
   <!-- HOME -->
   <section id="view-home" class="view active">
@@ -2002,13 +1982,24 @@ function openView(v){
   ({home:renderHome, todos:renderTodos, schedule:renderEvents, reminders:renderReminders,
     notes:renderNotes, chat:()=>{}, settings:fillSettings, office:()=>renderOffice() /* 定義在後面的 script，網址帶 #muse 直接開頁時還沒載入 */, muse:renderMuse, pdf:renderPdfLib})[v]?.();
 }
-function toggleHeader(){ document.getElementById("topbar").classList.toggle("min"); }
+function navToggle(open){
+  const m=document.getElementById("navMenu"), b=document.getElementById("navBtn");
+  open = open===undefined ? m.hidden : open;
+  if(open){ const cur=document.querySelector(".view.active"); m.querySelectorAll("[data-v]").forEach(x=>{ if(cur&&cur.id==="view-"+x.dataset.v) x.setAttribute("aria-current","page"); else x.removeAttribute("aria-current"); }); }
+  else if(document.activeElement===document.getElementById("titleInput")) document.activeElement.blur();   // 先存好改到一半的名字
+  m.hidden=!open; b.setAttribute("aria-expanded",open); b.setAttribute("aria-label",open?"關閉選單":"打開選單");
+}
+document.getElementById("navMenu").addEventListener("click",e=>{
+  const x=e.target.closest("[data-v],a"); if(e.target.id==="navMenu"||x) navToggle(false);
+  if(x&&x.dataset.v) openView(x.dataset.v);
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!document.getElementById("navMenu").hidden){ navToggle(false); document.getElementById("navBtn").focus(); } });
 // 2026-12-20：LINE／Telegram 快速回覆的「📥 小莫」打開主頁時，直接進「小莫回報」
 // 白色／黑色系列：記在這支手機，小乖主頁和對話頁共用
 const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
 const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
 function paintTheme(){ const d=document.documentElement.dataset.theme==="dark";
-  document.getElementById("themeBtn").innerHTML=d?SUN:MOON;
+  document.getElementById("themeBtn").innerHTML=d?SUN+"換成白色":MOON+"換成黑色";
   document.querySelector('meta[name=theme-color]').content=d?"#0A0907":"#12100D"; }
 function toggleTheme(){ const d=document.documentElement.dataset.theme!=="dark";
   if(d) document.documentElement.dataset.theme="dark"; else delete document.documentElement.dataset.theme;
@@ -2020,7 +2011,6 @@ paintTheme();
 function renderHeader(){
   const ti=document.getElementById("titleInput");
   if(document.activeElement!==ti) ti.value=state.title;   // 正在改名字時，自動同步不要把打到一半的字蓋掉
-  document.getElementById("miniTitle").textContent=state.title;
   document.title="私人助理"+state.title;
   const on=syncOn();
   // 連續兩次連不上才提示，免得偶爾斷一下就跳警告
@@ -2028,7 +2018,7 @@ function renderHeader(){
   document.getElementById("keyDot").classList.toggle("on",on&&!bad);
   const pwBad=/密碼/.test(state.syncErr||"");
   const badTxt=pwBad?"同步密碼不對，請重新輸入":"暫時連不上小乖雲端。新的內容先存在這支手機，連上後自動補上";
-  // 標題列平常是收起來的，所以首頁另外放一條看得到的提示
+  // 連線狀態收在漢堡選單裡，所以首頁另外放一條看得到的提示
   const sn=document.getElementById("syncNote"), sb=sn.querySelector("button");
   if(sn.hidden===!!bad || (bad && sn.firstElementChild.textContent!==badTxt)){
     sn.hidden=!bad; sn.firstElementChild.textContent=bad?badTxt:"";
@@ -2037,7 +2027,7 @@ function renderHeader(){
   document.getElementById("keyStatus").textContent = bad ? badTxt
     : on
     ? `已連接小乖雲端 · ${state.title}隨時待命`
-    : "尚未連接 — 請到設定填入小乖網址與同步密碼";
+    : "尚未連接，請到設定填入小乖網址與同步密碼";
 }
 document.getElementById("titleInput").addEventListener("change",e=>{
   state.title=(e.target.value||"").trim()||"小乖"; save(); renderHeader(); renderHome();
