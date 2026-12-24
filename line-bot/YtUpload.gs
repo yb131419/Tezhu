@@ -648,23 +648,35 @@ function ytPut_(st, range, bytes) {
   } catch (e) { return { code: 0, err: netSafe_(e && e.message || e).slice(0, 160) }; }
 }
 
-// 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間），每天每個時段只排一支。
+// 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間；試行期間看 YT_HOUR_TRIAL_），每天每個時段只排一支。
 // 截止時間（2026-12-09 使用者指示）：影片放進雲端硬碟的時間（refMs，Drive 建立時間）在時段後 30 分鐘內
 // （中午最晚 12:30、晚上最晚 21:30）仍算當天；當天時段已過但還在截止前，就排在最快 15 分鐘後公開。
 // 過了截止、或當天已有影片，才往後找第一個空的日子。refMs 沒有時用現在時間。
 const YT_SLOT_CUTOFF_MIN_ = 30;
 const YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;   // 來得及當天的影片，時段過了最多再晚 3 小時公開；更晚就排下一個時段（不會半夜公開）
+// 2026-12-25 彥彬卡片「EP59 起試 18:00 兩週」：12/28～1/10 與神對話改 18:00 公開（18:30 前放進雲端都算當天），1/11 起自動回到 21:00。
+// 真誠同行 12:00 不受影響。試完由彥彬決定，要延長或固定就改這一行。
+const YT_HOUR_TRIAL_ = { base: 21, hour: 18, from: '2026-12-28', to: '2027-01-10' };
+// 某一天（yyyy-MM-dd）實際的公開時段：hour 是系列平常的時段
+function ytHourOn_(hour, day) {
+  const t = YT_HOUR_TRIAL_;
+  return hour === t.base && day >= t.from && day <= t.to ? t.hour : hour;
+}
+// 那一天的時段是不是已經有影片；晚了一點才公開的（例如 21:45）也算。試行期間原本排在 21:00 的也算，不會同一天排兩支
+function ytSlotTaken_(slots, hour, day) {
+  const h = ytHourOn_(hour, day);
+  return slots.some(x => x.day === day && x.hour >= h && x.hour < hour + 3);
+}
 function ytNextSlot_(hour, extraDays, refMs) {
   const tz = 'Asia/Taipei';
-  const hh = ('0' + hour).slice(-2);
-  // 晚了一點才公開的（例如 21:45）也算占用當天這個時段
-  const taken = ytScheduledSlots_().filter(x => x.hour >= hour && x.hour < hour + 3).map(x => x.day).concat(extraDays || []);
+  const slots = ytScheduledSlots_(), extra = extraDays || [];
   const nowMs = Date.now();
   const ref = refMs || nowMs;
   const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後（以現在時間計）
   for (let i = 0; i < 60; i++) {
     const day = Utilities.formatDate(new Date(nowMs + i * 864e5), tz, 'yyyy-MM-dd');
-    if (taken.indexOf(day) >= 0) continue;
+    if (extra.indexOf(day) >= 0 || ytSlotTaken_(slots, hour, day)) continue;
+    const hh = ('0' + ytHourOn_(hour, day)).slice(-2);
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
     if (slotMs >= nowMs + minLead) {
       if (i === 0 || ref <= slotMs + YT_SLOT_CUTOFF_MIN_ * 60000) return day + 'T' + hh + ':00:00+08:00';
@@ -1630,7 +1642,7 @@ function ytScheduleExisting() {
     if (ur.getResponseCode() !== 200) lines.push('❌ EP' + t.ep + '：' + ytUpErr_(ur));
     else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' ' + ytPubText_(iso));
   }
-  let text = '📅 排定已上傳的與神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
+  let text = '📅 排定已上傳的與神對話影片（台北時間，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
   if (skipped.length) text += '\n\n略過（還在處理中，等處理完再執行一次）：' + skipped.join('、');
   ytNotify_(text);
   return text;
