@@ -36,11 +36,11 @@ const PDL_SELFTEST_Q_ = '封面標題怎麼寫';
 
 // 第一次找不到的時間紀錄（{ '<檔案ID>.txt': 毫秒 }），存在指令碼屬性裡，只有程式讀寫
 function pdlLoadMissing_() {
-  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PDL_MISSING') || '{}') || {}; }
+  try { return JSON.parse(prop_('PDL_MISSING') || '{}') || {}; }
   catch (e) { return {}; }
 }
 function pdlSaveMissing_(obj) {
-  PropertiesService.getScriptProperties().setProperty('PDL_MISSING', JSON.stringify(obj));
+  setProp_('PDL_MISSING', JSON.stringify(obj));   // 份數多會超過一格的上限，setProp_ 會自動分段
 }
 
 // 部署後自動跑一次「搜全文」與「問小乖」，結果寫在試算表 K 欄（K1 是版本標記，K2 是結果），方便查證
@@ -455,8 +455,10 @@ function pdlSync_(budgetMs) {
   const okN = rows.filter(r => r.ok).length;
   const fullN = rows.filter(r => r.ok && txtMap[r.f.id + '.txt']).length;   // 已有全文檔的份數
   sh.getRange(1, 2).setValue('保留 ' + kept + ' 份・本次新抽 ' + fresh + ' 份・待抽 ' + rows.filter(r => !r.ok && !r.failed).length + ' 份・全文已存 ' + fullN + ' 份、缺 ' + (okN - fullN) + ' 份・更新於 ' + now);
-  const values = rows.map(r => [r.f.cat, r.f.name, Utilities.formatDate(new Date(Date.parse(r.f.mod)), TZ, 'yyyy-MM-dd HH:mm'), r.f.url, r.f.id,
-    String(Date.parse(r.f.mod)), r.text, r.status || '待抽取', r.summary || '', r.pages]);
+  // 開頭是 = + - @ 的文字要補單引號，不然寫回去會變成公式。讀出來時單引號會不見，所以沿用的舊列每次也要補（2026-12-24）
+  const plain = t => /^[=+\-@]/.test(String(t)) ? "'" + t : t;
+  const values = rows.map(r => [plain(r.f.cat), plain(r.f.name), Utilities.formatDate(new Date(Date.parse(r.f.mod)), TZ, 'yyyy-MM-dd HH:mm'), r.f.url, r.f.id,
+    String(Date.parse(r.f.mod)), plain(r.text), r.status || '待抽取', plain(r.summary || ''), r.pages]);
   const last = Math.max(sh.getLastRow(), 3);
   // 不先清空整張表：直接覆蓋要寫的範圍，多出來的舊列才清掉（避免中途失敗時內容整片消失）
   if (last - 2 > values.length) sh.getRange(3 + values.length, 1, last - 2 - values.length, 10).clearContent();

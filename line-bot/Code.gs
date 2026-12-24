@@ -196,8 +196,43 @@ const HELP_MORE = [
 ].join('\n');
 
 /* ============ 設定值（指令碼屬性） ============ */
-function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
-function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); }
+// 指令碼屬性一格只能放約 9KB（中文約 3000 字），超過會直接出錯、整筆存不進去（2026-12-24：一次放 5 支以上影片，社群佇列就會超過）。
+// 太長的內容自動拆成好幾格存（k#1、k#2…），k 本身只放「分段標記｜這次的編號｜格數」；讀的時候接回來。沒超過的跟以前一樣存一格。
+const PROP_MAX_BYTES_ = 8500, PROP_PART_ = 2800, PROP_SPLIT_ = '@@分段|';
+function propBytes_(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : 3; }
+  return n;
+}
+function prop_(k) {
+  const store = PropertiesService.getScriptProperties();
+  for (let t = 0; t < 3; t++) {
+    const v = store.getProperty(k) || '';
+    if (v.indexOf(PROP_SPLIT_) !== 0) return v;
+    const m = v.split('|'), parts = [];
+    for (let i = 1; i <= Number(m[2]); i++) {
+      const p = store.getProperty(k + '#' + i) || '';
+      if (p.indexOf(m[1] + '|') !== 0) break;   // 剛好有別的排程正在寫：等一下重讀
+      parts.push(p.slice(m[1].length + 1));
+    }
+    if (parts.length === Number(m[2])) return parts.join('');
+    Utilities.sleep(300);
+  }
+  throw new Error('設定「' + k + '」分段資料不完整，讀不到');
+}
+function setProp_(k, v) {
+  const store = PropertiesService.getScriptProperties(), s = String(v);
+  if (s.length <= PROP_PART_ || propBytes_(s) <= PROP_MAX_BYTES_) { store.setProperty(k, v); return; }
+  const id = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), parts = [];
+  for (let i = 0; i < s.length;) {
+    let end = Math.min(s.length, i + PROP_PART_);
+    const c = s.charCodeAt(end - 1);
+    if (end < s.length && c >= 0xD800 && c <= 0xDBFF) end--;   // 不把一個表情符號切成兩半
+    parts.push(s.slice(i, end)); i = end;
+  }
+  parts.forEach((p, i) => store.setProperty(k + '#' + (i + 1), id + '|' + p));
+  store.setProperty(k, PROP_SPLIT_ + id + '|' + parts.length);
+}
 
 /* ============ 一次性安裝：在編輯器選 setup 執行 ============ */
 function setup() {
@@ -8946,4 +8981,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'd0276b2'; }
+function gasStampCode_() { return '58fe53b'; }
