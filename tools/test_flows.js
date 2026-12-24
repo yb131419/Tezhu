@@ -1,0 +1,57 @@
+// 測試 Code.gs 三段流程（全部用假的服務，不會真的發文或動日曆）：
+// 1. 自動發文準備影片失敗要重排  2. 對話刪行程要連提醒一起刪  3. 日曆刪除失敗要留著下次再刪。執行：node tools/test_flows.js
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const src = f => fs.readFileSync(path.join(__dirname, '../line-bot', f), 'utf8');
+const code = src('Code.gs'), yt = src('YtUpload.gs');
+const fn = (s, name) => { const m = s.match(new RegExp('^function ' + name + '\\([\\s\\S]*?^}', 'm')); assert(m, '找不到 ' + name); return m[0]; };
+const load = (bodies, env, ret) => new Function(...Object.keys(env), 'console', bodies.join('\n') + '\nreturn ' + ret + ';')(...Object.values(env), { error() {}, log() {} });
+
+/* 1. 自動發文 */
+function runJob(job) {
+  const db = { IG_JOB: JSON.stringify(job), Q: '[]' }, out = { tell: [], sheet: [], log: [], kick: 0 };
+  load([fn(code, 'igJob_body'), fn(yt, 'ytIgRequeueFailed_')], {
+    ScriptApp: { getProjectTriggers: () => [] }, IG_BTN: '發社群', SOC: { ig: { name: 'IG' }, fb: { name: 'FB' } }, YT_IG_QUEUE_KEY_: 'Q',
+    igState_: k => JSON.parse(db[k] || 'null'), prop_: k => db[k] || '', setProp_: (k, v) => { db[k] = v; },
+    socMedia_: () => { throw new Error('雲端硬碟暫時連不上'); }, socCaps_: () => ({}), noTok_: s => s,
+    igCleanup_: () => {}, igTell_: (j, t) => { out.tell.push(t); }, ytIgKickLocked_: () => { out.kick++; },
+    ytIgPushFront_: (q, x) => q.unshift(x), ytIgMarkDone_: () => assert.fail('不該記成已發'),
+    socSheetLog_: (p, n, i, r) => out.sheet.push(r), socLog_: (p, n, s) => out.log.push(s),
+  }, 'igJob_body')();
+  assert.strictEqual(db.IG_JOB, '');
+  return Object.assign(out, { q: JSON.parse(db.Q) });
+}
+const auto = n => ({ auto: true, n: n, name: 'EP55', targets: ['ig'], items: [{ t: 'video', drive: 'f1' }], caps: { ig: '文案', thr: '回覆' }, res: {} });
+let o = runJob(auto(0));
+assert.strictEqual(o.q.length, 1); assert.strictEqual(o.q[0].id, 'f1'); assert.strictEqual(o.q[0].cap, '文案'); assert.strictEqual(o.q[0].n, 1);
+assert.strictEqual(o.kick, 1); assert.strictEqual(o.tell.length, 0); assert(/會自動再試/.test(o.sheet[0]));
+o = runJob(auto(2));
+assert.strictEqual(o.q.length, 0); assert.deepStrictEqual(o.log, ['fail']); assert(/EP55/.test(o.tell[0]) && /雲端硬碟/.test(o.tell[0]));
+o = runJob({ targets: ['ig'], items: [], res: {} });   // 手動發文：照舊請他再按一次
+assert.strictEqual(o.q.length, 0); assert.strictEqual(o.tell.length, 1); assert(/可以再按一次/.test(o.tell[0]));
+
+/* 2. 對話刪行程 */
+const applyActions_ = load([fn(code, 'applyActions_')], { uid_: () => 'x', parseAt_: () => 1 }, 'applyActions_');
+const d = { todos: [], notes: [], deleted: {}, events: [{ id: 'e1', title: '開會' }, { id: 'e2', title: '看診' }],
+  reminders: [{ id: 'h1_e1', src: 'e1' }, { id: 'h1_e2', src: 'e2' }, { id: 'r1', text: '喝水' }] };
+applyActions_(d, [{ type: 'delete', id: '[e1]' }]);
+assert.deepStrictEqual(d.reminders.map(r => r.id), ['h1_e2', 'r1']); assert(d.deleted.e1 && d.deleted.h1_e1);
+
+/* 3. 日曆 */
+const db = { GCAL_MAP: JSON.stringify({ gone: ['c1', '2099-01-01', 'x'], moved: ['c2', '2099-01-01', '舊'] }) };
+let fail = '服務暫時無法使用'; const deleted = [], made = [];
+const gcalSync_ = load([fn(code, 'gcalSync_')], {
+  prop_: k => db[k] || '', setProp_: (k, v) => { db[k] = v; }, TZ: '', hm_: t => t || '', parseAt_: () => 0,
+  Utilities: { formatDate: () => '2026-12-24' },
+  CalendarApp: {
+    getEventById: id => ({ deleteEvent: () => { if (fail) throw new Error(fail); deleted.push(id); } }),
+    getDefaultCalendar: () => ({ createAllDayEvent: t => { made.push(t); return { getId: () => 'new', removeAllReminders() {} }; } }),
+  },
+}, 'gcalSync_');
+const data = { events: [{ id: 'moved', date: '2099-01-02', title: '改期' }] }, map = () => JSON.parse(db.GCAL_MAP);
+gcalSync_(data); assert.strictEqual(map().gone[3], 1); assert.strictEqual(made.length, 0, '舊的還沒刪掉就不能先建新的');
+fail = ''; gcalSync_(data); assert.deepStrictEqual(deleted, ['c1', 'c2']); assert.deepStrictEqual(made, ['改期']); assert(!map().gone && map().moved[0] === 'new');
+db.GCAL_MAP = JSON.stringify({ gone: ['c1', '2099-01-01', 'x'] });
+fail = 'The calendar event does not exist, or it has already been deleted.'; gcalSync_({ events: [] }); assert.deepStrictEqual(map(), {});
+db.GCAL_MAP = JSON.stringify({ gone: ['c1', '2099-01-01', 'x'] });
+fail = '壞了'; for (let i = 0; i < 5; i++) gcalSync_({ events: [] }); assert.deepStrictEqual(map(), {}, '最多試 5 次');
+console.log('發文、刪行程、日曆流程測試通過');
