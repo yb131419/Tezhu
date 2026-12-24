@@ -1153,6 +1153,19 @@ function tagsGate_(st, vid, toTags, chg) {
   return true;                                                     // 新上架或劇本標記有改：套用一次
 }
 function tagsDoneSave_(st) { if (st && st.dirty) setProp_(TAGS_DONE_KEY_, JSON.stringify(st.map)); }
+// 說明換成劇本版本時，保留上傳時加的「（本影片使用 AI 生成）」（2026-12-24 使用者按「確認修改」）。
+// 之前每天自動更新會把這行蓋掉；「標題更改紀錄」的原說明有這行、現在卻沒有的，也一併補回來。上傳時就沒有這行的舊影片不動。
+function titleKeepAi_(desc, now, vid) {
+  return String(now || '').indexOf(SOC_AI_NOTE_) >= 0 || titleAiIds_()[vid] ? socAiAdd_({ auto: true }, desc, 4800) : desc;
+}
+let TITLE_AI_IDS_ = null;
+function titleAiIds_() {
+  if (TITLE_AI_IDS_) return TITLE_AI_IDS_;
+  TITLE_AI_IDS_ = {};
+  const sh = titleSheet_(), n = sh.getLastRow() - 1;
+  if (n > 0) sh.getRange(2, 2, n, 5).getValues().forEach(r => { if (String(r[4]).indexOf(SOC_AI_NOTE_) >= 0) TITLE_AI_IDS_[String(r[0])] = true; });
+  return TITLE_AI_IDS_;
+}
 // 算出這次要改的影片（預覽與套用共用；套用時會重新算一次，跟預覽時一樣才改）
 // mode：both＝標題＋說明；title＝只改標題；desc＝只改說明；tags＝只改標記；all＝標題＋說明＋標記
 function titleBuildItems_(mode) {
@@ -1180,7 +1193,7 @@ function titleBuildItems_(mode) {
     if (zm) {
       const z = Z[zm[1]];
       if (!z || !z.title || !z.desc) return;
-      const zt = String(z.title).slice(0, 100), zd = String(z.desc).slice(0, 4800), zg = titleFitTags_(z.tags || []);
+      const zt = String(z.title).slice(0, 100), zd = titleKeepAi_(String(z.desc).slice(0, 4800), s.description, vid), zg = titleFitTags_(z.tags || []);
       const tc = zt !== s.title, dc = titleNormDesc_(zd) !== titleNormDesc_(s.description || ''), gc = tagSt ? tagsGate_(tagSt, vid, zg, !titleSameTags_(zg, s.tags)) : !titleSameTags_(zg, s.tags);
       if (!tc && !dc && !gc) return;
       const zs = { t: titleHash_(s.title || ''), d: titleHash_(titleNormDesc_(s.description || '')), g: titleHash_(JSON.stringify(s.tags || [])) };
@@ -1196,6 +1209,7 @@ function titleBuildItems_(mode) {
     if (TITLE_KEEP_.indexOf(vid) >= 0) to = s.title;
     let toDesc = key && P.desc[key] != null ? P.desc[key] : (s.description || '');
     if (key && key !== 'LONG' && P.desc[key] != null) toDesc = shenSutraDesc_(toDesc, sutraId);   // 每集說明掛《心經》古梵語
+    if (key && P.desc[key] != null) toDesc = titleKeepAi_(toDesc, s.description, vid);
     let toTags = s.tags || [];
     if (mode === 'title') toDesc = s.description || '';                       // 只改標題
     if (mode === 'desc') to = s.title;                                        // 只改說明
@@ -8932,4 +8946,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return 'd80cb31'; }
+function gasStampCode_() { return 'd0276b2'; }
