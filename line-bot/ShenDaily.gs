@@ -9,8 +9,6 @@ const SHEN_CARD_FOLDER = '每日回報圖卡';
 // 配色沿用小乖的象牙白香檳金（和試算報表、對話頁一致）
 const SC_ = { BG: '#F4EFE6', CARD: '#FBF8F2', BOX: '#FFFDF8', GOLD: '#C9A56A', GOLD_D: '#8E6D3A', FRAME: '#E3D3B0',
   INK: '#2A2118', SOFT: '#7A6A55', MUTE: '#9A8A70', RULE: '#E6DCC8', BRAND: '#A8834A' };
-// 「全平台發佈回報」圖卡尺寸（PT，3:4）；每日回報用 RPT_W_、RPT_H_
-const SC_PW = 900, SC_PH = 1200;
 
 // 只需要執行一次（在編輯器選「shenDailyOn」按執行）：建立分頁與標題列，並設定每天 9:30 的時間觸發器
 function shenDailyOn() {
@@ -929,4 +927,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '9b1b953'; }
+function gasStampShenDaily_() { return '91f57f9'; }
