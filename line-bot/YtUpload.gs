@@ -2083,10 +2083,10 @@ const SOC_LOG_KEY_ = 'SOC_LOG';
 const SOC_CARD_LAST_KEY_ = 'SOC_CARD_LAST';
 const SOC_PLATS_ = [['yt', 'YouTube'], ['ig', 'Instagram'], ['th', 'Threads'], ['fb', 'Facebook'], ['tk', 'TikTok'], ['xhs', '小紅書']];  // 2026-12-19 加小紅書（小莫存草稿，狀態由 MuseWatch 的小莫回報判斷）
 // 記一筆結果：s＝ok／fail；info＝短說明（例如「12:00 已公開」「Reels 已發布」）
-function socLog_(p, name, s, info, at) {
+function socLog_(p, name, s, info, at, t) {
   try {
     let a = []; try { a = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { a = []; }
-    a.push(Object.assign({ t: Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) }, at ? { at: at } : {}));
+    a.push(Object.assign({ t: t || Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) }, at ? { at: at } : {}));
     setProp_(SOC_LOG_KEY_, JSON.stringify(a.slice(-60)));
   } catch (e) { console.error('發布紀錄寫入失敗：' + e); }
 }

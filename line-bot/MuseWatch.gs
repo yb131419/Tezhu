@@ -32,9 +32,9 @@ function museWatch_body() {
   if (!repId) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
   const newOnes = schedPart_('museWatch', '找新回報', () => pdlKids_([repId], "modifiedTime > '" + new Date(seen).toISOString() + "' and mimeType != 'application/vnd.google-apps.folder'", 'id'))
     .map(x => DriveApp.getFileById(x.id)).filter(f => f.getLastUpdated().getTime() > seen);
+  try { museXhsBackfillOnce(); } catch (e) { console.error('小紅書補登失敗：' + e); }
   if (!newOnes.length) return 'nothing_new';
   try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
-  try { museXhsBackfillOnce(); } catch (e) { console.error('小紅書補登失敗：' + e); }
   newOnes.sort((a, b) => a.getLastUpdated() - b.getLastUpdated());
   const latest = newOnes[newOnes.length - 1].getLastUpdated().getTime();
   // 2026-12-20 彥彬確認：同一則回報只推一次。以「檔名＋內容雜湊」去重，內容沒變就不重推。
@@ -119,7 +119,7 @@ function museSummaryLines_(f) {
 //   避免「PDF總整理_回報」這類整理檔因內文提到小紅書、失敗而被誤記成小紅書失敗。
 //   成功＝內文有「已發布／發布成功／已存草稿」；失敗＝有明確「發布失敗／存草稿失敗／未成功」結論；其餘＝待小莫處理。
 //   同一份回報若同時寫 TikTok 與小紅書（檔名兩者都有），兩個平台都記。
-function socXhsFromMuse_(files) {
+function socXhsFromMuse_(files, past) {
   files.forEach(f => {
     let body = '';
     try { body = f.getBlob().getDataAsString('UTF-8'); } catch (e) { body = ''; }
@@ -127,19 +127,23 @@ function socXhsFromMuse_(files) {
     const plats = [];
     if (name.indexOf('小紅書') >= 0) plats.push('xhs');
     if (/tiktok|tk/i.test(name)) plats.push('tk');
+    // 2026-12-25：發布確認的檔名可能沒寫平台（「20261224-EP55發布確認_回報」），檔名有集數又寫發布或排定的，改看內文提到哪個平台
+    const byBody = !plats.length && /EP\d+.*(?:發布|公開|排定)/i.test(name);
+    if (byBody) { if (/小紅書/.test(body)) plats.push('xhs'); if (/tiktok/i.test(body)) plats.push('tk'); }
     if (!plats.length) return;   // 不是平台回報（例如 PDF 總整理、股市、海巡）就不記
     // 2026-12-22 起改成「排定公開」：回報格式「已排定（是／否）：是」，或「已存在」（之前就排好了）
     const fail = /發布失敗|存草稿失敗|排定失敗|未成功|已排定\s*(?:（是[／/]否）)?\s*[：:]\s*否|結論[：:][^\n]*失敗/.test(body);
     const sched = /已排定\s*(?:（是[／/]否）)?\s*[：:]\s*是|已排定(?!\s*(?:（是|[：:]))|已存在/.test(body);
-    const ok = !fail && (sched || /已發布|發布成功|已存草稿|存草稿成功/.test(body));
+    const ok = !fail && (sched || /已發布|發布成功|已公開|已存草稿|存草稿成功/.test(body));
     const s = fail ? 'fail' : ok ? 'ok' : 'wait';
+    if (s === 'wait' && (byBody || /封面|留言|檢查|截圖/.test(name))) return;   // 換封面、改留言這類回報沒寫發佈結果，不記
     // 2026-12-24：檔名沒有集數、也沒照回報格式寫結果的（例如搜集暫停、規則通知），不是發佈結果，不記
     const ep = (name.match(/EP\d+/i) || [''])[0].toUpperCase();
     if (!ep && !/已(?:存草稿|排定|發布)\s*(?:（是[／/]否）)?\s*[：:]\s*[是否]/.test(body)) return;
     // 內文寫了這集還沒到的公開時間，就是「已排定」；「已發布」可能是在講別集
     const at = s === 'ok' ? museSchedAt_(body, ep) : 0;
-    const info = s === 'ok' ? (!at && /已發布|發布成功/.test(body) ? '已發布' : at || sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理';
-    plats.forEach(p => socLog_(p, (ep ? (/真誠|外星人/.test(name) ? '真誠同行 ' : /神對話/.test(name) ? '與神對話 ' : '') + ep : name), s, info, at));
+    const info = s === 'ok' ? (!at && /已發布|發布成功|已公開/.test(body) ? '已發布' : at || sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理';
+    plats.forEach(p => socLog_(p, (ep ? (/真誠|外星人/.test(name) ? '真誠同行 ' : /神對話/.test(name) ? '與神對話 ' : '') + ep : name), s, info, at, past ? f.getLastUpdated().getTime() : 0));
   });
 }
 
@@ -157,17 +161,17 @@ function museSchedAt_(body, ep) {
 }
 
 // 2026-12-20 一次性補登：修正前已收到的小莫回報（例如 12/20 EP07 小紅書／TikTok）沒被記進狀態，這裡補登一次。
-// 只看 12/19 之後修改過的回報檔；用 prop 記住已跑過，不會重複。
+// 2026-12-25 再補一次：12/24 晚上 EP55 的發布確認檔名沒寫平台，沒被記到。只看 12/24 20:00 之後的回報檔，時間用檔案時間；用 prop 記住已跑過，不會重複。
 function museXhsBackfillOnce() {
-  if (prop_('MUSE_XHS_BACKFILL_20261220')) return 'already_done';
+  if (prop_('MUSE_XHS_BACKFILL_20261220') === 'v2') return 'already_done';
   const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
   if (!it.hasNext()) return 'no_folder';
-  const since = new Date('2026-12-19T00:00:00+08:00').getTime();
+  const since = new Date('2026-12-24T20:00:00+08:00').getTime();
   const list = [];
   const fi = it.next().getFiles();
   while (fi.hasNext()) { const f = fi.next(); if (f.getLastUpdated().getTime() >= since) list.push(f); }
-  socXhsFromMuse_(list);
-  setProp_('MUSE_XHS_BACKFILL_20261220', String(Date.now()));
+  socXhsFromMuse_(list, true);
+  setProp_('MUSE_XHS_BACKFILL_20261220', 'v2');
   return 'backfilled_' + list.length;
 }
 
