@@ -1,7 +1,7 @@
-/* ============ 每日合併推送：神對話每日迭代 + 頻道數據，做成 3:4 直式圖卡傳到小乖對話（LINE 與 Telegram） ============
+/* ============ 每日合併推送：神對話每日迭代 + 頻道數據，做成 A4 直式圖卡傳到小乖對話（LINE 與 Telegram） ============
    9:15：頻道數據更新（chanDailyJob 寫進試算表，並把數字與文字暫存在 CHAN_DAILY_MSG，不直接傳）。
    排程 9:15：把當天的神對話摘要寫進試算表「神對話每日摘要」分頁（A 日期、B 摘要、C 劇本網址（推送時一律改用 SHEN_SCRIPT_URL，不讀 C 欄），D 推送時間，E 推送錯誤）。
-   9:30 左右：shenDailyPush 把頻道數據與還沒傳的摘要排成 3:4 圖卡（900 × 1200，Google 簡報轉 PNG，跟試算報表同一套做法），傳到 LINE 與 Telegram；
+   9:30 左右：shenDailyPush 把頻道數據與還沒傳的摘要排成 A4 直式圖卡（900 × 1273，Google 簡報轉 PNG，跟試算報表同一套做法），傳到 LINE 與 Telegram；
    內容多時自動拆成第 1／2／3 頁，不截斷。圖卡畫不出來時改傳純文字，不會漏掉內容。
    只有確實送出（沒有例外）才寫入 D 欄推送時間，並清掉頻道數據暫存；送不出去時寫入 E 欄原因、保留頻道數據，手動再執行就會重試。 */
 const SHEN_DAILY_SHEET = '神對話每日摘要';
@@ -9,8 +9,6 @@ const SHEN_CARD_FOLDER = '每日回報圖卡';
 // 配色沿用小乖的象牙白香檳金（和試算報表、對話頁一致）
 const SC_ = { BG: '#F4EFE6', CARD: '#FBF8F2', BOX: '#FFFDF8', GOLD: '#C9A56A', GOLD_D: '#8E6D3A', FRAME: '#E3D3B0',
   INK: '#2A2118', SOFT: '#7A6A55', MUTE: '#9A8A70', RULE: '#E6DCC8', BRAND: '#A8834A' };
-// 3:4 直式圖卡尺寸（PT）與版面常數
-const SC_PW = 900, SC_PH = 1200, SC_PAD = 72;
 
 // 只需要執行一次（在編輯器選「shenDailyOn」按執行）：建立分頁與標題列，並設定每天 9:30 的時間觸發器
 function shenDailyOn() {
@@ -23,7 +21,7 @@ function shenDailyOn() {
   }
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'shenDailyPush').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('shenDailyPush').timeBased().everyDays(1).atHour(9).nearMinute(30).inTimezone('Asia/Taipei').create();
-  return '神對話每日摘要：已設定，每天 9:30 左右與頻道數據合併，做成 3:4 圖卡傳出。';
+  return '神對話每日摘要：已設定，每天 9:30 左右與頻道數據合併，做成 A4 圖卡傳出。';
 }
 
 // 頻道數據裡要放進圖卡的數字（chanDailyJob 會一起存進 CHAN_DAILY_MSG 的 st 欄位）
@@ -246,10 +244,7 @@ function shenCardPage_(W, H, draw) {
       req.push({ updateParagraphStyle: { objectId: id, textRange: { type: 'ALL' }, fields: 'alignment', style: { alignment: o.align || 'CENTER' } } });
       req.push({ updateShapeProperties: { objectId: id, fields: 'contentAlignment', shapeProperties: { contentAlignment: o.middle ? 'MIDDLE' : 'TOP' } } });
     };
-    req.push({ updatePageProperties: { objectId: pg, pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_(SC_.BG) } } } }, fields: 'pageBackgroundFill.solidFill.color' } });
-    // 外框：金色細線＋內側一道淡框
-    rect(14, 14, W - 28, H - 28, SC_.CARD, SC_.GOLD);
-    rect(22, 22, W - 44, H - 44, null, SC_.FRAME);
+    req.push({ updatePageProperties: { objectId: pg, pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_(SC_.CARD) } } } }, fields: 'pageBackgroundFill.solidFill.color' } });
     // 平台標誌（2026-12-21 使用者確認全平台重點）：圖片網址由 GitHub raw 提供，Slides 會抓取
     const image = (x, y, w, h, url) => {
       const id = 'sc_i_' + (k++);
@@ -355,7 +350,7 @@ function rptEpName_(title) {
 }
 // 劇本摘要裡真的有改的句子（每句只留第一段，沒改、不用改的不列）
 function rptChanged_(text, pre) {
-  return String(text || '').split(/[。；\n]/).map(x => x.replace(/^[\s・•\-\d.、]+/, '').split('，')[0].trim())
+  return String(text || '').split(/[。；\n]/).map(x => x.replace(/^[\s・•\-\d.、]+/, '').split(/，(?![^「」]*」)/)[0].trim())   // 引號裡的逗號不切
     .filter(x => /改成|改了|改好|新增|補到|補好|換成|寫好|修好|更新/.test(x) && !/沒|未|不用|還/.test(x))
     .map(x => (pre && x.indexOf(pre) < 0 ? pre + ' ' : '') + x);
 }
@@ -491,82 +486,126 @@ function rptText_(r) {
   return '六平台\n' + r.plats.map(x => '・' + x.name + '：' + x.word + (x.text ? '（' + x.text + '）' : '')).join('\n') + '\n\n' + rptSections_(r).map(s => s.emoji + ' ' + s.label + '\n' + s.rows.map(x => '・' + x.text + (x.val ? '：' + x.val + (x.diff ? '（' + x.diff + '）' : '') : '')).join('\n')).join('\n\n');
 }
 
-// 分頁：一個分類放得進新的一頁就不拆開；真的太長才接到下一頁
-const RPT_TOP1_ = 370, RPT_TOP_ = 246, RPT_END_ = 1116, RPT_HEAD_ = 58, RPT_GAP_ = 26;
-// 一行放得下幾個字：英文、數字約 0.6 個中文字寬，全部當中文算會多留一行空白
-function rptRowH_(x) {
-  if (x.val) return x.big ? 60 : 46;
-  const w = Array.from(x.text).reduce((n, c) => n + (c === ' ' ? 0.25 : /[!-~]/.test(c) ? 0.6 : 1), 0) * 30;
-  return Math.ceil(w / (SC_PW - SC_PAD * 2 - 50 - 24)) * 42 + 4;
+// 版面（2026-12-25 使用者「設計成a4版面、滿版」）：A4 直式、不留外框；先決定哪些內容放同一頁，再把字放大、行距拉開，排滿整頁
+const RPT_W_ = 900, RPT_H_ = 1273, RPT_PAD_ = 52, RPT_IN_ = RPT_W_ - RPT_PAD_ * 2;
+const RPT_TOP1_ = 366, RPT_TOP_ = 240, RPT_END_ = RPT_H_ - 44, RPT_FOOT_ = 48, RPT_HEAD_ = 58, RPT_GAP_ = 26, RPT_KMAX_ = 1.5;
+// 文字寬度（以一個中文字為 1）：英文、數字約 0.6，全部當中文算會多留一行空白
+function rptTextW_(t) { return Array.from(String(t)).reduce((n, c) => n + (c === ' ' ? 0.25 : /[!-~]/.test(c) ? 0.6 : 1), 0); }
+// 一行放得下的最大字級（不超過原本的字級）；文字框左右各有約 7 的留白
+function rptFit_(t, size, w) { return Math.max(16, Math.min(size, Math.floor((w - 16) / Math.max(1, rptTextW_(t)) * 10) / 10)); }
+// 一句話要幾行、用多大的字：只超出一點點就把字縮小一些，留在同一行
+function rptWrap_(x, k) {
+  const over = rptTextW_(x.text) * 30 * k / (RPT_IN_ - 50 * k - 16);
+  return over <= 1.12 ? { lines: 1, size: 30 * k / Math.max(1, over) } : { lines: Math.ceil(over * 1.03), size: 30 * k };
 }
+function rptRowH_(x, k) {
+  if (x.plat) return 46 * k;
+  if (x.val) return (x.big ? 60 : 46) * k;
+  return (rptWrap_(x, k).lines * 42 + 4) * k;
+}
+// 每一頁最多用到哪裡：最後一頁下方留給劇本網址
+function rptRoom_(first, last) { return RPT_END_ - (last ? RPT_FOOT_ : 0) - (first ? RPT_TOP1_ : RPT_TOP_); }
+// 從第 a 項到第 b 項（不含）排成一頁：補上分類標題與間距，算出字級 k 時的總高度
+function rptPageItems_(items, a, b) {
+  const out = [];
+  for (let i = a; i < b; i++) {
+    const it = items[i], head = it.sec && (i === a || items[i - 1].sec !== it.sec);
+    if (head) out.push({ head: it.sec, more: i > 0 && items[i - 1].sec === it.sec, gap: i > a ? RPT_GAP_ : 0 });
+    out.push(it);
+  }
+  return out;
+}
+function rptItemsH_(list, k) { return list.reduce((n, x) => n + (x.head ? (RPT_HEAD_ + x.gap) * k : rptRowH_(x.row, k)), 0); }
 function rptPages_(r, dateLine) {
-  const secs = rptSections_(r), pages = [];
-  let y = 0, cur = null;
-  const open = () => { cur = { blocks: [], index: pages.length + 1 }; pages.push(cur); y = cur.index === 1 ? RPT_TOP1_ : RPT_TOP_; };
-  open();
-  r.plats.forEach(x => { cur.blocks.push({ plat: x, y: y }); y += 46; });
-  secs.forEach(s => {
-    const all = RPT_HEAD_ + s.rows.reduce((n, x) => n + rptRowH_(x), 0), gap = () => cur.blocks.length ? RPT_GAP_ : 0;
-    if (y + gap() + all > RPT_END_ && cur.blocks.length && (all <= RPT_END_ - RPT_TOP_ || y + gap() + RPT_HEAD_ + 100 > RPT_END_)) open();
-    y += gap();
-    const head = more => { cur.blocks.push({ head: s, more: more, y: y }); y += RPT_HEAD_; };
-    head(false);
-    s.rows.forEach(x => {
-      const h = rptRowH_(x);
-      if (y + h > RPT_END_) { open(); head(true); }
-      cur.blocks.push({ row: x, y: y, h: h, color: s.color });
-      y += h;
+  const items = r.plats.map(x => ({ row: { plat: x } }));
+  rptSections_(r).forEach(s => s.rows.forEach(x => items.push({ sec: s, row: x })));
+  const n = items.length;
+  // 分頁：頁數越少越好，再來是每頁都接近排滿；盡量在分類之間換頁，非拆不可時前後至少各留兩行
+  const run = i => { let a = i; while (a > 0 && items[a - 1].sec === items[i].sec) a--; let b = i; while (b < n && items[b].sec === items[i].sec) b++; return { up: i - a, down: b - i }; };
+  const best = [{ cost: 0, from: -1 }];
+  for (let b = 1; b <= n; b++) {
+    best[b] = null;
+    for (let a = b - 1; a >= 0; a--) {
+      const fill = rptItemsH_(rptPageItems_(items, a, b), 1) / rptRoom_(a === 0, b === n);
+      if (fill > 1 && a < b - 1) break;
+      if (!best[a]) continue;
+      const cut = a ? run(a) : null, split = !cut || !cut.up ? 0 : !items[a].sec || cut.up < 2 || cut.down < 2 ? 3 : items[a].sec.key === 'data' ? 0.3 : 0.08;
+      const cost = best[a].cost + 10 + (1 - fill) * (1 - fill) + split;
+      if (!best[b] || cost < best[b].cost) best[b] = { cost: cost, from: a };
+    }
+  }
+  const pages = [];
+  for (let b = n; b > 0; b = best[b].from) pages.unshift({ list: rptPageItems_(items, best[b].from, b), room: rptRoom_(best[b].from === 0, b === n) });
+  // 每頁能放到多大；各頁字級不要差太多
+  pages.forEach(p => { p.k = 0.8; while (p.k < RPT_KMAX_ && rptItemsH_(p.list, p.k + 0.01) <= p.room) p.k += 0.01; });
+  const kMin = Math.min.apply(null, pages.map(p => p.k));
+  const count = { ok: r.ok.length, fail: r.fail.length, todo: r.todo.length };
+  pages.forEach((p, i) => {
+    p.k = Math.min(p.k, kMin * 1.15);
+    p.index = i + 1; p.total = pages.length; p.dateLine = dateLine; p.count = i ? null : count;
+    // 剩下的高度按比例分給每一行和分類間距，排到頁底
+    const grow = Math.max(1, p.room / rptItemsH_(p.list, p.k));
+    let y = i ? RPT_TOP_ : RPT_TOP1_;
+    p.blocks = p.list.map(x => {
+      const gap = x.head ? x.gap * p.k * grow : 0, h = (x.head ? RPT_HEAD_ * p.k : rptRowH_(x.row, p.k)) * grow;
+      const b = { y: y + gap, h: h, head: x.head, more: x.more, row: x.row, color: x.sec && x.sec.color };
+      y += gap + h;
+      return b;
     });
   });
-  const count = { ok: r.ok.length, fail: r.fail.length, todo: r.todo.length };
-  pages.forEach(p => { p.total = pages.length; p.dateLine = dateLine; p.count = p.index === 1 ? count : null; });
   return pages;
 }
 function rptPageLayout_(page) {
-  const W = SC_PW, H = SC_PH, IN = W - SC_PAD * 2, SANS = 'Noto Sans TC', SERIF = 'Noto Serif TC';
+  const W = RPT_W_, H = RPT_H_, P = RPT_PAD_, IN = RPT_IN_, SANS = 'Noto Sans TC', SERIF = 'Noto Serif TC', k = page.k, px = v => Math.round(v * k * 10) / 10;
   return shenCardPage_(W, H, d => {
-    d.text(40, 42, W - 80, 38, 'XIAOGUAI · 小乖' + (page.total > 1 ? '　' + page.index + ' / ' + page.total : ''), { font: SANS, size: 22, bold: true, color: SC_.BRAND });
-    d.text(40, 80, W - 80, 86, '每日回報', { font: SERIF, size: 58, bold: true, color: SC_.INK, middle: true });
-    d.text(40, 166, W - 80, 44, page.dateLine, { font: SANS, size: 26, color: SC_.SOFT });
-    d.rect(SC_PAD, 222, IN, 1, SC_.GOLD, null);
+    d.text(40, 30, W - 80, 40, 'XIAOGUAI · 小乖' + (page.total > 1 ? '　' + page.index + ' / ' + page.total : ''), { font: SANS, size: 23, bold: true, color: SC_.BRAND });
+    d.text(40, 68, W - 80, 92, '每日回報', { font: SERIF, size: 64, bold: true, color: SC_.INK, middle: true });
+    d.text(40, 160, W - 80, 46, page.dateLine, { font: SANS, size: 28, color: SC_.SOFT });
+    d.rect(P, 218, IN, 1, SC_.GOLD, null);
     if (page.count) {
       const w = (IN - 32) / 3;
       [[page.count.ok, '成功', '#4F7350'], [page.count.fail, '失敗', '#9C4A3A'], [page.count.todo, '要你處理', '#2A2118']].forEach((c, i) => {
-        const x = SC_PAD + i * (w + 16);
-        d.rect(x, 240, w, 108, SC_.BOX, SC_.FRAME);
-        d.text(x, 240, w, 70, String(c[0]), { font: SERIF, size: 48, bold: true, color: c[0] ? c[2] : SC_.MUTE, middle: true });
-        d.text(x, 304, w, 40, c[1], { font: SANS, size: 24, color: SC_.SOFT });
+        const x = P + i * (w + 16);
+        d.rect(x, 236, w, 116, SC_.BOX, SC_.FRAME);
+        d.text(x, 236, w, 76, String(c[0]), { font: SERIF, size: 52, bold: true, color: c[0] ? c[2] : SC_.MUTE, middle: true });
+        d.text(x, 304, w, 44, c[1], { font: SANS, size: 26, color: SC_.SOFT });
       });
     }
+    // 名稱太長時整頁各集一起縮小一點，不換行
+    const nameW = IN - px(186), names = page.blocks.filter(b => b.row && b.row.val && !b.row.big).map(b => rptFit_(b.row.text, px(26), nameW));
+    const nameSize = names.length ? Math.min.apply(null, names) : 0;
     page.blocks.forEach(b => {
+      const mid = b.y + b.h / 2;
       if (b.head) {
-        d.image(SC_PAD, b.y + 6, 42, 42, PLAT_ICON_URL_ + 'rp-' + b.head.key + '.png');
-        d.text(SC_PAD + 50, b.y, IN - 50, 54, b.head.label + (b.more ? '（續）' : ''), { font: SERIF, size: 36, bold: true, color: b.head.color, align: 'START', middle: true });
+        const s = px(42);
+        d.image(P, mid - s / 2, s, s, PLAT_ICON_URL_ + 'rp-' + b.head.key + '.png');
+        d.text(P + px(50), b.y, IN - px(50), b.h, b.head.label + (b.more ? '（續）' : ''), { font: SERIF, size: px(36), bold: true, color: b.head.color, align: 'START', middle: true });
         return;
       }
-      if (b.plat) {
-        const x = b.plat, c = { ok: '#4F7350', fail: '#9C4A3A', none: SC_.MUTE }[x.st];
-        d.image(SC_PAD + 6, b.y + 7, 32, 32, x.icon);
-        d.text(SC_PAD + 50, b.y, 150, 46, x.name, { font: SANS, size: 28, bold: true, color: SC_.INK, align: 'START', middle: true });
-        d.text(SC_PAD + 200, b.y, 400, 46, x.text || ' ', { font: SANS, size: 26, color: SC_.SOFT, align: 'START', middle: true });
-        d.text(SC_PAD + 596, b.y, 160, 46, x.word, { font: SANS, size: 28, bold: true, color: c, align: 'END', middle: true });
-        d.rect(SC_PAD + 6, b.y + 45, IN - 6, 1, SC_.RULE, null);
+      const r = b.row, ic = px(32);
+      if (r.plat) {
+        const x = r.plat, c = { ok: '#4F7350', fail: '#9C4A3A', none: SC_.MUTE }[x.st], ww = px(28) * rptTextW_(x.word) + 18, tw = IN - px(196) - ww;
+        d.image(P + px(4), mid - ic / 2, ic, ic, x.icon);
+        d.text(P + px(50), b.y, px(150), b.h, x.name, { font: SANS, size: px(28), bold: true, color: SC_.INK, align: 'START', middle: true });
+        d.text(P + px(196), b.y, tw, b.h, x.text || ' ', { font: SANS, size: rptFit_(x.text, px(26), tw), color: SC_.SOFT, align: 'START', middle: true });
+        d.text(P + IN - ww, b.y, ww, b.h, x.word, { font: SANS, size: px(28), bold: true, color: c, align: 'END', middle: true });
+        d.rect(P, b.y + b.h - 1, IN, 1, SC_.RULE, null);
         return;
       }
-      const r = b.row;
       if (r.val) {
-        const size = r.big ? 34 : 28;
-        d.text(SC_PAD, b.y, 500, b.h, r.text, { font: SANS, size: r.big ? 30 : 26, color: SC_.INK, align: 'START', middle: true });
-        d.text(SC_PAD + 490, b.y, 150, b.h, r.val, { font: SERIF, size: size, bold: true, color: SC_.INK, align: 'END', middle: true });
-        if (r.diff) d.text(SC_PAD + 636, b.y, 120, b.h, r.diff, { font: SANS, size: 22, color: SC_.GOLD_D, align: 'START', middle: true });
-        d.rect(SC_PAD + 6, b.y + b.h - 1, IN - 6, 1, SC_.RULE, null);
+        d.text(P, b.y, nameW, b.h, r.text, { font: SANS, size: r.big ? px(30) : nameSize, color: SC_.INK, align: 'START', middle: true });
+        d.text(P + IN - px(284), b.y, px(184), b.h, r.val, { font: SERIF, size: px(r.big ? 34 : 28), bold: true, color: SC_.INK, align: 'END', middle: true });
+        if (r.diff) d.text(P + IN - px(100), b.y, px(100), b.h, r.diff, { font: SANS, size: px(22), color: SC_.GOLD_D, align: 'END', middle: true });
+        d.rect(P, b.y + b.h - 1, IN, 1, SC_.RULE, null);
         return;
       }
-      if (r.icon) d.image(SC_PAD + 6, b.y + 7, 32, 32, r.icon);
-      else d.rect(SC_PAD + 18, b.y + 18, 9, 9, b.color, null);
-      d.text(SC_PAD + 50, b.y - 4, IN - 50, b.h, r.text, { font: SANS, size: 30, bold: !!r.strong, color: SC_.INK, align: 'START' });
+      // 圖示對齊第一行字的中間
+      const wr = rptWrap_(r, k), line = mid - (wr.lines - 1) * px(21), top = line - wr.size * 0.7 - 7;
+      if (r.icon) d.image(P + px(4), line - ic / 2, ic, ic, r.icon);
+      else d.rect(P + px(15), line - px(5), px(10), px(10), b.color, null);
+      d.text(P + px(50), top, IN - px(50), wr.lines * px(42) + 14, r.text, { font: SANS, size: Math.round(wr.size * 10) / 10, bold: !!r.strong, color: SC_.INK, align: 'START' });
     });
-    if (page.index === page.total) d.text(40, H - 82, W - 80, 38, '劇本網址　' + SHEN_PAGE_URL, { font: SANS, size: 20, color: SC_.MUTE });
+    if (page.index === page.total) d.text(40, H - 66, W - 80, 40, '劇本網址　' + SHEN_PAGE_URL, { font: SANS, size: 22, color: SC_.MUTE });
   });
 }
 
@@ -602,12 +641,12 @@ function shenTgSend_(chatId, payload) {
   return code;
 }
 
-// LINE 輪播：每張圖卡一個泡泡（3:4），左右滑動看下一頁；點圖可放大
+// LINE 輪播：每張圖卡一個泡泡（A4 直式），左右滑動看下一頁；點圖可放大
 // 2026-12-22 額度：文字說明併成輪播最後一張文字卡（同一則推播，LINE 只算一則）；輪播最多 12 張，所以有文字卡時圖卡最多 11 張
 // 2026-12-23 使用者選「拿掉白卡，內容併進圖卡」：輪播只放圖卡，點任何一張就打開劇本頁
 function shenCarousel_(urls) {
   const imgs = urls.slice(0, 12).map(u => ({ type: 'bubble', size: 'giga',
-    hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '開啟劇本頁', uri: SHEN_PAGE_URL } } }));
+    hero: { type: 'image', url: u, size: 'full', aspectRatio: RPT_W_ + ':' + RPT_H_, aspectMode: 'cover', action: { type: 'uri', label: '開啟劇本頁', uri: SHEN_PAGE_URL } } }));
   return { type: 'flex', altText: '小乖每日回報（' + urls.length + ' 頁，左右滑動）',
     contents: { type: 'carousel', contents: imgs } };
 }
@@ -888,4 +927,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return 'd7d6050'; }
+function gasStampShenDaily_() { return '91f57f9'; }

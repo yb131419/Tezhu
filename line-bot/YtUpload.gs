@@ -2083,10 +2083,10 @@ const SOC_LOG_KEY_ = 'SOC_LOG';
 const SOC_CARD_LAST_KEY_ = 'SOC_CARD_LAST';
 const SOC_PLATS_ = [['yt', 'YouTube'], ['ig', 'Instagram'], ['th', 'Threads'], ['fb', 'Facebook'], ['tk', 'TikTok'], ['xhs', '小紅書']];  // 2026-12-19 加小紅書（小莫存草稿，狀態由 MuseWatch 的小莫回報判斷）
 // 記一筆結果：s＝ok／fail；info＝短說明（例如「12:00 已公開」「Reels 已發布」）
-function socLog_(p, name, s, info, at) {
+function socLog_(p, name, s, info, at, t) {
   try {
     let a = []; try { a = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { a = []; }
-    a.push(Object.assign({ t: Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) }, at ? { at: at } : {}));
+    a.push(Object.assign({ t: t || Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) }, at ? { at: at } : {}));
     setProp_(SOC_LOG_KEY_, JSON.stringify(a.slice(-60)));
   } catch (e) { console.error('發布紀錄寫入失敗：' + e); }
 }
@@ -2183,112 +2183,54 @@ function socYtPub_(name, publishAt) {
     setProp_(SOC_YT_PUB_KEY_, JSON.stringify(a.slice(-30)));
   } catch (e) { console.error(e); }
 }
-// 圖卡版面（3:4；2026-12-11 彥彬要「質感一點、字體加大加粗」：深色金字標題、實心狀態色塊）
-function socCardPage_(W, H, draw) {
-  const build = pg => {
-    const req = []; let k = 0;
-    const place = (x, y, w, h) => ({ pageObjectId: pg,
-      size: { width: { magnitude: w, unit: 'PT' }, height: { magnitude: h, unit: 'PT' } },
-      transform: { scaleX: 1, scaleY: 1, translateX: x, translateY: y, unit: 'PT' } });
-    const rect = (x, y, w, h, fill, outline, wt) => {
-      const id = 'soc_r_' + (k++);
-      req.push({ createShape: { objectId: id, shapeType: 'RECTANGLE', elementProperties: place(x, y, w, h) } });
-      req.push({ updateShapeProperties: { objectId: id, fields: 'shapeBackgroundFill,outline', shapeProperties: {
-        shapeBackgroundFill: fill ? { solidFill: { color: { rgbColor: rgb_(fill) } } } : { propertyState: 'NOT_RENDERED' },
-        outline: outline ? { outlineFill: { solidFill: { color: { rgbColor: rgb_(outline) } } }, weight: { magnitude: wt || 1, unit: 'PT' } }
-          : { propertyState: 'NOT_RENDERED' } } } });
-    };
-    const img = (x, y, sz, url) => {
-      const id = 'soc_i_' + (k++);
-      req.push({ createImage: { objectId: id, url: url, elementProperties: place(x, y, sz, sz) } });
-    };
-    const dia = (cx, cy, sz, fill) => {
-      const id = 'soc_d_' + (k++);
-      req.push({ createShape: { objectId: id, shapeType: 'DIAMOND', elementProperties: place(cx - sz / 2, cy - sz / 2, sz, sz) } });
-      req.push({ updateShapeProperties: { objectId: id, fields: 'shapeBackgroundFill,outline', shapeProperties: {
-        shapeBackgroundFill: { solidFill: { color: { rgbColor: rgb_(fill) } } }, outline: { propertyState: 'NOT_RENDERED' } } } });
-    };
-    const text = (x, y, w, h, txt, o) => {
-      const id = 'soc_t_' + (k++);
-      req.push({ createShape: { objectId: id, shapeType: 'TEXT_BOX', elementProperties: place(x, y, w, h) } });
-      req.push({ insertText: { objectId: id, text: String(txt), insertionIndex: 0 } });
-      req.push({ updateTextStyle: { objectId: id, textRange: { type: 'ALL' }, fields: 'fontFamily,fontSize,bold,foregroundColor', style: {
-        fontFamily: o.font || 'Noto Sans TC', fontSize: { magnitude: o.size, unit: 'PT' }, bold: o.bold !== false,
-        foregroundColor: { opaqueColor: { rgbColor: rgb_(o.color) } } } } });
-      req.push({ updateParagraphStyle: { objectId: id, textRange: { type: 'ALL' }, fields: 'alignment', style: { alignment: o.align || 'CENTER' } } });
-      req.push({ updateShapeProperties: { objectId: id, fields: 'contentAlignment', shapeProperties: { contentAlignment: 'MIDDLE' } } });
-    };
-    req.push({ updatePageProperties: { objectId: pg, pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_('#EFE7D8') } } } }, fields: 'pageBackgroundFill.solidFill.color' } });
-    draw({ rect: rect, text: text, dia: dia, img: img });
-    return req;
-  };
-  return { W: W, H: H, build: build };
-}
+// 2026-12-25 彥彬選「一起改」：和每日回報同一套 A4 直式滿版（尺寸、頁首、字級算法共用 ShenDaily.gs 的 RPT_*、rptFit_、shenCardPage_）
 function socCardLayout_(rows, title) {
-  const W = SC_PW, H = SC_PH, P = 72;
-  const K = { PAPER: '#FBF7EF', INK: '#211A13', GOLD: '#C9A56A', GOLDL: '#E2C996', CREAM: '#F7EFDF', DATE: '#CDBB98', SOFT: '#4A3D2E', FRAME: '#E0D0AE', HAIR: '#EADFC8', WHITE: '#FFFFFF' };
-  // 2026-12-11 彥彬：「顏色有點花」→ 只用深棕＋金，失敗才用暗紅；平台名稱前加統一色調的標誌
-  const C = { ok: '#211A13', fail: '#9C4A3A', wait: '#C9A56A', sched: '#C8B898', none: '#C8B898' };
-  // 2026-12-11 彥彬：成功不要黑色，看不清楚
-  // 2026-12-14 修正：fail 原本被併進上一行的註解裡，有「失敗」時畫圖會出錯、整張改成只發文字
-  const PILL = { ok: { fill: '#EFDFB8', line: '#C9A56A', text: '#4A3418' }, fail: { fill: '#9C4A3A', text: '#FFFFFF' },
-    wait: { fill: '#FFFFFF', line: '#C9A56A', text: '#8E6D3A' }, sched: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' }, none: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' } };
-  const ICON = p => 'https://yb131419.github.io/Tezhu/assets/soc-icons/' + p + '.png';
+  const W = RPT_W_, H = RPT_H_, P = RPT_PAD_, IN = RPT_IN_, SANS = 'Noto Sans TC', SERIF = 'Noto Serif TC';
+  const COLOR = { ok: '#4F7350', fail: '#9C4A3A', wait: SC_.GOLD_D, sched: SC_.SOFT, none: SC_.MUTE };
   const word = { ok: '成功', fail: '失敗', wait: '處理中', sched: '已排程', none: '無新發佈' };
-  let nOk = 0, nWait = 0, nFail = 0;
-  // 2026-12-14 彥彬：「成功也顯示三個處理中」→ 統計改成算「平台」，和下面每個平台的狀態一致（5 個平台各算一次）
-  SOC_PLATS_.forEach(([p]) => { const t = rows[p].st; if (t === 'ok') nOk++; else if (t === 'wait') nWait++; else if (t === 'fail') nFail++; });
-  // 每個平台顯示的行數：先各 2 行，放不下就改 1 行（另 n 則）
-  const top = 532, foot = 70;
-  const total = m => SOC_PLATS_.reduce((t, [p]) => t + 56 + Math.max(1, Math.min(m, rows[p].lines.length)) * 32, 0) + 20;
-  const maxLines = total(2) <= H - top - foot ? 2 : 1;
-  const listH = total(maxLines);
-  return socCardPage_(W, H, d => {
-    d.rect(16, 16, W - 32, H - 32, K.PAPER, K.GOLD, 1.5);
-    d.rect(16, 16, W - 32, 340, K.INK, null);
-    d.rect(30, 30, W - 60, 312, null, K.GOLD, 1);
-    d.rect(36, 36, W - 72, 300, null, '#5A4A32', 0.6);
-    d.text(40, 62, W - 80, 40, 'X I A O G U A I　·　小乖', { size: 22, color: K.GOLD });
-    d.text(40, 108, W - 80, 92, '全平台發佈回報', { font: 'Noto Serif TC', size: 64, color: K.CREAM });
-    d.rect(W / 2 - 200, 206, 170, 1.2, K.GOLD, null);
-    d.rect(W / 2 + 30, 206, 170, 1.2, K.GOLD, null);
-    d.dia(W / 2, 206, 14, K.GOLD);
-    // 2026-12-11 彥彬：標題下方改成平台標誌（不用文字），標誌放香檳色小方框，深色標誌也看得清楚
-    const TS = 64, TG = 30, tx0 = W / 2 - (SOC_PLATS_.length * TS + (SOC_PLATS_.length - 1) * TG) / 2;
-    SOC_PLATS_.forEach(([p], i) => {
-      const x = tx0 + i * (TS + TG);
-      d.rect(x, 226, TS, TS, K.CREAM, K.GOLD, 1.2);
-      d.img(x + 10, 236, 44, ICON(p));
+  // 2026-12-14 彥彬：「成功也顯示三個處理中」→ 統計算「平台」，和下面每個平台的狀態一致；2026-12-17：只留「成功」「失敗」兩格
+  const count = s => SOC_PLATS_.filter(([p]) => rows[p].st === s).length, nOk = count('ok'), nFail = count('fail');
+  // 每個平台最多列 4 行，放不下就少列，沒列到的寫「另 n 則」；字級放大後剩下的高度平均分給六個平台，排滿整頁
+  const NAME = 60, LINE = 38, GAP = 18, room = RPT_END_ - RPT_FOOT_ - RPT_TOP1_;
+  const show = m => SOC_PLATS_.map(([p]) => {
+    const all = rows[p].lines, ls = (all.length ? all : [{ s: 'none', text: '這段時間沒有新的發佈' }]).slice(0, m);
+    const more = all.length - ls.length;
+    return ls.map((l, i) => ({ s: l.s, text: l.text, more: more > 0 && i === ls.length - 1 ? '（另 ' + more + ' 則）' : '' }));
+  });
+  const need = L => L.reduce((n, ls) => n + NAME + ls.length * LINE + GAP, 0);
+  let m = 4; while (m > 1 && need(show(m)) > room) m--;
+  const lists = show(m), k = Math.min(1.4, room / need(lists)), px = v => Math.round(v * k * 10) / 10;
+  const spare = (room - need(lists) * k) / SOC_PLATS_.length;
+  return shenCardPage_(W, H, d => {
+    d.text(40, 30, W - 80, 40, 'XIAOGUAI · 小乖', { font: SANS, size: 23, bold: true, color: SC_.BRAND });
+    d.text(40, 68, W - 80, 92, '全平台發佈回報', { font: SERIF, size: 64, bold: true, color: SC_.INK, middle: true });
+    d.text(40, 160, W - 80, 46, title, { font: SANS, size: 28, color: SC_.SOFT });
+    d.rect(P, 218, IN, 1, SC_.GOLD, null);
+    const w = (IN - 16) / 2;
+    [[nOk, '成功', COLOR.ok], [nFail, '失敗', COLOR.fail]].forEach((c, i) => {
+      const x = P + i * (w + 16);
+      d.rect(x, 236, w, 116, SC_.BOX, SC_.FRAME);
+      d.text(x, 236, w, 76, String(c[0]), { font: SERIF, size: 52, bold: true, color: c[0] ? c[2] : SC_.MUTE, middle: true });
+      d.text(x, 304, w, 44, c[1], { font: SANS, size: 26, color: SC_.SOFT });
     });
-    d.text(40, 298, W - 80, 38, title, { size: 23, color: K.DATE });
-    d.rect(P, 380, W - P * 2, 130, K.WHITE, K.FRAME, 1);
-    // 2026-12-17 彥彬：統計區只留「成功」「失敗」兩格，拿掉「處理中」
-    const cw = (W - P * 2) / 2;
-    [[nOk, '成功', K.INK], [nFail, '失敗', nFail ? C.fail : K.INK]].forEach((c, i) => {
-      const x = P + i * cw;
-      if (i) d.rect(x, 400, 1, 90, K.HAIR, null);
-      d.text(x, 390, cw, 76, String(c[0]), { font: 'Noto Serif TC', size: 60, color: c[2] });
-      d.text(x, 466, cw, 36, c[1], { size: 24, color: '#8A7556' });
-    });
-    d.rect(P, top, W - P * 2, listH, K.WHITE, K.FRAME, 1);
-    let y = top + 10;
+    let y = RPT_TOP1_;
     SOC_PLATS_.forEach(([p, label], idx) => {
-      const r = rows[p];
-      const lines = (r.lines.length ? r.lines : [{ s: 'none', text: '這段時間沒有新的發佈' }]).slice(0, maxLines);
-      const more = r.lines.length - lines.length;
-      if (more > 0) { const l = lines[lines.length - 1]; lines[lines.length - 1] = { s: l.s, text: l.text + '（另 ' + more + ' 則）' }; }
-      const h = 56 + lines.length * 32;
-      if (idx) d.rect(P + 24, y, W - P * 2 - 48, 1, K.HAIR, null);
-      d.img(P + 26, y + 10, 42, ICON(p));
-      d.text(P + 82, y + 8, 420, 46, label, { font: 'Noto Serif TC', size: 30, color: K.INK, align: 'START' });
-      const pl = PILL[r.st];
-      const PW = 156;
-      d.rect(W - P - 24 - PW, y + 14, PW, 40, pl.fill, pl.line || null, 1.5);
-      d.text(W - P - 24 - PW, y + 14, PW, 40, (p === 'xhs' || p === 'tk') && r.st === 'wait' ? (r.due ? '等小莫回報' : '待小莫處理') : r.st === 'sched' && r.draft && r.sched === 1 ? '已存草稿' : word[r.st], { size: 23, color: pl.text });
-      lines.forEach((l, i) => d.text(P + 82, y + 50 + i * 32, W - P * 2 - 110, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : l.s === 'sched' ? '#8A7A60' : K.SOFT, align: 'START' }));
+      const r = rows[p], ls = lists[idx], h = px(NAME + ls.length * LINE + GAP) + spare, top = y + (h - px(NAME + ls.length * LINE)) / 2;
+      const st = (p === 'xhs' || p === 'tk') && r.st === 'wait' ? (r.due ? '等小莫回報' : '待小莫處理') : r.st === 'sched' && r.draft && r.sched === 1 ? '已存草稿' : word[r.st];
+      d.image(P + px(4), top + px(9), px(42), px(42), PLAT_ICON_URL_ + p + '.png');
+      d.text(P + px(58), top, px(260), px(NAME), label, { font: SANS, size: px(32), bold: true, color: SC_.INK, align: 'START', middle: true });
+      d.text(P + IN - px(220), top, px(220), px(NAME), st, { font: SANS, size: px(30), bold: true, color: COLOR[r.st], align: 'END', middle: true });
+      const lw = IN - px(58);
+      ls.forEach((l, i) => {
+        // 太長先縮小，縮到 20 還放不下才截掉尾巴，「另 n 則」一定留著
+        let t = l.text; const size = Math.max(20, rptFit_(t + l.more, px(26), lw));
+        if ((rptTextW_(t + l.more)) * size > lw - 16) { t = Array.from(t); while (t.length && rptTextW_(t.join('') + '…' + l.more) * size > lw - 16) t.pop(); t = t.join('') + '…'; }
+        d.text(P + px(58), top + px(NAME + i * LINE), lw, px(LINE), t + l.more, { font: SANS, size: size, color: l.s === 'fail' ? COLOR.fail : SC_.SOFT, align: 'START', middle: true });
+      });
       y += h;
+      if (idx < SOC_PLATS_.length - 1) d.rect(P, y, IN, 1, SC_.RULE, null);
     });
-    d.text(40, top + listH + 22, W - 80, 40, '失敗會自動再試，兩次都沒成功才馬上通知你　·　每天 13:00、22:00', { size: 20, color: K.SOFT });
+    d.text(40, H - 66, W - 80, 40, '失敗會自動再試，兩次都沒成功才馬上通知你　·　每天 13:00、22:00', { font: SANS, size: 22, color: SC_.MUTE });
   });
 }
 // 文字版（圖卡畫失敗時用）
@@ -2317,7 +2259,7 @@ function socCardReport_body(test, opt) {
       if (!png) throw new Error('沒有圖卡');
       const u = shenCardUrl_(png);
       shenLinePush_(owner, withQuick_([{ type: 'flex', altText: '全平台發佈回報', contents: { type: 'bubble', size: 'giga',
-        hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } } }]));   // 回報後也帶快速回覆（2026-12-13 使用者指示）
+        hero: { type: 'image', url: u, size: 'full', aspectRatio: RPT_W_ + ':' + RPT_H_, aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } } }]));   // 回報後也帶快速回覆（2026-12-13 使用者指示）
     } catch (e) { console.error('LINE 圖卡失敗：' + e); try { push_(owner, text); } catch (e2) { console.error(e2); } }
   }
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) {
