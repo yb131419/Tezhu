@@ -10,7 +10,7 @@
 const PDL_FOLDER_NAME_ = '彥彬PDF總整理';
 const PDL_TEXT_FOLDER_NAME_ = 'PDF全文文字檔';
 const PDL_SHEET_ = 'PDF總整理';
-const PDL_VER_ = '版本 v6 · 2026-12-23';
+const PDL_VER_ = '版本 v7 · 2026-12-25 重點改用 Gemini';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 1000000;       // 單份全文的上限（字）
 const PDL_RECHECK_BYTES_ = 15000;    // 2026-12-22 以前抽的全文檔可能只到第 80 頁：大於這個大小、又沒有頁數紀錄的，補查一次頁數
@@ -303,8 +303,55 @@ function pdlSummaryFmt_(out) {
   return /^[=+\-@]/.test(t) ? "'" + t : t || '（沒有產生重點，請看全文）';
 }
 
-// 用 OpenAI 把文字整理成 3–5 個重點（繁體中文）。失敗就回傳一個標記，不會一直重試。
+// 2026-12-25 省 OpenAI 額度（彥彬選「改用Gemini」）：重點先用 Gemini（金鑰同影片總結的 GEMINI_API_KEY），
+// Gemini 失敗（額度用完、忙碌、沒回內容）或還沒設 Gemini 金鑰時，才退回原本的 OpenAI。
+const PDL_GEM_MAX_OUT_ = 4096;   // Gemini 回覆上限（含思考），重點本身只要幾百字
+
+function pdlGeminiReq_(text, model) {
+  return {
+    url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': prop_('GEMINI_API_KEY') },
+    payload: JSON.stringify({
+      systemInstruction: { parts: [{ text: PDL_SUM_SYS_ }] },
+      contents: [{ role: 'user', parts: [{ text: String(text || '') }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: PDL_GEM_MAX_OUT_ },
+    }),
+  };
+}
+
+// 讀 Gemini 回應：成功回傳 { text, tokens }，失敗回傳 null
+function pdlGeminiParse_(res) {
+  if (res.getResponseCode() !== 200) { console.error('PDF 重點 Gemini HTTP ' + res.getResponseCode() + '：' + res.getContentText().slice(0, 200)); return null; }
+  let j; try { j = JSON.parse(res.getContentText()); } catch (e) { return null; }
+  const ps = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+  const text = ps.filter(p => !p.thought).map(p => p.text || '').join('').trim();
+  if (!text) return null;
+  return { text: text, tokens: (j.usageMetadata && j.usageMetadata.totalTokenCount) || 0 };
+}
+
+// 一份用 Gemini（依序試 GEMINI_MODELS_ 的型號）；都不行回傳 ''
+function pdlSummaryGemini_(text) {
+  if (!prop_('GEMINI_API_KEY')) return '';
+  for (const model of GEMINI_MODELS_) {
+    try {
+      const req = pdlGeminiReq_(text, model), url = req.url;
+      delete req.url;
+      const g = pdlGeminiParse_(UrlFetchApp.fetch(url, req));
+      if (g) {
+        usageAdd_(PDL_SUM_OPT_.feature, 'Gemini次數', 1);
+        if (g.tokens) usageAdd_(PDL_SUM_OPT_.feature, 'Gemini tokens', g.tokens);
+        return pdlSummaryFmt_(g.text);
+      }
+    } catch (e) { console.error('PDF 重點 Gemini（' + model + '）失敗：' + e); }
+  }
+  return '';
+}
+
+// 一份：先 Gemini，不行再用 OpenAI。都失敗就回傳一個標記，不會一直重試。
 function pdlSummary_(text) {
+  const g = pdlSummaryGemini_(text);
+  if (g) return g;
   try {
     return pdlSummaryFmt_(callOpenAI_(PDL_SUM_SYS_, [{ role: 'user', content: text }], false, null, PDL_SUM_OPT_));
   } catch (e) {
@@ -313,21 +360,22 @@ function pdlSummary_(text) {
   }
 }
 
-// 好幾份一起產生重點，回傳與 texts 同順序的陣列；個別失敗的改用 pdlSummary_ 單獨再試一次
+// 好幾份一起產生重點，回傳與 texts 同順序的陣列；同時送出的用 Gemini 第一個型號，
+// 個別失敗的改用 pdlSummary_ 單獨再試（換 Gemini 其他型號，最後才用 OpenAI）
 function pdlSummaryMany_(texts) {
   const out = texts.map(() => '');
-  if (texts.length > 1) {
+  if (texts.length > 1 && prop_('GEMINI_API_KEY')) {
     try {
       let n = 0, tk = 0;
-      UrlFetchApp.fetchAll(texts.map(t => aiChatReq_(PDL_SUM_SYS_, [{ role: 'user', content: t }], false, null, PDL_SUM_OPT_))).forEach((r, i) => {
-        if (r.getResponseCode() !== 200) { console.error('PDF 重點 HTTP ' + r.getResponseCode()); return; }
-        const d = JSON.parse(r.getContentText());
-        n++; tk += d.usage && d.usage.total_tokens || 0;
-        out[i] = pdlSummaryFmt_(d.choices && d.choices[0] && d.choices[0].message.content);
+      UrlFetchApp.fetchAll(texts.map(t => pdlGeminiReq_(t, GEMINI_MODELS_[0]))).forEach((r, i) => {
+        const g = pdlGeminiParse_(r);
+        if (!g) return;
+        n++; tk += g.tokens;
+        out[i] = pdlSummaryFmt_(g.text);
       });
-      if (n) usageAdd_(PDL_SUM_OPT_.feature, 'OpenAI次數', n);
-      if (tk) usageAdd_(PDL_SUM_OPT_.feature, 'OpenAI tokens', tk);
-    } catch (e) { console.error('PDF 重點同時產生失敗，改成一份一份來：' + e); }
+      if (n) usageAdd_(PDL_SUM_OPT_.feature, 'Gemini次數', n);
+      if (tk) usageAdd_(PDL_SUM_OPT_.feature, 'Gemini tokens', tk);
+    } catch (e) { console.error('PDF 重點 Gemini 同時產生失敗，改成一份一份來：' + e); }
   }
   return out.map((s, i) => s || pdlSummary_(texts[i]));
 }
