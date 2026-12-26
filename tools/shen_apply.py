@@ -1,0 +1,64 @@
+# -*- coding: utf-8 -*-
+"""把一集與神對話的台詞與動作寫進 9:16、16:9 劇本檔。
+2026-12-26 彥彬選「確認修改」：還沒產片的劇本，結構改成輪換，不要每集同一個模子（段數、秒數、開場、結尾輪換；角色和場景不變）。
+用法：from shen_apply import apply
+     apply(61, [("彥彬", "台詞", (說話者動作, 另一人反應, 場景小變化)), …], card="片尾字幕卡")
+會一起更新：每段標題與秒數、提示詞、台詞、「全部台詞」、劇情、格式那一行、片尾字幕卡，以及下一集備註引用的結尾。
+秒數由 seconds() 照台詞長短算，不套固定的秒數表。標題、封面大字、說明不動。
+"""
+import re, pathlib, math, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import shen_prompt as sp
+from audit_shen import clen, MAX_SEC, MAX_WORDS
+from shen_times import mmss
+R = pathlib.Path(__file__).resolve().parent.parent / "shen"
+FADE = "，畫面緩緩拉遠，兩人融入竹林薄霧"
+
+def path(ep, wide): return R / ("16x9" if wide else "9x16") / f"Ep{ep:02d} 劇本{' 16x9' if wide else ''}.md"
+
+def seconds(lines):
+    """每段秒數：台詞字數 ÷ 2.6 進位、最少 4 秒；最後一段多留 1 秒。超過上限時從最寬鬆的段落扣，仍守字數 ≤ 秒數×3。"""
+    n = [clen(x) for x in lines]
+    d = [max(4, math.ceil(c / 2.6)) for c in n]; d[-1] += 1
+    while sum(d) > MAX_SEC:
+        ok = [i for i in range(len(d)) if d[i] > 4 and n[i] <= 3 * (d[i] - 1)]
+        assert ok, f"台詞太長，{sum(d)} 秒放不進 {MAX_SEC} 秒"
+        d[max(ok, key=lambda i: 3 * d[i] - n[i])] -= 1
+    return d
+
+def sub1(rx, new, t, flags=re.M):
+    t2, c = re.subn(rx, lambda m: new, t, count=1, flags=flags)
+    assert c == 1, rx
+    return t2
+
+def apply(ep, segs, card=None, near=None):
+    whos, lines = [s[0] for s in segs], [s[1] for s in segs]
+    acts = []
+    for i, (w, _l, a) in enumerate(segs):
+        assert a[0].startswith(w), (ep, i + 1, "動作和說話的人不一致")
+        c = re.sub(r"，?畫面緩緩拉遠，兩人融入竹林(薄霧)?$", "", a[2])
+        acts.append((a[0], a[1], c + (FADE if i == len(segs) - 1 else "")))
+    assert sum(map(clen, lines)) <= MAX_WORDS, (ep, "台詞太多")
+    d, prompts = seconds(lines), sp.build(acts, near)
+    shots = [s.split("（")[0] for s, _c in sp.cams(whos, near or sp.default_near(whos))]
+    for wide in (False, True):
+        p = path(ep, wide); t = p.read_text(encoding="utf-8"); ratio = "16:9" if wide else "9:16"
+        out, clock = [], 0
+        for i, w in enumerate(whos):
+            pr = prompts[i].replace("9:16 直式", "16:9 橫式", 1) if wide else prompts[i]
+            out.append(f"### {i + 1}｜{mmss(clock)}–{mmss(clock + d[i])}（{d[i]} 秒）｜{shots[i]}｜{ratio}\n\n```\n{pr}\n```\n\n台詞：{w}：「{lines[i]}」\n\n")
+            clock += d[i]
+        t = sub1(r"^### 1｜.*?(?=^---\n)", "".join(out), t, re.S | re.M)
+        if not wide:
+            t = sub1(r"(?<=^## 全部台詞\n\n).*?(?=\n\n---)", "\n".join(f"{i + 1}. {w}：「{l}」" for i, (w, l) in enumerate(zip(whos, lines))), t, re.S | re.M)
+        plot = f"接續 EP{ep - 1:02d}，" + "；".join(f"{w}說「{l.removesuffix('。')}」" for w, l in zip(whos, lines)) + "。"
+        t = sub1(r"(?<=^\*\*劇情\*\*：).*$", plot, t)
+        t = sub1(r"約 \d+ 秒，\d+ 段", f"約 {clock} 秒，{len(segs)} 段", t)
+        t = sub1(r"；第 2 句直接點破、第 8 句打動人、第 10 句接回開場方便循環|；本集 \d+ 段、由.{2}先開口、由.{2}收尾", f"；本集 {len(segs)} 段、由{whos[0]}先開口、由{whos[-1]}收尾", t)
+        if card: t = sub1(r"(?<=^\*\*片尾字幕卡\*\*：).*$", card, t)
+        p.write_text(t, encoding="utf-8")
+        q = path(ep + 1, wide)
+        if q.exists():
+            u = q.read_text(encoding="utf-8")
+            q.write_text(sub1(rf"本集接續 EP0?{ep} 的結尾「.*?」；", f"本集接續 EP{ep:02d} 的結尾「{lines[-1]}」；", u), encoding="utf-8")
+    return whos, d

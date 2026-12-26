@@ -12,6 +12,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from shen_prompt import shell
 R = os.path.join(ROOT, "shen")
+# 2026-12-24 使用者指示「從ep59開始…劇本 不要超過一分鐘 字數 也不要太多」：全片最多 50 秒（留接段與字幕卡的時間），台詞合計最多 120 字
+MAX_SEC, MAX_WORDS = 50, 120
+# 2026-12-26 彥彬選「確認修改」：還沒產片的劇本，結構改成輪換，不要每集同一個模子。EP60 起段數 6 到 10 段，誰先開口、誰收尾都可以換，
+# 和前兩集不可以是同一種結構，秒數也不可以和前五集完全一樣；同一人最多連說兩段。EP59 以前影片已做好，維持 10 段一人一句。
+ROTATE_FROM = 60
 PUN = set("，。？！、；：「」『』（）…—～·．,.?!;: 　")
 STD_Y = "彥彬，約35歲，短髮，圓框銀色眼鏡，白色長袍，淡金色披肩，左手腕戴紅棕木雕佛珠手串"
 STD_Y44 = "彥彬，約35歲，短髮，圓框銀色眼鏡，自然膚質有血色與細微毛孔紋路，白色長袍有真實織紋與自然皺褶，淡金色披肩，左手腕戴紅棕木雕佛珠手串"  # 2026-12-09 起 EP44 以後（PDF 公版寫法）
@@ -65,12 +70,21 @@ def main():
     for p in files9:
         ep = int(re.search(r"Ep(\d+)", p)[1]); w = f"EP{ep:02d} 9:16"
         t = open(p, encoding="utf-8").read(); s = segs(t); canon[ep] = s
-        if len(s) != 10: bad(w, f"段數 {len(s)}，應為 10")
-        # 2026-12-24 使用者指示「從ep59開始…劇本 不要超過一分鐘 字數 也不要太多」：全片約 48 秒（留接段與字幕卡的時間），台詞合計最多 120 字
+        whos = [x["who"] for x in s]
+        if ep < ROTATE_FROM:
+            if len(s) != 10: bad(w, f"段數 {len(s)}，應為 10")
+        else:
+            if not 6 <= len(s) <= 10: bad(w, f"段數 {len(s)}，應為 6 到 10")
+            if any(len(set(whos[i:i + 3])) == 1 for i in range(len(whos) - 2)): bad(w, "同一個人連說三段")
+            if len(set(whos)) != 2: bad(w, "彥彬與佛祖都要說話")
+            for e in (ep - 1, ep - 2):
+                if e in canon and [x["who"] for x in canon[e]] == whos: bad(w, f"結構（{len(s)} 段、說話順序）和 EP{e:02d} 一樣，要換一種")
+            for e in range(ep - 5, ep):
+                if e in canon and [x["d"] for x in canon[e]] == [x["d"] for x in s]: bad(w, f"每段秒數和 EP{e:02d} 完全一樣，照台詞長短重算")
         if ep >= 59 and s:
             total, words = s[-1]["b"], sum(clen(x["line"]) for x in s)
-            if total > 50: bad(w, f"全片 {total} 秒，EP59 起最多 50 秒")
-            if words > 120: bad(w, f"台詞合計 {words} 字，EP59 起最多 120 字")
+            if total > MAX_SEC: bad(w, f"全片 {total} 秒，EP59 起最多 {MAX_SEC} 秒")
+            if words > MAX_WORDS: bad(w, f"台詞合計 {words} 字，EP59 起最多 {MAX_WORDS} 字")
         if any(x["ratio"] != "9:16" for x in s): bad(w, "分段標題景別後面要加「｜9:16」")
         for i, x in enumerate(s):
             d = x["b"] - x["a"]
@@ -82,7 +96,7 @@ def main():
             if x["shot"].split("（")[0] not in ("中景", "近景"): bad(w, f"第 {x['k']} 段景別「{x['shot']}」，只能用中景或近景")
             if re.search(r"遠景|全景|特寫|廣角", x["prompt"]): bad(w, f"第 {x['k']} 段提示詞出現遠景／全景／特寫，只能用中景或近景")
             if clen(x["line"]) > 3 * d: bad(w, f"第 {x['k']} 段台詞 {clen(x['line'])} 字，超過 {3*d} 字：{x['line']}")
-            if (x["k"] % 2 == 1) != (x["who"] == "彥彬"): bad(w, f"第 {x['k']} 段說話者順序不對")
+            if ep < ROTATE_FROM and (x["k"] % 2 == 1) != (x["who"] == "彥彬"): bad(w, f"第 {x['k']} 段說話者順序不對")
             pr = x["prompt"]
             if not pr.startswith("9:16 直式，"): bad(w, f"第 {x['k']} 段提示詞開頭不是 9:16 直式")
             if not pr.rstrip().endswith(TAIL): bad(w, f"第 {x['k']} 段提示詞結尾缺聲音指示")
@@ -124,8 +138,9 @@ def main():
         # 提示詞標準組法（2026-12-22 使用者指示「重點在於 優化劇本 提示詞、人物、場景」）：EP56 起人物、場景、構圖用 tools/shen_prompt.py 的同一份文字，
         # 每段寫清楚只有誰開口；動作不可三集以上照抄同一句，避免每集佛祖都是同一套動作
         if ep >= 56:
+            near = {x["k"] for x in s if x["shot"] == "近景"}
             for x in s:
-                head, tail = shell(x["k"]); who, other = ("彥彬", "佛祖") if x["k"] % 2 else ("佛祖", "彥彬")
+                head, tail = shell(x["k"], whos, near); who, other = x["who"], "佛祖" if x["who"] == "彥彬" else "彥彬"
                 if not (x["prompt"].startswith(head) and x["prompt"].endswith(tail)): bad(w, f"第 {x['k']} 段的人物、場景或運鏡文字和 tools/shen_prompt.py 不同，請用 build() 產生")
                 elif f"只有{who}開口說話，{other}閉口聆聽" not in x["prompt"]: bad(w, f"第 {x['k']} 段沒有寫明只有{who}開口")
                 else: acts_seen.setdefault(x["prompt"][len(head):-len(tail)].split("；")[0], []).append(ep)
