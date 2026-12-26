@@ -25,6 +25,8 @@ const TH_PAT_PREF = {            // 各場次優先巡的主題分類（對照�
   '17:00': ['工作與生活改變', '家人與生活', '念頭與放下'],
   '21:00': ['睡眠與夜晚', '人際訊息與情緒', '念頭與放下'],
 };
+// 問卷式提問、開頭寫時間、超過一句（2026-12-26 使用者：一句話就好、要擬人化）
+const TH_SURVEY = /還是[^。！？]{0,20}？|你呢|你會|你想|^(週|星期|今天|早上|上午|中午|下午|傍晚|晚上|半夜)|[。！？].+[。！？]?$|照見五蘊/;
 const TH_BANNED = /不是[^。！？\n]{0,24}而是|願你|把心放輕|放輕一點|真正的|陪自己|#|https?:|邀請碼|代幣|私訊我|加我/;
 
 function thToday_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
@@ -185,27 +187,27 @@ function thOwnWrite_(slot) {
   const withM = hist.filter(h => h.m && h.m.views != null).sort((a, b) => Number(b.m.views) - Number(a.m.views));
   const histText = (withM.length ? withM : hist).slice(0, 14).map(h => '- ' + h.at + '｜' + thMetricText_(h.m) + '｜' + h.text).join('\n') || '（沒有資料）';
   const system = [
-    '你幫「彥彬｜生活筆記」（Threads @bin_16741）寫自己的串文。定位：每天一分鐘陪人把心放慢一點。用繁體中文（台灣用語），像真人隨口說話。',
-    '現在是 ' + thToday_() + '（星期' + weekday + '）' + hm + '，這是' + slot.label + '的串文。內容提到的時間、情境要符合現在，不要時間錯位。',
-    '這篇的主題方向：' + topic + '（要自然、貼近' + slot.label + '的生活情境，不適合就換成相近的日常題材）。',
-    '主串文（main）：1 到 2 行、合計 60 字內，短句、不鋪陳，用具體生活細節，最後留一個好回答的短問題（可以二選一）。',
-    '第一則延伸回覆（reply）：1 行、30 字內，寫自己一個很小的實際做法，把選擇還給對方，不要把問題答完。',
-    '第一人稱可以承認自己做不到、還沒想通；不要捏造誇張經歷。',
-    '禁止：「不是…而是…」句型、文青結尾（例如「願你…」「把心放輕一點」）、鋪陳、模板、總結腔、療癒師式複述、建議清單、hashtag、連結、邀請碼、推銷、醫療或投資建議。',
-    '範例　主串文：如果時間能自己安排，你最想把時間給誰？　延伸回覆：知道為誰努力，累也有方向。',
-    '迭代：先看下面最近 14 天自己的串文成效（依瀏覽排序），找出有效元素保留，這篇只調整一個變因（例如場景、開頭、提問方式、長度其中一個）。',
+    '你就是彥彬本人，在自己的 Threads（@bin_16741，彥彬｜生活筆記）隨手發一句話。用繁體中文（台灣用語），像真人當下心裡冒出來的一句，不是在經營帳號、不是在發問卷。',
+    '這篇的主題方向：' + topic + '（貼近' + slot.label + '的生活感受；不適合就換成相近的日常感受）。',
+    '格式：只寫一句話，一行，25 字內，不分段、不加第二句、不加延伸回覆。',
+    '擬人化寫法（依雲端「AI文字擬人化」手冊）：第一人稱，說自己心裡真實的一個念頭或小發現；一句只講一件事；用一個具體小細節代替形容詞；可以承認自己做不到、還沒想通；口氣像跟朋友講話，不端著、不說教。',
+    '不要：問卷式提問（「你會…還是…？」「你呢？」）、二選一、把時間或星期寫在開頭（例如「週六下午」「早上」）、引用經文原句、開場套話、結尾升華或金句、「不是…而是…」、「願你」「把心放輕一點」、總結腔、建議清單、hashtag、連結、邀請碼、推銷、醫療或投資建議、捏造誇張經歷。',
+    '好的例子：「原來我生氣的，是那句話沒被聽完。」「想了一整晚的事，早上醒來其實沒那麼重。」「有些訊息我不是不回，是還沒想好怎麼溫柔。」',
+    '壞的例子（不要這樣寫）：「週六早上，手機跳出一則訊息，你會先回短句，還是等心情穩一點？」',
+    '迭代：參考下面最近 14 天自己的串文成效（依瀏覽排序），保留有效的元素，這篇只調整一個變因。',
     '最近 14 天：\n' + histText,
-    '只輸出 JSON：{"topic":"主題分類","keep":"保留的有效元素","variable":"這次調整的一個變因","main":"主串文","reply":"延伸回覆"}',
+    '寫完自己檢查一次：念出來像不像真人隨口說的？哪個字像 AI 就改掉。',
+    '只輸出 JSON：{"topic":"主題分類","keep":"保留的有效元素","variable":"這次調整的一個變因","main":"那一句話"}',
   ].join('\n');
   let last = '';
   for (let i = 0; i < 3; i++) {
     try {
-      const j = JSON.parse(callOpenAI_(system, [{ role: 'user', content: '寫這一篇。' + (last ? '上一版不合規則（' + last + '），重寫。' : '') }], true, null, { temperature: 0.9, maxTokens: 700 }));
-      const main = String(j.main || '').trim(), reply = String(j.reply || '').trim();
-      if (!thStyleOk_(main, 70, 2)) { last = '主串文太長、超過 2 行或用了禁用寫法'; continue; }
-      if (!thStyleOk_(reply, 40, 1)) { last = '延伸回覆超過 1 行或用了禁用寫法'; continue; }
+      const j = JSON.parse(callOpenAI_(system, [{ role: 'user', content: '寫這一句。' + (last ? '上一版不合規則（' + last + '），重寫。' : '') }], true, null, { temperature: 0.9, maxTokens: 500 }));
+      const main = String(j.main || '').trim().replace(/^「|」$/g, '');
+      if (!thStyleOk_(main, 30, 1)) { last = '超過 30 字、超過一行或用了禁用寫法'; continue; }
+      if (TH_SURVEY.test(main)) { last = '像問卷提問、開頭寫了時間，或不只一句'; continue; }
       setProp_('TH_TOPIC_IDX', String(idx + 1));
-      return { main: main, reply: reply, topic: String(j.topic || topic), keep: String(j.keep || ''), variable: String(j.variable || '') };
+      return { main: main, reply: '', topic: String(j.topic || topic), keep: String(j.keep || ''), variable: String(j.variable || '') };
     } catch (e) { last = String(e.message || e).slice(0, 60); }
   }
   throw new Error('寫文三次都不合規則：' + last);
@@ -216,12 +218,7 @@ function thOwnPost_(slot) {
   let main;
   try { main = thPostText_(w.main); }
   catch (e) { console.error('主串文發文失敗：' + e); thLogOwn_(slot, w, null, null, '發布失敗：' + noTok_(String(e.message)).slice(0, 80)); return 'retry'; }
-  let rep = null;
-  const waits = [3000, 8000, 15000];
-  for (let i = 0; i <= waits.length && !rep; i++) {
-    try { rep = thPostText_(w.reply, main.id); }
-    catch (e) { if (i < waits.length) Utilities.sleep(waits[i]); else thReplyQueue_(main.id, w.reply, '自己的串文（' + slot.label + '）'); }
-  }
+  const rep = null;   // 2026-12-26 使用者指示：一句話就好，不再發延伸回覆
   thLogOwn_(slot, w, main, rep, '');
   try { thTrackRow_(threadsPatrolSs_(), '原創貼文', w.topic, main); } catch (e) { console.error(e); }
   return 'posted';
@@ -233,8 +230,8 @@ function thLogOwn_(slot, w, main, rep, err) {
     const id = thNextId_(sh, 'D');
     const follow = Utilities.formatDate(new Date(Date.now() + 3 * 86400000), TZ, 'yyyy-MM-dd');
     const note = '小乖自動｜自己的串文｜' + slot.label + '場｜主題：' + w.topic + '｜迭代：保留' + (w.keep || '—') + '，調整' + (w.variable || '—')
-      + (main ? '｜ID:' + main.id : '') + (rep ? '｜延伸回覆：' + (rep.link || rep.id) : (main ? '｜延伸回覆稍後補發' : '')) + (err ? '｜' + err : '') + '｜待 09:30 回報';
-    thAppend_(sh, [id, '', '原創貼文', '', '主串文：\n' + w.main + '\n\n第一則延伸回覆：\n' + w.reply, '提問互動', '自動（不需逐篇確認）', main ? '已發布' : '發布失敗', thNow_(), main ? main.link : '', follow, note, '']);
+      + (main ? '｜ID:' + main.id : '') + (rep ? '｜延伸回覆：' + (rep.link || rep.id) : '') + (err ? '｜' + err : '') + '｜待 09:30 回報';
+    thAppend_(sh, [id, '', '原創貼文', '', w.main, '一句話', '自動（不需逐篇確認）', main ? '已發布' : '發布失敗', thNow_(), main ? main.link : '', follow, note, '']);
   } catch (e) { console.error('寫「草稿與發布」失敗：' + e); }
 }
 
