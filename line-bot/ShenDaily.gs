@@ -250,7 +250,13 @@ function shenCardPage_(W, H, draw) {
       const id = 'sc_i_' + (k++);
       req.push({ createImage: { objectId: id, url: url, elementProperties: place(x, y, w, h) } });
     };
-    draw({ rect: rect, text: text, image: image });
+    const diamond = (cx, cy, size, fill) => {
+      const id = 'sc_d_' + (k++);
+      req.push({ createShape: { objectId: id, shapeType: 'DIAMOND', elementProperties: place(cx - size / 2, cy - size / 2, size, size) } });
+      req.push({ updateShapeProperties: { objectId: id, fields: 'shapeBackgroundFill,outline', shapeProperties: {
+        shapeBackgroundFill: { solidFill: { color: { rgbColor: rgb_(fill) } } }, outline: { propertyState: 'NOT_RENDERED' } } } });
+    };
+    draw({ rect: rect, text: text, image: image, diamond: diamond });
     return req;
   };
   return { W: W, H: H, build: build };
@@ -927,4 +933,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '91f57f9'; }
+function gasStampShenDaily_() { return '40a6e70'; }
