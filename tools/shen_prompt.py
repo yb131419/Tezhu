@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """與神對話影片提示詞的標準組法（EP56 起，2026-12-22 使用者指示「重點在於 優化劇本 提示詞、人物、場景」）。
 角色、服裝、場景、人物位置都是彥彬定版的內容，這裡只把互相矛盾和重複的句子整理好，每集只要寫動作：
-  acts = [(說話者的動作與語氣, 另一個人的反應, 固定場景裡的小變化), …] 共 10 段，奇數段彥彬說話、偶數段佛祖說話。
-用法：from shen_prompt import build；build(acts) 回傳 10 段 9:16 提示詞。
+  acts = [(說話者的動作與語氣, 另一個人的反應, 固定場景裡的小變化), …]，動作從誰寫起就是誰說話。
+用法：from shen_prompt import build；build(acts, near) 回傳每段的 9:16 提示詞，near 是拍近景的段號，不給就用 default_near()。
+     段數與誰先開口每集輪換（2026-12-26 彥彬選「確認修改」：結構輪換，不要每集同一個模子），寫檔用 tools/shen_apply.py。
      16:9 只把開頭「9:16 直式」換成「16:9 橫式」。一念之間長影片用 tools/build_yinian.py，人物沿用這裡，場景是四成水墨、六成真實。
      python3 tools/shen_prompt.py EP70 可列出某一集每段的動作，方便當範本。
 """
@@ -38,26 +39,52 @@ PUSH = _cam("緩慢推近", "小幅推近，兩人始終完整入鏡", "慢速",
 LEFT = _cam("緩慢左移", "左移約一小步，兩人始終完整入鏡", "慢速", "彥彬與佛祖", "讓安靜與冥想感被放大")
 LEFT_NEAR = _cam("緩慢左移", "左移約一小步，兩人的臉與手始終在畫面內", "慢速", "彥彬與佛祖", "讓安靜與冥想感被放大")
 PULL = _cam("緩慢拉遠", "拉遠", "慢速", "兩人與環境", "用於收尾與淡出")
+STILL_F = _cam("固定鏡頭", "不移動", "靜止", "佛祖的神情", "讓安靜與冥想感被放大")
+# 十段、彥彬開口、一人一句的原始結構沿用這張表；其他結構由 cams() 依段數與說話者決定運鏡
 SHOTS = [(NEAR, STILL), (MID, PUSH), (MID, LEFT), (MID, PUSH), (NEAR, STILL), (MID, PUSH), (NEAR, LEFT_NEAR), (MID, PUSH), (MID, STILL), (MID, PULL)]
+CLASSIC = ["彥彬", "佛祖"] * 5
+
+def default_near(whos):
+    """預設近景：第 1 段，加上中間之後彥彬說話的兩段。最後一段一定是中景拉遠。"""
+    if whos == CLASSIC: return {1, 5, 7}
+    mid = [i for i, w in enumerate(whos, 1) if w == "彥彬" and len(whos) / 2 <= i < len(whos)]
+    return {1, *mid[:2]}
+
+def cams(whos, near):
+    """依說話者順序與近景段號，回傳每段的（景別, 運鏡）。"""
+    if whos == CLASSIC and near == {1, 5, 7}: return SHOTS
+    out, k = [], 0
+    for i, w in enumerate(whos, 1):
+        if i == len(whos): out.append((MID, PULL))
+        elif i in near:
+            out.append((NEAR, (STILL if w == "彥彬" else STILL_F) if k % 2 == 0 else LEFT_NEAR)); k += 1
+        elif w == "佛祖": out.append((MID, PUSH))
+        else: out.append((MID, LEFT if i % 2 else STILL))
+    return out
+
+def speaker(act):
+    return "彥彬" if act[0].startswith("彥彬") else "佛祖"
 
 def act_text(i, act):
     """第 i 段（從 1 起算）的動作整句。說話的人寫在最前面，另一人只聽不開口。"""
-    who, other = ("彥彬", "佛祖") if i % 2 else ("佛祖", "彥彬")
     a, b, c = act
-    assert a.startswith(who), f"第 {i} 段是{who}說話，動作要從{who}寫起：{a}"
+    who = speaker(act); other = "佛祖" if who == "彥彬" else "彥彬"
+    assert a.startswith(who), f"第 {i} 段動作要從說話的人寫起：{a}"
     assert b.startswith(other), f"第 {i} 段另一人的反應要從{other}寫起：{b}"
     return f"{a}；{b}；{c}；本段只有{who}開口說話，{other}閉口聆聽、嘴唇不動"
 
-def shell(i):
+def shell(i, whos=None, near=None):
     """第 i 段提示詞在動作前、後的固定文字（audit_shen.py 用來確認每集的人物與場景一字不差）。"""
-    shot, cam = SHOTS[i - 1]
+    whos = whos or CLASSIC
+    shot, cam = cams(whos, near or default_near(whos))[i - 1]
     frame = FRAME_NEAR if shot == NEAR else FRAME_MID
     return (f"9:16 直式，景別：{shot}，運鏡：{cam}，無字幕、無文字、無對白字幕、無水印，紀錄片隨手拍風格，膠片顆粒感，色彩克制偏自然，固定場景與光線：{SCENE}，",
             f"。{YANBIN}。{FOZU}。{frame}{LAYOUT}{CLOSE}")
 
-def build(acts):
-    assert len(acts) == 10, "每集要 10 段"
-    return [shell(i)[0] + act_text(i, a) + shell(i)[1] for i, a in enumerate(acts, 1)]
+def build(acts, near=None):
+    whos = [speaker(a) for a in acts]
+    parts = [(shell(i, whos, near), act_text(i, a)) for i, a in enumerate(acts, 1)]
+    return [h + t + e for (h, e), t in parts]
 
 if __name__ == "__main__":
     ep = int(re.search(r"\d+", sys.argv[1])[0]) if len(sys.argv) > 1 else 70
