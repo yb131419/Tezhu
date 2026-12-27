@@ -15,3 +15,10 @@
 接著 `重點：` 每段一個，格式 `重點=情緒`，段與段用 `｜` 分開，數量要和台詞句數一樣。
 
 改了台詞，就要改對應的重點，再執行 `python3 tools/script_full.py`。
+
+## 回憶畫面
+
+- `flash.txt`：與神對話（EP60 起）；`flash_zhenchen.txt`：真誠同行（EP09 起）
+- 每集寫：`## 集數｜那件往事`、`場景：`、`人物：`，再用 `段號＋中或近：動作` 寫 1 到 2 段；最後一段要留在蓮池或天台
+- 台詞不變，那一句變成旁白。角色固定文字在 `tools/shen_flash.py` 的 `CAST`，新角色先加進去
+- 與神對話改完執行 `tools/shen_apply.py` 的 `apply()`；真誠同行改完執行 `python3 tools/build_recruit.py`

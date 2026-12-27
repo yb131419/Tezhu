@@ -68,7 +68,8 @@ def sections(series, n, segs, cover, card=None, long=None):
     """回傳 [(小標題, [每一條])]。segs 是 [{who, line, a, b, shot}]，a、b 是秒數。"""
     d = data(series)[n]; count = len(segs)
     name = NAME[series]; out = [("核心痛點", [d["pain"]])]
-    flash = sf.load()[n] if series == "shen" and n in sf.load() else None
+    flash = sf.load(series).get(n) if series in sf.SRC else None
+    home = sf.HOME.get(series); at = {"shen": "蓮池裡", "zhenchen": "天台上"}.get(series)
     out.append(("四階段", [f"{s}（{where(a, b, segs)}）：{TASK[s]}。從「{segs[a - 1]['line']}」開始" for s, (a, b) in zip(STAGES, spans(d["stage"], count))]))
     if d["frame"] == "-": out.append(("敘事框架", [d["why"]]))
     else:
@@ -79,14 +80,14 @@ def sections(series, n, segs, cover, card=None, long=None):
     cast = [YANBIN_A, ALIEN] if series == "zhenchen" else [YANBIN, FOZU]
     rows = [f"{a}：{b}" for a, b in cast] + ["這兩位的固定提示詞已經寫在每一段裡，直接複製，不要自己改字"]
     if flash:
-        rows += [f"回憶角色 {sf.CAST[c]}" for c in flash["cast"]] + ["回憶裡的人和蓮池裡的彥彬不是同一張臉；同一個角色每集都用同一段文字"]
+        rows += [f"回憶角色 {sf.CAST[c]}" for c in flash["cast"]] + [f"回憶裡的人和{at}的彥彬不是同一張臉；同一個角色每集都用同一段文字"]
     if long: rows = long["cast"] + ["同一個角色每一段都用同一段文字，不要自己改字；回憶戲的男主不用彥彬的臉"]
     out.append(("角色檔案", rows))
     top = d["stage"][1] + 1
     edit = [f"鏡頭順序：照段號 1 到 {count} 接，每段只演一個重點", f"停一拍：進入第 {top} 段之前停半秒，讓「{segs[top - 1]['line']}」有份量"]
     if flash:
         ks = [("第 %d 段" % a if a == b else f"第 {a} 到 {b} 段") for a, b in groups(flash["segs"])]
-        edit.append(f"回憶畫面：{'、'.join(ks)}演「{flash['event']}」，直接切進去，演完切回蓮池；這{'一' if len(flash['segs']) == 1 else '幾'}段的台詞是旁白，用蓮池裡同一個人的聲音")
+        edit.append(f"回憶畫面：{'、'.join(ks)}演「{flash['event']}」，直接切進去，演完切回{home}；這{'一' if len(flash['segs']) == 1 else '幾'}段的台詞是旁白，用{at}同一個人的聲音")
     if long:
         q = "、".join(map(str, long["quiet"]))
         edit += [f"哭點：第 {long['cry']} 段定格一拍再切，沒有台詞的第 {q} 段保留安靜，不要剪掉",
@@ -100,7 +101,7 @@ def sections(series, n, segs, cover, card=None, long=None):
     chk = [f"前 3 秒聽得懂在講什麼：「{segs[0]['line']}」", "人物的臉、衣服、身形每段一樣", "台詞和劇本一字不差，全部是中文發音",
            "只有該說話的人開口" + ("；回憶段是旁白，畫面裡的人沒有聲音" if flash else "；旁白段畫面裡的人嘴唇不動" if long else ""), "畫面沒有字幕、亂字、浮水印", "只有人聲，沒有音樂和雜音" if not long else "沒有背景音樂，環境聲不蓋過人聲"]
     if long: chk += ["彥彬的臉只在蓮池出現，回憶戲男主是同一張原創的臉", "每一段都看得到臉和眼睛，夜景、雨天、車內也不黑臉"]
-    if flash: chk.append("回憶段沒有出現彥彬的臉、眼鏡和長袍，人物的臉朝向鏡頭")
+    if flash: chk.append(f"回憶段沒有出現彥彬的臉{'、眼鏡和長袍' if series == 'shen' else '和外星人'}，人物的臉朝向鏡頭")
     chk += [f"全片約 {mmss(segs[-1]['b'])}，每段至少 4 秒，每句都唸得完", "最後一段接回開頭時不突兀" if not long else "看完最後一段，知道他做了什麼", f"封面大字「{cover}」、標題、說明、置頂留言都和這份劇本一樣"]
     out.append(("發布前檢查", ["□ " + x for x in chk]))
     out.append(("還缺的資料", ["分鏡圖還沒做，出圖時照每段的提示詞生成", "這份劇本沒有附角色的側面、背面參考圖，目前靠固定提示詞維持一致"]))

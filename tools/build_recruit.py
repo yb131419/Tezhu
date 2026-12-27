@@ -774,6 +774,8 @@ ALIEN_CHECKLIST = [
     "比例正確，外星人在左、彥彬在右，外星人沒有變大或變小",
 ]
 
+FLASH_LOOK = "回憶段不用看上面第 1、2、4、7、8 項的彥彬、外星人和沙發椅，改看：沒有出現彥彬和外星人、每個角色和前一段同一張臉、人物的臉朝向鏡頭、畫面裡的人嘴唇沒有動。"
+
 # 外星人版獨立（2026-12-12 使用者選「獨立成新系列，EP08 移出」）：原外星人 EP08 的資料已搬進 ALIEN_DATA／ALIEN_META 的 EP01，
 # 真誠同行 EP08 起照常是若熙問、彥彬答（2026-12-13 每日迭代補 n+4）。
 
@@ -1066,8 +1068,43 @@ def alien_tpl_prompt(prefix, ep, n, spk, text):
         "【禁止事項】不產生任何文字、字幕、水印；不多出人物、手指，也不多出動作裡沒寫到的道具；不變臉、不換衣服；沙發椅不消失、不變形；不加慢動作、不加轉場特效。",
     ])
 
+# 回憶畫面（2026-12-28 彥彬選卡片「EP09 起都加」）：EP09 起每集 1 到 2 段演真實生活的往事，那一句改成旁白，演完切回天台。
+# 內容寫在 shen/full/flash_zhenchen.txt，角色固定文字和與神對話共用 tools/shen_flash.py 的 CAST。
+def _fl():
+    _sf()
+    import shen_flash
+    return shen_flash
+def flash_of(ep): return _fl().load("zhenchen").get(int(ep[2:])) if full_on(ep) else None
+def is_flash(ep, n): return bool(flash_of(ep)) and n in flash_of(ep)["segs"]
+def seg_shot(ep, n, spk): return {"中": "中景", "近": "近景"}[flash_of(ep)["segs"][n][0]] + "（回憶）" if is_flash(ep, n) else seg_cast(ep, n, spk)[1]
+def flash_check():
+    for ep in ALIEN_EPS:
+        if flash_of(ep):
+            bad = _fl().check(int(ep[2:]), len(EPS[ep][1]), "zhenchen")
+            assert not bad, f"{ep}：{'；'.join(bad)}"
+def dlg_rows(ep, segs):
+    """「全部台詞」每一行：（說話的人, 台詞, 回憶畫面演什麼）。"""
+    return [(spk + ("（回憶畫面・旁白）" if is_flash(ep, n) else ""), text, flash_of(ep)["segs"][n][1] if is_flash(ep, n) else "")
+            for n, (sec, kind, spk, text) in enumerate(segs, 1) if kind == "line"]
+
+def flash_prompt(prefix, ep, n, spk, text):
+    f, d = _fl(), flash_of(ep)
+    s, act = d["segs"][n]; cast = f.cast_in(d, act)
+    view = "近景（呈現人物的手與神情，拉近與觀眾的距離）" if s == "近" else "中景（交代人物與空間的關係）"
+    return "\n".join([
+        f"{prefix}，回憶畫面，本段約 {EPS[ep][1][n - 1][0]} 秒。",
+        f"【人物】主要角色只有{'、'.join(cast)}，各只出現一次，回憶段落都是同一張臉、同一套衣服。{'。'.join(f.CAST[c] for c in cast)}。人物為真人質感，皮膚有自然毛孔與血色，衣服有真實織紋。",
+        f"【畫面】景別：{view}。{d['place']}。本集回憶段落都是同一個場景。{f.FACE}。紀錄片隨手拍風格，膠片顆粒感，色彩自然、明亮偏暖。",
+        "【運鏡】固定鏡頭不移動，整段只有這一種運鏡。",
+        f"【動作】{act}。",
+        f"【台詞】只有{spk}的旁白，{spk}不在畫面裡；畫面裡的人只演動作，嘴唇不動，聽不到他們的聲音。{spk}用中文說：{quote(text)}",
+        "【聲音】只有旁白的人聲，聲音乾淨，沒有背景雜音，沒有背景音樂。",
+        "【禁止事項】不產生任何文字、字幕、水印；不多出手指，也不多出動作裡沒寫到的道具；不變臉、不換衣服；不加慢動作、不加轉場特效。",
+    ])
+
 def seg_prompt(prefix, ep, n, spk, text):
     """一段的完整提示詞。EP09 起先寫清楚人物，再寫這一段兩個人各自的動作與神情（ALIEN_ACT），並指定只有說話的人開口。EP10 起改用五行格式。"""
+    if is_flash(ep, n): return flash_prompt(prefix, ep, n, spk, text)
     if alien_tpl(ep): return alien_tpl_prompt(prefix, ep, n, spk, text)
     ch, shot = seg_cast(ep, n, spk)
     tail = (f"{light(ep)}，紀錄片隨手拍風格，"
@@ -1137,6 +1174,9 @@ NOTES = [
     "畫面不出現任何文字。",
 ]
 
+def notes(ep):
+    return [x.replace("兩人每段同框、在夜晚天台面對面聊天", "兩人在夜晚天台面對面聊天，除了回憶畫面，每段都同框") if flash_of(ep) else x for x in NOTES]
+
 # 完整整理（2026-12-27 彥彬「參考這個 劇本得完整度 去完善每一次的劇本」）：EP09 起，資料在 shen/full/zhenchen.txt，寫法在 tools/script_full.py
 def _sf():
     import sys
@@ -1170,13 +1210,15 @@ def full_script(ep, title, segs):
     L.append(("h1", f"真誠同行 {ep}｜{main_title}"))
     L.append(("h2", "置頂留言")); L.append(("code", PIN[ep]))
     L.append(("h2", "全部台詞"))
-    for sec, kind, spk, text in segs:
-        if kind == "line":
-            L.append(("p", f"{spk}：{text}"))
+    if flash_of(ep): L += [("p", _fl().intro(int(ep[2:]), "zhenchen")), ("p", "")]
+    for who, text, act in dlg_rows(ep, segs):
+        L.append(("p", f"{who}：{text}"))
+        if act: L.append(("p", f"　　畫面：{act}"))
     L.append(("h2", "一、基本資料"))
     L.append(("p", f"影片標題：{yt_title}"))
     L.append(("p", f"劇情：{story}"))
     L.append(("p", f"畫面風格：紀錄片隨手拍風格，{"夜晚" if ep in ALIEN_EPS else "自然光"}，色彩柔和，固定場景：{setting}。"))
+    if flash_of(ep): L.append(("p", f"回憶畫面：{_fl().intro(int(ep[2:]), 'zhenchen')}"))
     L.append(("p", f"格式：直式 9:16 與橫式 16:9 同一套台詞，{fmt_len(ep)}。"))
     L.append(("p", f"封面大字：{main_title}"))
     if full_on(ep):
@@ -1192,7 +1234,7 @@ def full_script(ep, title, segs):
         for n, (sec, kind, spk, text) in enumerate(segs, 1):
             start, end = t, t + sec
             t = end
-            ch, shot = seg_cast(ep, n, spk)
+            shot = seg_shot(ep, n, spk)
             prompt = seg_prompt(prefix, ep, n, spk, text)
             # 2026-12-18 使用者指示「在劇本近景/中景後面加上影片比例」
             L.append(("h3", f"{n}｜0:{start:02d}–0:{end:02d}（{sec} 秒）｜{shot}｜{prefix.split()[0]}"))
@@ -1204,6 +1246,7 @@ def full_script(ep, title, segs):
         L.append(("p", "每段做好後逐項看，有一項不合格就只重做那一段。"))
         for i, x in enumerate(ALIEN_CHECKLIST, 1):
             L.append(("p", f"□ {i}. {x}"))
+        if flash_of(ep): L.append(("p", FLASH_LOOK))
     L.append(("h2", "三、YouTube 發布內容"))
     L.append(("h3", "影片標題")); L.append(("code", yt_title))
     L.append(("h3", "影片說明")); L.append(("code", desc))
@@ -1213,7 +1256,7 @@ def full_script(ep, title, segs):
     for k, v in yt_settings(ep):
         L.append(("p", f"{k}：{v}"))
     L.append(("h2", "五、備註"))
-    for x in NOTES:
+    for x in notes(ep):
         L.append(("p", "・" + x))
     L.append(("p", "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。"))
     # 六、各平台貼文（2026-12-07）：純文字版（劇本頁的複製用）也要有，與 ep_page 的同一段內容
@@ -1275,17 +1318,17 @@ def ep_page(ep, title, segs):
              f'<template id="fullrich">{rich_all}</template>']
     # 全部台詞
     items = []
-    for sec, kind, spk, text in segs:
-        if kind == "line":
-            items.append(f'<li><b>{esc(spk)}：</b>{esc(text)}</li>')
+    for who, text, act in dlg_rows(ep, segs):
+        items.append(f'<li><b>{esc(who)}：</b>{esc(text)}' + (f'<div class="scene">畫面：{esc(act)}</div>' if act else '') + '</li>')
     parts.append('<div class="sec">置頂留言</div><div class="card"><pre class="prompt">' + esc(PIN[ep]) + '</pre>'
                  '<div class="bar"><button type="button" class="cp pcp" data-text="' + html.escape(PIN[ep], quote=True) + '">複製置頂留言</button></div></div>')
-    parts.append('<div class="sec">全部台詞</div><div class="card"><ol class="dlg">' + "".join(items) + '</ol></div>')
+    parts.append('<div class="sec">全部台詞</div><div class="card">' + (f'<div class="line">{esc(_fl().intro(int(ep[2:]), "zhenchen"))}</div>' if flash_of(ep) else '') + '<ol class="dlg">' + "".join(items) + '</ol></div>')
     # 一、基本資料
     parts.append('<div class="sec">一、基本資料</div><div class="card">'
                  f'<div class="line"><b>影片標題：</b>{esc(yt_title)}</div>'
                  f'<div class="line"><b>劇情：</b>{esc(story)}</div>'
                  f'<div class="line"><b>畫面風格：</b>紀錄片隨手拍風格，{"夜晚" if ep in ALIEN_EPS else "自然光"}，色彩柔和，固定場景：{esc(setting)}。</div>'
+                 + (f'<div class="line"><b>回憶畫面：</b>{esc(_fl().intro(int(ep[2:]), "zhenchen"))}</div>' if flash_of(ep) else '') +
                  f'<div class="line"><b>格式：</b>直式 9:16 與橫式 16:9 同一套台詞，{fmt_len(ep)}。</div>'
                  f'<div class="line"><b>封面大字：</b>{esc(main_title)}</div></div>')
     if full_on(ep):
@@ -1303,7 +1346,7 @@ def ep_page(ep, title, segs):
         for n, (sec, kind, spk, text) in enumerate(segs, 1):
             start, end = t, t + sec
             t = end
-            ch, shot = seg_cast(ep, n, spk)
+            shot = seg_shot(ep, n, spk)
             prompt = seg_prompt(prefix, ep, n, spk, text)
             # 每一段可收合（2026-12-15 使用者指示「每一個分段要能縮小」），預設收起
             parts.append(f'<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}｜{prefix.split()[0]}</span></span></summary>'
@@ -1313,6 +1356,7 @@ def ep_page(ep, title, segs):
     if alien_tpl(ep):
         parts.append('<div class="sec">產片後檢查</div><div class="card"><div class="line">每段做好後逐項看，有一項不合格就只重做那一段。</div>' +
                      "".join(f'<div class="line">□ {i}. {esc(x)}</div>' for i, x in enumerate(ALIEN_CHECKLIST, 1)) +
+                     (f'<div class="line">{esc(FLASH_LOOK)}</div>' if flash_of(ep) else '') +
                      '<div class="bar"><a class="cat" href="setting.html#check">全集做好後，看發布前檢查</a></div></div>')
     # 三、YouTube 發布內容
     parts.append('<div class="sec">三、YouTube 發布內容</div><div class="card">'
@@ -1323,7 +1367,7 @@ def ep_page(ep, title, segs):
     parts.append('<div class="sec">四、YouTube 播放清單與發布設定</div><div class="card">' +
                  "".join(f'<div class="line"><b>{esc(k)}：</b>{esc(v)}</div>' for k, v in yt_settings(ep)) + '</div>')
     parts.append('<div class="sec">五、備註</div><div class="card">' +
-                 "".join(f'<div class="line">・{esc(x)}</div>' for x in NOTES) + '</div>')
+                 "".join(f'<div class="line">・{esc(x)}</div>' for x in notes(ep)) + '</div>')
     # 六、各平台貼文（2026-12-07 使用者指示）：IG／FB／Threads 各自的寫法，從同一集的開場、重點與主題產生
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1633,6 +1677,7 @@ def repeat_check():
 if ALIEN_MODE:
     repeat_check()
     alien_act_check()
+    flash_check()
 
 def brand(s):
     return s   # 外星人版就是真誠同行，名稱與播放清單照真誠同行
