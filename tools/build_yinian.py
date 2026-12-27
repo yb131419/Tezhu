@@ -12,7 +12,7 @@ import glob, math, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from shen_prompt import (YANBIN, FOZU, FRAME_MID, FRAME_NEAR, LAYOUT, CLOSE, NEAR, MID, STILL, PUSH, LEFT, LEFT_NEAR, PULL, _cam)
-from shen_times import mmss
+from shen_times import mmss, speak_sec
 import script_full
 SRC, OUT = os.path.join(ROOT, "shen", "yinian"), os.path.join(ROOT, "shen", "long")
 WHO = {"Y": "彥彬", "F": "佛祖"}
@@ -135,6 +135,7 @@ def check(parts):
             for x in ls:
                 l = x["line"]
                 if x["d"] < 4 or clen(l) > x["d"] * 3: bad.append(f"{w}：{clen(l)} 字配 {x['d']} 秒：{l}")
+                if speak_sec(l) > x["d"]: bad.append(f"{w}：連停頓約要 {speak_sec(l):.1f} 秒，{x['d']} 秒內唸不完：{l}")
                 if clen(l) > MAX_LINE or x["d"] > 5: bad.append(f"{w}：這句太長（{clen(l)} 字、{x['d']} 秒）：{l}")
                 if BAN.search(l): bad.append(f"{w}：台詞有禁用詞「{BAN.search(l)[0]}」：{l}")
                 if x["who"] == prev: bad.append(f"{w}：同一人連說兩句：{l}")

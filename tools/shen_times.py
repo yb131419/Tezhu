@@ -17,6 +17,14 @@ ANY = re.compile(OLD.pattern + "|" + NEW.pattern, re.M)
 
 def mmss(t): return f"{t // 60}:{t % 60:02d}"
 
+# 唸得完才算數（2026-12-27 彥彬貼出「三句在 4 秒內唸不完」並指示「劇本也要用此標準去設計」）：字數不超過秒數 3 倍（4 秒最多 12 字），
+# 而且連停頓一起算也要唸得完。語速每秒 3.5 字、逗號句號停 0.25 秒、刪節號停 0.5 秒，是 Claude 估的，不是實測。
+def speak_sec(line):
+    """這一句連停頓大約要唸幾秒。一段只放一個人的一句話，回憶段的旁白也照這個算。"""
+    b = re.sub(r"^「|」$", "", line.strip())
+    return len(re.sub(r"\W", "", b)) / 3.5 + .25 * len(re.findall(r"[，。？！、；：]", b[:-1])) + .5 * len(re.findall(r"…+", b))
+def too_long(line, sec): return len(re.sub(r"\W", "", line)) > 3 * sec or speak_sec(line) > sec
+
 RATIO = re.compile(r"｜(?:9:16|16:9)$")
 
 def head(label, a, d, shot, ratio): return f"### {label}｜{mmss(a)}–{mmss(a + d)}（{d} 秒）｜{RATIO.sub('', shot)}｜{ratio}"
