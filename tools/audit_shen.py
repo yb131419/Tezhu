@@ -18,10 +18,10 @@ R = os.path.join(ROOT, "shen")
 MAX_SEC, MAX_WORDS = 50, 120
 # 2026-12-28 彥彬指示「太少了、延伸到55秒 從ep62開始」：EP62 起每集約 55 秒，用新增的對話或回憶情節延伸，不是只把每段拉長；EP59 到 EP61 維持 50 秒、120 字。
 # 可以差幾秒（53 到 58 秒）、台詞最多 150 字、8 到 13 段，是 Claude 定的。
-LONG_FROM, LONG_DONE = 62, 80  # LONG_DONE：已經延伸到第幾集
+LONG_FROM = 62
 def limits(ep):
     """這一集的（最少秒數, 最多秒數, 最多字數, 最少段數, 最多段數）。"""
-    return (53, 58, 150, 8, 13) if LONG_FROM <= ep <= LONG_DONE else (0, MAX_SEC, MAX_WORDS, 6, 10)
+    return (53, 58, 150, 8, 13) if ep >= LONG_FROM else (0, MAX_SEC, MAX_WORDS, 6, 10)
 # 2026-12-26 彥彬選「確認修改」：還沒產片的劇本，結構改成輪換，不要每集同一個模子。EP60 起段數 6 到 10 段，誰先開口、誰收尾都可以換，
 # 和前兩集不可以是同一種結構，秒數也不可以和前五集完全一樣；同一人最多連說兩段。EP59 以前影片已做好，維持 10 段一人一句。
 ROTATE_FROM = 60
