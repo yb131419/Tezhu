@@ -11,6 +11,7 @@ import re, glob, os, sys, json, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from shen_prompt import shell
+import shen_flash, script_full
 R = os.path.join(ROOT, "shen")
 # 2026-12-24 使用者指示「從ep59開始…劇本 不要超過一分鐘 字數 也不要太多」：全片最多 50 秒（留接段與字幕卡的時間），台詞合計最多 120 字
 MAX_SEC, MAX_WORDS = 50, 120
@@ -93,6 +94,11 @@ def main():
         if ep >= FRAME_FROM:
             for tag, q in (("9:16", p), ("16:9", os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md"))):
                 if os.path.exists(q) and f"\n**敘事框架**：{frame(ep)}\n" not in open(q, encoding="utf-8").read(): bad(f"EP{ep:02d} {tag}", f"敘事框架要寫「{frame(ep)}」")
+            for x in shen_flash.check(ep, len(s)): bad(w, x)
+            if ep in shen_flash.load() and {x["k"] for x in s if "（回憶）" in x["shot"]} != set(shen_flash.load()[ep]["segs"]): bad(w, "回憶段的段號和 shen/full/flash.txt 不同，請用 shen_apply.apply() 重寫")
+        # 2026-12-27 彥彬「參考這個 劇本得完整度 去完善每一次的劇本」：EP60 起每集都要有完整整理，每段都有重點與情緒
+        if ep >= script_full.FROM["shen"]:
+            for x in script_full.check_shen(ep): bad(w, x)
         if any(x["ratio"] != "9:16" for x in s): bad(w, "分段標題景別後面要加「｜9:16」")
         for i, x in enumerate(s):
             d = x["b"] - x["a"]
@@ -108,15 +114,19 @@ def main():
             pr = x["prompt"]
             if not pr.startswith("9:16 直式，"): bad(w, f"第 {x['k']} 段提示詞開頭不是 9:16 直式")
             if not pr.rstrip().endswith(TAIL): bad(w, f"第 {x['k']} 段提示詞結尾缺聲音指示")
-            if STD_Y not in pr and (ep < 44 or STD_Y44 not in pr): bad(w, f"第 {x['k']} 段彥彬外型不是標準版")
-            if ONE not in pr: bad(w, f"第 {x['k']} 段缺「{ONE}」")
+            # 2026-12-27 彥彬選「EP61 起每集都加」：回憶段是真實生活場景、原創男主，不套蓮池的人物與場景規則，改和 tools/shen_flash.py 逐字比對
+            if "（回憶）" in x["shot"]:
+                if ep not in shen_flash.load() or x["k"] not in shen_flash.load()[ep]["segs"]: bad(w, f"第 {x['k']} 段標成回憶，shen/full/flash.txt 卻沒有這一段")
+                elif pr != shen_flash.prompt(ep, x["k"], x["who"]): bad(w, f"第 {x['k']} 段回憶提示詞和 shen/full/flash.txt 不同，請用 shen_apply.apply() 重寫")
+            elif STD_Y not in pr and (ep < 44 or STD_Y44 not in pr): bad(w, f"第 {x['k']} 段彥彬外型不是標準版")
+            if ONE not in pr and "（回憶）" not in x["shot"]: bad(w, f"第 {x['k']} 段缺「{ONE}」")
             for b in BAN_PROMPT:
                 if b in pr: bad(w, f"第 {x['k']} 段提示詞含「{b}」")
             for b in BAN_LINE:
                 if b in x["line"]: bad(w, f"第 {x['k']} 段台詞含術語「{b}」，改用一聽就懂的白話")
             # 不提呼吸（2026-12-08 使用者指示「神對話劇本不要再提呼吸」「可以提靜心」）：未上架集數的台詞與動作描述都不提呼吸，改用靜心
             # 2026-12-18 使用者給兩張圖「修正劇本 不要像圖一，一樣離很遠」：EP49 起兩人並排同一深度、離鏡頭一樣遠，不可一前一後
-            if ep >= 49 and (POS_OLD in pr or not all(k in pr for k in POS_NEW)): bad(w, f"第 {x['k']} 段提示詞的人物位置要改成兩人並排、離鏡頭一樣遠（{POS_NEW[0]}）")
+            if ep >= 49 and "（回憶）" not in x["shot"] and (POS_OLD in pr or not all(k in pr for k in POS_NEW)): bad(w, f"第 {x['k']} 段提示詞的人物位置要改成兩人並排、離鏡頭一樣遠（{POS_NEW[0]}）")
             if ep >= 47 and BAN_CLOCK.search(x["line"]): bad(w, f"第 {x['k']} 段台詞寫了具體時間「{BAN_CLOCK.search(x['line'])[0]}」，不寫幾點")
             if ep >= 40:  # EP39 以前已上架，影片不動
                 for b in BAN_BREATH:
@@ -138,6 +148,7 @@ def main():
         # EP62–70 曾寫到客廳、床邊；EP44 起的場景固定在竹林蓮池，彥彬空手坐蒲團
         if ep >= 55:
             for x in s:
+                if "（回憶）" in x["shot"]: continue
                 am = re.search(r"全片相同，(.*?)。彥彬，約35歲", x["prompt"], re.S)
                 if not am: bad(w, f"第 {x['k']} 段讀不到動作描述"); continue
                 if not am[1].startswith(x["who"]): bad(w, f"第 {x['k']} 段是{x['who']}說話，動作卻寫「{am[1][:12]}」")
@@ -148,6 +159,7 @@ def main():
         if ep >= 56:
             near = {x["k"] for x in s if x["shot"] == "近景"}
             for x in s:
+                if "（回憶）" in x["shot"]: continue
                 head, tail = shell(x["k"], whos, near); who, other = x["who"], "佛祖" if x["who"] == "彥彬" else "彥彬"
                 if not (x["prompt"].startswith(head) and x["prompt"].endswith(tail)): bad(w, f"第 {x['k']} 段的人物、場景或運鏡文字和 tools/shen_prompt.py 不同，請用 build() 產生")
                 elif f"只有{who}開口說話，{other}閉口聆聽" not in x["prompt"]: bad(w, f"第 {x['k']} 段沒有寫明只有{who}開口")

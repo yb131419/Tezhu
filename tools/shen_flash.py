@@ -1,0 +1,86 @@
+# -*- coding: utf-8 -*-
+"""與神對話的回憶畫面（2026-12-27 彥彬選卡片「EP61 起每集都加」）。
+每集加 1 到 2 段真實生活的回憶畫面，一集只演一件往事，再回到蓮池對話；其他段落仍固定在竹林蓮池。
+同日彥彬選卡片「用原創的臉，跟你的 PDF 一樣」：回憶裡的男主是原創的臉，每集同一位；彥彬的臉只在蓮池出現。
+內容寫在 shen/full/flash.txt：## 集數｜那件往事／場景／人物／「段號＋中或近：動作」。台詞不變，回憶段的台詞是蓮池裡那個人的旁白。
+用法：load() 讀全部；prompt(集數, 段號, 誰的旁白) 回傳 9:16 提示詞。tools/shen_apply.py 寫檔時會自動套用，audit_shen.py 會檢查。
+"""
+import os, re, functools
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "shen", "full", "flash.txt")
+FLASH_FROM = 61
+# 角色固定提示詞：同一個角色每集都用同一段文字，臉和衣服才會一致
+_MAN = "台灣男性，五官立體清爽，俐落中長黑髮，不戴眼鏡，臉上沒有痣"
+CAST = {
+    "男主": f"男主，約25到27歲，{_MAN}，深藍色素面上衣配卡其長褲",
+    "剛進公司的男主": f"剛進公司的男主，約22歲，{_MAN}，全新的白襯衫配深色長褲",
+    "學生時代的男主": f"學生時代的男主，約15歲，台灣男生，五官清爽，不戴眼鏡，臉上沒有痣，短一點的學生髮型，白色短袖制服襯衫配深藍長褲",
+    "伴侶": "伴侶，約25到27歲的台灣女性，長直黑髮，清秀自然的淡妝，米白色針織上衣配深色長褲",
+    "相親對象": "相親對象，約28歲的台灣女性，及肩黑髮，笑容溫暖，淺灰色毛衣",
+    "孩子": "孩子，約六歲的台灣男孩，黑色短髮，圓圓的臉，黃色短袖上衣配深色短褲",
+    "大孩子": "大孩子，約八歲的台灣男孩，黑色短髮，國小運動服，藍色書包",
+    "爸爸": "爸爸，約六十歲的台灣男性，灰黑短髮，臉上有皺紋，淺色格子襯衫",
+    "媽媽": "媽媽，約六十歲的台灣女性，微捲短髮，笑起來眼角有細紋，碎花上衣",
+    "阿嬤": "阿嬤，約八十歲的台灣女性，銀白短髮往後梳，滿臉慈祥的皺紋，深紫色碎花上衣",
+    "弟弟": "弟弟，約22歲的台灣男性，黑色短髮，長得和男主有點像，灰色帽T",
+    "朋友": "朋友，約26歲的台灣男性，微捲短黑髮，皮膚曬得健康，墨綠色上衣",
+    "學生時代的朋友": "學生時代的朋友，約15歲的台灣男生，微捲短黑髮，白色短袖制服襯衫配深藍長褲",
+    "同事": "同事，約30歲的台灣上班族，淺色襯衫，黑色短髮",
+    "新同事": "新同事，約22歲的台灣男性，黑色短髮，表情有點緊張，淺藍色襯衫",
+    "主管": "主管，約45歲的台灣男性，整齊短髮，灰色西裝外套，神情和氣",
+    "外送員": "外送員，約35歲的台灣男性，黑色短髮被雨淋濕，深色雨衣",
+}
+SHOTS = {"中": ("中景（交代人物與空間的關係）", "緩慢推近（移動方式：小幅推近，人物的臉始終完整入鏡，速度：慢速，角度：平視）"),
+         "近": ("近景（呈現人物的手與神情，拉近與觀眾的距離）", "固定鏡頭（移動方式：不移動，速度：靜止，角度：平視）")}
+FACE = "人物都是正面或四分之三正面面對鏡頭，雙眼看得到，臉比背景亮，不拍背影，不拍後腦勺，不只拍手"
+CLOSE = ("人物為真人質感，皮膚有自然毛孔與血色，衣服有真實織紋，無字幕、無對白字幕、無任何畫面文字、無水印。"
+         "對白一律為中文發音，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
+
+@functools.lru_cache(None)
+def load():
+    out = {}
+    for b in re.split(r"^## ", open(SRC, encoding="utf-8").read(), flags=re.M)[1:]:
+        rows = [x for x in b.strip().split("\n") if x]
+        ep, event = rows[0].split("｜")
+        d = dict(event=event, segs={})
+        for r in rows[1:]:
+            k, v = r.split("：", 1)
+            if k == "場景": d["place"] = v
+            elif k == "人物": d["cast"] = v.split("、")
+            else: d["segs"][int(k[:-1])] = (k[-1], v)
+        out[int(ep)] = d
+    return out
+
+def cast_in(d, act):
+    """這一段動作裡有出現的角色，照寫到的先後排。"""
+    hit = [(act.index(c), c) for c in d["cast"] if c in act]
+    return [c for _i, c in sorted(hit)]
+
+def shot(ep, k): return SHOTS[load()[ep]["segs"][k][0]][0].split("（")[0]
+
+def prompt(ep, k, who):
+    d = load()[ep]; s, act = d["segs"][k]; sh, cam = SHOTS[s]; cast = cast_in(d, act)
+    return (f"9:16 直式，回憶畫面，景別：{sh}，運鏡：{cam}，無字幕、無文字、無對白字幕、無水印，紀錄片隨手拍風格，膠片顆粒感，色彩自然、明亮偏暖，"
+            f"場景與光線：{d['place']}，本集回憶段落都是同一個場景與同一套衣服。{act}。"
+            f"{'。'.join(CAST[c] for c in cast)}。主要人物只有{'、'.join(cast)}，各只出現一次。{FACE}。"
+            f"本段只聽得到{who}的旁白，說旁白的人不在畫面裡；畫面裡的人只演動作，聽不到他們的聲音。{CLOSE}")
+
+def check(ep, n):
+    """這一集的回憶畫面有沒有照規則寫；n 是全集段數。回傳問題清單。"""
+    d = load().get(ep)
+    if not d: return ["EP61 起每集要有 1 到 2 段回憶畫面，寫在 shen/full/flash.txt"]
+    bad = []
+    if not 1 <= len(d["segs"]) <= 2: bad.append(f"回憶畫面有 {len(d['segs'])} 段，應為 1 到 2 段")
+    if any(k < 1 or k >= n for k in d["segs"]): bad.append("最後一段要回到蓮池，不可以是回憶畫面")
+    for c in d["cast"]:
+        if c not in CAST: bad.append(f"回憶角色「{c}」沒有固定提示詞，先寫進 tools/shen_flash.py 的 CAST")
+        elif not any(c in a for _s, a in d["segs"].values()): bad.append(f"回憶角色「{c}」沒有出現在動作裡")
+    for k, (_s, a) in d["segs"].items():
+        hit = [w for w in ("彥彬", "佛", "蓮", "呼吸", "背對", "字幕", "低頭") if w in a]
+        if hit: bad.append(f"第 {k} 段回憶動作不可以寫：{'、'.join(hit)}")
+        if not cast_in(d, a): bad.append(f"第 {k} 段回憶動作沒有寫到角色")
+    return bad
+
+if __name__ == "__main__":
+    for ep, d in load().items():
+        if ep < 200: print(ep, d["event"], sorted(d["segs"]), check(ep, 99) or "")

@@ -1,0 +1,142 @@
+# -*- coding: utf-8 -*-
+"""劇本完整度（2026-12-27 彥彬傳《一念之間》第1部完整整理 PDF：「參考這個 劇本得完整度 去完善每一次的劇本」）。
+每一集都要有：核心痛點一句話、四階段對應段號、框架判定與對應段號、角色檔案、每段一個重點與情緒、剪輯規劃、發布前檢查、還缺的資料。
+手寫的內容在 shen/full/（shen.txt、zhenchen.txt、yinian.txt，格式見 shen/full/README.md），其餘由這裡從劇本算出來。
+  python3 tools/script_full.py          更新與神對話 EP60 起的 9:16、16:9（真誠同行、一念之間由各自的產生器呼叫 sections()、beat()）
+  python3 tools/script_full.py --check  只檢查，缺資料或不是最新時結束碼 1
+"""
+import functools, os, re, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import shen_flash as sf
+from shen_times import mmss
+SRC = os.path.join(ROOT, "shen", "full")
+FROM = {"shen": 60, "zhenchen": 9, "yinian": 1}
+NAME = {"shen": lambda n: f"EP{n:02d}", "zhenchen": lambda n: f"EP{n:02d}", "yinian": lambda n: f"第 {n} 部"}
+STAGES = ("開場", "發展", "高潮", "結尾")
+TASK = {"開場": "把痛點說出來，讓人想聽下去", "發展": "一問一答，把事情的經過問清楚", "高潮": "說破原因，或看見對方的心意", "結尾": "落到一個做得到的小動作，並且接得回開頭"}
+PARTS = {"TELL": ("觸發", "經歷", "教訓", "學習"), "SIP": ("情況", "洞察", "回報"), "HIC": ("鉤子", "洞察", "結論"), "-": ()}
+YANBIN = ("彥彬", "約 35 歲，陪觀眾一起想事情的人。短髮、圓框銀色眼鏡，白色長袍、淡金色披肩，左手腕戴紅棕木雕佛珠。氣質溫和、會自責也願意改。")
+FOZU = ("佛祖", "二十五歲女相，聽他說話、輕輕點醒他的人。淡金寶冠、白色薄紗、黑長髮，月白絲綢長袍，右手輕執楊枝。氣質慈悲寧靜，講話像朋友。")
+YANBIN_A = ("彥彬", "約 35 歲，被外星人一問就停下來想的人。圓框銀色細邊眼鏡、短黑髮，白色格紋襯衫、深灰長褲、咖啡色皮帶與皮鞋。氣質溫和、會嘴硬也會心軟。")
+ALIEN = ("外星人", "身高固定 110 公分，好奇又貼心的小朋友。淡藍色皮膚、棕色大圓眼睛、尖耳內側粉紅、兩根發光短觸角。負責問問題，不說教。")
+
+@functools.lru_cache(None)
+def data(series):
+    out = {}
+    for b in re.split(r"^## ", open(os.path.join(SRC, series + ".txt"), encoding="utf-8").read(), flags=re.M)[1:]:
+        rows = [x for x in b.strip().split("\n") if x]
+        n, fr = rows[0].split("｜"); kv = dict(r.split("：", 1) for r in rows[1:])
+        a, _, f = kv["段號"].partition("/")
+        out[int(n)] = dict(frame=fr, pain=kv["痛點"], why=kv["判定"], stage=[int(x) for x in a.split()], part=[int(x) for x in f.split()],
+                           beats=[tuple(x.split("=")) for x in kv["重點"].split("｜")])
+    return out
+
+def problems(series, n, count):
+    """這一集的手寫資料有沒有寫齊；count 是台詞句數。"""
+    d = data(series).get(n)
+    if not d: return [f"缺完整整理的資料，請寫進 shen/full/{series}.txt"]
+    bad = []
+    if len(d["beats"]) != count: bad.append(f"重點 {len(d['beats'])} 個，台詞卻有 {count} 句，請改 shen/full/{series}.txt")
+    if any(len(b) != 2 or not all(b) for b in d["beats"]): bad.append("每段都要寫「重點=情緒」")
+    for name, ends, want in (("四階段", d["stage"], 3), ("框架", d["part"], max(0, len(PARTS[d["frame"]]) - 1))):
+        if len(ends) != want or ends != sorted(set(ends)) or (ends and not 1 <= ends[0] <= ends[-1] < count): bad.append(f"{name}的段號不對：{ends}")
+    if d["frame"] != "-" and n - 1 in data(series) and data(series)[n - 1]["frame"] == d["frame"]: bad.append(f"敘事框架和上一集一樣，都是 {d['frame']}")
+    return bad
+
+def spans(ends, count):
+    a = 1
+    for e in [*ends, count]: yield a, e; a = e + 1
+
+def where(a, b, segs):
+    return f"{'第 %d 段' % a if a == b else f'第 {a} 到 {b} 段'}，{mmss(segs[a - 1]['a'])}–{mmss(segs[b - 1]['b'])}"
+
+def beat(series, n, k, count):
+    """每一段台詞下面那一行：重點、情緒、階段。"""
+    d = data(series)[n]; st = next(s for s, (a, b) in zip(STAGES, spans(d["stage"], count)) if a <= k <= b)
+    p, e = d["beats"][k - 1]
+    return f"本段重點：{p}｜情緒：{e}｜階段：{st}"
+
+def groups(ks):
+    out = []
+    for k in sorted(ks):
+        if out and k == out[-1][1] + 1: out[-1][1] = k
+        else: out.append([k, k])
+    return out
+
+def sections(series, n, segs, cover, card=None):
+    """回傳 [(小標題, [每一條])]。segs 是 [{who, line, a, b, shot}]，a、b 是秒數。"""
+    d = data(series)[n]; count = len(segs); short = series != "yinian"
+    name = NAME[series]; out = [("核心痛點", [d["pain"]])]
+    flash = sf.load()[n] if series == "shen" and n in sf.load() else None
+    out.append(("四階段", [f"{s}（{where(a, b, segs)}）：{TASK[s]}。從「{segs[a - 1]['line']}」開始" for s, (a, b) in zip(STAGES, spans(d["stage"], count))]))
+    if d["frame"] == "-": out.append(("敘事框架", [d["why"]]))
+    else:
+        near = [f"{'上' if m < n else '下'}一{'部' if series == 'yinian' else '集'}用 {data(series)[m]['frame']}" for m in (n - 1, n + 1) if m in data(series) and data(series)[m]["frame"] != "-"]
+        out.append(("敘事框架", [f"這{'一部' if series == 'yinian' else '一集'}用 {d['frame']}：{d['why']}"] +
+                    [f"{p}（{where(a, b, segs)}）" for p, (a, b) in zip(PARTS[d["frame"]], spans(d["part"], count))] +
+                    ([f"輪替：{'，'.join(near)}，相鄰不重複"] if near else [])))
+    cast = [YANBIN_A, ALIEN] if series == "zhenchen" else [YANBIN, FOZU]
+    rows = [f"{a}：{b}" for a, b in cast] + ["這兩位的固定提示詞已經寫在每一段裡，直接複製，不要自己改字"]
+    if flash:
+        rows += [f"回憶角色 {sf.CAST[c]}" for c in flash["cast"]] + ["回憶裡的人和蓮池裡的彥彬不是同一張臉；同一個角色每集都用同一段文字"]
+    out.append(("角色檔案", rows))
+    top = d["stage"][1] + 1
+    edit = [f"鏡頭順序：照段號 1 到 {count} 接，每段只演一個重點", f"停一拍：進入第 {top} 段之前停半秒，讓「{segs[top - 1]['line']}」有份量"]
+    if flash:
+        ks = [("第 %d 段" % a if a == b else f"第 {a} 到 {b} 段") for a, b in groups(flash["segs"])]
+        edit.append(f"回憶畫面：{'、'.join(ks)}演「{flash['event']}」，直接切進去，演完切回蓮池；這{'一' if len(flash['segs']) == 1 else '幾'}段的台詞是旁白，用蓮池裡同一個人的聲音")
+    edit += ["聲音：只有人聲，不加背景音樂和環境音", "字幕：影片裡不放字幕" + (f"，片尾字幕卡「{card}」後製加上" if card else "，片名卡和片尾的字後製加上" if not short else "")]
+    edit.append(f"結尾：最後一句「{segs[-1]['line']}」要接得回開頭「{segs[0]['line']}」")
+    edit.append(f"封面：大字只放「{cover}」")
+    out.append(("剪輯規劃", edit))
+    chk = [f"前 3 秒聽得懂在講什麼：「{segs[0]['line']}」", "人物的臉、衣服、身形每段一樣", "台詞和劇本一字不差，全部是中文發音",
+           "只有該說話的人開口" + ("；回憶段是旁白，畫面裡的人沒有聲音" if flash else ""), "畫面沒有字幕、亂字、浮水印", "只有人聲，沒有音樂和雜音"]
+    if flash: chk.append("回憶段沒有出現彥彬的臉、眼鏡和長袍，人物的臉朝向鏡頭")
+    chk += [f"全片約 {mmss(segs[-1]['b'])}，每段至少 4 秒" if short else f"台詞在 {mmss(segs[-1]['b'])} 結束，每段至少 4 秒", "最後一段接回開頭時不突兀", f"封面大字「{cover}」、標題、說明、置頂留言都和這份劇本一樣"]
+    out.append(("發布前檢查", ["□ " + x for x in chk]))
+    out.append(("還缺的資料", ["分鏡圖還沒做，出圖時照每段的提示詞生成", "這份劇本沒有附角色的側面、背面參考圖，目前靠固定提示詞維持一致"]))
+    return out
+
+def markdown(secs):
+    return "## 完整整理\n\n" + "\n\n".join(f"**{t}**\n" + "\n".join("・" + x if not x.startswith("□") else x for x in rows) for t, rows in secs) + "\n"
+
+# ── 與神對話：直接寫進 9:16、16:9 劇本檔 ──
+def _path(ep, wide): return os.path.join(ROOT, "shen", "16x9" if wide else "9x16", f"Ep{ep:02d} 劇本{' 16x9' if wide else ''}.md")
+
+def render_shen(ep, wide, text):
+    from audit_shen import segs as read
+    s = read(text); n9 = open(_path(ep, False), encoding="utf-8").read()
+    g = lambda k: re.search(rf"^\*\*{k}\*\*：(.*)$", n9, re.M)[1]
+    k = iter(range(1, len(s) + 1))
+    text = re.sub(r"^本段重點：.*\n\n?", "", text, flags=re.M)
+    text = re.sub(r"^(台詞：(?:彥彬|佛祖)：「.*」)$", lambda m: f"{m[1]}\n\n{beat('shen', ep, next(k), len(s))}", text, flags=re.M)
+    text = re.sub(r"^## 完整整理\n.*?^---\n\n(?=## 二、)", "", text, flags=re.S | re.M)
+    block = markdown(sections("shen", ep, s, g("封面大字"), g("片尾字幕卡")))
+    new, c = re.subn(r"^(?=## 二、複製貼上專區)", lambda m: block + "\n---\n\n", text, count=1, flags=re.M)
+    assert c == 1, (ep, wide, "找不到「二、複製貼上專區」")
+    return new
+
+def write_shen(ep):
+    for wide in (False, True):
+        p = _path(ep, wide); t = open(p, encoding="utf-8").read(); u = render_shen(ep, wide, t)
+        if u != t: open(p, "w", encoding="utf-8").write(u)
+
+def shen_eps():
+    e = FROM["shen"]
+    while os.path.exists(_path(e, False)): yield e; e += 1
+
+def check_shen(ep):
+    from audit_shen import segs as read
+    bad = problems("shen", ep, len(read(open(_path(ep, False), encoding="utf-8").read())))
+    if bad: return bad
+    return [f"{'16:9' if w else '9:16'} 的完整整理不是最新，請執行 python3 tools/script_full.py" for w in (False, True)
+            if render_shen(ep, w, t := open(_path(ep, w), encoding="utf-8").read()) != t]
+
+if __name__ == "__main__":
+    rc = 0
+    for ep in shen_eps():
+        if "--check" not in sys.argv: write_shen(ep)
+        for x in check_shen(ep): print(f"✗ EP{ep:02d}：{x}"); rc = 1
+    print("完整整理：", "有問題" if rc else "都是最新")
+    sys.exit(rc)
