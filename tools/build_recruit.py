@@ -846,6 +846,10 @@ def check(ep, segs):
             n = count_chars(body)
             assert sec >= 4, (ep, text)
             assert n <= 3*sec, (ep, text, n, sec)
+            if rotating(ep):
+                import sys; sys.path.insert(0, str(Path(__file__).resolve().parent))
+                from shen_times import speak_sec
+                assert speak_sec(text) <= sec, (ep, text, "連停頓唸不完", round(speak_sec(text), 1), sec)
     total = sum(s[0] for s in segs)
     if not rotating(ep):
         assert total == 57, (ep, total)

@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from shen_prompt import shell
 import shen_flash, script_full
+from shen_times import speak_sec
 R = os.path.join(ROOT, "shen")
 # 2026-12-24 使用者指示「從ep59開始…劇本 不要超過一分鐘 字數 也不要太多」：全片最多 50 秒（留接段與字幕卡的時間），台詞合計最多 120 字
 MAX_SEC, MAX_WORDS = 50, 120
@@ -87,6 +88,7 @@ def main():
                 if e in canon and [x["who"] for x in canon[e]] == whos: bad(w, f"結構（{len(s)} 段、說話順序）和 EP{e:02d} 一樣，要換一種")
             for e in range(ep - 5, ep):
                 if e in canon and [x["d"] for x in canon[e]] == [x["d"] for x in s]: bad(w, f"每段秒數和 EP{e:02d} 完全一樣，照台詞長短重算")
+        if ep >= ROTATE_FROM and len(re.findall(r"^台詞：", t, re.M)) != len(s): bad(w, "每一段只能放一個人的一句台詞，兩個人說話要拆成兩段")
         if ep >= 59 and s:
             total, words = s[-1]["b"], sum(clen(x["line"]) for x in s)
             if total > MAX_SEC: bad(w, f"全片 {total} 秒，EP59 起最多 {MAX_SEC} 秒")
@@ -109,6 +111,7 @@ def main():
             # 2026-12-13 使用者指示「神對話劇本改成中景、近景就好」：景別只用中景、近景（遠景、全景、特寫都不用）
             if x["shot"].split("（")[0] not in ("中景", "近景"): bad(w, f"第 {x['k']} 段景別「{x['shot']}」，只能用中景或近景")
             if re.search(r"遠景|全景|特寫|廣角", x["prompt"]): bad(w, f"第 {x['k']} 段提示詞出現遠景／全景／特寫，只能用中景或近景")
+            if ep >= ROTATE_FROM and speak_sec(x["line"]) > d: bad(w, f"第 {x['k']} 段連停頓約要 {speak_sec(x['line']):.1f} 秒，{d} 秒內唸不完：{x['line']}")
             if clen(x["line"]) > 3 * d: bad(w, f"第 {x['k']} 段台詞 {clen(x['line'])} 字，超過 {3*d} 字：{x['line']}")
             if ep < ROTATE_FROM and (x["k"] % 2 == 1) != (x["who"] == "彥彬"): bad(w, f"第 {x['k']} 段說話者順序不對")
             pr = x["prompt"]
