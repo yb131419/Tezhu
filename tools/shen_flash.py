@@ -67,6 +67,16 @@ def prompt(ep, k, who):
             f"{'。'.join(CAST[c] for c in cast)}。主要人物只有{'、'.join(cast)}，各只出現一次。{FACE}。"
             f"本段只聽得到{who}的旁白，說旁白的人不在畫面裡；畫面裡的人只演動作，聽不到他們的聲音。{CLOSE}")
 
+def dialogue(ep, whos, lines):
+    """「全部台詞」的內容。回憶段標「回憶畫面・旁白」並寫出演什麼（2026-12-28 彥彬看不出 EP61 有改，所以標在最前面）。"""
+    d = load().get(ep); seg = d["segs"] if d else {}
+    out = []
+    if d: out += [f"第 {'、'.join(map(str, sorted(seg)))} 段是回憶畫面，演「{d['event']}」；其他段落在蓮池對話。", ""]
+    for i, (w, l) in enumerate(zip(whos, lines), 1):
+        out.append(f"{i}. {w}{'（回憶畫面・旁白）' if i in seg else ''}：「{l}」")
+        if i in seg: out.append(f"　　畫面：{seg[i][1]}")
+    return "\n".join(out)
+
 def check(ep, n):
     """這一集的回憶畫面有沒有照規則寫；n 是全集段數。回傳問題清單。"""
     d = load().get(ep)

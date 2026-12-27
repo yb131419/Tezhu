@@ -81,7 +81,7 @@ def apply(ep, segs, card=None, near=None):
             clock += d[i]
         t = sub1(r"^### 1｜.*?(?=^---\n)", "".join(out), t, re.S | re.M)
         if not wide:
-            t = sub1(r"(?<=^## 全部台詞\n\n).*?(?=\n\n---)", "\n".join(f"{i + 1}. {w}：「{l}」" for i, (w, l) in enumerate(zip(whos, lines))), t, re.S | re.M)
+            t = sub1(r"(?<=^## 全部台詞\n\n).*?(?=\n\n---)", sf.dialogue(ep, whos, lines), t, re.S | re.M)
         plot = f"接續 EP{ep - 1:02d}，" + "；".join(f"{w}說「{l.removesuffix('。')}」" for w, l in zip(whos, lines)) + "。"
         t = sub1(r"(?<=^\*\*劇情\*\*：).*$", plot, t)
         t = sub1(r"約 \d+ 秒，\d+ 段", f"約 {clock} 秒，{len(segs)} 段", t)
