@@ -3,12 +3,14 @@
 每集加 1 到 2 段真實生活的回憶畫面，一集只演一件往事，再回到蓮池對話；其他段落仍固定在竹林蓮池。
 同日彥彬選卡片「用原創的臉，跟你的 PDF 一樣」：回憶裡的男主是原創的臉，每集同一位；彥彬的臉只在蓮池出現。
 內容寫在 shen/full/flash.txt：## 集數｜那件往事／場景／人物／「段號＋中或近：動作」。台詞不變，回憶段的台詞是蓮池裡那個人的旁白。
+真誠同行 EP09 起也一樣（2026-12-28 彥彬選卡片「EP09 起都加」），寫在 shen/full/flash_zhenchen.txt，函式加 series="zhenchen"，由 tools/build_recruit.py 套用。
 用法：load() 讀全部；prompt(集數, 段號, 誰的旁白) 回傳 9:16 提示詞。tools/shen_apply.py 寫檔時會自動套用，audit_shen.py 會檢查。
 """
 import os, re, functools
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "shen", "full", "flash.txt")
-FLASH_FROM = 60
+SRC = {"shen": os.path.join(ROOT, "shen", "full", "flash.txt"), "zhenchen": os.path.join(ROOT, "shen", "full", "flash_zhenchen.txt")}
+FLASH_FROM = {"shen": 60, "zhenchen": 9}
+HOME = {"shen": "蓮池", "zhenchen": "天台"}   # 回憶演完要回到的場景
 # 角色固定提示詞：同一個角色每集都用同一段文字，臉和衣服才會一致
 _MAN = "台灣男性，五官立體清爽，俐落中長黑髮，不戴眼鏡，臉上沒有痣"
 CAST = {
@@ -31,6 +33,7 @@ CAST = {
     "新同事": "新同事，約22歲的台灣男性，黑色短髮，表情有點緊張，淺藍色襯衫",
     "主管": "主管，約45歲的台灣男性，整齊短髮，灰色西裝外套，神情和氣",
     "外送員": "外送員，約35歲的台灣男性，黑色短髮被雨淋濕，深色雨衣",
+    "小時候的男主": "小時候的男主，約六歲，台灣男孩，五官清爽，不戴眼鏡，臉上沒有痣，黑色短髮，白色短袖上衣配深藍短褲",
 }
 SHOTS = {"中": ("中景（交代人物與空間的關係）", "緩慢推近（移動方式：小幅推近，人物的臉始終完整入鏡，速度：慢速，角度：平視）"),
          "近": ("近景（呈現人物的手與神情，拉近與觀眾的距離）", "固定鏡頭（移動方式：不移動，速度：靜止，角度：平視）")}
@@ -39,9 +42,9 @@ CLOSE = ("人物為真人質感，皮膚有自然毛孔與血色，衣服有真�
          "對白一律為中文發音，聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
 
 @functools.lru_cache(None)
-def load():
+def load(series="shen"):
     out = {}
-    for b in re.split(r"^## ", open(SRC, encoding="utf-8").read(), flags=re.M)[1:]:
+    for b in re.split(r"^## ", open(SRC[series], encoding="utf-8").read(), flags=re.M)[1:]:
         rows = [x for x in b.strip().split("\n") if x]
         ep, event = rows[0].split("｜")
         d = dict(event=event, segs={})
@@ -67,28 +70,32 @@ def prompt(ep, k, who):
             f"{'。'.join(CAST[c] for c in cast)}。主要人物只有{'、'.join(cast)}，各只出現一次。{FACE}。"
             f"本段只聽得到{who}的旁白，說旁白的人不在畫面裡；畫面裡的人只演動作，聽不到他們的聲音。{CLOSE}")
 
-def dialogue(ep, whos, lines):
+def intro(ep, series="shen"):
+    d = load(series)[ep]
+    return f"第 {'、'.join(map(str, sorted(d['segs'])))} 段是回憶畫面，演「{d['event']}」；其他段落在{HOME[series]}對話。"
+
+def dialogue(ep, whos, lines, series="shen"):
     """「全部台詞」的內容。回憶段標「回憶畫面・旁白」並寫出演什麼（2026-12-28 彥彬看不出 EP61 有改，所以標在最前面）。"""
-    d = load().get(ep); seg = d["segs"] if d else {}
+    d = load(series).get(ep); seg = d["segs"] if d else {}
     out = []
-    if d: out += [f"第 {'、'.join(map(str, sorted(seg)))} 段是回憶畫面，演「{d['event']}」；其他段落在蓮池對話。", ""]
+    if d: out += [intro(ep, series), ""]
     for i, (w, l) in enumerate(zip(whos, lines), 1):
         out.append(f"{i}. {w}{'（回憶畫面・旁白）' if i in seg else ''}：「{l}」")
         if i in seg: out.append(f"　　畫面：{seg[i][1]}")
     return "\n".join(out)
 
-def check(ep, n):
+def check(ep, n, series="shen"):
     """這一集的回憶畫面有沒有照規則寫；n 是全集段數。回傳問題清單。"""
-    d = load().get(ep)
-    if not d: return ["EP60 起每集要有 1 到 2 段回憶畫面，寫在 shen/full/flash.txt"]
+    d = load(series).get(ep)
+    if not d: return [f"EP{FLASH_FROM[series]:02d} 起每集要有 1 到 2 段回憶畫面，寫在 {os.path.relpath(SRC[series], ROOT)}"]
     bad = []
     if not 1 <= len(d["segs"]) <= 2: bad.append(f"回憶畫面有 {len(d['segs'])} 段，應為 1 到 2 段")
-    if any(k < 1 or k >= n for k in d["segs"]): bad.append("最後一段要回到蓮池，不可以是回憶畫面")
+    if any(k < 1 or k >= n for k in d["segs"]): bad.append(f"最後一段要回到{HOME[series]}，不可以是回憶畫面")
     for c in d["cast"]:
         if c not in CAST: bad.append(f"回憶角色「{c}」沒有固定提示詞，先寫進 tools/shen_flash.py 的 CAST")
         elif not any(c in a for _s, a in d["segs"].values()): bad.append(f"回憶角色「{c}」沒有出現在動作裡")
     for k, (_s, a) in d["segs"].items():
-        hit = [w for w in ("彥彬", "佛", "蓮", "呼吸", "背對", "字幕", "低頭") if w in a]
+        hit = [w for w in ("彥彬", "外星人", "佛", "蓮", "呼吸", "背對", "字幕", "低頭") if w in a]
         if hit: bad.append(f"第 {k} 段回憶動作不可以寫：{'、'.join(hit)}")
         if not cast_in(d, a): bad.append(f"第 {k} 段回憶動作沒有寫到角色")
     return bad
