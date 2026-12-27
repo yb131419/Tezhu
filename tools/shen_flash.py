@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""與神對話的回憶畫面（2026-12-27 彥彬選卡片「EP61 起每集都加」）。
+"""與神對話的回憶畫面（2026-12-27 彥彬選卡片「EP61 起每集都加」；2026-12-28 選「確認修改」，EP60 也加）。
 每集加 1 到 2 段真實生活的回憶畫面，一集只演一件往事，再回到蓮池對話；其他段落仍固定在竹林蓮池。
 同日彥彬選卡片「用原創的臉，跟你的 PDF 一樣」：回憶裡的男主是原創的臉，每集同一位；彥彬的臉只在蓮池出現。
 內容寫在 shen/full/flash.txt：## 集數｜那件往事／場景／人物／「段號＋中或近：動作」。台詞不變，回憶段的台詞是蓮池裡那個人的旁白。
@@ -8,7 +8,7 @@
 import os, re, functools
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "shen", "full", "flash.txt")
-FLASH_FROM = 61
+FLASH_FROM = 60
 # 角色固定提示詞：同一個角色每集都用同一段文字，臉和衣服才會一致
 _MAN = "台灣男性，五官立體清爽，俐落中長黑髮，不戴眼鏡，臉上沒有痣"
 CAST = {
@@ -70,7 +70,7 @@ def prompt(ep, k, who):
 def check(ep, n):
     """這一集的回憶畫面有沒有照規則寫；n 是全集段數。回傳問題清單。"""
     d = load().get(ep)
-    if not d: return ["EP61 起每集要有 1 到 2 段回憶畫面，寫在 shen/full/flash.txt"]
+    if not d: return ["EP60 起每集要有 1 到 2 段回憶畫面，寫在 shen/full/flash.txt"]
     bad = []
     if not 1 <= len(d["segs"]) <= 2: bad.append(f"回憶畫面有 {len(d['segs'])} 段，應為 1 到 2 段")
     if any(k < 1 or k >= n for k in d["segs"]): bad.append("最後一段要回到蓮池，不可以是回憶畫面")
