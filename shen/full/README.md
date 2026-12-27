@@ -4,7 +4,7 @@
 
 - `shen.txt`：與神對話（EP60 起）
 - `zhenchen.txt`：真誠同行（EP09 起）
-- `yinian.txt`：一念之間（第 1 部起）
+- `yinian.txt`：一念之間（第 1 部起）；只寫痛點和判定，段號與重點由 `shen/yinian/第N部.txt` 算出來（執行 `python3 tools/build_yinian.py`）
 
 一集四行：
 1. `## 集數｜框架`（TELL、SIP、HIC；沒有指定寫 `-`）
