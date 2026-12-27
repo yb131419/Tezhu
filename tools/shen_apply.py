@@ -3,7 +3,7 @@
 2026-12-26 彥彬選「確認修改」：還沒產片的劇本，結構改成輪換，不要每集同一個模子（段數、秒數、開場、結尾輪換；角色和場景不變）。
 用法：from shen_apply import apply
      apply(61, [("彥彬", "台詞", (說話者動作, 另一人反應, 場景小變化)), …], card="片尾字幕卡")
-     EP61 起有回憶畫面的段落（shen/full/flash.txt）會自動換成回憶提示詞，那一段的動作寫 None 就可以；load(61) 可以讀出現有的 segs。
+     EP60 起有回憶畫面的段落（shen/full/flash.txt）會自動換成回憶提示詞，那一段的動作寫 None 就可以；load(61) 可以讀出現有的 segs。
      改了句數或段落，先把 shen/full/shen.txt（重點、段號）和 flash.txt 改好，再執行。
 會一起更新：每段標題與秒數、提示詞、台詞、「全部台詞」、劇情、格式那一行、片尾字幕卡，以及下一集備註引用的結尾。
 秒數由 seconds() 照台詞長短算，不套固定的秒數表。標題、封面大字、說明不動。
@@ -43,7 +43,10 @@ def flash_words(t, ep, flash):
     t = re.sub(r"，全集相同(?:，第 [\d、]+ 段是回憶畫面，另有場景)?。$", f"，全集相同，第 {ks} 段是回憶畫面，另有場景。", t, count=1, flags=re.M)
     t = t.replace("完整的角色設定（彥彬與佛祖）", "完整的角色設定（蓮池是彥彬與佛祖，回憶段是回憶裡的人物）")
     t = re.sub(r"^\*\*回憶畫面\*\*：.*\n", "", t, flags=re.M)
-    return re.sub(r"^(\*\*敘事框架\*\*：.*\n)", lambda m: m[1] + f"**回憶畫面**：第 {ks} 段，{sf.load()[ep]['event']}\n", t, count=1, flags=re.M)
+    after = "敘事框架" if "\n**敘事框架**：" in t else "畫面風格"  # EP60 沒有指定框架
+    t, c = re.subn(rf"^\*\*{after}\*\*：.*\n", lambda m: m[0] + f"**回憶畫面**：第 {ks} 段，{sf.load()[ep]['event']}\n", t, count=1, flags=re.M)
+    assert c == 1, (ep, "找不到可以放「回憶畫面」的位置")
+    return t
 
 def load(ep):
     """讀出一集現有的 segs，可以改幾句再交給 apply()。回憶段的動作是 None。"""
