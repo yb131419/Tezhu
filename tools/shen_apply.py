@@ -13,20 +13,25 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import shen_prompt as sp
 import shen_flash as sf
 import script_full
-from audit_shen import clen, segs as read_segs, MAX_SEC, MAX_WORDS
+from audit_shen import clen, segs as read_segs, limits
 from shen_times import mmss
 R = pathlib.Path(__file__).resolve().parent.parent / "shen"
 FADE = "，畫面緩緩拉遠，兩人融入竹林薄霧"
 
 def path(ep, wide): return R / ("16x9" if wide else "9x16") / f"Ep{ep:02d} 劇本{' 16x9' if wide else ''}.md"
 
-def seconds(lines):
-    """每段秒數：台詞字數 ÷ 2.6 進位、最少 4 秒；最後一段多留 1 秒。超過上限時從最寬鬆的段落扣，仍守字數 ≤ 秒數×3。"""
+def seconds(lines, ep):
+    """每段秒數：台詞字數 ÷ 2.6 進位、最少 4 秒；最後一段多留 1 秒。超過上限時從最寬鬆的段落扣，仍守字數 ≤ 秒數×3。
+    EP62 起約 55 秒：差 3 秒以內才補在話最滿的段落，差更多代表內容太少，要加對話或回憶情節。"""
+    least, most = limits(ep)[:2]
+    if least: least, most = 54, 56
     n = [clen(x) for x in lines]
     d = [max(4, math.ceil(c / 2.6)) for c in n]; d[-1] += 1
-    while sum(d) > MAX_SEC:
+    assert sum(d) >= least - 3, f"EP{ep} 只有 {sum(d)} 秒，內容太少，請加對話或回憶情節"
+    while sum(d) < least: d[max(range(len(d)), key=lambda i: n[i] / d[i])] += 1
+    while sum(d) > most:
         ok = [i for i in range(len(d)) if d[i] > 4 and n[i] <= 3 * (d[i] - 1)]
-        assert ok, f"台詞太長，{sum(d)} 秒放不進 {MAX_SEC} 秒"
+        assert ok, f"台詞太長，{sum(d)} 秒放不進 {most} 秒"
         d[max(ok, key=lambda i: 3 * d[i] - n[i])] -= 1
     return d
 
@@ -67,9 +72,9 @@ def apply(ep, segs, card=None, near=None):
         assert a[0].startswith(w), (ep, i + 1, "動作和說話的人不一致")
         c = re.sub(r"，?畫面緩緩拉遠，兩人融入竹林(薄霧)?$", "", a[2])
         acts.append((a[0], a[1], c + (FADE if i == len(segs) - 1 else "")))
-    assert sum(map(clen, lines)) <= MAX_WORDS, (ep, "台詞太多")
+    assert sum(map(clen, lines)) <= limits(ep)[2], (ep, "台詞太多")
     near = set(sp.default_near(whos) if near is None else near) - flash
-    d, prompts = seconds(lines), sp.build(acts, near)
+    d, prompts = seconds(lines, ep), sp.build(acts, near)
     shots = [s.split("（")[0] for s, _c in sp.cams(whos, near)]
     for k in flash: prompts[k - 1], shots[k - 1] = sf.prompt(ep, k, whos[k - 1]), sf.shot(ep, k) + "（回憶）"
     for wide in (False, True):
