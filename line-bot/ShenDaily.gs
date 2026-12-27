@@ -494,7 +494,7 @@ function rptText_(r) {
 
 // 版面（2026-12-25 使用者「設計成a4版面、滿版」）：A4 直式、不留外框；先決定哪些內容放同一頁，再把字放大、行距拉開，排滿整頁
 const RPT_W_ = 900, RPT_H_ = 1273, RPT_PAD_ = 52, RPT_IN_ = RPT_W_ - RPT_PAD_ * 2;
-const RPT_TOP1_ = 366, RPT_TOP_ = 240, RPT_END_ = RPT_H_ - 44, RPT_FOOT_ = 48, RPT_HEAD_ = 58, RPT_GAP_ = 26, RPT_KMAX_ = 1.5;
+const RPT_TOP1_ = 456, RPT_TOP_ = 268, RPT_END_ = RPT_H_ - 44, RPT_FOOT_ = 48, RPT_HEAD_ = 58, RPT_GAP_ = 26, RPT_KMAX_ = 1.5;
 // 文字寬度（以一個中文字為 1）：英文、數字約 0.6，全部當中文算會多留一行空白
 function rptTextW_(t) { return Array.from(String(t)).reduce((n, c) => n + (c === ' ' ? 0.25 : /[!-~]/.test(c) ? 0.6 : 1), 0); }
 // 一行放得下的最大字級（不超過原本的字級）；文字框左右各有約 7 的留白
@@ -561,20 +561,39 @@ function rptPages_(r, dateLine) {
   });
   return pages;
 }
+// 標題區（每日回報與全平台發佈回報共用）：黑底金框，左右和上緣貼齊頁面
+// 2026-12-26 彥彬「黑色保留那里」、12-27「每日回報怎沒更改」；icons＝要不要放六個平台標誌（續頁不放，標題區較矮）
+function rptHead_(d, title, sub, pageNo, icons) {
+  const W = RPT_W_, SANS = 'Noto Sans TC', h = icons ? 322 : 248;
+  d.rect(0, 0, W, h, '#211A13', null);
+  d.rect(14, 14, W - 28, h - 28, null, SC_.GOLD);
+  d.rect(20, 20, W - 40, h - 40, null, '#5A4A32');
+  d.text(40, 32, W - 80, 40, 'X I A O G U A I　·　小乖' + pageNo, { font: SANS, size: 22, bold: true, color: SC_.GOLD, middle: true });
+  d.text(40, 72, W - 80, 92, title, { font: 'Noto Serif TC', size: 64, bold: true, color: '#F7EFDF', middle: true });
+  d.rect(W / 2 - 200, 170, 170, 1, SC_.GOLD, null);
+  d.rect(W / 2 + 30, 170, 170, 1, SC_.GOLD, null);
+  d.diamond(W / 2, 170, 14, SC_.GOLD);
+  if (icons) {
+    const size = 60, gap = 30, x0 = (W - SOC_PLATS_.length * size - (SOC_PLATS_.length - 1) * gap) / 2;
+    SOC_PLATS_.forEach(([p], i) => {
+      const x = x0 + i * (size + gap);
+      d.rect(x, 188, size, size, '#F7EFDF', SC_.GOLD);
+      d.image(x + 9, 197, 42, 42, PLAT_ICON_URL_ + p + '.png');
+    });
+  }
+  d.text(40, icons ? 253 : 180, W - 80, 44, sub, { font: SANS, size: 26, bold: true, color: '#CDBB98', middle: true });
+}
 function rptPageLayout_(page) {
   const W = RPT_W_, H = RPT_H_, P = RPT_PAD_, IN = RPT_IN_, SANS = 'Noto Sans TC', SERIF = 'Noto Serif TC', k = page.k, px = v => Math.round(v * k * 10) / 10;
   return shenCardPage_(W, H, d => {
-    d.text(40, 30, W - 80, 40, 'XIAOGUAI · 小乖' + (page.total > 1 ? '　' + page.index + ' / ' + page.total : ''), { font: SANS, size: 23, bold: true, color: SC_.BRAND });
-    d.text(40, 68, W - 80, 92, '每日回報', { font: SERIF, size: 64, bold: true, color: SC_.INK, middle: true });
-    d.text(40, 160, W - 80, 46, page.dateLine, { font: SANS, size: 28, color: SC_.SOFT });
-    d.rect(P, 218, IN, 1, SC_.GOLD, null);
+    rptHead_(d, '每日回報', page.dateLine, page.total > 1 ? '　' + page.index + ' / ' + page.total : '', !!page.count);
     if (page.count) {
       const w = (IN - 32) / 3;
       [[page.count.ok, '成功', '#4F7350'], [page.count.fail, '失敗', '#9C4A3A'], [page.count.todo, '要你處理', '#2A2118']].forEach((c, i) => {
         const x = P + i * (w + 16);
-        d.rect(x, 236, w, 116, SC_.BOX, SC_.FRAME);
-        d.text(x, 236, w, 76, String(c[0]), { font: SERIF, size: 52, bold: true, color: c[0] ? c[2] : SC_.MUTE, middle: true });
-        d.text(x, 304, w, 44, c[1], { font: SANS, size: 26, color: SC_.SOFT });
+        d.rect(x, 338, w, 104, SC_.BOX, SC_.FRAME);
+        d.text(x, 336, w, 70, String(c[0]), { font: SERIF, size: 52, bold: true, color: c[0] ? c[2] : SC_.MUTE, middle: true });
+        d.text(x, 394, w, 44, c[1], { font: SANS, size: 26, color: SC_.SOFT, middle: true });
       });
     }
     // 名稱太長時整頁各集一起縮小一點，不換行
@@ -933,4 +952,4 @@ function gasUpdateNote_() {
 function gasCheck() { const t = gasUpdateNote_() || 'GAS 都是最新版，不用更改。'; console.log(t); return t; }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampShenDaily_() { return '40a6e70'; }
+function gasStampShenDaily_() { return '703fc74'; }
