@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """與神對話的回憶畫面（2026-12-27 彥彬選卡片「EP61 起每集都加」；2026-12-28 選「確認修改」，EP60 也加）。
-每集加 1 到 2 段真實生活的回憶畫面，一集只演一件往事，再回到蓮池對話；其他段落仍固定在竹林蓮池。
+每集加 1 到 2 段（EP62 起片長約 55 秒，最多 3 段）真實生活的回憶畫面，一集只演一件往事，再回到蓮池對話；其他段落仍固定在竹林蓮池。
 同日彥彬選卡片「用原創的臉，跟你的 PDF 一樣」：回憶裡的男主是原創的臉，每集同一位；彥彬的臉只在蓮池出現。
 內容寫在 shen/full/flash.txt：## 集數｜那件往事／場景／人物／「段號＋中或近：動作」。台詞不變，回憶段的台詞是蓮池裡那個人的旁白。
 真誠同行 EP09 起也一樣（2026-12-28 彥彬選卡片「EP09 起都加」），寫在 shen/full/flash_zhenchen.txt，函式加 series="zhenchen"，由 tools/build_recruit.py 套用。
@@ -95,9 +95,10 @@ def dialogue(ep, whos, lines, series="shen"):
 def check(ep, n, series="shen"):
     """這一集的回憶畫面有沒有照規則寫；n 是全集段數。回傳問題清單。"""
     d = load(series).get(ep)
-    if not d: return [f"EP{FLASH_FROM[series]:02d} 起每集要有 1 到 2 段回憶畫面，寫在 {os.path.relpath(SRC[series], ROOT)}"]
+    most = 3 if series == "shen" and ep >= 62 else 2  # 2026-12-28 彥彬「延伸到55秒 從ep62開始」：片長變長，與神對話 EP62 起最多 3 段，仍只演一件往事
+    if not d: return [f"EP{FLASH_FROM[series]:02d} 起每集要有 1 到 {most} 段回憶畫面，寫在 {os.path.relpath(SRC[series], ROOT)}"]
     bad = []
-    if not 1 <= len(d["segs"]) <= 2: bad.append(f"回憶畫面有 {len(d['segs'])} 段，應為 1 到 2 段")
+    if not 1 <= len(d["segs"]) <= most: bad.append(f"回憶畫面有 {len(d['segs'])} 段，應為 1 到 {most} 段")
     if any(k < 1 or k >= n for k in d["segs"]): bad.append(f"最後一段要回到{HOME[series]}，不可以是回憶畫面")
     for c in d["cast"]:
         if c not in CAST: bad.append(f"回憶角色「{c}」沒有固定提示詞，先寫進 tools/shen_flash.py 的 CAST")

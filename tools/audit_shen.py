@@ -16,6 +16,12 @@ from shen_times import speak_sec
 R = os.path.join(ROOT, "shen")
 # 2026-12-24 使用者指示「從ep59開始…劇本 不要超過一分鐘 字數 也不要太多」：全片最多 50 秒（留接段與字幕卡的時間），台詞合計最多 120 字
 MAX_SEC, MAX_WORDS = 50, 120
+# 2026-12-28 彥彬指示「太少了、延伸到55秒 從ep62開始」：EP62 起每集約 55 秒，用新增的對話或回憶情節延伸，不是只把每段拉長；EP59 到 EP61 維持 50 秒、120 字。
+# 可以差幾秒（53 到 58 秒）、台詞最多 150 字、8 到 13 段，是 Claude 定的。
+LONG_FROM, LONG_DONE = 62, 65  # LONG_DONE：已經延伸到第幾集
+def limits(ep):
+    """這一集的（最少秒數, 最多秒數, 最多字數, 最少段數, 最多段數）。"""
+    return (53, 58, 150, 8, 13) if LONG_FROM <= ep <= LONG_DONE else (0, MAX_SEC, MAX_WORDS, 6, 10)
 # 2026-12-26 彥彬選「確認修改」：還沒產片的劇本，結構改成輪換，不要每集同一個模子。EP60 起段數 6 到 10 段，誰先開口、誰收尾都可以換，
 # 和前兩集不可以是同一種結構，秒數也不可以和前五集完全一樣；同一人最多連說兩段。EP59 以前影片已做好，維持 10 段一人一句。
 ROTATE_FROM = 60
@@ -81,7 +87,8 @@ def main():
         if ep < ROTATE_FROM:
             if len(s) != 10: bad(w, f"段數 {len(s)}，應為 10")
         else:
-            if not 6 <= len(s) <= 10: bad(w, f"段數 {len(s)}，應為 6 到 10")
+            lo, hi = limits(ep)[3:]
+            if not lo <= len(s) <= hi: bad(w, f"段數 {len(s)}，應為 {lo} 到 {hi}")
             if any(len(set(whos[i:i + 3])) == 1 for i in range(len(whos) - 2)): bad(w, "同一個人連說三段")
             if len(set(whos)) != 2: bad(w, "彥彬與佛祖都要說話")
             for e in (ep - 1, ep - 2):
@@ -91,8 +98,10 @@ def main():
         if ep >= ROTATE_FROM and len(re.findall(r"^台詞：", t, re.M)) != len(s): bad(w, "每一段只能放一個人的一句台詞，兩個人說話要拆成兩段")
         if ep >= 59 and s:
             total, words = s[-1]["b"], sum(clen(x["line"]) for x in s)
-            if total > MAX_SEC: bad(w, f"全片 {total} 秒，EP59 起最多 {MAX_SEC} 秒")
-            if words > MAX_WORDS: bad(w, f"台詞合計 {words} 字，EP59 起最多 {MAX_WORDS} 字")
+            least, most, most_words = limits(ep)[:3]
+            if total > most: bad(w, f"全片 {total} 秒，這一集最多 {most} 秒")
+            if total < least: bad(w, f"全片 {total} 秒，EP{LONG_FROM} 起要約 55 秒（最少 {least} 秒），請加對話或回憶情節")
+            if words > most_words: bad(w, f"台詞合計 {words} 字，這一集最多 {most_words} 字")
         if ep >= FRAME_FROM:
             for tag, q in (("9:16", p), ("16:9", os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md"))):
                 if os.path.exists(q) and f"\n**敘事框架**：{frame(ep)}\n" not in open(q, encoding="utf-8").read(): bad(f"EP{ep:02d} {tag}", f"敘事框架要寫「{frame(ep)}」")
