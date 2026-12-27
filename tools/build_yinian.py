@@ -13,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from shen_prompt import (YANBIN, FOZU, FRAME_MID, FRAME_NEAR, LAYOUT, CLOSE, NEAR, MID, STILL, PUSH, LEFT, LEFT_NEAR, PULL, _cam)
 from shen_times import mmss
+import script_full
 SRC, OUT = os.path.join(ROOT, "shen", "yinian"), os.path.join(ROOT, "shen", "long")
 WHO = {"Y": "彥彬", "F": "佛祖"}
 # 佛祖常用左手帶出畫面感（翻掌、數手指），所以左手寫成照動作；其餘人物設定和單集同一份
@@ -81,7 +82,7 @@ def card(desc):
             f"{desc}，沒有人物、沒有對白。聲音乾淨，沒有背景音樂。")
 
 def render(p):
-    n, t, k, chapters, body, script = p["n"], 0, 0, [], [], []
+    n, t, k, chapters, body, script, rows = p["n"], 0, 0, [], [], [], []
     total = sum(len(ls) for _, ls in p["segs"])
     for s, (name, ls) in enumerate(p["segs"]):
         if s == 1:
@@ -93,7 +94,8 @@ def render(p):
         for x in ls:
             k += 1
             body.append(f"### {k}｜{mmss(t)}–{mmss(t + x['d'])}（{x['d']} 秒）｜{'近景' if shot(x, k == 1, k == total, k)[0] == NEAR else '中景'}｜16:9\n\n"
-                        f"```\n{prompt(x, k == 1, k == total, k, n * 7)}\n```\n\n台詞：{x['who']}：「{x['line']}」\n")
+                        f"```\n{prompt(x, k == 1, k == total, k, n * 7)}\n```\n\n台詞：{x['who']}：「{x['line']}」\n\n{script_full.beat('yinian', n, k, total)}\n")
+            rows.append(dict(who=x["who"], line=x["line"], a=t, b=t + x["d"]))
             script.append(f"{x['who']}：{x['line']}"); t += x["d"]
         script.append("")
     body.append(f"## 片尾字幕卡\n\n### 片尾｜{mmss(t)}–{mmss(t + 5)}（5 秒）｜中景｜16:9\n\n```\n{card('空的石座與草編蒲團並排在岸邊，兩座石燈籠的暖光還亮著，薄霧慢慢蓋過遠山，畫面中央留白給後製放字')}\n```\n\n**後製文字**：{p['片尾']}\n")
@@ -104,12 +106,13 @@ def render(p):
                      ["", "時間軸："] + [f"{mmss(a)} {c}" for a, c in chapters] +
                      ["", LIST, "", "喜歡這一集，請訂閱並分享給需要的朋友。", p["結尾提問"] + "留言告訴我。", "", " ".join(title.split()[1:])])
     cover = card("石座與蒲團靠左，右側水面與遠山留白給後製放封面大字")
+    full = script_full.markdown(script_full.sections("yinian", n, rows, p["封面"]))
     return "\n".join([
         f"# 一念之間 第 {n} 部：{p['標題']}\n",
         f"**片長**：{mmss(t)}，{total} 句台詞，16:9 橫式，無字幕（字幕由後製加上）。",
         f"**劇情**：{p['摘要']}", f"**取材**：{p['取材']}（重新寫成一個故事，單集短劇不受影響）",
         "**結構**：開場先放衝突和懸念，片名卡在後面，最後一段回答懸念，片尾接得回開場。",
-        "**場景**：四成水墨、六成真實。人物和近景是真實的，遠山、薄霧、天空和遠處竹林是水墨。\n", "---\n",
+        "**場景**：四成水墨、六成真實。人物和近景是真實的，遠山、薄霧、天空和遠處竹林是水墨。\n", "---\n", full, "---\n",
         "## 全部台詞\n", "\n".join(script), "---\n", "\n".join(body), "---\n", "## YouTube 發布內容\n",
         f"**影片標題**（複製下面這一行）\n```\n{title}\n```\n", f"**影片說明**（複製下面整段）\n```\n{desc}\n```\n",
         f"**置頂留言**（發布後手動留言並置頂）\n```\n{p['置頂']}\n```\n", f"**封面大字**：{p['封面']}\n",
@@ -119,6 +122,7 @@ def check(parts):
     bad, seen = [], {}
     for p in parts:
         w = f"一念之間第{p['n']}部"
+        bad += [f"{w}：{x}" for x in script_full.problems("yinian", p["n"], sum(len(ls) for _, ls in p["segs"]))]  # 完整整理（2026-12-27）
         for k in ("標題", "封面", "片尾", "標籤", "提問", "摘要", "重點", "結尾提問", "置頂", "取材"):
             if not p.get(k): bad.append(f"{w}：缺「{k}」")
             elif k != "取材" and BAN.search(p[k]): bad.append(f"{w}：「{k}」有禁用詞：{BAN.search(p[k])[0]}")
@@ -146,6 +150,10 @@ def check(parts):
 def main():
     parts = sorted((load(f) for f in glob.glob(os.path.join(SRC, "第*部.txt"))), key=lambda p: p["n"])
     bad, only = check(parts), "--check" in sys.argv
+    miss = [x for x in bad if "shen/full" in x or "段號不對" in x]
+    if miss:   # 完整整理的資料沒寫齊，先列出來，不產生
+        for x in miss: print("✗", x)
+        return 1
     want = {}
     for p in parts: want[f"一念之間 第{p['n']}部.md"] = render(p)
     for name, text in want.items():

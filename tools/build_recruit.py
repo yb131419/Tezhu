@@ -1133,6 +1133,22 @@ NOTES = [
     "畫面不出現任何文字。",
 ]
 
+# 完整整理（2026-12-27 彥彬「參考這個 劇本得完整度 去完善每一次的劇本」）：EP09 起，資料在 shen/full/zhenchen.txt，寫法在 tools/script_full.py
+def _sf():
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import script_full
+    return script_full
+def full_on(ep): return ep in ALIEN_EPS and int(ep[2:]) >= _sf().FROM["zhenchen"]
+def full_beat(ep, k, segs): return _sf().beat("zhenchen", int(ep[2:]), k, len(segs))
+def full_sections(ep, segs):
+    n, t, rows = int(ep[2:]), 0, []
+    for sec, kind, spk, text in segs:
+        rows.append(dict(who=spk, line=text.strip("「」"), a=t, b=t + sec)); t += sec
+    bad = _sf().problems("zhenchen", n, len(rows))
+    assert not bad, f"{ep}：{'；'.join(bad)}"
+    return _sf().sections("zhenchen", n, rows, STORY[ep][0])
+
 def full_script(ep, title, segs):
     """整集純文字與格式文字（複製全文用）：標題、全部台詞、基本資料、複製貼上提示詞、YT 發布內容。"""
     setting = SETTING[ep]
@@ -1159,6 +1175,11 @@ def full_script(ep, title, segs):
     L.append(("p", f"畫面風格：紀錄片隨手拍風格，{"夜晚" if ep in ALIEN_EPS else "自然光"}，色彩柔和，固定場景：{setting}。"))
     L.append(("p", f"格式：直式 9:16 與橫式 16:9 同一套台詞，{fmt_len(ep)}。"))
     L.append(("p", f"封面大字：{main_title}"))
+    if full_on(ep):
+        L.append(("h2", "完整整理"))
+        for head, rows in full_sections(ep, segs):
+            L.append(("h3", head))
+            for x in rows: L.append(("p", x if x.startswith("□") else "・" + x))
     L.append(("h2", "二、複製貼上專區"))
     L.append(("p", "每一段的提示詞只寫畫面中入鏡的角色：只有一人入鏡就只放一位角色，兩人同框才放兩位，直接複製即可。"))
     for label, prefix in (("9:16 直式", "9:16 直式"), ("16:9 橫式", "16:9 橫式")):
@@ -1172,6 +1193,7 @@ def full_script(ep, title, segs):
             # 2026-12-18 使用者指示「在劇本近景/中景後面加上影片比例」
             L.append(("h3", f"{n}｜0:{start:02d}–0:{end:02d}（{sec} 秒）｜{shot}｜{prefix.split()[0]}"))
             L.append(("p", f"{spk}：{text}"))
+            if full_on(ep): L.append(("p", full_beat(ep, n, segs)))
             L.append(("code", prompt))
     if alien_tpl(ep):
         L.append(("h2", "產片後檢查"))
@@ -1243,7 +1265,7 @@ def ep_page(ep, title, segs):
     ] + ["・" + b for b in bullets] + ["", "真誠同行播放清單：" + PL_URL, "", "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", "", TAGS])
     plain_all, rich_all = full_script(ep, title, segs)
     parts = ['<div class="wrap"><div class="top"><a class="back" href="index.html">‹ 回真誠同行</a></div>',
-             '<header><p class="kicker">真誠同行</p>', f'<h1>真誠同行 {ep_no}｜{main_title}</h1>', f'<p class="sub">{SUB.replace("若熙", asker(ep)).replace("咖啡廳窗邊", "夜晚頂樓天台、飛船旁" if ep in ALIEN_EPS else "咖啡廳窗邊")}</p></header>',
+             '<header><p class="kicker">真誠同行</p>', f'<h1>真誠同行 {ep_no}｜{main_title}</h1>', f'<p class="sub">{SUB.replace("約 57 秒", f"約 {total} 秒").replace("若熙", asker(ep)).replace("咖啡廳窗邊", "夜晚頂樓天台、飛船旁" if ep in ALIEN_EPS else "咖啡廳窗邊")}</p></header>',
              '<div class="bar"><button type="button" class="cp" id="copyall">複製全文</button></div>',
              f'<textarea id="fulltxt" hidden>{html.escape(plain_all, quote=False)}</textarea>',
              f'<template id="fullrich">{rich_all}</template>']
@@ -1262,6 +1284,11 @@ def ep_page(ep, title, segs):
                  f'<div class="line"><b>畫面風格：</b>紀錄片隨手拍風格，{"夜晚" if ep in ALIEN_EPS else "自然光"}，色彩柔和，固定場景：{esc(setting)}。</div>'
                  f'<div class="line"><b>格式：</b>直式 9:16 與橫式 16:9 同一套台詞，{fmt_len(ep)}。</div>'
                  f'<div class="line"><b>封面大字：</b>{esc(main_title)}</div></div>')
+    if full_on(ep):
+        parts.append('<div class="sec">完整整理</div>')
+        for head, rows in full_sections(ep, segs):
+            parts.append(f'<details class="card"><summary class="seg-head"><span class="stitle">{esc(head)}</span></summary>' +
+                         "".join(f'<div class="line">{esc(x if x.startswith("□") else "・" + x)}</div>' for x in rows) + '</details>')
     # 二、複製貼上專區
     parts.append('<div class="sec">二、複製貼上專區</div>')
     parts.append('<div class="note">每一段的提示詞只寫畫面中入鏡的角色：只有一人入鏡就只放一位角色，兩人同框才放兩位，直接複製即可。</div>')
@@ -1276,7 +1303,8 @@ def ep_page(ep, title, segs):
             prompt = seg_prompt(prefix, ep, n, spk, text)
             # 每一段可收合（2026-12-15 使用者指示「每一個分段要能縮小」），預設收起
             parts.append(f'<details class="card seg"><summary class="seg-head"><button type="button" class="segcp">複製</button><span class="stitle">{n}｜0:{start:02d}–0:{end:02d}<span>（{sec} 秒）｜{shot}｜{prefix.split()[0]}</span></span></summary>'
-                         f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>'
+                         f'<div class="line"><b>{esc(spk)}：</b>{esc(text)}</div>' +
+                         (f'<div class="line">{esc(full_beat(ep, n, segs))}</div>' if full_on(ep) else '') +
                          f'<pre class="prompt">{esc(prompt)}</pre></details>')
     if alien_tpl(ep):
         parts.append('<div class="sec">產片後檢查</div><div class="card"><div class="line">每段做好後逐項看，有一項不合格就只重做那一段。</div>' +

@@ -76,7 +76,7 @@ def act_text(i, act):
 def shell(i, whos=None, near=None):
     """第 i 段提示詞在動作前、後的固定文字（audit_shen.py 用來確認每集的人物與場景一字不差）。"""
     whos = whos or CLASSIC
-    shot, cam = cams(whos, near or default_near(whos))[i - 1]
+    shot, cam = cams(whos, default_near(whos) if near is None else near)[i - 1]
     frame = FRAME_NEAR if shot == NEAR else FRAME_MID
     return (f"9:16 直式，景別：{shot}，運鏡：{cam}，無字幕、無文字、無對白字幕、無水印，紀錄片隨手拍風格，膠片顆粒感，色彩克制偏自然，固定場景與光線：{SCENE}，",
             f"。{YANBIN}。{FOZU}。{frame}{LAYOUT}{CLOSE}")
