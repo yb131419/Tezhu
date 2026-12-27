@@ -8211,7 +8211,7 @@ function igJob_body() {
         return igSchedule_(60 * 1000);
       }
       if (st !== 'FINISHED') throw new Error(st);
-      r.link = t === 'ig' ? igPublish_(r.c) : thPublish_(r.c, job.caps && job.caps.thr);
+      r.link = t === 'ig' ? igPublish_(r.c) : thPublish_(r.c, job.media[0].t === 'video' ? '' : (job.caps && job.caps.thr));   // 2026-12-27 使用者選「不要留言（只發影片）」：影片同步到 Threads 不再接第二則
       save();
     } catch (err) {
       console.error(t + ' 發文失敗：' + err.message);
