@@ -9,6 +9,8 @@
   場景寫「池」是蓮池，其他寫在前面的「場 名稱：說明」。沒有台詞寫「無：聲音」，片名卡寫「片名」，旁白寫「彥彬旁白：」「觀音旁白：」，兩個人說話用「／」隔開。
 長度（2026-12-23 彥彬「合計3:00～3:30 就好」；2026-12-27「劇本也要用此標準去設計」）：台詞要在那一段的秒數內唸得完，4 秒最多 12 字，兩個人說話合計。
 場景（2026-12-23 彥彬選「確認修改」）：蓮池四成水墨、六成真實。
+YouTube 標題與說明（2026-12-28 彥彬選卡片「先用在一念之間」，參考他雲端的 SEO 課程）：「搜尋標題」用觀眾會搜尋的口語問法、講具體處境，影片要真的有回答；
+  「回答」是說明邀約句之後的第一段，先直接回答標題，單獨讀也看得懂，只答這一題，不堆關鍵字，不宣稱療效或診斷。「標題」是故事名，用在畫面上的片名卡，和封面大字一樣不跟著改。
 """
 import glob, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -132,8 +134,8 @@ def render(p):
             script.append(f"{k}. {said(x)}")
         script.append("")
     tags = p["標籤"].split()
-    title = f"一念之間｜{p['標題']} " + " ".join("#" + x for x in ["與神對話", "一念之間"] + tags)
-    desc = "\n".join([INVITE, p["提問"], p["摘要"], "", "本集重點："] + ["・" + x for x in p["重點"].split("／")] +
+    title = f"一念之間｜{p['搜尋標題']} " + " ".join("#" + x for x in ["與神對話", "一念之間"] + tags)
+    desc = "\n".join([INVITE, "", p["回答"], "", p["摘要"], "", "本集重點："] + ["・" + x for x in p["重點"].split("／")] +
                      ["", "時間軸："] + [f"{mmss(ls[0]['a'])} {name}" for name, ls in p["segs"]] +
                      ["", LIST, "", "喜歡這一集，請訂閱並分享給需要的朋友。", p["結尾提問"] + "留言告訴我。", "", " ".join(title.split()[1:])])
     cry = max(range(total), key=lambda i: ("最大哭點" in flat[i]["beat"][1], "哭點" in flat[i]["beat"][1], i))
@@ -158,10 +160,13 @@ def check(parts):
     bad, seen = [], {}
     for p in parts:
         w = f"一念之間第{p['n']}部"; flat = p["flat"]
-        for k in ("標題", "封面", "片尾", "標籤", "提問", "摘要", "重點", "結尾提問", "置頂", "取材"):
+        for k in ("標題", "搜尋標題", "封面", "片尾", "標籤", "回答", "摘要", "重點", "結尾提問", "置頂", "取材"):
             if not p.get(k): bad.append(f"{w}：缺「{k}」")
             elif k != "取材" and BAN.search(p[k]): bad.append(f"{w}：「{k}」有禁用詞：{BAN.search(p[k])[0]}")
         if not 4 <= clen(p["封面"]) <= 9: bad.append(f"{w}：封面大字要 4 到 9 字：{p['封面']}")
+        if not 8 <= clen(p["搜尋標題"]) <= 16 or clen(p["搜尋標題"]) != len(p["搜尋標題"]): bad.append(f"{w}：搜尋標題要 8 到 16 字、不用符號：{p['搜尋標題']}")
+        if not 40 <= clen(p["回答"]) <= 80: bad.append(f"{w}：說明的回答段要 40 到 80 字：{clen(p['回答'])} 字")
+        if re.search(r"療癒|治療|治好|憂鬱|焦慮症|失眠", p["搜尋標題"] + p["回答"]): bad.append(f"{w}：搜尋標題和回答不寫療效或診斷")
         if re.search(r"留言|告訴我", p["置頂"]): bad.append(f"{w}：置頂留言只留一段話，不邀人留言")
         sec = flat[-1]["b"]
         if not TOTAL[0] <= sec <= TOTAL[1]: bad.append(f"{w}：片長 {mmss(sec)}，要在 3:00 到 3:30")
