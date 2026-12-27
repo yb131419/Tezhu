@@ -137,8 +137,10 @@ def main():
                     if b in pr.replace("有真實的呼吸起伏", "").replace("隨呼吸自然微動", ""): bad(w, f"第 {x['k']} 段提示詞提到「{b}」，不提呼吸，改用靜心")
         m = re.search(r"## 全部台詞\n+(.*?)\n---", t, re.S)
         if not m: bad(w, "缺「全部台詞」列表")
-        elif [y[1] for y in re.findall(r"^\d+\. (彥彬|佛祖)：「(.*?)」", m[1], re.M)] != [x["line"] for x in s]:
+        elif [y[1] for y in re.findall(r"^\d+\. (彥彬|佛祖)(?:（回憶畫面・旁白）)?：「(.*?)」", m[1], re.M)] != [x["line"] for x in s]:
             bad(w, "「全部台詞」列表與各段台詞不一致")
+        elif ep in shen_flash.load() and m[1].strip() != shen_flash.dialogue(ep, [x["who"] for x in s], [x["line"] for x in s]):
+            bad(w, "「全部台詞」沒有標清楚回憶畫面，請用 shen_apply.apply() 重寫")
         tm = re.search(rf"(EP{ep:02d}｜([^ \n#`]+) (#[^\n`]*))", t)
         if not tm: bad(w, "缺影片標題")
         else:
