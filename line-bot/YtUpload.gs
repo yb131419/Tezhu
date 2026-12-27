@@ -2202,22 +2202,7 @@ function socCardLayout_(rows, title) {
   const lists = show(m), k = Math.min(1.4, room / need(lists)), px = v => Math.round(v * k * 10) / 10;
   const spare = (room - need(lists) * k) / SOC_PLATS_.length;
   return shenCardPage_(W, H, d => {
-    // 2026-12-26 彥彬：「黑色保留那里」→ 標題區用回黑底金框＋六個平台標誌，左右和上緣貼齊頁面
-    d.rect(0, 0, W, 322, '#211A13', null);
-    d.rect(14, 14, W - 28, 294, null, SC_.GOLD);
-    d.rect(20, 20, W - 40, 282, null, '#5A4A32');
-    d.text(40, 32, W - 80, 40, 'X I A O G U A I　·　小乖', { font: SANS, size: 22, bold: true, color: SC_.GOLD, middle: true });
-    d.text(40, 72, W - 80, 92, '全平台發佈回報', { font: SERIF, size: 64, bold: true, color: '#F7EFDF', middle: true });
-    d.rect(W / 2 - 200, 170, 170, 1, SC_.GOLD, null);
-    d.rect(W / 2 + 30, 170, 170, 1, SC_.GOLD, null);
-    d.diamond(W / 2, 170, 14, SC_.GOLD);
-    const TS = 60, TG = 30, tx = (W - SOC_PLATS_.length * TS - (SOC_PLATS_.length - 1) * TG) / 2;
-    SOC_PLATS_.forEach(([p], i) => {
-      const x = tx + i * (TS + TG);
-      d.rect(x, 188, TS, TS, '#F7EFDF', SC_.GOLD);
-      d.image(x + 9, 197, 42, 42, PLAT_ICON_URL_ + p + '.png');
-    });
-    d.text(40, 253, W - 80, 44, title, { font: SANS, size: 26, bold: true, color: '#CDBB98', middle: true });
+    rptHead_(d, '全平台發佈回報', title, '', true);
     const w = (IN - 16) / 2;
     [[nOk, '成功', COLOR.ok], [nFail, '失敗', COLOR.fail]].forEach((c, i) => {
       const x = P + i * (w + 16);
