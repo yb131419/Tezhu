@@ -38,6 +38,11 @@ BAN_LINE = ["鏡像神經元", "佛", "菩薩", "菩提", "利他", "業力", "�
 # 2026-12-18 使用者指示「在劇本近景/中景後面加上影片比例」：景別後面再加「｜9:16」或「｜16:9」
 SEG = re.compile(r"^### (?:EP(\d+)-)?(\d+)｜(\d+):(\d\d)–(\d+):(\d\d)（(\d+) 秒）｜([^｜\s]+)(?:｜(9:16|16:9))?\n+```\n(.*?)\n```\n+台詞：(彥彬|佛祖)：「(.*?)」", re.S | re.M)
 
+# 2026-12-27 彥彬「Ep61 開始 每集使用不同得」：EP61 起每集指定一個敘事框架，照 TELL、SIP、HIC 輪流，相鄰兩集不同；寫在基本資料「敘事框架」那一行。
+FRAME_FROM = 61
+FRAMES = ("TELL（觸發、經歷、教訓、學習）", "SIP（情況、洞察、回報）", "HIC（鉤子、洞察、結論）")
+def frame(ep): return FRAMES[(ep - FRAME_FROM) % 3]
+
 def pr_shot(pr):
     m = re.search(r"景別：([^（，]+)", pr); return m[1] if m else ""
 
@@ -85,6 +90,9 @@ def main():
             total, words = s[-1]["b"], sum(clen(x["line"]) for x in s)
             if total > MAX_SEC: bad(w, f"全片 {total} 秒，EP59 起最多 {MAX_SEC} 秒")
             if words > MAX_WORDS: bad(w, f"台詞合計 {words} 字，EP59 起最多 {MAX_WORDS} 字")
+        if ep >= FRAME_FROM:
+            for tag, q in (("9:16", p), ("16:9", os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md"))):
+                if os.path.exists(q) and f"\n**敘事框架**：{frame(ep)}\n" not in open(q, encoding="utf-8").read(): bad(f"EP{ep:02d} {tag}", f"敘事框架要寫「{frame(ep)}」")
         if any(x["ratio"] != "9:16" for x in s): bad(w, "分段標題景別後面要加「｜9:16」")
         for i, x in enumerate(s):
             d = x["b"] - x["a"]
