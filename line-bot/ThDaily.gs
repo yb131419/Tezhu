@@ -220,7 +220,10 @@ function thOwnWrite_(slot) {
   for (let i = 0; i < 3; i++) {
     try {
       const j = JSON.parse(callOpenAI_(system, [{ role: 'user', content: '寫這一則。' + (last ? '上一版不合規則（' + last + '），重寫。' : '') }], true, null, { temperature: 0.9, maxTokens: 500 }));
-      const main = String(j.main || '').trim().replace(/^「|」$/g, '');
+      let main = String(j.main || '').trim();
+      // 只有整則被一對「」包起來時才拿掉；原本只要開頭是「就刪，2026-12-28 兩則「用別人說的話開頭」的串文被刪掉開頭引號
+      if (/^「[^「」]*」$/.test(main)) main = main.slice(1, -1).trim();
+      if ((main.match(/「/g) || []).length !== (main.match(/」/g) || []).length) { last = '引號「」沒有成對'; continue; }
       if (!thStyleOk_(main, L[2] + 4, L[3]) || !thLenOk_(main, L)) { last = '長度要 ' + L[1] + '–' + L[2] + ' 字、最多 ' + L[3] + ' 行，或用了禁用寫法'; continue; }
       if (TH_SURVEY.test(main)) { last = '像問卷提問、開頭寫了時間或引經文'; continue; }
       if (TH_MOLD.test(main)) { last = '又寫成「某個畫面，我……。」的模子'; continue; }
