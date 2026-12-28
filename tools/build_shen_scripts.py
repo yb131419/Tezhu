@@ -94,7 +94,7 @@ GRID_RE = re.compile(r'^\*\*(九宮格[^\n]*)\*\*\n((?:(?!\n\n\*\*).)*)\n', re.M
 
 def grid_html(m):
     body = m.group(2); code = re.fullmatch(r'```\n(.*)\n```', body, re.S)
-    btn = '<div class="pinbar"><button type="button" class="cp pcp" data-text="%s">複製這張九宮格</button></div>' % _html.escape(_html.unescape(code.group(1)), quote=True) if code else ''
+    btn = '<div class="pinbar"><button type="button" class="cp pcp">複製這張九宮格</button></div>' if code else ''
     return '<details class="seg"><summary><span class="stitle">%s</span></summary>%s<pre>\n%s</pre></details>' % (m.group(1), btn, code.group(1) if code else body)
 
 
@@ -389,7 +389,7 @@ TEMPLATE = r'''<!doctype html>
 })();
 </script>
 <script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;
-  var t=b.getAttribute('data-text')||'';var old=b.textContent;
+  var t=b.getAttribute('data-text')||((b.parentNode.nextElementSibling||{}).textContent||'').trim();var old=b.textContent;  // 九宮格沒有 data-text，直接複製下面那一框
   function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}
   function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}

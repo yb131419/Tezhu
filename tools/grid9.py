@@ -34,6 +34,20 @@ def _bridge(prev, cur):
         if w in ends and (prev["place"] == cur["place"] or any(o != w and o in last("", ends[w]) for o in now)): return w, last(w, ends[w])
     return None
 
+HOME_SEE = [(r"看(?:著|見|了看|了一眼)?自己(?:攤開|空空|握到發白)?的[^，；]*?(雙手|手掌|掌心|手腕|腳|手指|手)", "自己的{0}"), (r"看著(?:膝|膝蓋)|落到膝", "自己的膝蓋"), (r"低頭(?:看了一眼)?(?!看著水|的樣子|去看|，像)|視線垂|垂下眼|垂下來", "自己的手"),
+            (r"水面|池水|水裡", "水面"), (r"夜空|竹梢|往上看|往上想|抬頭往上", "上方"), (r"遠方|遠處|很遠|同一個方向|盡頭|山崖|街燈|燈火", "遠處"), (r"薄霧", "飄過的薄霧"),
+            (r"手機", "手機"), (r"畫紙", "畫紙"), (r"蠟燭", "那包蠟燭"), (r"旁邊|避開|不敢看|轉開|別過", "旁邊"),
+            (r"(?:看|望)(?:著|向|了看)?(?:他|佛祖|彥彬|外星人)[^，；看]{0,6}(手指|拇指|雙手|小手|手)", "{1}的{0}"),
+            (r"(?:看著|看向|望向|盯著)(?!他|她|自己|對方|前方|彥彬|佛祖|外星人)([^，；]{1,10}?)(?:笑了)?(?=[，；]|$)", "{0}")]
+
+def home_look(who, other, clause):
+    """蓮池、天台：動作裡有寫先看哪裡就照寫，最後一定回到對方的眼睛（固定場景的文字也寫視線相接）。"""
+    see = clause if re.search("看|望|視線|眼|低頭|別過", clause) else ""
+    for rx, t in HOME_SEE:
+        m = re.search(rx, see)
+        if m and (t.startswith("自己") or re.search("看|望|視線|眼|避開|別過", see)): return who, f"先看{t.format(*(m.groups() or ['']), other)}，再看{other}的眼睛"
+    return who, other + "的眼睛"
+
 def carry(prev, cur):
     """上一格的視線怎麼接到這一格。同一個人就從他最後看的地方接，換場景就用一樣的方向接。"""
     if not prev: return "第一格，直接從這個視線開始"
@@ -111,7 +125,7 @@ def check(cells, cast_of):
     for i, c in enumerate(cells, 1):
         ws = [w for w, _t in c["look"]]; cast = cast_of(c)
         if len(set(ws)) != len(ws) or set(ws) != set(cast): bad.append(f"第 {i} 段「看誰」要剛好寫到 {'、'.join(cast)}，現在是 {'、'.join(ws) or '沒寫'}")
-        if any(re.search("佛|呼吸|背對|字幕", t) for _w, t in c["look"]) or (c["match"] and re.search("佛|呼吸|背對|字幕", c["match"][1])): bad.append(f"第 {i} 段「看誰」或「對」有不能寫的詞")
+        if any(re.search("佛(?!祖)|呼吸|背對|字幕", t) for _w, t in c["look"]) or (c["match"] and re.search("佛(?!祖)|呼吸|背對|字幕", c["match"][1])): bad.append(f"第 {i} 段「看誰」或「對」有不能寫的詞")
         if c["match"]:
             if len(c["match"]) != 2 or not all(c["match"]): bad.append(f"第 {i} 段「對」要寫「詞=動作」")
             elif c["match"][0] not in words(c): bad.append(f"第 {i} 段「對」的「{c['match'][0]}」不在台詞裡：{words(c)}")

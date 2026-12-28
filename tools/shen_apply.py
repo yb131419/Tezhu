@@ -76,7 +76,7 @@ def apply(ep, segs, card=None, near=None):
     near = set(sp.default_near(whos) if near is None else near) - flash
     d, prompts = seconds(lines, ep), sp.build(acts, near)
     shots = [s.split("（")[0] for s, _c in sp.cams(whos, near)]
-    for k in flash: prompts[k - 1], shots[k - 1] = sf.prompt(ep, k, whos[k - 1]), sf.shot(ep, k) + "（回憶）"
+    for k in flash: prompts[k - 1], shots[k - 1] = sf.prompt(ep, k, whos[k - 1], lines[k - 1]), sf.shot(ep, k) + "（回憶）"
     for wide in (False, True):
         p = path(ep, wide); t = p.read_text(encoding="utf-8"); ratio = "16:9" if wide else "9:16"
         out, clock = [], 0
