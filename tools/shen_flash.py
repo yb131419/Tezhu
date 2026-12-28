@@ -2,14 +2,18 @@
 """與神對話的回憶畫面（2026-12-27 彥彬選卡片「EP61 起每集都加」；2026-12-28 選「確認修改」，EP60 也加）。
 每集加 1 到 2 段（EP62 起片長約 55 秒，最多 3 段）真實生活的回憶畫面，一集只演一件往事，再回到蓮池對話；其他段落仍固定在竹林蓮池。
 同日彥彬選卡片「用原創的臉，跟你的 PDF 一樣」：回憶裡的男主是原創的臉，每集同一位；彥彬的臉只在蓮池出現。
-內容寫在 shen/full/flash.txt：## 集數｜那件往事／場景／人物／「段號＋中或近：動作」。台詞不變，回憶段的台詞是蓮池裡那個人的旁白。
+內容寫在 shen/full/flash.txt：## 集數｜那件往事／場景／人物／「段號＋中或近：動作｜看：誰>看哪裡；誰>看哪裡｜對：台詞裡的詞=動作或道具」。
+看、對（2026-12-28 彥彬「視線和台詞要先寫進九宮格」「回憶的畫面有問題」）：GRID_FROM 起每段都要寫，做法在 tools/grid9.py。台詞不變，回憶段的台詞是蓮池裡那個人的旁白。
 真誠同行 EP09 起也一樣（2026-12-28 彥彬選卡片「EP09 起都加」），寫在 shen/full/flash_zhenchen.txt，函式加 series="zhenchen"，由 tools/build_recruit.py 套用。
 用法：load() 讀全部；prompt(集數, 段號, 誰的旁白) 回傳 9:16 提示詞。tools/shen_apply.py 寫檔時會自動套用，audit_shen.py 會檢查。
 """
-import os, re, functools
+import os, re, sys, functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import grid9
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = {"shen": os.path.join(ROOT, "shen", "full", "flash.txt"), "zhenchen": os.path.join(ROOT, "shen", "full", "flash_zhenchen.txt")}
 FLASH_FROM = {"shen": 60, "zhenchen": 9}
+GRID_FROM = {"shen": 62, "zhenchen": 9}   # EP60、EP61 已產片，不加
 HOME = {"shen": "蓮池", "zhenchen": "天台"}   # 回憶演完要回到的場景
 # 角色固定提示詞：同一個角色每集都用同一段文字，臉和衣服才會一致
 _MAN = "台灣男性，五官立體清爽，俐落中長黑髮，不戴眼鏡，臉上沒有痣"
@@ -57,12 +61,15 @@ def load(series="shen"):
     for b in re.split(r"^## ", open(SRC[series], encoding="utf-8").read(), flags=re.M)[1:]:
         rows = [x for x in b.strip().split("\n") if x]
         ep, event = rows[0].split("｜")
-        d = dict(event=event, segs={})
+        d = dict(event=event, segs={}, look={}, match={})
         for r in rows[1:]:
             k, v = r.split("：", 1)
             if k == "場景": d["place"] = v
             elif k == "人物": d["cast"] = v.split("、")
-            else: d["segs"][int(k[:-1])] = (k[-1], v)
+            else:
+                act, *more = v.split("｜"); n = int(k[:-1]); more = dict(m.split("：", 1) for m in more)
+                d["segs"][n] = (k[-1], act)
+                if "看" in more: d["look"][n], d["match"][n] = grid9.look(more["看"]), grid9.match(more.get("對", ""))
         out[int(ep)] = d
     return out
 
@@ -73,11 +80,25 @@ def cast_in(d, act):
 
 def shot(ep, k): return SHOTS[load()[ep]["segs"][k][0]][0].split("（")[0]
 
-def prompt(ep, k, who):
-    d = load()[ep]; s, act = d["segs"][k]; sh, cam = SHOTS[s]; cast = cast_in(d, act)
+def cell(ep, k, who, line, series="shen"):
+    """回憶段在九宮格裡的一格。"""
+    d = load(series)[ep]
+    return dict(place="回憶", at="回憶", home=False, act=d["segs"][k][1], look=d["look"][k], match=d["match"][k], voice="旁白", says=[(who, line)], sound="", card=False)
+
+def guide(ep, k, who, line, series="shen"):
+    """回憶提示詞裡的站位、視線、嘴型、台詞對動作、開頭視線；沒有寫「看」的舊集數回傳空字串。"""
+    d = load(series)[ep]
+    if k not in d["look"]: return ""
+    side = grid9.sides(cast_in(d, d["segs"][k][1]))
+    prev = cell(ep, k - 1, who, "", series) if k - 1 in d["look"] else dict(home=True, look=[])
+    return (side + "。" if side else "") + grid9.lines(prev, cell(ep, k, who, line, series))
+
+def prompt(ep, k, who, line=""):
+    d = load()[ep]; s, act = d["segs"][k]; sh, cam = SHOTS[s]; cast = cast_in(d, act); g = guide(ep, k, who, line)
     return (f"9:16 直式，回憶畫面，景別：{sh}，運鏡：{cam}，無字幕、無文字、無對白字幕、無水印，紀錄片隨手拍風格，膠片顆粒感，色彩自然、明亮偏暖，"
             f"場景與光線：{d['place']}，本集回憶段落都是同一個場景與同一套衣服。{act}。"
-            f"{'。'.join(CAST[c] for c in cast)}。主要人物只有{'、'.join(cast)}，各只出現一次。{FACE}。"
+            f"{'。'.join(CAST[c] for c in cast)}。主要人物只有{'、'.join(cast)}，各只出現一次。{FACE_LOOK if k in d['look'] else FACE}。"
+            f"{g + '。' if g else ''}"
             f"本段只聽得到{who}的旁白，說旁白的人不在畫面裡；畫面裡的人只演動作，聽不到他們的聲音。{CLOSE}")
 
 def intro(ep, series="shen"):
@@ -108,6 +129,7 @@ def check(ep, n, series="shen"):
     for k, (_s, a) in d["segs"].items():
         hit = [w for w in ("彥彬", "外星人", "佛", "蓮", "呼吸", "背對", "字幕", "低頭") if w in a]
         if hit: bad.append(f"第 {k} 段回憶動作不可以寫：{'、'.join(hit)}")
+        if ep >= GRID_FROM[series] and k not in d["look"]: bad.append(f"第 {k} 段回憶要寫「看：誰>看哪裡」和「對：台詞裡的詞=動作」")
         if not cast_in(d, a): bad.append(f"第 {k} 段回憶動作沒有寫到角色")
     return bad
 

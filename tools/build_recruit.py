@@ -774,7 +774,7 @@ ALIEN_CHECKLIST = [
     "比例正確，外星人在左、彥彬在右，外星人沒有變大或變小",
 ]
 
-FLASH_LOOK = "回憶段不用看上面第 1、2、4、7、8 項的彥彬、外星人和沙發椅，改看：沒有出現彥彬和外星人、每個角色和前一段同一張臉、人物的臉朝向鏡頭、畫面裡的人嘴唇沒有動。"
+FLASH_LOOK = "回憶段不用看上面第 1、2、4、7、8 項的彥彬、外星人和沙發椅，改看：沒有出現彥彬和外星人、每個角色和前一段同一張臉、人物看著該看的人或道具（照九宮格）、看得到眼睛、畫面裡的人嘴唇沒有動。"
 
 # 外星人版獨立（2026-12-12 使用者選「獨立成新系列，EP08 移出」）：原外星人 EP08 的資料已搬進 ALIEN_DATA／ALIEN_META 的 EP01，
 # 真誠同行 EP08 起照常是若熙問、彥彬答（2026-12-13 每日迭代補 n+4）。
@@ -1094,10 +1094,10 @@ def flash_prompt(prefix, ep, n, spk, text):
     return "\n".join([
         f"{prefix}，回憶畫面，本段約 {EPS[ep][1][n - 1][0]} 秒。",
         f"【人物】主要角色只有{'、'.join(cast)}，各只出現一次，回憶段落都是同一張臉、同一套衣服。{'。'.join(f.CAST[c] for c in cast)}。人物為真人質感，皮膚有自然毛孔與血色，衣服有真實織紋。",
-        f"【畫面】景別：{view}。{d['place']}。本集回憶段落都是同一個場景。{f.FACE}。紀錄片隨手拍風格，膠片顆粒感，色彩自然、明亮偏暖。",
+        f"【畫面】景別：{view}。{d['place']}。本集回憶段落都是同一個場景。{f.FACE_LOOK if n in d["look"] else f.FACE}。紀錄片隨手拍風格，膠片顆粒感，色彩自然、明亮偏暖。",
         "【運鏡】固定鏡頭不移動，整段只有這一種運鏡。",
-        f"【動作】{act}。",
-        f"【台詞】只有{spk}的旁白，{spk}不在畫面裡；畫面裡的人只演動作，嘴唇不動，聽不到他們的聲音。{spk}用中文說：{quote(text)}",
+        f"【動作】{act}。{f.guide(int(ep[2:]), n, spk, text.strip('「」'), 'zhenchen')}。",
+        f"【台詞】只有{spk}的旁白，{spk}不在畫面裡；畫面裡的人只演動作，從頭到尾閉著嘴，聽不到他們的聲音。{spk}用中文說：{quote(text)}",
         "【聲音】只有旁白的人聲，聲音乾淨，沒有背景雜音，沒有背景音樂。",
         "【禁止事項】不產生任何文字、字幕、水印；不多出手指，也不多出動作裡沒寫到的道具；不變臉、不換衣服；不加慢動作、不加轉場特效。",
     ])
@@ -1191,7 +1191,12 @@ def full_sections(ep, segs):
         rows.append(dict(who=spk, line=text.strip("「」"), a=t, b=t + sec)); t += sec
     bad = _sf().problems("zhenchen", n, len(rows))
     assert not bad, f"{ep}：{'；'.join(bad)}"
-    return _sf().sections("zhenchen", n, rows, STORY[ep][0])
+    f = _sf()
+    more = f.grid("zhenchen", n, f.cells("zhenchen", n, rows, ALIEN_ACT[ep], "天台"), "9:16 直式",
+                  [SEG_CHAR[k].replace("、咖啡、", "、深棕、").replace("咖啡色", "深棕色").rstrip("。") for k in ("彥彬", "外星人")],
+                  f"{SETTING[ep].rstrip('。')}，外星人固定在畫面左邊、彥彬固定在畫面右邊，並排坐著轉向對方")
+    more["grid"].insert(0, "要做橫式，就把出圖提示詞裡的「9:16 直式」改成「16:9 橫式」")
+    return f.sections("zhenchen", n, rows, STORY[ep][0], **more)
 
 def full_script(ep, title, segs):
     """整集純文字與格式文字（複製全文用）：標題、全部台詞、基本資料、複製貼上提示詞、YT 發布內容。"""
@@ -1225,7 +1230,8 @@ def full_script(ep, title, segs):
         L.append(("h2", "完整整理"))
         for head, rows in full_sections(ep, segs):
             L.append(("h3", head))
-            for x in rows: L.append(("p", x if x.startswith("□") else "・" + x))
+            if _sf().grid9.is_code(head): L.append(("code", rows[0])); continue
+            for x in rows: L += [("p", y) for y in (x if x.startswith("□") else "・" + x).split("\n")]
     L.append(("h2", "二、複製貼上專區"))
     L.append(("p", "每一段的提示詞只寫畫面中入鏡的角色：只有一人入鏡就只放一位角色，兩人同框才放兩位，直接複製即可。"))
     for label, prefix in (("9:16 直式", "9:16 直式"), ("16:9 橫式", "16:9 橫式")):
@@ -1334,8 +1340,12 @@ def ep_page(ep, title, segs):
     if full_on(ep):
         parts.append('<div class="sec">完整整理</div>')
         for head, rows in full_sections(ep, segs):
+            if _sf().grid9.is_code(head):   # 九宮格出圖提示詞：收合，附複製鈕（和其他提示詞同一種）
+                parts.append(f'<details class="card"><summary class="seg-head"><span class="stitle">{esc(head)}</span></summary><pre class="prompt" id="{(gid := 'g9' + str(len(parts)))}">{esc(rows[0])}</pre>'
+                             f'<div class="bar"><button type="button" class="cp pcp" data-copy="{gid}">複製這張九宮格</button></div></details>')
+                continue
             parts.append(f'<details class="card"><summary class="seg-head"><span class="stitle">{esc(head)}</span></summary>' +
-                         "".join(f'<div class="line">{esc(x if x.startswith("□") else "・" + x)}</div>' for x in rows) + '</details>')
+                         "".join(f'<div class="line">{esc(x if x.startswith("□") else "・" + x).replace(chr(10), "<br>")}</div>' for x in rows) + '</details>')
     # 二、複製貼上專區
     parts.append('<div class="sec">二、複製貼上專區</div>')
     parts.append('<div class="note">每一段的提示詞只寫畫面中入鏡的角色：只有一人入鏡就只放一位角色，兩人同框才放兩位，直接複製即可。</div>')
@@ -1584,7 +1594,7 @@ def setting_page():
     parts.append(sec("場景與鏡頭", "scene") + card([
         ("場景", ALIEN_SETTING_INK + "。"), ("坐姿", "兩人並排坐在兩張沙發椅上，身體轉向對方，離鏡頭一樣遠，雙腳平貼地面。全片不站起來。"),
         ("中景", "開場、結尾和外星人提問的段落，全身入鏡，每段同一個機位。"), ("近景", "彥彬中間說真心話的段落（最多三段，每集劇本頁有標），只拍到腿上，臉、雙手和觸角都看得清楚。"),
-        ("回憶畫面", "每集 1 到 2 段、只演一件往事，直接切進去，演完回到天台，最後一段一定在天台。主角是原創的臉，每集同一位，彥彬和外星人不出現；人物的臉朝向鏡頭。"),
+        ("回憶畫面", "每集 1 到 2 段、只演一件往事，直接切進去，演完回到天台，最後一段一定在天台。主角是原創的臉，每集同一位，彥彬和外星人不出現；人物看著該看的人或道具、閉著嘴，照每集的九宮格演。"),
         ("運鏡", "固定鏡頭，每段只有一種運鏡。"), ("結尾", "兩人看著對方，不看鏡頭，方便影片從頭循環。")]))
     parts.append(sec("道具", "props") + card([("固定", "兩張米白色單人沙發椅、右後方一艘銀色蛋形飛船。沒有桌子、杯子和飲料。")] +
                  [(n, f"{e}。{r}。") for n, e, r in alien_props()]))

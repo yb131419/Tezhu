@@ -129,7 +129,7 @@ def main():
             # 2026-12-27 彥彬選「EP61 起每集都加」：回憶段是真實生活場景、原創男主，不套蓮池的人物與場景規則，改和 tools/shen_flash.py 逐字比對
             if "（回憶）" in x["shot"]:
                 if ep not in shen_flash.load() or x["k"] not in shen_flash.load()[ep]["segs"]: bad(w, f"第 {x['k']} 段標成回憶，shen/full/flash.txt 卻沒有這一段")
-                elif pr != shen_flash.prompt(ep, x["k"], x["who"]): bad(w, f"第 {x['k']} 段回憶提示詞和 shen/full/flash.txt 不同，請用 shen_apply.apply() 重寫")
+                elif pr != shen_flash.prompt(ep, x["k"], x["who"], x["line"]): bad(w, f"第 {x['k']} 段回憶提示詞和 shen/full/flash.txt 不同，請用 shen_apply.apply() 重寫")
             elif STD_Y not in pr and (ep < 44 or STD_Y44 not in pr): bad(w, f"第 {x['k']} 段彥彬外型不是標準版")
             if ONE not in pr and "（回憶）" not in x["shot"]: bad(w, f"第 {x['k']} 段缺「{ONE}」")
             for b in BAN_PROMPT:

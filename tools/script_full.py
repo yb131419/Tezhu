@@ -10,6 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import grid9
 import shen_flash as sf
+import shen_prompt as sp
 from shen_times import mmss
 SRC = os.path.join(ROOT, "shen", "full")
 FROM = {"shen": 60, "zhenchen": 9, "yinian": 1}
@@ -110,8 +111,9 @@ def sections(series, n, segs, cover, card=None, long=None, grid=None, sheets=())
     out.append(("剪輯規劃", edit))
     chk = [f"前 3 秒聽得懂在講什麼：「{segs[0]['line']}」", "人物的臉、衣服、身形每段一樣", "台詞和劇本一字不差，全部是中文發音",
            "只有該說話的人開口" + ("；回憶段是旁白，畫面裡的人沒有聲音" if flash else "；旁白段畫面裡的人嘴唇不動" if long else ""), "畫面沒有字幕、亂字、浮水印", "只有人聲，沒有音樂和雜音" if not long else "沒有背景音樂，環境聲不蓋過人聲"]
+    if grid: chk += ["每一段都照九宮格：看對人、說話的人嘴動、其他人閉嘴，台詞說到那個詞時看得到動作或道具", "前一段最後看哪裡，下一段就從哪裡接，左右位置沒有對調"]
     if long: chk += ["彥彬的臉只在蓮池出現，回憶戲男主是同一張原創的臉", "每一段都看得到臉和眼睛，夜景、雨天、車內也不黑臉"]
-    if flash: chk.append(f"回憶段沒有出現彥彬的臉{'、眼鏡和長袍' if series == 'shen' else '和外星人'}，人物的臉朝向鏡頭")
+    if flash: chk.append(f"回憶段沒有出現彥彬的臉{'、眼鏡和長袍' if series == 'shen' else '和外星人'}，{'人物看著該看的人或道具，看得到眼睛，沒有人對著鏡頭看' if grid else '人物的臉朝向鏡頭'}")
     chk += [f"全片約 {mmss(segs[-1]['b'])}，每段至少 4 秒，每句都唸得完", "最後一段接回開頭時不突兀" if not long else "看完最後一段，知道他做了什麼", f"封面大字「{cover}」、標題、說明、置頂留言都和這份劇本一樣"]
     out.append(("發布前檢查", ["□ " + x for x in chk]))
     out.append(("還缺的資料", ["分鏡圖還沒做，出圖時" + ("用上面的九宮格出圖提示詞，一次九格" if grid else "照每段的提示詞生成"), "這份劇本沒有附角色的側面、背面參考圖，目前靠固定提示詞維持一致"]))
@@ -120,6 +122,25 @@ def sections(series, n, segs, cover, card=None, long=None, grid=None, sheets=())
 def markdown(secs):
     row = lambda t, x: f"```\n{x}\n```" if grid9.is_code(t) else x if x.startswith("□") else "・" + x
     return "## 完整整理\n\n" + "\n\n".join(f"**{t}**\n" + "\n".join(row(t, x) for x in rows) for t, rows in secs) + "\n"
+
+def cells(series, n, rows, acts, at):
+    """短劇每一段變成九宮格的一格。acts 是蓮池或天台每段的（說話的人的動作, 另一人的反應, …），回憶段給 None。"""
+    d, out = sf.load(series)[n], []
+    for i, (r, a) in enumerate(zip(rows, acts), 1):
+        if i in d["segs"]: out.append(sf.cell(n, i, r["who"], r["line"], series)); continue
+        other = next(w for w in ("佛祖", "彥彬", "外星人") if w != r["who"] and a[1].startswith(w))
+        out.append(dict(place=at, at=at, home=True, act="；".join(a), look=[grid9.home_look(r["who"], other, a[0]), grid9.home_look(other, r["who"], a[1])],
+                        match=None, voice="說話", says=[(r["who"], r["line"])], sound="", card=False))
+    return out
+
+def grid(series, n, cs, ratio, people, scene):
+    """（九宮格每格說明, 出圖提示詞）。people 是蓮池或天台兩個人的固定文字。"""
+    d = sf.load(series)[n]
+    bad = grid9.check(cs, lambda c: [w for w, _t in c["look"]] if c["home"] else sf.cast_in(d, c["act"]))
+    assert not bad, (series, n, bad)
+    return dict(grid=grid9.rows(cs), sheets=grid9.sheets(cs, ratio,
+        lambda part: (people if any(c["home"] for c in part) else []) + [sf.CAST[k] for k in d["cast"] if any(k in c["act"] for c in part if not c["home"])],
+        lambda part: ([f"{cs[-1]['at']}，{scene}"] if any(c["home"] for c in part) else []) + ([f"回憶，{d['place']}"] if any(not c["home"] for c in part) else [])))
 
 # ── 與神對話：直接寫進 9:16、16:9 劇本檔 ──
 def _path(ep, wide): return os.path.join(ROOT, "shen", "16x9" if wide else "9x16", f"Ep{ep:02d} 劇本{' 16x9' if wide else ''}.md")
@@ -132,7 +153,11 @@ def render_shen(ep, wide, text):
     text = re.sub(r"^本段重點：.*\n\n?", "", text, flags=re.M)
     text = re.sub(r"^(台詞：(?:彥彬|佛祖)：「.*」)$", lambda m: f"{m[1]}\n\n{beat('shen', ep, next(k), len(s))}", text, flags=re.M)
     text = re.sub(r"^## 完整整理\n.*?^---\n\n(?=## 二、)", "", text, flags=re.S | re.M)
-    block = markdown(sections("shen", ep, s, g("封面大字"), g("片尾字幕卡")))
+    more = {}
+    if ep >= sf.GRID_FROM["shen"]:
+        acts = [tuple(m[1].split("；")) if (m := re.search(r"全片相同，(.*?)；本段只有.{2}開口說話", x["prompt"], re.S)) else None for x in s]
+        more = grid("shen", ep, cells("shen", ep, s, acts, "蓮池"), "16:9 橫式" if wide else "9:16 直式", [sp.YANBIN, sp.FOZU], sp.SCENE)
+    block = markdown(sections("shen", ep, s, g("封面大字"), g("片尾字幕卡"), **more))
     new, c = re.subn(r"^(?=## 二、複製貼上專區)", lambda m: block + "\n---\n\n", text, count=1, flags=re.M)
     assert c == 1, (ep, wide, "找不到「二、複製貼上專區」")
     return new
