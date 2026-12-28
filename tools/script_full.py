@@ -8,6 +8,7 @@
 import functools, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import grid9
 import shen_flash as sf
 from shen_times import mmss
 SRC = os.path.join(ROOT, "shen", "full")
@@ -70,10 +71,12 @@ def groups(ks):
         else: out.append([k, k])
     return out
 
-def sections(series, n, segs, cover, card=None, long=None):
-    """回傳 [(小標題, [每一條])]。segs 是 [{who, line, a, b, shot}]，a、b 是秒數。"""
+def sections(series, n, segs, cover, card=None, long=None, grid=None, sheets=()):
+    """回傳 [(小標題, [每一條])]。grid 是九宮格每一格的說明，sheets 是出圖提示詞（tools/grid9.py）。segs 是 [{who, line, a, b, shot}]，a、b 是秒數。"""
     d = data(series)[n]; count = len(segs)
-    name = NAME[series]; out = [("核心痛點", [d["pain"]])]
+    name = NAME[series]
+    out = [("九宮格分鏡：每格寫看誰、嘴型、台詞對動作、接上一格", grid), *sheets] if grid else []   # 彥彬這次要看的改動放最前面
+    out.append(("核心痛點", [d["pain"]]))
     flash = sf.load(series).get(n) if series in sf.SRC else None
     home = sf.HOME.get(series); at = {"shen": "蓮池裡", "zhenchen": "天台上"}.get(series)
     out.append(("四階段", [f"{s}（{where(a, b, segs)}）：{TASK[s]}。從「{segs[a - 1]['line']}」開始" for s, (a, b) in zip(STAGES, spans(d["stage"], count))]))
@@ -111,11 +114,12 @@ def sections(series, n, segs, cover, card=None, long=None):
     if flash: chk.append(f"回憶段沒有出現彥彬的臉{'、眼鏡和長袍' if series == 'shen' else '和外星人'}，人物的臉朝向鏡頭")
     chk += [f"全片約 {mmss(segs[-1]['b'])}，每段至少 4 秒，每句都唸得完", "最後一段接回開頭時不突兀" if not long else "看完最後一段，知道他做了什麼", f"封面大字「{cover}」、標題、說明、置頂留言都和這份劇本一樣"]
     out.append(("發布前檢查", ["□ " + x for x in chk]))
-    out.append(("還缺的資料", ["分鏡圖還沒做，出圖時照每段的提示詞生成", "這份劇本沒有附角色的側面、背面參考圖，目前靠固定提示詞維持一致"]))
+    out.append(("還缺的資料", ["分鏡圖還沒做，出圖時" + ("用上面的九宮格出圖提示詞，一次九格" if grid else "照每段的提示詞生成"), "這份劇本沒有附角色的側面、背面參考圖，目前靠固定提示詞維持一致"]))
     return out
 
 def markdown(secs):
-    return "## 完整整理\n\n" + "\n\n".join(f"**{t}**\n" + "\n".join("・" + x if not x.startswith("□") else x for x in rows) for t, rows in secs) + "\n"
+    row = lambda t, x: f"```\n{x}\n```" if grid9.is_code(t) else x if x.startswith("□") else "・" + x
+    return "## 完整整理\n\n" + "\n\n".join(f"**{t}**\n" + "\n".join(row(t, x) for x in rows) for t, rows in secs) + "\n"
 
 # ── 與神對話：直接寫進 9:16、16:9 劇本檔 ──
 def _path(ep, wide): return os.path.join(ROOT, "shen", "16x9" if wide else "9x16", f"Ep{ep:02d} 劇本{' 16x9' if wide else ''}.md")

@@ -88,9 +88,29 @@ SEG_SPLIT = re.compile(r'^(?=### )', re.M)
 # 2026-12-18 使用者指示「劇本置頂留言要能複製」：置頂留言（開頭那行與「三、YouTube 發布內容」的框）後面各加一個「複製置頂留言」按鈕。
 # 按鈕放在 <pre> 外面（把 pre 切成兩段），複製全文、搜尋與下載用的原文不會多出按鈕字。
 PIN_RE = re.compile(r'(^\*\*置頂留言\*\*：(.+)$|\*\*置頂留言\*\*[^\n]*\n```\n(.+?)\n```)', re.M)
+# 2026-12-28 彥彬「視線和台詞要先寫進九宮格」：九宮格的說明與出圖提示詞各自收合，出圖提示詞可以一鍵複製。文字不變。
+GRID_RE = re.compile(r'^\*\*(九宮格[^\n]*)\*\*\n((?:(?!\n\n\*\*).)*)\n', re.M | re.S)
+
+
+def grid_html(m):
+    body = m.group(2); code = re.fullmatch(r'```\n(.*)\n```', body, re.S)
+    btn = '<div class="pinbar"><button type="button" class="cp pcp" data-text="%s">複製這張九宮格</button></div>' % _html.escape(_html.unescape(code.group(1)), quote=True) if code else ''
+    return '<details class="seg"><summary><span class="stitle">%s</span></summary>%s<pre>\n%s</pre></details>' % (m.group(1), btn, code.group(1) if code else body)
 
 
 def plain_pre(text):
+    """一般段落；九宮格切出來收合，其餘交給 pin_pre。text 是已跳脫的文字。"""
+    out, pos = [], 0
+    for m in GRID_RE.finditer(text):
+        if text[pos:m.start()].strip():
+            out.append(pin_pre(text[pos:m.start()].strip('\n')))
+        out.append(grid_html(m))
+        pos = m.end()
+    out.append(pin_pre(text[pos:].lstrip('\n') if pos else text))
+    return ''.join(out)
+
+
+def pin_pre(text):
     """一般段落的 <pre>；遇到置頂留言就在它後面切開、插入複製按鈕。text 是已跳脫的文字。"""
     out, pos = [], 0
     for m in PIN_RE.finditer(text):
