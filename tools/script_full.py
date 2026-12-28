@@ -15,6 +15,9 @@ FROM = {"shen": 60, "zhenchen": 9, "yinian": 1}
 NAME = {"shen": lambda n: f"EP{n:02d}", "zhenchen": lambda n: f"EP{n:02d}", "yinian": lambda n: f"第 {n} 部"}
 STAGES = ("開場", "發展", "高潮", "結尾")
 TASK = {"開場": "把痛點說出來，讓人想聽下去", "發展": "一問一答，把事情的經過問清楚", "高潮": "說破原因，或看見對方的心意", "結尾": "落到一個做得到的小動作，並且接得回開頭"}
+# 一段接一段（2026-12-28 彥彬「每一集 都要有連貫性 讓人一直看下去的感覺」，卡片選「單集內一段接一段」）：開場留一個疑問，中間每一段都接上一句，
+# 疑問留到後半段才揭曉。寫在 shen/full/ 的「懸念：疑問｜揭曉的段號」。HOOK_FROM 起每集都要有，揭曉不可以早於一半（這個比例是 Claude 定的）。
+HOOK_FROM = {"shen": 101, "zhenchen": 31}
 PARTS = {"TELL": ("觸發", "經歷", "教訓", "學習"), "SIP": ("情況", "洞察", "回報"), "HIC": ("鉤子", "洞察", "結論"), "-": ()}
 YANBIN = ("彥彬", "約 35 歲，陪觀眾一起想事情的人。短髮、圓框銀色眼鏡，白色長袍、淡金色披肩，左手腕戴紅棕木雕佛珠。氣質溫和、會自責也願意改。")
 FOZU = ("佛祖", "二十五歲女相，聽他說話、輕輕點醒他的人。淡金寶冠、白色薄紗、黑長髮，月白絲綢長袍，右手輕執楊枝。氣質慈悲寧靜，講話像朋友。")
@@ -28,7 +31,8 @@ def data(series):
         rows = [x for x in b.strip().split("\n") if x]
         n, fr = rows[0].split("｜"); kv = dict(r.split("：", 1) for r in rows[1:])
         a, _, f = kv.get("段號", "").partition("/")   # 一念之間的段號、重點寫在 shen/yinian/，由 build_yinian.py 填進來
-        out[int(n)] = dict(frame=fr, pain=kv["痛點"], why=kv["判定"], stage=[int(x) for x in a.split()], part=[int(x) for x in f.split()],
+        q, _, k = kv.get("懸念", "").partition("｜")
+        out[int(n)] = dict(hook=(q, int(k)) if k else None, frame=fr, pain=kv["痛點"], why=kv["判定"], stage=[int(x) for x in a.split()], part=[int(x) for x in f.split()],
                            beats=[tuple(x.split("=")) for x in kv["重點"].split("｜")] if "重點" in kv else [])
     return out
 
@@ -39,6 +43,8 @@ def problems(series, n, count):
     bad = []
     if len(d["beats"]) != count: bad.append(f"重點 {len(d['beats'])} 個，台詞卻有 {count} 句，請改 shen/full/{series}.txt")
     if any(len(b) != 2 or not all(b) for b in d["beats"]): bad.append("每段都要寫「重點=情緒」")
+    if d["hook"] and not count / 2 <= d["hook"][1] <= count: bad.append(f"懸念第 {d['hook'][1]} 段就揭曉，要留到後半段")
+    if not d["hook"] and n >= HOOK_FROM.get(series, 10 ** 6): bad.append(f"缺「懸念：疑問｜揭曉的段號」，請寫進 shen/full/{series}.txt")
     for name, ends, want in (("四階段", d["stage"], 3), ("框架", d["part"], max(0, len(d.get("names", PARTS[d["frame"]])) - 1))):
         if len(ends) != want or ends != sorted(set(ends)) or (ends and not 1 <= ends[0] <= ends[-1] < count): bad.append(f"{name}的段號不對：{ends}")
     if d["frame"] != "-" and n - 1 in data(series) and data(series)[n - 1]["frame"] == d["frame"]: bad.append(f"敘事框架和上一集一樣，都是 {d['frame']}")
@@ -77,6 +83,7 @@ def sections(series, n, segs, cover, card=None, long=None):
         out.append(("敘事框架", [f"這{'一部' if series == 'yinian' else '一集'}用 {d['frame']}：{d['why']}"] +
                     [f"{p}（{where(a, b, segs)}）" for p, (a, b) in zip(d.get("names", PARTS[d["frame"]]), spans(d["part"], count))] +
                     ([f"輪替：{'，'.join(near)}，相鄰不重複"] if near else [])))
+    if d["hook"]: out.append(("讓人看到最後", [f"留給觀眾的疑問：{d['hook'][0]}", f"第 {d['hook'][1]} 段才揭曉：「{segs[d['hook'][1] - 1]['line']}」，前面不要先講破", "每一段都接上一句的話，剪接時段落之間不留空白"]))
     cast = [YANBIN_A, ALIEN] if series == "zhenchen" else [YANBIN, FOZU]
     rows = [f"{a}：{b}" for a, b in cast] + ["這兩位的固定提示詞已經寫在每一段裡，直接複製，不要自己改字"]
     if flash:
