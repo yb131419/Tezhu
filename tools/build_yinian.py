@@ -5,7 +5,8 @@
 2026-12-27 彥彬選卡片「10 部都改成有回憶戲」，標準是他的《一念之間》第1部完整整理 PDF（同日新版）：
   蓮池對話和真實生活的回憶戲交錯，每段 4 秒左右只講一個重點，片名卡是第 5 或第 6 段，片尾字放在最後一段。
   蓮池只有觀音（左）和彥彬（右）；回憶戲的男主是原創的臉，不用彥彬的臉。人物的臉都朝向鏡頭。
-每段一行：「場景｜段名｜說話的人：台詞｜畫面｜重點=情緒」。
+每段一行：「場景｜段名｜說話的人：台詞｜畫面｜重點=情緒」，後面再接「｜看：誰>看哪裡；誰>看哪裡」「｜對：台詞裡的詞=動作或道具」。
+  看、對（2026-12-28 彥彬「視線和台詞要先寫進九宮格」，做法在 tools/grid9.py）：回憶戲每段都要寫「看」，回憶旁白還要寫「對」；蓮池沒寫「看」就是兩個人看著對方的眼睛。
   場景寫「池」是蓮池，其他寫在前面的「場 名稱：說明」。沒有台詞寫「無：聲音」，片名卡寫「片名」，旁白寫「彥彬旁白：」「觀音旁白：」，兩個人說話用「／」隔開。
 長度（2026-12-23 彥彬「合計3:00～3:30 就好」；2026-12-27「劇本也要用此標準去設計」）：台詞要在那一段的秒數內唸得完，4 秒最多 12 字，兩個人說話合計。
 場景（2026-12-23 彥彬選「確認修改」）：蓮池四成水墨、六成真實。
@@ -15,6 +16,7 @@ YouTube 標題與說明（2026-12-28 彥彬選卡片「先用在一念之間」�
 import glob, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import grid9
 import shen_flash as sf
 import script_full
 from shen_times import mmss, speak_sec
@@ -49,7 +51,8 @@ CAST = {**sf.CAST,
     "前任": "前任，約26歲的台灣女性，棕色捲髮，米色風衣，笑容客氣",
     "新住戶": "新住戶，約40歲的台灣女性，短髮，格子圍裙，神情客氣",
 }
-FACE = "人物都是正面或四分之三正面面對鏡頭，雙眼看得到，臉比背景亮，不拍背影，不拍後腦勺，不只拍手"
+FACE = sf.FACE_LOOK
+FRONT = "人物正面面對鏡頭，像在跟觀眾說話，雙眼看得到，臉比背景亮，不拍背影"   # 只有第 1 段可以看鏡頭
 CLOSE = "人物為真人質感，皮膚有自然毛孔與血色，衣服有真實織紋，不是插畫，無字幕、無對白字幕、無任何畫面文字、無水印。"
 STILL = "固定鏡頭（移動方式：不移動，速度：靜止，角度：平視）"
 PUSH = "緩慢推近（移動方式：小幅推近，人物的臉始終完整入鏡，速度：慢速，角度：平視）"
@@ -69,10 +72,14 @@ def load(path):
         if ln.startswith("## "): p["segs"].append((ln[3:].strip(), [])); continue
         if ln.startswith("場 "): k, v = ln[2:].split("：", 1); p["place"][k] = v; continue
         if p["segs"]:
-            place, name, say, act, b = ln.split("｜")
-            x = dict(place=place, name=name, act=act, beat=tuple(b.split("=")), says=[], sound="", card=say == "片名", d=4)
+            place, name, say, act, b, *more = ln.split("｜")
+            more = dict(m.split("：", 1) for m in more)
+            x = dict(place=place, name=name, act=act, beat=tuple(b.split("=")), says=[], sound="", card=say == "片名", d=4, home=place == POND, at="蓮池" if place == POND else place,
+                     look=grid9.look(more.get("看", "觀音>彥彬的眼睛；彥彬>觀音的眼睛" if place == POND else "")), match=grid9.match(more.get("對", "")))
             if say.startswith("無："): x["sound"] = say[2:]
             elif not x["card"]: x["says"] = [tuple(s.split("：", 1)) for s in say.split("／")]
+            x["voice"] = "無" if not x["says"] else "旁白" if x["says"][0][0].endswith("旁白") else "說話"
+            x["prev"] = next((ls[-1] for _n, ls in reversed(p["segs"]) if ls), None)
             p["segs"][-1][1].append(x)
         else:
             k, v = ln.split("：", 1); p[k] = v.strip()
@@ -95,15 +102,17 @@ def prompt(p, x, k):
     says, voice = x["says"], ""
     if x["card"]: voice = "本段沒有台詞，兩人安靜坐著"
     elif not says: voice = f"本段沒有台詞，只有很輕的{x['sound']}"
-    elif says[0][0].endswith("旁白"): voice = f"本段只聽得到{says[0][0]}，畫面裡的人只演動作，嘴唇不動"
-    else: voice = f"本段只有{'和'.join(w for w, _l in says)}{'先後' if len(says) > 1 else ''}開口說話，其他人閉口聆聽、嘴唇不動"
+    elif x["voice"] == "旁白": voice = f"本段只聽得到{says[0][0]}"
+    else: voice = f"本段只有{'和'.join(w for w, _l in says)}{'先後' if len(says) > 1 else ''}開口說話"
+    side = "" if x["home"] else grid9.sides(cast_in(x["act"]))
+    voice = f"{side + '。' if side else ''}{grid9.lines(x['prev'], x)}。{voice}"
     if x["place"] == POND:
         where, who, only = f"固定場景與光線：{SCENE}", f"{GUANYIN}。{YANBIN}", "畫面中只有一位觀音與一位彥彬，兩人並排、離鏡頭一樣遠"
     else:
         cs = cast_in(x["act"])
         where, who, only = f"回憶畫面，場景與光線：{p['place'][x['place']]}", "。".join(CAST[c] for c in cs), f"主要人物只有{'、'.join(cs)}，各只出現一次"
     return (f"16:9 橫式，景別：中近景，運鏡：{PUSH if is_push(p, k) else STILL}，無字幕、無文字、無對白字幕、無水印，明亮寫實，紀錄片質感，{where}。"
-            f"{x['act']}。情緒：{x['beat'][1]}。{who}。{only}。{FACE}。{voice}。{CLOSE}對白一律為中文發音，語速偏慢，聲音乾淨，沒有背景音樂。")
+            f"{x['act']}。情緒：{x['beat'][1]}。{who}。{only}。{FACE if not x["look"][0][1].startswith("鏡頭，") else FRONT}。{voice}。{CLOSE}對白一律為中文發音，語速偏慢，聲音乾淨，沒有背景音樂。")
 
 def said(x): return "（片名）" if x["card"] else f"（{x['sound']}）" if not x["says"] else "　".join(f"{w}：{l}" for w, l in x["says"])
 
@@ -144,7 +153,10 @@ def render(p):
     full = script_full.markdown(script_full.sections("yinian", n, rows, p["封面"], long=dict(
         cast=[f"（蓮池左）{GUANYIN}", f"（蓮池右，只在蓮池出現）{YANBIN}"] + ["（回憶戲）" + CAST[c] for c in cast],
         quiet=[i for i, x in enumerate(flat, 1) if not x["says"] and not x["card"]], cry=cry + 1, end=p["片尾"],
-        card=next(i for i, x in enumerate(flat, 1) if x["card"]))))
+        card=next(i for i, x in enumerate(flat, 1) if x["card"])),
+        grid=grid9.rows(flat), sheets=grid9.sheets(flat, "16:9 橫式",
+            lambda part: ([GUANYIN, YANBIN] if any(x["home"] for x in part) else []) + [CAST[c] for c in CAST if any(c in cast_in(x["act"]) for x in part if not x["home"])],
+            lambda part: ([f"蓮池，{SCENE}"] if any(x["home"] for x in part) else []) + [f"{k}，{v}" for k, v in p["place"].items() if any(x["place"] == k for x in part)])))
     return "\n".join([
         f"# 一念之間 第 {n} 部：{p['標題']}\n",
         f"**片長**：{mmss(flat[-1]['b'])}，{total} 段，16:9 橫式，畫面不燒字幕，片名、紙上的字和片尾字由後製加上。",
@@ -174,6 +186,7 @@ def check(parts):
         mem = [x for x in flat if x["place"] != POND]
         if not .4 * len(flat) <= len(mem) <= .75 * len(flat): bad.append(f"{w}：回憶戲 {len(mem)} 段，要占四成到七成五")
         if flat[-1]["place"] == POND: bad.append(f"{w}：最後要回到真實生活，看到做了什麼")
+        bad += [f"{w}{b}" for b in grid9.check(flat, lambda x: ["觀音", "彥彬"] if x["home"] else cast_in(x["act"]))]
         acts = set()
         for i, x in enumerate(flat, 1):
             q = f"{w}第 {i} 段"; words = "".join(l for _w, l in x["says"])
@@ -183,6 +196,7 @@ def check(parts):
             if len(x["beat"]) != 2 or not all(x["beat"]): bad.append(f"{q}：要寫「重點=情緒」")
             if BAN.search(words): bad.append(f"{q}：台詞有禁用詞「{BAN.search(words)[0]}」：{words}")
             if re.search("呼吸|背對|遮住眼睛", x["act"]): bad.append(f"{q}：畫面不要寫「{re.search('呼吸|背對|遮住眼睛', x['act'])[0]}」")
+            if "鏡頭" in x["act"] and i > 1: bad.append(f"{q}：畫面寫到鏡頭，要改成看著人或道具：{x['act']}")
             if x["act"] in acts: bad.append(f"{q}：畫面重複：{x['act']}")
             acts.add(x["act"])
             cs = cast_in(x["act"])
