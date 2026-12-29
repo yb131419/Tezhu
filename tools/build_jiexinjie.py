@@ -90,13 +90,21 @@ def check(eps):
     return bad
 
 
+def ytitle(d):
+    # 上傳標題不用 EP 開頭：和與神對話的 EP 編號會混在一起（YtUpload.gs 用 EP 認集數）
+    return '解心結 第%02d集｜%s %s' % (d['n'], d['標題'], d['標籤'])
+
+
+def ydesc(d):
+    return ('關注頻道，跟著這對夫妻，把心結一個一個解開。\n覺得有共鳴，就分享給需要的朋友，順手按個讚。\n'
+            '解心結 第%02d集：%s\n\n%s留言告訴我。\n\n%s' % (d['n'], d['說明'], d['問句'], d['標籤']))
+
+
 def render(d, sc):
-    segs, tag = d['segs'], d['標籤']
-    desc = ('關注頻道，跟著這對夫妻，把心結一個一個解開。\n覺得有共鳴，就分享給需要的朋友，順手按個讚。\n'
-            '解心結 EP%02d：%s\n\n%s留言告訴我。\n\n%s' % (d['n'], d['說明'], d['問句'], tag))
+    segs = d['segs']
     out = ['# 解心結 第 %d 集：%s' % (d['n'], d['標題']), '', '**置頂留言**：' + d['置頂留言'], '',
-           '## 影片標題', '', '```', 'EP%02d｜%s %s' % (d['n'], d['標題'], tag), '```', '',
-           '**封面大字**：' + d['封面大字'], '', '## 影片說明', '', '```', desc, '```', '',
+           '## 影片標題', '', '```', ytitle(d), '```', '',
+           '**封面大字**：' + d['封面大字'], '', '## 影片說明', '', '```', ydesc(d), '```', '',
            '## 全部台詞', '', d['場景'] + '沒有回憶、沒有旁白，誰說話就拍誰。', '']
     out += ['%d. %s：「%s」' % (i, s['who'], s['line']) for i, s in enumerate(segs, 1)]
     out += ['', '## 這一集的設計', ''] + ['- %s：%s' % (k, d[k]) for k in ('痛點', '五毒', '四階段', '疑問', '接回')]
@@ -147,8 +155,28 @@ def episodes(strict=False):
     return out
 
 
+def plans(strict=False):
+    """上傳用的標題、說明、標記：shen/jiexinjie/plans.json，鍵是 JX01、JX02…（YtUpload.gs 的解心結分類讀這個檔）。"""
+    eps, bad = [], []
+    for p in sorted(glob.glob(os.path.join(SRC, '第*集.txt'))):
+        try:
+            eps.append(load(p))
+        except (ValueError, KeyError, IndexError) as e:
+            bad.append('%s 讀不懂：%s' % (os.path.basename(p), e))
+    bad += check(eps)
+    if strict and bad:
+        sys.exit('\n'.join(bad))
+    return {'JX%02d' % d['n']: {'title': ytitle(d), 'desc': ydesc(d), 'tags': re.findall(r'#(\S+)', d['標籤'])} for d in eps}
+
+
 if __name__ == '__main__':
     done = episodes(strict=True)
     print('解心結', len(done), '集，檢查通過')
-    if len(sys.argv) > 1:
+    if '--plans' in sys.argv:
+        import json
+        pl = plans(strict=True)
+        with open(os.path.join(SRC, 'plans.json'), 'w', encoding='utf-8') as f:
+            json.dump(pl, f, ensure_ascii=False, indent=1)
+        print('寫入 plans.json：', len(pl), '集')
+    elif len(sys.argv) > 1 and sys.argv[1].isdigit():
         print(done[-int(sys.argv[1])][1])

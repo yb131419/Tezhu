@@ -51,6 +51,17 @@ const YT_UP_CATS_ = {
     '#真誠同行 #外星人 #陪伴 #溝通 #為誰努力 #生活',
   ].join('\n') },
   // 2026-12-23 彥彬卡片「確認修改」：一念之間長影片。confirm＝只上傳成私人、不排公開時間、不發其他平台，彥彬按「公開」才公開（YinianLong.gs）
+  // 2026-12-29 彥彬選「每天定時自動公開」、20:00：解心結（連貫短劇，與神對話分開）。資料來自 shen/jiexinjie/plans.json（tools/build_jiexinjie.py --plans）。標題不用 EP 開頭，避免和與神對話的集數混在一起。
+  '解心結': { playlist: '解心結｜連貫短劇', plans: 'jiexinjie', hour: 20, ai: true, desc: [
+    '跟著一對夫妻，把心結一個一個解開。',
+    '',
+    '《解心結》是連貫的短劇，每一集接著上一集，一天一集。',
+    '家裡的事、說不出口的話、放在心裡很久的疙瘩，都慢慢說。',
+    '',
+    '從第一集看起，會比較清楚。',
+    '',
+    '#解心結 #夫妻 #溝通 #家庭',
+  ].join('\n') },
   '一念之間': { confirm: true, playlist: '一念之間｜一部一個故事的心靈對話', alias: ['一念之間'], ai: true, plans: '', desc: [
     '《一念之間》是《與神對話》的長篇，一部講一個故事。',
     '另一半、孩子、爸媽、工作、朋友，都是放在心裡很久、沒有說出口的事。',
@@ -156,6 +167,8 @@ function ytSubFolder_(folder, name) {
 // 從檔名找出集數：EP31 → EP31；一念之間 → LONG；找不到就回傳空字串
 function ytEpKey_(name) {
   if (/一念之間|LONG/i.test(name)) return 'LONG';
+  const jx = String(name || '').match(/解心結\s*第\s*(\d{1,3})\s*集/);   // 2026-12-29：解心結用 JX01，不用 EP（避免和與神對話的集數撞號）
+  if (jx) return 'JX' + ('0' + parseInt(jx[1], 10)).slice(-2);
   return ytEpOf_(name);
 }
 // 文字裡的集數：EP5 → EP05、EP55 → EP55、EP100 → EP100（2026-12-22：以前只認兩位數，EP100 會被當成 EP10）
@@ -166,7 +179,7 @@ function ytEpOf_(s) {
 function ytEpPad_(n) { const s = String(parseInt(n, 10)); return 'EP' + (s.length < 2 ? '0' + s : s); }
 // 依集數排序檔名（EP99 在 EP100 前面）；看不出集數的照檔名排
 function ytByEp_(a, b) {
-  const n = x => { const m = ytEpOf_(x).match(/\d+/); return m ? parseInt(m[0], 10) : 1e6; };
+  const n = x => { const m = (ytEpKey_(x) || '').match(/\d+/); return m ? parseInt(m[0], 10) : 1e6; };
   return n(a) - n(b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
@@ -816,6 +829,11 @@ function ytStuckTell_(what, why) {
 
 // 這一集的標題、說明、標記：先看清單，沒有再讀劇本檔；都沒有回傳 null（不上傳）
 function ytMetaFor_(key, cat) {
+  if (cat && cat.plans === 'jiexinjie') {   // 解心結：標題、說明、標記來自 shen/jiexinjie/plans.json
+    const j = ytSeriesPlan_(key, 'shen/jiexinjie/plans.json');
+    if (!j) return null;
+    return ytFitMeta_(j.title, j.desc, j.tags);
+  }
   if (cat && (cat.plans === 'zhenchen' || cat.plans === 'alien')) {
     const z = ytSeriesPlan_(key, cat.plans === 'alien' ? 'recruit/plans.json' : 'recruit/plans.json');
     if (!z) return null;
