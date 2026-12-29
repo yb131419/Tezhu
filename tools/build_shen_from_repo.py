@@ -3,6 +3,7 @@
 # 把最新的標題、影片說明（開頭含邀約句）與神對話播放清單連結（不帶 si）寫進 ShenScripts.html。
 # 用法：python3 tools/build_shen_from_repo.py   （在 repo 根目錄執行）
 import glob, html, json, os, re, subprocess, sys, tempfile
+import build_jiexinjie
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CODE = os.path.join(ROOT, 'line-bot', 'Code.gs')
@@ -78,6 +79,10 @@ def build_input_html(titles, descs):
     long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '一念之間 第*部.md')), key=lambda p: int(re.search(r'第(\d+)部', p)[1]), reverse=True)
     p916 = sorted(glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     p169 = sorted(glob.glob(os.path.join(ROOT, 'shen', '16x9', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
+    # 《解心結》（2026-12-29 彥彬「劇本 要同步到 ShenScripts.html」）：獨立一區，不套用與神對話的標題與說明
+    parts.append('<h2>解心結</h2>')
+    parts += ['<details><summary>%s</summary><pre>%s</pre></details>' % (html.escape(n, quote=False), html.escape(t, quote=False))
+              for n, t in build_jiexinjie.episodes()]
     parts.append('<h2>一念之間長影片</h2>')
     parts += items(long_paths, lambda n: '')   # 各部的標題、說明寫在自己的檔案裡；Code.gs 的 LONG 是已上架的第一集，不套用
     parts.append('<h2>直式 9:16（EP26 到 EP01）</h2>')
