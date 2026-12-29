@@ -79,10 +79,6 @@ def build_input_html(titles, descs):
     long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '一念之間 第*部.md')), key=lambda p: int(re.search(r'第(\d+)部', p)[1]), reverse=True)
     p916 = sorted(glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     p169 = sorted(glob.glob(os.path.join(ROOT, 'shen', '16x9', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
-    # 《解心結》（2026-12-29 彥彬「劇本 要同步到 ShenScripts.html」）：獨立一區，不套用與神對話的標題與說明
-    parts.append('<h2>解心結</h2>')
-    parts += ['<details><summary>%s</summary><pre>%s</pre></details>' % (html.escape(n, quote=False), html.escape(t, quote=False))
-              for n, t in build_jiexinjie.episodes()]
     parts.append('<h2>一念之間長影片</h2>')
     parts += items(long_paths, lambda n: '')   # 各部的標題、說明寫在自己的檔案裡；Code.gs 的 LONG 是已上架的第一集，不套用
     parts.append('<h2>直式 9:16（EP26 到 EP01）</h2>')
@@ -92,18 +88,24 @@ def build_input_html(titles, descs):
     return '<!doctype html><html><body>' + '\n'.join(parts) + '</body></html>'
 
 
-def main():
-    with open(CODE, encoding='utf-8') as f:
-        titles, descs = load_plans(f.read())
-    src = build_input_html(titles, descs)
+def build_page(src, out_name):
     with tempfile.NamedTemporaryFile('w', suffix='.html', encoding='utf-8', delete=False) as tmp:
         tmp.write(src)
         tmp_path = tmp.name
     try:
         subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'build_shen_scripts.py'), tmp_path,
-                        os.path.join(ROOT, 'ShenScripts.html')], check=True, cwd=ROOT)
+                        os.path.join(ROOT, out_name)], check=True, cwd=ROOT)
     finally:
         os.unlink(tmp_path)
+
+
+def main():
+    with open(CODE, encoding='utf-8') as f:
+        titles, descs = load_plans(f.read())
+    build_page(build_input_html(titles, descs), 'ShenScripts.html')
+    # 《解心結》（2026-12-29 彥彬「劇本頁 要在 與神對話旁邊新增」）：自己一頁，不套用與神對話的標題與說明
+    build_page('<h2>直式 9:16</h2>' + ''.join('<details><summary>%s</summary><pre>%s</pre></details>' % (
+        html.escape(n, quote=False), html.escape(t, quote=False)) for n, t in build_jiexinjie.episodes()), 'JieXinJie.html')
     print('titles:', len(titles), 'descriptions:', len(descs))
 
 

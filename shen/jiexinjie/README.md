@@ -1,7 +1,7 @@
 # 《解心結》連貫短劇
 
 和「與神對話」分開的系列，集與集相連。這裡是劇本來源：`第NN集.txt` 是每一集，`固定設定.txt` 是人物與場景。
-`tools/build_jiexinjie.py` 檢查秒數和字數，再把每集排成劇本頁的格式，由 `tools/build_shen_from_repo.py` 放進 ShenScripts.html 的「解心結」區。
+`tools/build_jiexinjie.py` 檢查秒數和字數，再把每集排成劇本頁的格式，由 `tools/build_shen_from_repo.py` 產生 JieXinJie.html（劇本頁上方「解心結」分類）。
 
 不要搬進 `shen/9x16/`：那裡的檔案會進每日更新和自動上傳，集數會和與神對話的 EP 搞混。
 
