@@ -10,6 +10,7 @@ import re
 import sys
 
 src = open(sys.argv[1], encoding='utf-8').read()
+JXJ = os.path.basename(sys.argv[2] if len(sys.argv) > 2 else '') == 'JieXinJie.html'   # 《解心結》自己一頁，共用同一套版面
 body = src[src.index('<h2>'):]
 tokens = re.finditer(r'<h2>(.*?)</h2>|<details><summary>(.*?)</summary>.*?<pre>(.*?)</pre></details>', body, re.S)
 
@@ -185,9 +186,10 @@ def group_html(sec):
 
 
 nav = ('<nav class="jump" aria-label="快速導覽">'
-       '<div class="jtools"><input id="q" type="search" placeholder="搜尋集數或內文，例如 EP10" autocomplete="off">'
+       '<div class="jtools"><input id="q" type="search" placeholder="搜尋集數或內文，例如 %s" autocomplete="off">'
        '<button type="button" id="collapse">全部收合</button></div>'
        '<p class="jstat" id="jstat"></p>'
+       .replace('%s', '便當' if JXJ else 'EP10')
        + ''.join(nav_row(s) for s in sections if s['items']) +
        '</nav>')
 
@@ -196,7 +198,7 @@ TEMPLATE = r'''<!doctype html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>與神對話劇本全集</title>
+<title>__SERIES__劇本全集</title>
 <style>
   :root{--paper:#F5F0E3;--paper-2:#FFFCF6;--ink:#1E1A14;--ink-soft:#5C5343;--ink-faint:#A0937A;--line:rgba(30,25,18,.11);--gold:#A8782E;--gold-deep:#7E5A22;--gold-soft:#D9B873;--gold-wash:rgba(168,120,46,.12);--shadow:0 1px 2px rgba(30,25,18,.04),0 16px 36px rgba(30,25,18,.08);--serif:"Noto Serif TC","Songti TC","PMingLiU",serif;--sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#17140F;--paper-2:#1F1B15;--ink:#F1EADB;--ink-soft:#BDB39C;--ink-faint:#867D68;--line:rgba(255,245,225,.10);--gold:#D9B873;--gold-deep:#E8CB92;--gold-wash:rgba(217,184,115,.12);--shadow:0 16px 36px rgba(0,0,0,.35);}}
@@ -269,10 +271,10 @@ TEMPLATE = r'''<!doctype html>
 <body>
 <div class="wrap">
   <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">__STAMP__</span></div>
-  <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">與神對話</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
+  <nav class="cats" aria-label="劇本分類"><a class="cat__ON_SHEN__" href="ShenScripts.html">與神對話</a><a class="cat__ON_JXJ__" href="JieXinJie.html">解心結</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
   <header>
-    <p class="kicker">與神對話</p>
-    <h1>與神對話劇本全集</h1>
+    <p class="kicker">__SERIES__</p>
+    <h1>__SERIES__劇本全集</h1>
     <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。最新版排在最上面。</p>
   </header>
   __NAV__
@@ -385,6 +387,9 @@ TEMPLATE = r'''<!doctype html>
     setTimeout(function(){ b.textContent = old; b.classList.remove('done'); }, 1800);
   });
 
+  // 《解心結》已搬到自己的頁面，舊連結（#jxj-01）自動帶過去
+  if (/^#jxj-/.test(location.hash) && !/JieXinJie/.test(location.pathname)) { location.replace('JieXinJie.html' + location.hash); return; }
+
   // 網址帶 #EP10 之類的錨點時，直接展開那一集
   var h = decodeURIComponent(location.hash.slice(1));
   var t = h && document.getElementById(h);
@@ -409,10 +414,14 @@ TEMPLATE = r'''<!doctype html>
 import hashlib
 _content_hash = hashlib.sha1((nav + ''.join(group_html(s) for s in sections if s['items'])).encode('utf-8')).hexdigest()[:7]
 STAMP = 'v ' + _content_hash + ' · ' + datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y/%m/%d %H:%M')
-html = TEMPLATE.replace('__STAMP__', STAMP).replace('__NAV__', nav).replace('__GROUPS__', '\n'.join(group_html(s) for s in sections if s['items']))
+html = (TEMPLATE.replace('__SERIES__', '解心結' if JXJ else '與神對話').replace('__ON_SHEN__', '' if JXJ else ' on').replace('__ON_JXJ__', ' on' if JXJ else '')
+        .replace('__STAMP__', STAMP).replace('__NAV__', nav).replace('__GROUPS__', '\n'.join(group_html(s) for s in sections if s['items'])))
 out_path = sys.argv[2] if len(sys.argv) > 2 else 'ShenScripts.html'
 open(out_path, 'w', encoding='utf-8').write(html)
 print('sections items:', count, 'bytes:', len(html.encode()))
+
+if JXJ:   # shen-latest.json 只記與神對話
+    sys.exit()
 
 # 同一次執行同時產生 shen-latest.json（目前沒有頁面讀取它，保留是因為排程 shen-page.yml 會一併提交它；確認不再需要後可一起移除）
 vert = next((s for s in sections if '直式' in s['title'] and s['items']), None)
