@@ -23,7 +23,11 @@ for m in tokens:
         sections.append({'title': '', 'items': []})
     summary, pre = m.group(2), m.group(3)
     ep = re.match(r'Ep(\d+)', summary)
-    if ep:
+    jx = re.match(r'解心結 第(\d+)集', summary)   # 另一個系列，按鈕寫「第 N 集」，不和與神對話的 EP 混在一起
+    if jx:
+        label = '第 %d 集' % int(jx[1])
+        base = 'jxj-' + jx[1]
+    elif ep:
         label = 'EP' + ep.group(1)
         base = 'ep' + ep.group(1) + ('-169' if '16x9' in summary else '-916')
     else:
@@ -152,6 +156,9 @@ def segments_html(body):
 def display_name(it):
     """2026-12-15：9:16 與 16:9 各自的集數標題都標明版本，避免混在一起。只改顯示文字，檔名與來源不變。"""
     name = it['summary'].replace('.md', '').replace(' 16x9', '')
+    if it['id'].startswith('jxj'):
+        m = re.search(r'^# (解心結 第 \d+ 集：.+)$', it['pre'], re.M)
+        return m[1] if m else name
     if it['id'].startswith('long'):   # 一念之間各部：標題後面加上故事名
         m = re.search(r'^# 一念之間 第 \d+ 部：(.+)$', it['pre'], re.M)
         return name + '｜' + m[1] if m else name
@@ -221,7 +228,7 @@ TEMPLATE = r'''<!doctype html>
   .chip{flex:0 0 auto;font-size:14px;min-height:44px;display:inline-flex;align-items:center;color:var(--gold-deep);text-decoration:none;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:10px 15px;}
   .chip:active{background:var(--gold-wash);}
   .sec{font-family:var(--serif);font-size:15px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:26px 2px 12px;}
-  details.item{scroll-margin-top:200px;background:var(--paper-2);border:1px solid var(--line);border-radius:18px;margin:0 0 10px;overflow:hidden;box-shadow:var(--shadow);}
+  details.item{scroll-margin-top:316px;background:var(--paper-2);border:1px solid var(--line);border-radius:18px;margin:0 0 10px;overflow:hidden;box-shadow:var(--shadow);}
   details.item[open]{border-color:var(--gold-soft);}
   summary{cursor:pointer;padding:15px 18px;font-family:var(--serif);font-weight:700;letter-spacing:1px;word-break:break-all;list-style:none;}
   summary::-webkit-details-marker{display:none;}
@@ -368,7 +375,7 @@ TEMPLATE = r'''<!doctype html>
     e.preventDefault();
     var d = b.closest('details');
     // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
-    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1') + '.md';
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1') + '.md';
     var blob = new Blob([rawOf(d)],{ type: 'text/markdown;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
