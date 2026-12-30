@@ -5,7 +5,7 @@ import glob, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SRC = os.path.join(ROOT, 'shen', 'jiexinjie')
-CAST = ('小禾', '安安', '阿誠', '彥彬', '佛祖')
+CAST = ('小禾', '安安', '阿誠', '彥彬', '佛祖', '小陳', '客人')
 PROPS = ('便當', '縫紉機')
 HEAD = ('標題', '標籤', '封面大字', '置頂留言', '說明', '問句', '場景', '位置', '痛點', '五毒', '四階段', '疑問', '接回')
 SEG = ('sec', 'shot', 'place', 'who', 'line', 'eyes', 'act', 'next')
@@ -45,7 +45,9 @@ def load(path):
 
 def cast_of(s):
     names = s['cast'].split('、') if 'cast' in s else [c for c in CAST if c in s.get('play', '')]
-    return list(CAST[2:]) if s['place'] == '蓮池' else names
+    if s['place'] == '蓮池（小禾）':   # 第 18 集換小禾坐中間
+        return ['小禾', '彥彬', '佛祖']
+    return ['阿誠', '彥彬', '佛祖'] if s['place'] == '蓮池' else names
 
 
 def scene_text(sc, place, names, text):
@@ -100,6 +102,10 @@ def ydesc(d):
             '解心結 第%02d集：%s\n\n%s留言告訴我。\n\n%s' % (d['n'], d['說明'], d['問句'], d['標籤']))
 
 
+def spot(s):
+    return s['place'].split('（')[0]   # 「蓮池（小禾）」給人看時只寫「蓮池」
+
+
 def render(d, sc):
     segs = d['segs']
     out = ['# 解心結 第 %d 集：%s' % (d['n'], d['標題']), '', '**置頂留言**：' + d['置頂留言'], '',
@@ -112,7 +118,7 @@ def render(d, sc):
     rows, t = ['位置：' + d['位置']], 0
     for i, s in enumerate(segs, 1):
         rows.append('第 %d 格｜%s–%s｜%s｜%s\n　看誰的眼睛：%s\n　嘴巴：%s動，其他人閉著\n　動作與道具：%s\n　視線接下一格：%s' % (
-            i, clock(t), clock(t + s['sec']), s['place'], s['shot'], s['eyes'], s['who'], s['act'], s['next']))
+            i, clock(t), clock(t + s['sec']), spot(s), s['shot'], s['eyes'], s['who'], s['act'], s['next']))
         t += s['sec']
     out += ['**九宮格：視線、嘴型、動作**', '\n'.join(rows), '', '']
     places = list(dict.fromkeys(s['place'] for s in segs))
@@ -120,15 +126,15 @@ def render(d, sc):
     for p in places:
         mine = [s for s in segs if s['place'] == p]
         names = [c for c in CAST if any(c in cast_of(s) for s in mine)]
-        grid.append('【%s】\n%s' % (p, scene_text(sc, p, names, ''.join(s['play'] for s in mine))))
-    grid += ['第%s格，%s，%s：%s。' % ('一二三四五六七八九'[i], s['place'], s['shot'], s['pic']) for i, s in enumerate(segs)]
+        grid.append('【%s】\n%s' % (spot({'place': p}), scene_text(sc, p, names, ''.join(s['play'] for s in mine))))
+    grid += ['第%s格，%s，%s：%s。' % ('一二三四五六七八九'[i], spot(s), s['shot'], s['pic']) for i, s in enumerate(segs)]
     grid.append('沒寫到的人不出現在那一格。手機、存摺、紙張都看不到內容。無字幕、無文字、無編號、無水印。')
     out += ['**九宮格分鏡圖提示詞**', '```', '\n'.join(grid), '```', '', '']
     t = 0
     for i, s in enumerate(segs, 1):
         out += ['### %d｜%s–%s（%d 秒）｜%s｜9:16' % (i, clock(t), clock(t + s['sec']), s['sec'], s['shot']),
                 '\n'.join(sc['共同']), scene_text(sc, s['place'], cast_of(s), s['play']),
-                '%s，%s。%s' % (s['place'], s['shot'], s['play']), '%s說：「%s」' % (s['who'], s['line']), '']
+                '%s，%s。%s' % (spot(s), s['shot'], s['play']), '%s說：「%s」' % (s['who'], s['line']), '']
         t += s['sec']
     return '\n'.join(out)
 
