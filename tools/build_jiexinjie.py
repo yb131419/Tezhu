@@ -5,7 +5,7 @@ import glob, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SRC = os.path.join(ROOT, 'shen', 'jiexinjie')
-CAST = ('小禾', '安安', '阿誠', '彥彬', '佛祖', '小陳', '客人')
+CAST = ('小禾', '安安', '阿誠', '彥彬', '佛祖', '小陳', '客人', '老闆')
 PROPS = ('便當', '縫紉機')
 HEAD = ('標題', '標籤', '封面大字', '置頂留言', '說明', '問句', '場景', '位置', '痛點', '五毒', '四階段', '疑問', '接回')
 SEG = ('sec', 'shot', 'place', 'who', 'line', 'eyes', 'act', 'next')
@@ -45,8 +45,10 @@ def load(path):
 
 def cast_of(s):
     names = s['cast'].split('、') if 'cast' in s else [c for c in CAST if c in s.get('play', '')]
-    if s['place'] == '蓮池（小禾）':   # 第 18 集換小禾坐中間
+    if s['place'] == '蓮池（小禾）':   # 換小禾坐中間
         return ['小禾', '彥彬', '佛祖']
+    if s['place'] == '蓮池（夫妻）':   # 第 50 集夫妻一起去，彥彬在家陪安安
+        return ['小禾', '阿誠', '佛祖']
     return ['阿誠', '彥彬', '佛祖'] if s['place'] == '蓮池' else names
 
 
