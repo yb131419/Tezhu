@@ -4,6 +4,7 @@
 # 用法：python3 tools/build_shen_from_repo.py   （在 repo 根目錄執行）
 import glob, html, json, os, re, subprocess, sys, tempfile
 import build_jiexinjie
+import build_shen_boards
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CODE = os.path.join(ROOT, 'line-bot', 'Code.gs')
@@ -79,6 +80,9 @@ def build_input_html(titles, descs):
     long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '一念之間 第*部.md')), key=lambda p: int(re.search(r'第(\d+)部', p)[1]), reverse=True)
     p916 = sorted(glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     p169 = sorted(glob.glob(os.path.join(ROOT, 'shen', '16x9', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
+    # 定裝板（2026-12-31 彥彬「把與神對話的劇本提示詞也加上 包含人物跟場景」）：放在最上面，內容由 build_shen_boards.py 產生
+    board = lambda n, t: '<details><summary>%s</summary><pre>%s</pre></details>' % (html.escape(n, quote=False), html.escape(t, quote=False))
+    parts.append('<h2>定裝板</h2>' + board('與神對話 人物定裝板.md', build_shen_boards.people_text()) + board('與神對話 場景定裝板.md', build_shen_boards.scenes_text()))
     parts.append('<h2>一念之間長影片</h2>')
     parts += items(long_paths, lambda n: '')   # 各部的標題、說明寫在自己的檔案裡；Code.gs 的 LONG 是已上架的第一集，不套用
     parts.append('<h2>直式 9:16（EP26 到 EP01）</h2>')
