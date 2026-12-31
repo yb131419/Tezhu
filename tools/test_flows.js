@@ -68,8 +68,8 @@ const fmtTw = (d, tz, f) => { const s = new Date(d.getTime() + 8 * 3600000).toIS
 const slotAt = (now, hour, slots, ref) => {
   const ms = Date.parse(now + '+08:00');
   const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } };
-  return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', trial, fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytNextSlot_')],
-    { Date: FakeDate, Utilities: { formatDate: fmtTw }, ytScheduledSlots_: () => slots || [] }, 'ytNextSlot_')(hour, null, ref ? Date.parse(ref + '+08:00') : ms);
+  return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', 'const YT_ALT_CATS_ = { \'神對話\': 1, \'解心結\': 1 };', trial, fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytDayOwner_'), fn(yt, 'ytNextSlot_')],
+    { Date: FakeDate, Utilities: { formatDate: fmtTw }, ytScheduledSlots_: () => slots || [], prop_: () => '' }, 'ytNextSlot_')(hour, null, ref ? Date.parse(ref + '+08:00') : ms);
 };
 const on = (day, hour) => ({ day: day, hour: hour });
 assert.strictEqual(slotAt('2026-12-27T10:00:00', 21), '2026-12-27T21:00:00+08:00');
