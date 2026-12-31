@@ -694,6 +694,21 @@ function ytSlotTaken_(slots, hour, day, catName) {
   const h = ytHourOn_(hour, day);
   return slots.some(x => x.day === day && x.hour >= h && x.hour < hour + 3);
 }
+// 2026-12-31 彥彬選「讓與神對話補上」：解心結那天 17:00（台北）前雲端沒有解心結影片，那天就改上與神對話（仍一天一集）。
+// 17:00 比與神對話 18:00 早，所以這個時間過了才判定；之後才放進來的解心結排到下一個輪到的日子。
+const YT_JX_CUTOFF_HOUR_ = 17;
+// 雲端「解心結」資料夾裡有沒有等著上傳的影片
+function ytJxWaiting_() {
+  const it = ytFolder_().getFoldersByName('解心結');
+  if (!it.hasNext()) return false;
+  const fit = it.next().getFiles();
+  while (fit.hasNext()) { if (/\.(mp4|mov)$/i.test(fit.next().getName())) return true; }
+  return false;
+}
+// 解心結那天是不是可以改給與神對話：過了 17:00 且解心結沒有影片
+function ytJxDayOpen_(day, nowMs) {
+  return (nowMs || Date.now()) >= new Date(day + 'T' + ('0' + YT_JX_CUTOFF_HOUR_).slice(-2) + ':00:00+08:00').getTime() && !ytJxWaiting_();
+}
 function ytNextSlot_(hour, extraDays, refMs, catName) {
   const tz = 'Asia/Taipei';
   const slots = ytScheduledSlots_(), extra = extraDays || [];
@@ -702,7 +717,7 @@ function ytNextSlot_(hour, extraDays, refMs, catName) {
   const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後（以現在時間計）
   for (let i = 0; i < 60; i++) {
     const day = Utilities.formatDate(new Date(nowMs + i * 864e5), tz, 'yyyy-MM-dd');
-    if (YT_ALT_CATS_[catName]) { const o = ytDayOwner_(day); if (o && o !== catName) continue; }
+    if (YT_ALT_CATS_[catName]) { const o = ytDayOwner_(day); if (o && o !== catName && !(catName === '神對話' && ytJxDayOpen_(day, nowMs))) continue; }
     if (extra.indexOf(day) >= 0 || ytSlotTaken_(slots, hour, day, catName)) continue;
     const hh = ('0' + ytHourOn_(hour, day)).slice(-2);
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();

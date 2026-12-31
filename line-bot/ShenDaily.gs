@@ -370,7 +370,7 @@ function rptGaps_(today) {
   const own = ytDayOwner_(today);   // 2026-12-29：今天輪到解心結的話，與神對話不算缺片
   return [['真誠同行', '真誠同行'], ['神對話', '與神對話']].filter(x => {
     const s = stock[x[0]];
-    if (x[0] === '神對話' && own === '解心結') return false;
+    if (x[0] === '神對話' && own === '解心結' && ytJxWaiting_()) return false;   // 那天輪到解心結、雲端有影片，由解心結上
     return s && s.ep && !s.wait && !ytSlotTaken_(slots, YT_UP_CATS_[x[0]].hour, today, x[0]);
   }).map(x => x[1] + ' EP' + ('0' + (stock[x[0]].ep + 1)).slice(-Math.max(2, String(stock[x[0]].ep + 1).length)));
 }
