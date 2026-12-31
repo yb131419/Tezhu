@@ -364,6 +364,8 @@ function ytCandidates_(folder) {
       if (/\.(mp4|mov)$/i.test(f.getName())) list.push(f);
     }
     list.sort((a, b) => ytByEp_(a.getName(), b.getName()));
+    // 解心結第一次看到影片：從明天開始與神對話輪流（見 ytDayOwner_）
+    if (cname === '解心結' && list.length && !prop_('JX_START')) setProp_('JX_START', Utilities.formatDate(new Date(Date.now() + 864e5), 'Asia/Taipei', 'yyyy-MM-dd'));
     list.forEach(f => cands.push({ file: f, parentId: sub.getId(), catName: cname, cat: cat }));
   });
   return cands;
@@ -621,7 +623,7 @@ function ytTransfer_(st, started) {
   if (!st.sessionUri) {
     // 第一次建立連線時排定公開時間（截止以放進雲端硬碟的時間算），之後重試沿用同一個時間；
     // 2026-12-22：拖太久、原本排的時間已經過了（或剩不到 5 分鐘）就重新排，不然 YouTube 會拒收
-    if (!st.confirm && (!st.publishAt || Date.parse(st.publishAt) < Date.now() + 5 * 60000)) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);
+    if (!st.confirm && (!st.publishAt || Date.parse(st.publishAt) < Date.now() + 5 * 60000)) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs, st.catName);
     st.sessionUri = ytInit_(st);
     st.offset = 0;
     ytSaveState_(st);
@@ -675,12 +677,24 @@ function ytHourOn_(hour, day) {
   const t = YT_HOUR_TRIAL_;
   return hour === t.base && day >= t.from && day <= t.to ? t.hour : hour;
 }
+// 2026-12-29 彥彬：與神對話、解心結合起來一天只上一集，兩個系列隔天輪流。
+// 解心結第一支影片放進雲端的隔天（JX_START）才開始輪流；之前與神對話照常每天一集。
+// 輪到解心結的那天沒有影片就空著，不讓與神對話補上；已排定的影片不動。
+const YT_ALT_CATS_ = { '神對話': 1, '解心結': 1 };
+function ytDayOwner_(day) {
+  const s = prop_('JX_START');
+  if (!s || day < s) return '';
+  const n = Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(s + 'T00:00:00Z')) / 864e5);
+  return n % 2 === 0 ? '解心結' : '神對話';
+}
 // 那一天的時段是不是已經有影片；晚了一點才公開的（例如 21:45）也算。試行期間原本排在 21:00 的也算，不會同一天排兩支
-function ytSlotTaken_(slots, hour, day) {
+// 兩個輪流的系列：那一天只要有任何一支（18:00～23:59）就算占用
+function ytSlotTaken_(slots, hour, day, catName) {
+  if (YT_ALT_CATS_[catName]) return slots.some(x => x.day === day && x.hour >= 18 && x.hour <= 23);
   const h = ytHourOn_(hour, day);
   return slots.some(x => x.day === day && x.hour >= h && x.hour < hour + 3);
 }
-function ytNextSlot_(hour, extraDays, refMs) {
+function ytNextSlot_(hour, extraDays, refMs, catName) {
   const tz = 'Asia/Taipei';
   const slots = ytScheduledSlots_(), extra = extraDays || [];
   const nowMs = Date.now();
@@ -688,7 +702,8 @@ function ytNextSlot_(hour, extraDays, refMs) {
   const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後（以現在時間計）
   for (let i = 0; i < 60; i++) {
     const day = Utilities.formatDate(new Date(nowMs + i * 864e5), tz, 'yyyy-MM-dd');
-    if (extra.indexOf(day) >= 0 || ytSlotTaken_(slots, hour, day)) continue;
+    if (YT_ALT_CATS_[catName]) { const o = ytDayOwner_(day); if (o && o !== catName) continue; }
+    if (extra.indexOf(day) >= 0 || ytSlotTaken_(slots, hour, day, catName)) continue;
     const hh = ('0' + ytHourOn_(hour, day)).slice(-2);
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
     if (slotMs >= nowMs + minLead) {
@@ -1649,7 +1664,7 @@ function ytScheduleExisting() {
   const assigned = [];
   const lines = [];
   for (const t of todo) {
-    const iso = ytNextSlot_(21, assigned);
+    const iso = ytNextSlot_(21, assigned, undefined, '神對話');
     assigned.push(iso.slice(0, 10));
     const status = { privacyStatus: 'private', publishAt: iso, selfDeclaredMadeForKids: !!t.status.selfDeclaredMadeForKids };
     if (t.status.containsSyntheticMedia !== undefined) status.containsSyntheticMedia = t.status.containsSyntheticMedia;

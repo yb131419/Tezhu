@@ -176,8 +176,11 @@ function scStock_() {
 }
 function scGap_() {
   const t = Date.now() + SC_DAY_MS_, day = scFmt_(t, 'yyyy-MM-dd'), slots = ytScheduledSlots_(), stock = scStock_();
-  const gaps = [['真誠同行', '真誠同行'], ['神對話', '與神對話']].map(x => ({ show: x[1], hour: ytHourOn_(YT_UP_CATS_[x[0]].hour, day), base: YT_UP_CATS_[x[0]].hour, s: stock[x[0]] || { wait: 0, ep: 0 } }))
-    .filter(x => !ytSlotTaken_(slots, x.base, day));
+  // 2026-12-29：神對話與解心結隔天輪流，不是自己的那天不算缺片（解心結只在它輪到的那天才檢查）
+  const own = ytDayOwner_(day);
+  const gaps = [['真誠同行', '真誠同行'], ['神對話', '與神對話'], ['解心結', '解心結']].map(x => ({ cat: x[0], show: x[1], hour: ytHourOn_(YT_UP_CATS_[x[0]].hour, day), base: YT_UP_CATS_[x[0]].hour, s: stock[x[0]] || { wait: 0, ep: 0 } }))
+    .filter(x => x.cat === '解心結' ? own === '解心結' : (!YT_ALT_CATS_[x.cat] || !own || own === x.cat))
+    .filter(x => !ytSlotTaken_(slots, x.base, day, x.cat));
   if (!gaps.length) return '明天的影片都排好了';
   // 還有影片在排隊上傳：晚上 9 點半前先等，下一輪再看
   if (gaps.some(x => x.s.wait) && Number(scFmt_(Date.now(), 'Hmm')) < 2130) return null;
