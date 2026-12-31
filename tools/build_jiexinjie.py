@@ -184,6 +184,31 @@ def board(sc):
     return '\n'.join(out)
 
 
+def scene_board():
+    """場景定裝板提示詞：讀 場景定裝板.txt，同一個地點格局固定，換角落、時段、光線。"""
+    end = ('風格：真人質感的實景照片，膠片顆粒感，色彩自然，像真的有人住、有人用的地方，不是樣品屋、不是 3D、不是插畫。鏡頭平視。\n'
+           '畫面裡完全沒有人，不要文字、招牌字、標籤、編號、浮水印。')
+    out = ['# 解心結 場景定裝板', '',
+           '1. 一段提示詞做一張圖，按「複製」貼到生圖工具，圖裡都沒有人物。',
+           '2. 每個地點先做第一張，再把它當參考圖附上去做其他張，才會像同一個地方。',
+           '3. 同一個地點的格局和家具都一樣，變化放在角落、時段、天氣和光線。',
+           '4. 「建議用在」只是建議，各集劇本的提示詞還沒有改。', '']
+    for block in re.split(r'^\[', open(os.path.join(SRC, '場景定裝板.txt'), encoding='utf-8').read(), flags=re.M)[1:]:
+        place, _, body = block.partition(']')
+        rows = [l.split('｜') for l in body.strip().split('\n') if l]
+        base = next(r[1] for r in rows if r[0] == '格局')
+        shots = [r for r in rows if r[0] == '版']
+        out += ['## ' + place, '', '建議用在：'] + ['- %s：第 %s 集' % (r[1], '、'.join(x.split(':')[0] for x in r[2].split())) for r in shots] + ['']
+        for r in rows:
+            if r[0] == '總板':
+                out += ['### %s｜總覽' % place, '一張橫式 16:9 的場景定裝板，兩排、每排三格，共六格，格與格之間是細白線，六格都是同一個地方。',
+                        '場景：' + base, '六格由左到右、由上到下是：%s。白天的自然光。' % r[1], end, '']
+        for r in shots:
+            out += ['### %s｜%s' % (place, r[1]), '一張直式 9:16 的場景照片，有附參考圖時，格局、家具、顏色完全照參考圖，只換角度、時段和光線。',
+                    '場景：' + base, '這一張：' + r[3], end, '']
+    return '\n'.join(out)
+
+
 def episodes(strict=False):
     """回傳 [(檔名, 內文)]，最新一集在最前面。產生劇本頁時只印警告、跳過讀不懂的那一集，不能擋住與神對話的更新。"""
     eps, bad = [], []
