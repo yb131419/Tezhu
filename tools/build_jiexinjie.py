@@ -1,4 +1,4 @@
-"""《解心結》連貫短劇：shen/jiexinjie/第NN集.txt ＋ 固定設定.txt → 劇本頁用的內文。
+"""《解心結》連貫短劇：shen/jiexinjie/第NN集.txt ＋ 固定設定.txt（人物）＋ 場景定裝板.txt（場景）→ 劇本頁用的內文。
 由 tools/build_shen_from_repo.py 匯入；單獨執行 python3 tools/build_jiexinjie.py 只做檢查。
 和與神對話分開：不進 shen/9x16，所以每日更新、自動上傳、集數計算都不會讀到。"""
 import glob, os, re, sys
@@ -19,6 +19,29 @@ def scenes():
     for block in re.split(r'^\[', open(os.path.join(SRC, '固定設定.txt'), encoding='utf-8').read(), flags=re.M)[1:]:
         name, _, body = block.partition(']')
         out[name] = body.strip().split('\n')
+    return out
+
+
+def looks():
+    """場景定裝板.txt → [(地點, 格局, 總板, [(名稱, [(集, 格)…], 畫面)…])…]。"""
+    out = []
+    for block in re.split(r'^\[', open(os.path.join(SRC, '場景定裝板.txt'), encoding='utf-8').read(), flags=re.M)[1:]:
+        place, _, body = block.partition(']')
+        rows = [l.split('｜') for l in body.strip().split('\n') if l]
+        one = lambda k: next((r[1] for r in rows if r[0] == k), '')
+        out.append((place, one('格局'), one('總板'), [
+            (r[1], [(int(ep), int(i)) for ep, _, segs in (x.partition(':') for x in r[2].split()) for i in segs], r[3]) for r in rows if r[0] == '版']))
+    return out
+
+
+def look_map():
+    """(集, 格) → [(地點, 格局, 名稱, 畫面)]，每一格要剛好一個。"""
+    out = {}
+    for place, base, _, shots in looks():
+        base = base.replace('一座空的粉色蓮台', '一座粉色蓮台').replace('兩個空的蒲團', '兩個蒲團')   # 劇本裡有人坐
+        for name, used, pic in shots:
+            for k in used:
+                out.setdefault(k, []).append((place, base, name, pic))
     return out
 
 
@@ -53,7 +76,7 @@ def cast_of(s):
 
 
 def scene_text(sc, place, names, text):
-    """場景文字只留這一段會出現的人與道具，避免多生出人。"""
+    """人物文字只留這一段會出現的人與道具，避免多生出人。"""
     keep = lambda l: not any(l.startswith(c + '，') for c in CAST + PROPS) or any(
         l.startswith(c + '，') for c in names) or any(l.startswith(p + '，') and p in text.replace('小便當', '') for p in PROPS)
     return '\n'.join(l for l in sc[place] if keep(l))
@@ -68,7 +91,7 @@ def chars(line):
 
 
 def check(eps):
-    bad, seen = [], {}
+    bad, seen, look = [], {}, look_map()
     for d in eps:
         w = '第 %d 集' % d['n']
         bad += ['%s：缺「%s」' % (w, k) for k in HEAD if not d.get(k)]
@@ -83,6 +106,7 @@ def check(eps):
         if d['n'] > 1 and not any('蓮花' in s.get('play', '') for s in d['segs']): bad.append(w + '：沒有蓮花')
         for i, s in enumerate(d['segs'], 1):
             p = '%s第 %d 段' % (w, i)
+            if len(look.get((d['n'], i), [])) != 1: bad.append(p + '：場景定裝板.txt 要剛好指定一個版本')
             n = chars(s['line']) + 2 * s['line'].count('……')   # 停頓算 2 個字
             if s['sec'] < 4 or n > s['sec'] * 3: bad.append('%s：%d 秒唸不完 %d 字' % (p, s['sec'], n))
             if s['shot'] not in ('中景', '近景'): bad.append(p + '：只用中景、近景')
@@ -110,6 +134,9 @@ def spot(s):
 
 def render(d, sc):
     segs = d['segs']
+    look = look_map()
+    looks_ = [look[d['n'], i][0] for i in range(1, len(segs) + 1)]   # 每一格的（地點, 格局, 名稱, 畫面）
+    num = lambda ii: '第%s格' % '、'.join('一二三四五六七八九'[i] for i in ii)
     out = ['# 解心結 第 %d 集：%s' % (d['n'], d['標題']), '', '**置頂留言**：' + d['置頂留言'], '',
            '## 影片標題', '', '```', ytitle(d), '```', '',
            '**封面大字**：' + d['封面大字'], '', '## 影片說明', '', '```', ydesc(d), '```', '',
@@ -119,23 +146,29 @@ def render(d, sc):
     out += ['', '## 複製貼上專區', '', '先做九宮格分鏡圖，臉和衣服沒問題，再一段一段做影片。每一段都已經包含人物和場景，按「複製」就能直接貼。', '']
     rows, t = ['位置：' + d['位置']], 0
     for i, s in enumerate(segs, 1):
-        rows.append('第 %d 格｜%s–%s｜%s｜%s\n　看誰的眼睛：%s\n　嘴巴：%s動，其他人閉著\n　動作與道具：%s\n　視線接下一格：%s' % (
-            i, clock(t), clock(t + s['sec']), spot(s), s['shot'], s['eyes'], s['who'], s['act'], s['next']))
+        rows.append('第 %d 格｜%s–%s｜%s｜%s\n　場景定裝板：%s\n　看誰的眼睛：%s\n　嘴巴：%s動，其他人閉著\n　動作與道具：%s\n　視線接下一格：%s' % (
+            i, clock(t), clock(t + s['sec']), spot(s), s['shot'], '%s｜%s' % (looks_[i - 1][0], looks_[i - 1][2]), s['eyes'], s['who'], s['act'], s['next']))
         t += s['sec']
     out += ['**九宮格：視線、嘴型、動作**', '\n'.join(rows), '', '']
-    places = list(dict.fromkeys(s['place'] for s in segs))
     grid = [GRID_INTRO]
-    for p in places:
-        mine = [s for s in segs if s['place'] == p]
-        names = [c for c in CAST if any(c in cast_of(s) for s in mine)]
-        grid.append('【%s】\n%s' % (spot({'place': p}), scene_text(sc, p, names, ''.join(s['play'] for s in mine))))
+    for loc in dict.fromkeys(l[:2] for l in looks_):   # 同一個地點格局只寫一次，再寫哪幾格是哪個角落和光線
+        here = [i for i, l in enumerate(looks_) if l[:2] == loc]
+        grid.append('【%s】\n場景：%s' % loc)
+        for shot in dict.fromkeys(looks_[i][2:] for i in here):
+            grid.append('%s：%s' % (num([i for i in here if looks_[i][2:] == shot]), shot[1]))
+        places = list(dict.fromkeys(segs[i]['place'] for i in here))
+        for p in places:
+            ii = [i for i in here if segs[i]['place'] == p]
+            names = [c for c in CAST if any(c in cast_of(segs[i]) for i in ii)]
+            if len(places) > 1: grid.append('%s的人物：' % num(ii))
+            grid.append(scene_text(sc, p, names, ''.join(segs[i]['play'] for i in ii)))
     grid += ['第%s格，%s，%s：%s。' % ('一二三四五六七八九'[i], spot(s), s['shot'], s['pic']) for i, s in enumerate(segs)]
     grid.append('沒寫到的人不出現在那一格。手機、存摺、紙張都看不到內容。無字幕、無文字、無編號、無水印。')
     out += ['**九宮格分鏡圖提示詞**', '```', '\n'.join(grid), '```', '', '']
     t = 0
     for i, s in enumerate(segs, 1):
         out += ['### %d｜%s–%s（%d 秒）｜%s｜9:16' % (i, clock(t), clock(t + s['sec']), s['sec'], s['shot']),
-                '\n'.join(sc['共同']), scene_text(sc, s['place'], cast_of(s), s['play']),
+                '\n'.join(sc['共同']), '場景：' + looks_[i - 1][1] + looks_[i - 1][3], scene_text(sc, s['place'], cast_of(s), s['play']),
                 '%s，%s。%s' % (spot(s), s['shot'], s['play']), '%s說：「%s」' % (s['who'], s['line']), '']
         t += s['sec']
     return '\n'.join(out)
@@ -192,20 +225,15 @@ def scene_board():
            '1. 一段提示詞做一張圖，按「複製」貼到生圖工具，圖裡都沒有人物。',
            '2. 每個地點先做第一張，再把它當參考圖附上去做其他張，才會像同一個地方。',
            '3. 同一個地點的格局和家具都一樣，變化放在角落、時段、天氣和光線。',
-           '4. 「建議用在」只是建議，各集劇本的提示詞還沒有改。', '']
-    for block in re.split(r'^\[', open(os.path.join(SRC, '場景定裝板.txt'), encoding='utf-8').read(), flags=re.M)[1:]:
-        place, _, body = block.partition(']')
-        rows = [l.split('｜') for l in body.strip().split('\n') if l]
-        base = next(r[1] for r in rows if r[0] == '格局')
-        shots = [r for r in rows if r[0] == '版']
-        out += ['## ' + place, '', '建議用在：'] + ['- %s：第 %s 集' % (r[1], '、'.join(x.split(':')[0] for x in r[2].split())) for r in shots] + ['']
-        for r in rows:
-            if r[0] == '總板':
-                out += ['### %s｜總覽' % place, '一張橫式 16:9 的場景定裝板，兩排、每排三格，共六格，格與格之間是細白線，六格都是同一個地方。',
-                        '場景：' + base, '六格由左到右、由上到下是：%s。白天的自然光。' % r[1], end, '']
-        for r in shots:
-            out += ['### %s｜%s' % (place, r[1]), '一張直式 9:16 的場景照片，有附參考圖時，格局、家具、顏色完全照參考圖，只換角度、時段和光線。',
-                    '場景：' + base, '這一張：' + r[3], end, '']
+           '4. 每一集的九宮格說明都寫了要附哪一張場景定裝板。', '']
+    for place, base, total, shots in looks():
+        out += ['## ' + place, '', '用在：'] + ['- %s：第 %s 集' % (n, '、'.join(dict.fromkeys(str(ep) for ep, _ in used))) for n, used, _ in shots] + ['']
+        if total:
+            out += ['### %s｜總覽' % place, '一張橫式 16:9 的場景定裝板，兩排、每排三格，共六格，格與格之間是細白線，六格都是同一個地方。',
+                    '場景：' + base, '六格由左到右、由上到下是：%s。白天的自然光。' % total, end, '']
+        for n, _, pic in shots:
+            out += ['### %s｜%s' % (place, n), '一張直式 9:16 的場景照片，有附參考圖時，格局、家具、顏色完全照參考圖，只換角度、時段和光線。',
+                    '場景：' + base, '這一張：' + pic, end, '']
     return '\n'.join(out)
 
 
