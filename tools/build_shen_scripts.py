@@ -29,7 +29,9 @@ for m in tokens:
         label = '第 %d 集' % int(jx[1])
         base = 'jxj-' + jx[1]
     elif summary == '解心結 人物定裝板.md':
-        label, base = '定裝板', 'jxj-board'
+        label, base = '人物', 'jxj-board'
+    elif summary == '解心結 場景定裝板.md':
+        label, base = '場景', 'jxj-scenes'
     elif ep:
         label = 'EP' + ep.group(1)
         base = 'ep' + ep.group(1) + ('-169' if '16x9' in summary else '-916')
@@ -289,7 +291,7 @@ TEMPLATE = r'''<!doctype html>
   var items = [].slice.call(document.querySelectorAll('details.item'));
   var chips = [].slice.call(document.querySelectorAll('.chip'));
   var groups = [].slice.call(document.querySelectorAll('.grp'));
-  var total = items.length - (document.getElementById('jxj-board') ? 1 : 0);   // 人物定裝板不算一集
+  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes').length;   // 定裝板不算一集
   // 複製全文、下載、搜尋用的原文：依序取各段（### 標題＋換行＋內文），與原本的劇本文字相同
   function rawOf(d){
     return [].slice.call(d.children).filter(function(c){ return c.tagName === 'PRE' || c.classList.contains('seg'); }).map(function(c){
@@ -304,7 +306,7 @@ TEMPLATE = r'''<!doctype html>
     var shown = 0, vis = {};
     items.forEach(function(d, i){
       var on = !k || texts[i].indexOf(k) >= 0;
-      d.hidden = !on; vis[d.id] = on; if (on && d.id !== 'jxj-board') shown++;
+      d.hidden = !on; vis[d.id] = on; if (on && !/^jxj-[bs]/.test(d.id)) shown++;
     });
     groups.forEach(function(g){ g.hidden = !g.querySelector('details.item:not([hidden])'); });
     chips.forEach(function(c){ c.hidden = !vis[c.getAttribute('data-target')]; });
@@ -379,7 +381,7 @@ TEMPLATE = r'''<!doctype html>
     e.preventDefault();
     var d = b.closest('details');
     // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
-    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1').replace('jxj-board', 'JieXinJie_characters') + '.md';
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1').replace('jxj-board', 'JieXinJie_characters').replace('jxj-scenes', 'JieXinJie_scenes') + '.md';
     var blob = new Blob([rawOf(d)],{ type: 'text/markdown;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;

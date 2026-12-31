@@ -105,7 +105,8 @@ def main():
     build_page(build_input_html(titles, descs), 'ShenScripts.html')
     # 《解心結》（2026-12-29 彥彬「劇本頁 要在 與神對話旁邊新增」）：自己一頁，不套用與神對話的標題與說明
     one = lambda n, t: '<details><summary>%s</summary><pre>%s</pre></details>' % (html.escape(n, quote=False), html.escape(t, quote=False))
-    build_page('<h2>人物</h2>' + one('解心結 人物定裝板.md', build_jiexinjie.board(build_jiexinjie.scenes())) + '<h2>直式 9:16</h2>' + ''.join(one(n, t) for n, t in build_jiexinjie.episodes()), 'JieXinJie.html')
+    build_page('<h2>定裝板</h2>' + one('解心結 人物定裝板.md', build_jiexinjie.board(build_jiexinjie.scenes()))
+               + one('解心結 場景定裝板.md', build_jiexinjie.scene_board()) + '<h2>直式 9:16</h2>' + ''.join(one(n, t) for n, t in build_jiexinjie.episodes()), 'JieXinJie.html')
     print('titles:', len(titles), 'descriptions:', len(descs))
 
 
