@@ -32,6 +32,10 @@ for m in tokens:
         label, base = '人物', 'jxj-board'
     elif summary == '解心結 場景定裝板.md':
         label, base = '場景', 'jxj-scenes'
+    elif summary == '與神對話 人物定裝板.md':
+        label, base = '人物', 'shen-board'
+    elif summary == '與神對話 場景定裝板.md':
+        label, base = '場景', 'shen-scenes'
     elif ep:
         label = 'EP' + ep.group(1)
         base = 'ep' + ep.group(1) + ('-169' if '16x9' in summary else '-916')
@@ -291,7 +295,7 @@ TEMPLATE = r'''<!doctype html>
   var items = [].slice.call(document.querySelectorAll('details.item'));
   var chips = [].slice.call(document.querySelectorAll('.chip'));
   var groups = [].slice.call(document.querySelectorAll('.grp'));
-  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes').length;   // 定裝板不算一集
+  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes, #shen-board, #shen-scenes').length;   // 定裝板不算一集
   // 複製全文、下載、搜尋用的原文：依序取各段（### 標題＋換行＋內文），與原本的劇本文字相同
   function rawOf(d){
     return [].slice.call(d.children).filter(function(c){ return c.tagName === 'PRE' || c.classList.contains('seg'); }).map(function(c){
