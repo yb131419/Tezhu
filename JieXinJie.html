@@ -75,8 +75,8 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v b2cca5a · 2026/12/31 18:22</span></div>
-  <nav class="cats" aria-label="劇本分類"><a class="cat" href="ShenScripts.html">與神對話</a><a class="cat on" href="JieXinJie.html">解心結</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
+  <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">v b2cca5a · 2027/01/01 14:52</span></div>
+  <nav class="cats" aria-label="劇本分類"><a class="cat" href="ShenScripts.html">與神對話</a><a class="cat on" href="JieXinJie.html">解心結</a><a class="cat" href="YiNianZhiJian.html">一念之間</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
   <header>
     <p class="kicker">解心結</p>
     <h1>解心結劇本全集</h1>
@@ -11570,7 +11570,7 @@
   var items = [].slice.call(document.querySelectorAll('details.item'));
   var chips = [].slice.call(document.querySelectorAll('.chip'));
   var groups = [].slice.call(document.querySelectorAll('.grp'));
-  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes').length;   // 定裝板不算一集
+  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes, #shen-board, #shen-scenes, #ynz-board, #ynz-scenes').length;   // 定裝板不算一集
   // 複製全文、下載、搜尋用的原文：依序取各段（### 標題＋換行＋內文），與原本的劇本文字相同
   function rawOf(d){
     return [].slice.call(d.children).filter(function(c){ return c.tagName === 'PRE' || c.classList.contains('seg'); }).map(function(c){
@@ -11660,7 +11660,7 @@
     e.preventDefault();
     var d = b.closest('details');
     // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
-    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1').replace('jxj-board', 'JieXinJie_characters').replace('jxj-scenes', 'JieXinJie_scenes') + '.md';
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1').replace('jxj-board', 'JieXinJie_characters').replace('jxj-scenes', 'JieXinJie_scenes').replace('ynz-board', 'YiNianZhiJian_characters').replace('ynz-scenes', 'YiNianZhiJian_scenes') + '.md';
     var blob = new Blob([rawOf(d)],{ type: 'text/markdown;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;

@@ -1621,7 +1621,7 @@ def setting_page():
 
 def index_page(entries):
     nav = ('<div class="top"><a class="back" href="../Assistant.html">‹ 回小乖主頁</a></div>'
-           '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">與神對話</a><a class="cat" href="../JieXinJie.html">解心結</a>'
+           '<nav class="cats" aria-label="劇本分類"><a class="cat" href="../ShenScripts.html">與神對話</a><a class="cat" href="../JieXinJie.html">解心結</a><a class="cat" href="../YiNianZhiJian.html">一念之間</a>'
            '<a class="cat on" href="index.html">真誠同行</a></nav>')
     chips = "".join(f'<a class="chip" href="#{ep}" data-target="{ep}">{ep}</a>' for ep, _ in entries)
     jump = ('<nav class="jump" aria-label="快速導覽"><div class="jtools">'

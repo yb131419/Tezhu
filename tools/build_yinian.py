@@ -215,8 +215,54 @@ def check(parts):
                 seen[l] = q
     return bad
 
+def parts_all():
+    return sorted((prepare(load(f)) for f in glob.glob(os.path.join(SRC, "第*部.txt"))), key=lambda p: p["n"])
+
+# 定裝板（2026-12-31 彥彬「加上定裝版的提示詞 人物/場景，排版跟解心結一樣」）：版面比照 build_jiexinjie.py
+def person_block(title, look, seated):
+    body = ("右邊是同一個人的三個全身視角，由左到右是正面、四分之三側面、正側面，都盤坐在蓮台或蒲團上，頭頂到膝蓋完整入鏡。" if seated else
+            "右邊是同一個人的三個全身站姿，由左到右是正面、四分之三側面、背面，三個一樣高，穿簡單的素色鞋子，頭頂到鞋子完整入鏡，雙手自然垂放，空手不拿東西。")
+    return ["### " + title,
+            "一張橫式 16:9 的人物定裝板，整張圖只有同一個人，臉、髮型、衣服在每個位置都一模一樣。",
+            "人物：" + look,
+            "版面：左邊是大張的臉部近照，四分之三側面，雙眼都看得到，表情平靜，嘴巴閉著。" + body +
+            "最下面一排是四個小張的臉部表情，由左到右是溫和微笑、認真傾聽、難過、愣住。",
+            "風格：真人質感，自然毛孔與細微膚紋，布料有真實織紋和自然皺褶，不磨皮，不是 3D、不是插畫。乾淨的淺灰色素面背景，柔和均勻的光，色彩自然。",
+            "不要出現其他人，不要文字、標籤、編號、浮水印。", ""]
+
+def people_text(parts):
+    used = {c for p in parts for x in p["flat"] if x["place"] != POND for c in cast_in(x["act"])}
+    people = [("觀音", GUANYIN, True), ("彥彬", YANBIN, True)] + [(c, CAST[c], False) for c in CAST if c in used]
+    out = ["# 一念之間 人物定裝板", "",
+           "1. 一段提示詞做一張圖，按「複製」貼到生圖工具。",
+           "2. 觀音與彥彬附上與神對話正在用的參考圖，臉和之前的影片才會一樣。",
+           "3. 回憶戲的人物先做第一張，之後同一個人的其他張都附上它當參考圖，臉才會一樣。", ""]
+    for title, look, seated in people:
+        out += person_block(title, look, seated)
+    return "\n".join(out)
+
+def scenes_text(parts):
+    end = "風格：{style}\n畫面裡完全沒有人，不要文字、招牌字、標籤、編號、浮水印。"
+    out = ["# 一念之間 場景定裝板", "",
+           "1. 一段提示詞做一張圖，按「複製」貼到生圖工具，圖裡都沒有人物。",
+           "2. 同一個地點的格局和家具都一樣，不同的版本是不同的時段、天氣和光線。", ""]
+    out += ["## 蓮池", "", "用在：" + "、".join(f"第{p['n']}部" for p in parts if any(x["place"] == POND for x in p["flat"])), "",
+            "### 蓮池", "一張橫式 16:9 的場景定裝板，畫面裡完全沒有人。", "場景：" + SCENE,
+            end.format(style="真實的近景與中景，遠景水墨暈開，色彩清透淡雅，整體飽和度降低 10%。鏡頭平視，固定不動。"), ""]
+    variants = {}   # 場景名 → {描述: [部數]}
+    for p in parts:
+        for k, v in p["place"].items(): variants.setdefault(k, {}).setdefault(v, []).append(p["n"])
+    for k, vs in variants.items():
+        out += [f"## {k}", ""]
+        for i, (v, ns) in enumerate(vs.items(), 1):
+            out += [f"### {k}" if len(vs) == 1 else f"### {k}（{i}）",
+                    "用在：" + "、".join(f"第{n}部" for n in ns),
+                    "一張橫式 16:9 的場景定裝板，畫面裡完全沒有人。", "場景：" + v,
+                    end.format(style="真人質感的實景照片，膠片顆粒感，色彩自然，像真的有人住、有人用的地方，不是樣品屋、不是 3D、不是插畫。鏡頭平視，固定不動。"), ""]
+    return "\n".join(out)
+
 def main():
-    parts = sorted((prepare(load(f)) for f in glob.glob(os.path.join(SRC, "第*部.txt"))), key=lambda p: p["n"])
+    parts = parts_all()
     only = "--check" in sys.argv
     miss = [f"一念之間第{p['n']}部：{x}" for p in parts for x in script_full.problems("yinian", p["n"], len(p["flat"]))]
     if miss:   # 完整整理的資料沒寫齊，先列出來，不產生
