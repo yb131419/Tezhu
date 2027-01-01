@@ -18,27 +18,37 @@ function museEnsureTrigger_() {
   museWatchInstall();
 }
 
+// 2027-01-01 一次性更正：解心結 EP01 的 TikTok、小紅書其實都已公開（TikTok 由 Windsor 查到，小紅書由彥彬確認），
+// 之前被「已排定：否」誤記成失敗。以最新結論補記「已公開」，之後的 22:00 與 9:30 圖卡就會顯示正確。只跑一次。
+function socFixEp01Once_() {
+  if (prop_('SOC_FIX_EP01_V1') === 'done') return;
+  socLog_('tk', '解心結 EP01', 'ok', '已公開');
+  socLog_('xhs', '解心結 EP01', 'ok', '已公開');
+  setProp_('SOC_FIX_EP01_V1', 'done');
+}
+
 function museWatch_body() {
+  try { socFixEp01Once_(); } catch (e) { console.error('解心結 EP01 紀錄更正失敗：' + e); }
   try { lineQuotaCache_(); usageSyncLineQuota_(); } catch (e) { console.error('LINE 用量同步失敗：' + e); }   // 2026-12-22 每 5 分鐘順便寫一次官方額度（每小時實際寫入一次）
   // 2026-12-22 彥彬指示「放單後多久沒接就提醒」：先查有沒有放了太久沒回報的任務單（只提醒一次）
-  try { schedSync_(); } catch (e) { console.error('排程用量同步失敗：' + e); }
+  try { schedPart_('museWatch', '寫用量分頁', () => schedSync_()); } catch (e) { console.error('排程用量同步失敗：' + e); }
   // 2026-12-22 未接單檢查改每 15 分鐘（新回報仍每 5 分鐘看）
-  if (Date.now() - Number(prop_('MUSE_STALE_AT') || 0) >= 15 * 60000) { setProp_('MUSE_STALE_AT', String(Date.now())); try { museStaleCheck_(); } catch (e) { console.error('小莫未接單檢查失敗：' + e); } }
-  const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
-  const it = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
-  if (!it.hasNext()) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
-  // 2026-12-22 節流：完整掃描回報資料夾每 15 分鐘一次（小莫回報最多晚 15 分鐘被看到，不會漏）
+  if (Date.now() - Number(prop_('MUSE_STALE_AT') || 0) >= 15 * 60000) { setProp_('MUSE_STALE_AT', String(Date.now())); try { schedPart_('museWatch', '未接單檢查', () => museStaleCheck_()); } catch (e) { console.error('小莫未接單檢查失敗：' + e); } }
+  // 2026-12-22 節流：掃描回報資料夾每 15 分鐘一次（小莫回報最多晚 15 分鐘被看到，不會漏）。2026-12-23：還沒到時間就不碰雲端硬碟
   if (!throttleDue_('museRepScan', 15 * 60000)) return 'scan_skipped';
   const seen = Number(prop_('MUSE_REPORT_SEEN') || 0);
-  const newOnes = [];
-  const fi = it.next().getFiles();
-  while (fi.hasNext()) {
-    const f = fi.next();
-    if (f.getLastUpdated().getTime() > seen) newOnes.push(f);
-  }
+  const repId = smFolderId_(MUSE_REPORT_FOLDER_NAME_, MUSE_HANDOFF_FOLDER_ID_);
+  if (!repId) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
+  // 2027-01-01 漏看修正：小莫原地更新檔案時，雲端修改時間可能保留他本機的舊時間，用 modifiedTime 比對會漏掉。
+  // 改成列出整個資料夾（一次查詢），和「檔案內容雜湊」比對，狀態記在「小莫回報狀態」分頁。第一次沒有狀態時，沿用舊的修改時間規則。
+  const listed = schedPart_('museWatch', '找新回報', () => pdlKids_([repId], "mimeType != 'application/vnd.google-apps.folder'", 'id,md5Checksum,modifiedTime'));
+  const state = museStateLoad_();
+  const changed = listed.filter(x => state ? museStateSig_(x) !== state[x.id] : Date.parse(x.modifiedTime) > seen);
+  museStateSave_(listed);
+  const newOnes = changed.map(x => DriveApp.getFileById(x.id));
+  try { museXhsBackfillOnce(); } catch (e) { console.error('小紅書補登失敗：' + e); }
   if (!newOnes.length) return 'nothing_new';
   try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
-  try { museXhsBackfillOnce(); } catch (e) { console.error('小紅書補登失敗：' + e); }
   newOnes.sort((a, b) => a.getLastUpdated() - b.getLastUpdated());
   const latest = newOnes[newOnes.length - 1].getLastUpdated().getTime();
   // 2026-12-20 彥彬確認：同一則回報只推一次。以「檔名＋內容雜湊」去重，內容沒變就不重推。
@@ -50,6 +60,27 @@ function museWatch_body() {
   setProp_('MUSE_REPORT_SEEN', String(latest));
   museRememberKeys_(newOnes.map(museKey_));
   return 'recorded';
+}
+
+// 回報檔的「內容簽章」：雜湊優先，Google 文件沒有雜湊時用修改時間
+const MUSE_STATE_SHEET_ = '小莫回報狀態';
+function museStateSig_(f) { return f.md5Checksum || ('t' + f.modifiedTime); }
+// 讀出上次記下的 檔案ID→簽章；還沒記過（第一次）回傳 null
+function museStateLoad_() {
+  if (prop_('MUSE_STATE_SEEDED') !== 'v1') return null;
+  const sh = ss_().getSheetByName(MUSE_STATE_SHEET_);
+  if (!sh || sh.getLastRow() < 1) return null;
+  const m = {};
+  sh.getRange(1, 1, sh.getLastRow(), 2).getValues().forEach(r => { if (r[0]) m[String(r[0])] = String(r[1]); });
+  return m;
+}
+// 把整個資料夾目前的簽章寫回分頁（資料夾約幾百個檔，一次寫入）
+function museStateSave_(listed) {
+  const book = ss_();
+  const sh = book.getSheetByName(MUSE_STATE_SHEET_) || book.insertSheet(MUSE_STATE_SHEET_);
+  sh.clearContents();
+  if (listed.length) sh.getRange(1, 1, listed.length, 2).setValues(listed.map(x => [x.id, museStateSig_(x)]));
+  setProp_('MUSE_STATE_SEEDED', 'v1');
 }
 
 // 2026-12-20 小莫回報格式：先給整體整理的重點（各件摘要合併去重，最多 6 行）；不附 Google 文件連結，改指向小乖主頁「📥 小莫回報」
@@ -65,24 +96,6 @@ function museLinkMsg_(items, total) {
   const names = items.map(f => '・' + f.name).join('\n');
   const more = total > items.length ? '\n（另有 ' + (total - items.length) + ' 件）' : '';
   return head + '\n\n' + body + '\n\n📄 檔案：\n' + names + more + '\n\n完整內容請到小乖主頁「📥 小莫回報」看：\n' + TALK_PAGE + '\n\n需要驗收時，把檔名告訴小乖。';
-}
-
-// 2026-12-20 每日回報用：過去 24 小時小莫交來的回報（檔名），併入 9:30 每日回報，一天一次
-function museDailyLines_() {
-  try {
-    const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
-    if (!it.hasNext()) return [];
-    const since = Date.now() - 24 * 3600 * 1000;
-    const names = [];
-    const fi = it.next().getFiles();
-    while (fi.hasNext()) { const f = fi.next(); if (f.getLastUpdated().getTime() > since) names.push(f.getName()); }
-    if (!names.length) return [];
-    const clip_ = t => { const a = Array.from(String(t)); return a.length > 30 ? a.slice(0, 29).join('') + '…' : a.join(''); };
-    return [{ num: '・', text: '過去 24 小時小莫交來 ' + names.length + ' 件：' + names.slice(0, 3).map(clip_).join('、') + (names.length > 3 ? ' 等' : '') }];
-  } catch (e) {
-    console.error('小莫回報每日摘要失敗：' + e);
-    return [];
-  }
 }
 
 // 2026-12-20 去重用：記下已推送的「檔名|內容雜湊」，只留最近 80 筆（指令碼屬性上限約 9KB）
@@ -141,7 +154,7 @@ function museSummaryLines_(f) {
 //   避免「PDF總整理_回報」這類整理檔因內文提到小紅書、失敗而被誤記成小紅書失敗。
 //   成功＝內文有「已發布／發布成功／已存草稿」；失敗＝有明確「發布失敗／存草稿失敗／未成功」結論；其餘＝待小莫處理。
 //   同一份回報若同時寫 TikTok 與小紅書（檔名兩者都有），兩個平台都記。
-function socXhsFromMuse_(files) {
+function socXhsFromMuse_(files, past) {
   files.forEach(f => {
     let body = '';
     try { body = f.getBlob().getDataAsString('UTF-8'); } catch (e) { body = ''; }
@@ -149,42 +162,79 @@ function socXhsFromMuse_(files) {
     const plats = [];
     if (name.indexOf('小紅書') >= 0) plats.push('xhs');
     if (/tiktok|tk/i.test(name)) plats.push('tk');
+    // 2026-12-25：發布確認的檔名可能沒寫平台（「20261224-EP55發布確認_回報」），檔名有集數又寫發布或排定的，改看內文提到哪個平台
+    const byBody = !plats.length && /EP\d+.*(?:發布|公開|排定)/i.test(name);
+    if (byBody) { if (/小紅書/.test(body)) plats.push('xhs'); if (/tiktok/i.test(body)) plats.push('tk'); }
     if (!plats.length) return;   // 不是平台回報（例如 PDF 總整理、股市、海巡）就不記
     // 2026-12-22 起改成「排定公開」：回報格式「已排定（是／否）：是」，或「已存在」（之前就排好了）
-    const fail = /發布失敗|存草稿失敗|排定失敗|未成功|已排定\s*(?:（是[／/]否）)?\s*[：:]\s*否|結論[：:][^\n]*失敗/.test(body);
+    // 2027-01-01 修正：只有明確的失敗結論才算失敗；「已排定：否」「進行中」「未成功」等不算（小莫進行中的回報常這樣寫，之前被誤記成失敗）
+    const fail = /發布失敗|存草稿失敗|排定失敗|結論[：:][^\n]*失敗/.test(body);
     const sched = /已排定\s*(?:（是[／/]否）)?\s*[：:]\s*是|已排定(?!\s*(?:（是|[：:]))|已存在/.test(body);
-    const ok = !fail && (sched || /已發布|發布成功|已存草稿|存草稿成功/.test(body));
+    const ok = !fail && (sched || /已發布|發布成功|已公開|已存草稿|存草稿成功/.test(body));
     const s = fail ? 'fail' : ok ? 'ok' : 'wait';
-    plats.forEach(p => socLog_(p, name, s, s === 'ok' ? (/已發布|發布成功/.test(body) ? '已發布' : sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理'));
+    if (s === 'wait' && (byBody || /封面|留言|檢查|截圖/.test(name))) return;   // 換封面、改留言這類回報沒寫發佈結果，不記
+    // 2026-12-24：檔名沒有集數、也沒照回報格式寫結果的（例如搜集暫停、規則通知），不是發佈結果，不記
+    const ep = (name.match(/EP\d+/i) || [''])[0].toUpperCase();
+    if (!ep && !/已(?:存草稿|排定|發布)\s*(?:（是[／/]否）)?\s*[：:]\s*[是否]/.test(body)) return;
+    // 內文寫了這集還沒到的公開時間，就是「已排定」；「已發布」可能是在講別集
+    const at = s === 'ok' ? museSchedAt_(body, ep) : 0;
+    const info = s === 'ok' ? (!at && /已發布|發布成功|已公開/.test(body) ? '已發布' : at || sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '等小莫回報';
+    plats.forEach(p => socLog_(p, (ep ? (/真誠|外星人/.test(name) ? '真誠同行 ' : /神對話/.test(name) ? '與神對話 ' : '') + ep : name), s, info, at, past ? f.getLastUpdated().getTime() : 0));
   });
 }
 
+// 從小莫的回報找「排定／公開時間 2026-12-24 21:00」，回傳毫秒；只收還沒到的時間，寫到別集的那行不算，找不到回 0
+function museSchedAt_(body, ep) {
+  const now = Date.now();
+  for (const l of String(body).split('\n')) {
+    const eps = (l.match(/EP\d+/gi) || []).map(x => x.toUpperCase());
+    if (eps.some(x => x !== ep)) continue;
+    const m = l.match(/(?:排定|公開|定時|排程)[^\n]{0,20}?(20\d\d)-(\d\d)-(\d\d)\s*(\d\d:\d\d)/);
+    const t = m ? Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':00+08:00') : 0;
+    if (t > now) return t;
+  }
+  return 0;
+}
+
 // 2026-12-20 一次性補登：修正前已收到的小莫回報（例如 12/20 EP07 小紅書／TikTok）沒被記進狀態，這裡補登一次。
-// 只看 12/19 之後修改過的回報檔；用 prop 記住已跑過，不會重複。
+// 2026-12-25 再補一次：12/24 晚上 EP55 的發布確認檔名沒寫平台，沒被記到。只看 12/24 20:00 之後的回報檔，時間用檔案時間；用 prop 記住已跑過，不會重複。
 function museXhsBackfillOnce() {
-  if (prop_('MUSE_XHS_BACKFILL_20261220')) return 'already_done';
+  if (prop_('MUSE_XHS_BACKFILL_20261220') === 'v2') return 'already_done';
   const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
   if (!it.hasNext()) return 'no_folder';
-  const since = new Date('2026-12-19T00:00:00+08:00').getTime();
+  const since = new Date('2026-12-24T20:00:00+08:00').getTime();
   const list = [];
   const fi = it.next().getFiles();
   while (fi.hasNext()) { const f = fi.next(); if (f.getLastUpdated().getTime() >= since) list.push(f); }
-  socXhsFromMuse_(list);
-  setProp_('MUSE_XHS_BACKFILL_20261220', String(Date.now()));
+  socXhsFromMuse_(list, true);
+  setProp_('MUSE_XHS_BACKFILL_20261220', 'v2');
   return 'backfilled_' + list.length;
 }
 
-// 2026-12-20 小乖主頁「📥 小莫回報」：回傳「回報」資料夾最新 12 則內容，以及試算表「小莫每日PDF」的兩份每日 PDF 內容。只讀，不改檔案。
+// 2026-12-20 小乖主頁「📥 小莫回報」：回傳「回報」資料夾最新的內容，以及試算表「小莫每日PDF」的兩份每日 PDF 內容。只讀，不改檔案。
+// 2026-12-25 改成和進度看板一樣分「進行中／已完成」：回 24 份，並附對應任務單的狀態（task：done＝檔名標【完成】等、open＝還沒標、空白＝找不到對應的單）
+const MUSE_API_MAX_ = 24;
 function museReportsApi_() {
-  const it = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_).getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
-  if (!it.hasNext()) return { ok: false, error: '找不到小莫的「回報」資料夾' };
-  const files = [];
-  const fi = it.next().getFiles();
-  while (fi.hasNext()) files.push(fi.next());
-  files.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
-  const reports = files.slice(0, 12).map(f => ({
-    name: f.getName(), at: museFmt_(f.getLastUpdated()), text: museFileText_(f), url: f.getUrl(),
-  }));
+  const NOT_DIR = "mimeType != 'application/vnd.google-apps.folder'";
+  const repId = smFolderId_(MUSE_REPORT_FOLDER_NAME_, MUSE_HANDOFF_FOLDER_ID_);
+  if (!repId) return { ok: false, error: '找不到小莫的「回報」資料夾' };
+  const files = pdlKids_([repId], NOT_DIR, 'id,name,modifiedTime,webViewLink')
+    .sort((a, b) => Date.parse(b.modifiedTime) - Date.parse(a.modifiedTime)).slice(0, MUSE_API_MAX_);
+  let tasks = [];
+  try {
+    const tId = smFolderId_('任務單', MUSE_HANDOFF_FOLDER_ID_);
+    if (tId) tasks = pdlKids_([tId], NOT_DIR, 'name').map(t => ({
+      norm: museStaleNorm_(t.name), tok: museStaleToken_(t.name), done: /^【(完成|作廢|已過時)】/.test(t.name),
+    }));
+  } catch (e) { console.error('小莫任務單狀態讀取失敗：' + e); }
+  const reports = files.map(f => {
+    const norm = museStaleNorm_(f.name), tok = museStaleToken_(f.name);
+    const hit = tasks.filter(t => t.norm === norm || (tok && t.tok === tok));
+    return {
+      name: f.name, at: museFmt_(new Date(f.modifiedTime)), text: museCachedText_(f), url: f.webViewLink || '',
+      task: !hit.length ? '' : hit.every(t => t.done) ? 'done' : 'open',
+    };
+  });
   const daily = [];
   try {
     const sh = ss_().getSheetByName(SM_SHEET_);
@@ -202,6 +252,18 @@ function museReportsApi_() {
 
 function museFmt_(d) { return Utilities.formatDate(d, 'Asia/Taipei', 'yyyy/MM/dd HH:mm'); }
 
+// 內文依「檔案＋修改時間」暫存 6 小時，沒改過的不用每次重讀雲端
+function museCachedText_(f) {
+  const cache = CacheService.getScriptCache(), k = 'museTxt_' + f.id + '_' + Date.parse(f.modifiedTime);
+  const hit = cache.get(k);
+  if (hit) return hit;
+  let text;
+  try { text = museFileText_(DriveApp.getFileById(f.id)); }
+  catch (e) { console.error('小莫回報開檔失敗：' + e); return '（讀取失敗，請按「開啟原檔」看）'; }
+  if (text.indexOf('（讀取失敗') !== 0) { try { cache.put(k, text, 21600); } catch (e) { console.error('小莫回報暫存失敗：' + e); } }
+  return text;
+}
+
 function museFileText_(f) {
   const mt = f.getMimeType() || '', name = f.getName();
   const isDoc = mt === 'application/vnd.google-apps.document';
@@ -209,7 +271,9 @@ function museFileText_(f) {
   if (!isText) return '（非文字檔，請按「開啟原檔」看）';
   try {
     const body = (isDoc ? f.getAs('text/plain') : f.getBlob()).getDataAsString('UTF-8');
-    return body.replace(/^\uFEFF/, '').trim().slice(0, 12000) || '（內容是空的）';
+    const t = body.replace(/^\uFEFF/, '').trim();
+    // 同一份回報會一直往下補新進度：太長時留開頭和最後面，不能只留開頭
+    return (t.length > 12000 ? t.slice(0, 3000) + '\n\n（中間太長先省略，請按「開啟原檔」看）\n\n' + t.slice(-9000) : t) || '（內容是空的）';
   } catch (e) {
     console.error('小莫回報內容讀取失敗：' + e);
     return '（讀取失敗，請按「開啟原檔」看）';
@@ -250,32 +314,34 @@ function museStaleMentioned_(repFiles, tok, createdMs) {
   return false;
 }
 function museStaleCheck_() {
-  const root = DriveApp.getFolderById(MUSE_HANDOFF_FOLDER_ID_);
-  const tIt = root.getFoldersByName('任務單'), rIt = root.getFoldersByName(MUSE_REPORT_FOLDER_NAME_);
-  if (!tIt.hasNext() || !rIt.hasNext()) return 'no_folder';
+  if (nightQuiet_()) return 'night';   // 深夜不提醒，早上 8 點後再判斷一次，還沒接才傳
+  // 2026-12-23 省執行時間：先只查「48 小時內放的任務單」，沒有要追的就結束；要追的才去看回報。
+  // 已經確認有回報的單記在 MUSE_STALE_DONE，下次不用再翻回報內文。
+  const tId = smFolderId_('任務單', MUSE_HANDOFF_FOLDER_ID_), rId = smFolderId_(MUSE_REPORT_FOLDER_NAME_, MUSE_HANDOFF_FOLDER_ID_);
+  if (!tId || !rId) return 'no_folder';
+  const now = Date.now(), NOT_DIR = "mimeType != 'application/vnd.google-apps.folder'";
+  const listOf = k => { try { const a = JSON.parse(prop_(k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const sent = listOf('MUSE_STALE_SENT'), done = listOf('MUSE_STALE_DONE');
+  const wait = pdlKids_([tId], NOT_DIR + " and createdTime > '" + new Date(now - MUSE_STALE_MAX_AGE_H_ * 3600000).toISOString() + "'", 'id,name,createdTime').map(f => ({ id: f.id, name: f.name, at: Date.parse(f.createdTime) })).filter(f => {
+    const n = f.name;
+    if (/^【(完成|作廢|已過時)】/.test(n) || /^【長期】/.test(n) || !/^(【待執行】)?\d{8}/.test(n)) return false;
+    if (now - f.at < MUSE_STALE_MIN_ * 60000 || sent.indexOf(f.id) >= 0 || done.indexOf(f.id) >= 0) return false;
+    return !(MUSE_STALE_SKIP_TOKENS_.indexOf(museStaleToken_(n)) >= 0 || /-XL-001/.test(n));   // 2026-12-22 例行搜集併入 9:30 每日回報，不逐次提醒
+  });
+  if (!wait.length) return 'all_picked_up';
   const reported = {};
-  const repFiles = [];
-  const rf = rIt.next().getFiles();
-  while (rf.hasNext()) { const f = rf.next(); reported[museStaleNorm_(f.getName())] = true; repFiles.push(f); }
-  const now = Date.now();
-  const sent = (() => { try { const a = JSON.parse(prop_('MUSE_STALE_SENT') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
-  const late = [];
-  const tf = tIt.next().getFiles();
-  while (tf.hasNext()) {
-    const f = tf.next(), n = f.getName();
-    if (/^【(完成|作廢|已過時)】/.test(n)) continue;
-    if (/^【長期】/.test(n)) continue;
-    if (!/^(【待執行】)?\d{8}/.test(n)) continue;
-    const age = now - f.getDateCreated().getTime();
-    if (age < MUSE_STALE_MIN_ * 60000 || age > MUSE_STALE_MAX_AGE_H_ * 3600000) continue;
-    if (reported[museStaleNorm_(n)]) continue;
-    if (sent.indexOf(f.getId()) >= 0) continue;
-    const tok = museStaleToken_(n);
-    if (MUSE_STALE_SKIP_TOKENS_.indexOf(tok) >= 0 || /-XL-001/.test(n)) continue;   // 2026-12-22 例行搜集併入 9:30 每日回報，不逐次提醒
+  const reps = pdlKids_([rId], NOT_DIR, 'id,name,modifiedTime');
+  reps.forEach(f => { reported[museStaleNorm_(f.name)] = true; });
+  const oldest = Math.min.apply(null, wait.map(f => f.at));
+  const repFiles = reps.filter(f => Date.parse(f.modifiedTime) >= oldest).map(f => DriveApp.getFileById(f.id));
+  const late = [], got = [];
+  wait.forEach(f => {
+    const tok = museStaleToken_(f.name);
     // 小莫的回報檔名可能跟任務單不同，所以再看：放單後的回報裡，內文有沒有提到這張單的編號（例如 20261222-008）
-    if (tok && museStaleMentioned_(repFiles, tok, f.getDateCreated().getTime())) continue;
-    late.push({ id: f.getId(), name: n, mins: Math.round(age / 60000) });
-  }
+    if (reported[museStaleNorm_(f.name)] || (tok && museStaleMentioned_(repFiles, tok, f.at))) { got.push(f.id); return; }
+    late.push({ id: f.id, name: f.name, mins: Math.round((now - f.at) / 60000) });
+  });
+  if (got.length) setProp_('MUSE_STALE_DONE', JSON.stringify(done.concat(got).slice(-100)));
   if (!late.length) return 'all_picked_up';
   const lines = late.slice(0, 5).map(x => '・' + x.name.replace(/\.md$/i, '') + '（放了 ' + x.mins + ' 分鐘）').join('\n');
   const msg = '⏰ 小莫還沒回報這張任務單（超過 ' + MUSE_STALE_MIN_ + ' 分鐘）：\n' + lines +

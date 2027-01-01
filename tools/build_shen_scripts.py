@@ -10,6 +10,8 @@ import re
 import sys
 
 src = open(sys.argv[1], encoding='utf-8').read()
+JXJ = os.path.basename(sys.argv[2] if len(sys.argv) > 2 else '') == 'JieXinJie.html'   # 《解心結》自己一頁，共用同一套版面
+YNZ = os.path.basename(sys.argv[2] if len(sys.argv) > 2 else '') == 'YiNianZhiJian.html'   # 《一念之間》自己一頁（2026-12-31）
 body = src[src.index('<h2>'):]
 tokens = re.finditer(r'<h2>(.*?)</h2>|<details><summary>(.*?)</summary>.*?<pre>(.*?)</pre></details>', body, re.S)
 
@@ -23,12 +25,29 @@ for m in tokens:
         sections.append({'title': '', 'items': []})
     summary, pre = m.group(2), m.group(3)
     ep = re.match(r'Ep(\d+)', summary)
-    if ep:
+    jx = re.match(r'解心結 第(\d+)集', summary)   # 另一個系列，按鈕寫「第 N 集」，不和與神對話的 EP 混在一起
+    if jx:
+        label = '第 %d 集' % int(jx[1])
+        base = 'jxj-' + jx[1]
+    elif summary == '解心結 人物定裝板.md':
+        label, base = '人物', 'jxj-board'
+    elif summary == '解心結 場景定裝板.md':
+        label, base = '場景', 'jxj-scenes'
+    elif summary == '一念之間 人物定裝板.md':
+        label, base = '人物', 'ynz-board'
+    elif summary == '一念之間 場景定裝板.md':
+        label, base = '場景', 'ynz-scenes'
+    elif summary == '與神對話 人物定裝板.md':
+        label, base = '人物', 'shen-board'
+    elif summary == '與神對話 場景定裝板.md':
+        label, base = '場景', 'shen-scenes'
+    elif ep:
         label = 'EP' + ep.group(1)
         base = 'ep' + ep.group(1) + ('-169' if '16x9' in summary else '-916')
     else:
-        label = '一念之間' if '一念之間' in summary else summary.replace('.md', '')
-        base = 'long'
+        yn = re.search(r'第(\d+)部', summary)
+        label = '第%s部' % yn[1] if yn else summary.replace('.md', '')
+        base = 'long-%s' % yn[1] if yn else 'long'
     item_id = base
     if item_id in ids_seen:
         item_id = base + '-' + str(len(ids_seen))
@@ -87,9 +106,29 @@ SEG_SPLIT = re.compile(r'^(?=### )', re.M)
 # 2026-12-18 使用者指示「劇本置頂留言要能複製」：置頂留言（開頭那行與「三、YouTube 發布內容」的框）後面各加一個「複製置頂留言」按鈕。
 # 按鈕放在 <pre> 外面（把 pre 切成兩段），複製全文、搜尋與下載用的原文不會多出按鈕字。
 PIN_RE = re.compile(r'(^\*\*置頂留言\*\*：(.+)$|\*\*置頂留言\*\*[^\n]*\n```\n(.+?)\n```)', re.M)
+# 2026-12-28 彥彬「視線和台詞要先寫進九宮格」：九宮格的說明與出圖提示詞各自收合，出圖提示詞可以一鍵複製。文字不變。
+GRID_RE = re.compile(r'^\*\*(九宮格[^\n]*)\*\*\n((?:(?!\n\n\*\*).)*)\n', re.M | re.S)
+
+
+def grid_html(m):
+    body = m.group(2); code = re.fullmatch(r'```\n(.*)\n```', body, re.S)
+    btn = '<div class="pinbar"><button type="button" class="cp pcp">複製這張九宮格</button></div>' if code else ''
+    return '<details class="seg"><summary><span class="stitle">%s</span></summary>%s<pre>\n%s</pre></details>' % (m.group(1), btn, code.group(1) if code else body)
 
 
 def plain_pre(text):
+    """一般段落；九宮格切出來收合，其餘交給 pin_pre。text 是已跳脫的文字。"""
+    out, pos = [], 0
+    for m in GRID_RE.finditer(text):
+        if text[pos:m.start()].strip():
+            out.append(pin_pre(text[pos:m.start()].strip('\n')))
+        out.append(grid_html(m))
+        pos = m.end()
+    out.append(pin_pre(text[pos:].lstrip('\n') if pos else text))
+    return ''.join(out)
+
+
+def pin_pre(text):
     """一般段落的 <pre>；遇到置頂留言就在它後面切開、插入複製按鈕。text 是已跳脫的文字。"""
     out, pos = [], 0
     for m in PIN_RE.finditer(text):
@@ -131,6 +170,12 @@ def segments_html(body):
 def display_name(it):
     """2026-12-15：9:16 與 16:9 各自的集數標題都標明版本，避免混在一起。只改顯示文字，檔名與來源不變。"""
     name = it['summary'].replace('.md', '').replace(' 16x9', '')
+    if it['id'].startswith('jxj'):
+        m = re.search(r'^# (解心結 第 \d+ 集：.+)$', it['pre'], re.M)
+        return m[1] if m else name
+    if it['id'].startswith('long'):   # 一念之間各部：標題後面加上故事名
+        m = re.search(r'^# 一念之間 第 \d+ 部：(.+)$', it['pre'], re.M)
+        return name + '｜' + m[1] if m else name
     if it['id'].endswith('-169'):
         return name + ' · 16:9 橫式'
     if it['id'].endswith('-916'):
@@ -154,9 +199,10 @@ def group_html(sec):
 
 
 nav = ('<nav class="jump" aria-label="快速導覽">'
-       '<div class="jtools"><input id="q" type="search" placeholder="搜尋集數或內文，例如 EP10" autocomplete="off">'
+       '<div class="jtools"><input id="q" type="search" placeholder="搜尋集數或內文，例如 %s" autocomplete="off">'
        '<button type="button" id="collapse">全部收合</button></div>'
        '<p class="jstat" id="jstat"></p>'
+       .replace('%s', '便當' if JXJ else '第1部' if YNZ else 'EP10')
        + ''.join(nav_row(s) for s in sections if s['items']) +
        '</nav>')
 
@@ -165,7 +211,7 @@ TEMPLATE = r'''<!doctype html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>與神對話劇本全集</title>
+<title>__SERIES__劇本全集</title>
 <style>
   :root{--paper:#F5F0E3;--paper-2:#FFFCF6;--ink:#1E1A14;--ink-soft:#5C5343;--ink-faint:#A0937A;--line:rgba(30,25,18,.11);--gold:#A8782E;--gold-deep:#7E5A22;--gold-soft:#D9B873;--gold-wash:rgba(168,120,46,.12);--shadow:0 1px 2px rgba(30,25,18,.04),0 16px 36px rgba(30,25,18,.08);--serif:"Noto Serif TC","Songti TC","PMingLiU",serif;--sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#17140F;--paper-2:#1F1B15;--ink:#F1EADB;--ink-soft:#BDB39C;--ink-faint:#867D68;--line:rgba(255,245,225,.10);--gold:#D9B873;--gold-deep:#E8CB92;--gold-wash:rgba(217,184,115,.12);--shadow:0 16px 36px rgba(0,0,0,.35);}}
@@ -176,8 +222,8 @@ TEMPLATE = r'''<!doctype html>
   .wrap{max-width:760px;margin:0 auto;}
   .top{display:flex;align-items:center;gap:12px;padding:18px 0 6px;}
   .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-decoration:none;color:var(--gold-deep);font-size:14px;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:6px 14px;}
-  .cats{display:flex;gap:8px;margin:14px 0 4px;}
-  .cat{font:inherit;font-size:14px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink-soft);border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:10px 18px;}
+  .cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 4px;}
+  .cat{font:inherit;font-size:13px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;text-align:center;text-decoration:none;color:var(--ink-soft);border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:10px 2px;letter-spacing:0;}
   .cat.on{color:var(--gold-deep);border-color:rgba(168,120,46,.45);background:var(--gold-wash);font-weight:600;}
   header{padding:14px 0 14px;}
   .kicker{font-family:var(--serif);font-size:13px;letter-spacing:5px;color:var(--gold);font-weight:600;margin:0 0 6px;}
@@ -197,7 +243,7 @@ TEMPLATE = r'''<!doctype html>
   .chip{flex:0 0 auto;font-size:14px;min-height:44px;display:inline-flex;align-items:center;color:var(--gold-deep);text-decoration:none;border:1px solid var(--line);background:var(--paper-2);border-radius:999px;padding:10px 15px;}
   .chip:active{background:var(--gold-wash);}
   .sec{font-family:var(--serif);font-size:15px;letter-spacing:4px;color:var(--gold-deep);font-weight:600;margin:26px 2px 12px;}
-  details.item{scroll-margin-top:200px;background:var(--paper-2);border:1px solid var(--line);border-radius:18px;margin:0 0 10px;overflow:hidden;box-shadow:var(--shadow);}
+  details.item{scroll-margin-top:316px;background:var(--paper-2);border:1px solid var(--line);border-radius:18px;margin:0 0 10px;overflow:hidden;box-shadow:var(--shadow);}
   details.item[open]{border-color:var(--gold-soft);}
   summary{cursor:pointer;padding:15px 18px;font-family:var(--serif);font-weight:700;letter-spacing:1px;word-break:break-all;list-style:none;}
   summary::-webkit-details-marker{display:none;}
@@ -238,10 +284,10 @@ TEMPLATE = r'''<!doctype html>
 <body>
 <div class="wrap">
   <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">__STAMP__</span></div>
-  <nav class="cats" aria-label="劇本分類"><a class="cat on" href="ShenScripts.html">與神對話</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
+  <nav class="cats" aria-label="劇本分類"><a class="cat__ON_SHEN__" href="ShenScripts.html">與神對話</a><a class="cat__ON_JXJ__" href="JieXinJie.html">解心結</a><a class="cat__ON_YNZ__" href="YiNianZhiJian.html">一念之間</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
   <header>
-    <p class="kicker">與神對話</p>
-    <h1>與神對話劇本全集</h1>
+    <p class="kicker">__SERIES__</p>
+    <h1>__SERIES__劇本全集</h1>
     <p class="note">點上方的集數可直接跳到該集，也可以搜尋；點標題展開，按「複製全文」即可複製。最新版排在最上面。</p>
   </header>
   __NAV__
@@ -254,7 +300,7 @@ TEMPLATE = r'''<!doctype html>
   var items = [].slice.call(document.querySelectorAll('details.item'));
   var chips = [].slice.call(document.querySelectorAll('.chip'));
   var groups = [].slice.call(document.querySelectorAll('.grp'));
-  var total = items.length;
+  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes, #shen-board, #shen-scenes, #ynz-board, #ynz-scenes').length;   // 定裝板不算一集
   // 複製全文、下載、搜尋用的原文：依序取各段（### 標題＋換行＋內文），與原本的劇本文字相同
   function rawOf(d){
     return [].slice.call(d.children).filter(function(c){ return c.tagName === 'PRE' || c.classList.contains('seg'); }).map(function(c){
@@ -269,7 +315,7 @@ TEMPLATE = r'''<!doctype html>
     var shown = 0, vis = {};
     items.forEach(function(d, i){
       var on = !k || texts[i].indexOf(k) >= 0;
-      d.hidden = !on; vis[d.id] = on; if (on) shown++;
+      d.hidden = !on; vis[d.id] = on; if (on && !/^jxj-[bs]/.test(d.id)) shown++;
     });
     groups.forEach(function(g){ g.hidden = !g.querySelector('details.item:not([hidden])'); });
     chips.forEach(function(c){ c.hidden = !vis[c.getAttribute('data-target')]; });
@@ -344,7 +390,7 @@ TEMPLATE = r'''<!doctype html>
     e.preventDefault();
     var d = b.closest('details');
     // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
-    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long.*/, 'YiNianZhiJian_long') + '.md';
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1').replace('jxj-board', 'JieXinJie_characters').replace('jxj-scenes', 'JieXinJie_scenes').replace('ynz-board', 'YiNianZhiJian_characters').replace('ynz-scenes', 'YiNianZhiJian_scenes') + '.md';
     var blob = new Blob([rawOf(d)],{ type: 'text/markdown;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
@@ -353,6 +399,9 @@ TEMPLATE = r'''<!doctype html>
     var old = b.textContent; b.textContent = '已下載 ✓'; b.classList.add('done');
     setTimeout(function(){ b.textContent = old; b.classList.remove('done'); }, 1800);
   });
+
+  // 《解心結》已搬到自己的頁面，舊連結（#jxj-01）自動帶過去
+  if (/^#jxj-/.test(location.hash) && !/JieXinJie/.test(location.pathname)) { location.replace('JieXinJie.html' + location.hash); return; }
 
   // 網址帶 #EP10 之類的錨點時，直接展開那一集
   var h = decodeURIComponent(location.hash.slice(1));
@@ -365,7 +414,7 @@ TEMPLATE = r'''<!doctype html>
 })();
 </script>
 <script>(function(){document.addEventListener('click',function(e){var b=e.target.closest('.pcp');if(!b)return;
-  var t=b.getAttribute('data-text')||'';var old=b.textContent;
+  var t=b.getAttribute('data-text')||((b.parentNode.nextElementSibling||{}).textContent||'').trim();var old=b.textContent;  // 九宮格沒有 data-text，直接複製下面那一框
   function done(ok){b.textContent=ok?'已複製 ✓':'複製失敗';setTimeout(function(){b.textContent=old;},1600);}
   function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}document.body.removeChild(ta);done(ok);}
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fb);}else{fb();}
@@ -378,10 +427,14 @@ TEMPLATE = r'''<!doctype html>
 import hashlib
 _content_hash = hashlib.sha1((nav + ''.join(group_html(s) for s in sections if s['items'])).encode('utf-8')).hexdigest()[:7]
 STAMP = 'v ' + _content_hash + ' · ' + datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y/%m/%d %H:%M')
-html = TEMPLATE.replace('__STAMP__', STAMP).replace('__NAV__', nav).replace('__GROUPS__', '\n'.join(group_html(s) for s in sections if s['items']))
+html = (TEMPLATE.replace('__SERIES__', '解心結' if JXJ else '一念之間' if YNZ else '與神對話').replace('__ON_SHEN__', ' on' if not (JXJ or YNZ) else '').replace('__ON_JXJ__', ' on' if JXJ else '').replace('__ON_YNZ__', ' on' if YNZ else '')
+        .replace('__STAMP__', STAMP).replace('__NAV__', nav).replace('__GROUPS__', '\n'.join(group_html(s) for s in sections if s['items'])))
 out_path = sys.argv[2] if len(sys.argv) > 2 else 'ShenScripts.html'
 open(out_path, 'w', encoding='utf-8').write(html)
 print('sections items:', count, 'bytes:', len(html.encode()))
+
+if JXJ or YNZ:   # shen-latest.json 只記與神對話
+    sys.exit()
 
 # 同一次執行同時產生 shen-latest.json（目前沒有頁面讀取它，保留是因為排程 shen-page.yml 會一併提交它；確認不再需要後可一起移除）
 vert = next((s for s in sections if '直式' in s['title'] and s['items']), None)

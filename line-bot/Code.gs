@@ -196,8 +196,43 @@ const HELP_MORE = [
 ].join('\n');
 
 /* ============ 設定值（指令碼屬性） ============ */
-function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
-function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); }
+// 指令碼屬性一格只能放約 9KB（中文約 3000 字），超過會直接出錯、整筆存不進去（2026-12-24：一次放 5 支以上影片，社群佇列就會超過）。
+// 太長的內容自動拆成好幾格存（k#1、k#2…），k 本身只放「分段標記｜這次的編號｜格數」；讀的時候接回來。沒超過的跟以前一樣存一格。
+const PROP_MAX_BYTES_ = 8500, PROP_PART_ = 2800, PROP_SPLIT_ = '@@分段|';
+function propBytes_(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : 3; }
+  return n;
+}
+function prop_(k) {
+  const store = PropertiesService.getScriptProperties();
+  for (let t = 0; t < 3; t++) {
+    const v = store.getProperty(k) || '';
+    if (v.indexOf(PROP_SPLIT_) !== 0) return v;
+    const m = v.split('|'), parts = [];
+    for (let i = 1; i <= Number(m[2]); i++) {
+      const p = store.getProperty(k + '#' + i) || '';
+      if (p.indexOf(m[1] + '|') !== 0) break;   // 剛好有別的排程正在寫：等一下重讀
+      parts.push(p.slice(m[1].length + 1));
+    }
+    if (parts.length === Number(m[2])) return parts.join('');
+    Utilities.sleep(300);
+  }
+  throw new Error('設定「' + k + '」分段資料不完整，讀不到');
+}
+function setProp_(k, v) {
+  const store = PropertiesService.getScriptProperties(), s = String(v);
+  if (s.length <= PROP_PART_ || propBytes_(s) <= PROP_MAX_BYTES_) { store.setProperty(k, v); return; }
+  const id = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), parts = [];
+  for (let i = 0; i < s.length;) {
+    let end = Math.min(s.length, i + PROP_PART_);
+    const c = s.charCodeAt(end - 1);
+    if (end < s.length && c >= 0xD800 && c <= 0xDBFF) end--;   // 不把一個表情符號切成兩半
+    parts.push(s.slice(i, end)); i = end;
+  }
+  parts.forEach((p, i) => store.setProperty(k + '#' + (i + 1), id + '|' + p));
+  store.setProperty(k, PROP_SPLIT_ + id + '|' + parts.length);
+}
 
 /* ============ 一次性安裝：在編輯器選 setup 執行 ============ */
 function setup() {
@@ -789,8 +824,9 @@ function handleLine_(ev) {
     const card = cardLine_();   // 智囊軍師的圖卡
     const wantVoice = !rp.short && !card.length && voiceMode_() !== 'off';   // 用講的就用講的回
     // 2026-12-22 使用者選「先回文字、語音另外送」：新語音做得慢，等做完 LINE 的回覆權杖會過期，整則都收不到
-    replyOrPush_(uid, ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), rp.msgs.concat(card, caseLine_()).slice(0, 4), true);
-    if (wantVoice) lineVoiceLater_(uid, ans);
+    // 2026-12-23：語音只念重點後做得快，語音跟文字放在同一則回覆（不用推播額度）；回覆逾時就改推播文字
+    const extras = rp.msgs.concat(card, caseLine_());
+    replyOrPush_(uid, ev.replyToken, rp.short ? '🎤 「' + said + '」\n\n' + rp.short : withVoice_(said, ans), (wantVoice ? lineVoice_(ans) : []).concat(extras).slice(0, 4), true);
     return;
   }
   if (ev.message.type !== 'text') {
@@ -822,8 +858,7 @@ function handleLine_(ev) {
   const card = cardLine_();
   const media = caseLine_();   // 看見證／案例時的圖片、影片
   const wantVoice = !rp.short && !card.length && !media.length && voiceMode_() === 'always' && !/^語音回覆/.test(text);
-  replyOrPush_(uid, ev.replyToken, rp.short || ans, [].concat(rp.msgs, card, media).slice(0, 5), true);
-  if (wantVoice) lineVoiceLater_(uid, ans);   // 語音另外推播（每則用 1 則推播額度）
+  replyOrPush_(uid, ev.replyToken, rp.short || ans, (wantVoice ? lineVoice_(ans) : []).concat(rp.msgs, card, media).slice(0, 4), true);
 }
 
 function lineContent_(messageId) {
@@ -847,6 +882,7 @@ function lineImage_(messageId) {
 // 版本數提醒：推給彥彬的 LINE（OWNER_USER_ID）與 Telegram（TG_OWNER_CHAT_ID）
 function versionAlertPush_(n) {
   const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
+  if (nightHold_(text)) return;
   const owner = prop_('OWNER_USER_ID');
   if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text, 'nice');
   const tg = prop_('TG_OWNER_CHAT_ID');
@@ -1152,6 +1188,19 @@ function tagsGate_(st, vid, toTags, chg) {
   return true;                                                     // 新上架或劇本標記有改：套用一次
 }
 function tagsDoneSave_(st) { if (st && st.dirty) setProp_(TAGS_DONE_KEY_, JSON.stringify(st.map)); }
+// 說明換成劇本版本時，保留上傳時加的「（本影片使用 AI 生成）」（2026-12-24 使用者按「確認修改」）。
+// 之前每天自動更新會把這行蓋掉；「標題更改紀錄」的原說明有這行、現在卻沒有的，也一併補回來。上傳時就沒有這行的舊影片不動。
+function titleKeepAi_(desc, now, vid) {
+  return String(now || '').indexOf(SOC_AI_NOTE_) >= 0 || titleAiIds_()[vid] ? socAiAdd_({ auto: true }, desc, 4800) : desc;
+}
+let TITLE_AI_IDS_ = null;
+function titleAiIds_() {
+  if (TITLE_AI_IDS_) return TITLE_AI_IDS_;
+  TITLE_AI_IDS_ = {};
+  const sh = titleSheet_(), n = sh.getLastRow() - 1;
+  if (n > 0) sh.getRange(2, 2, n, 5).getValues().forEach(r => { if (String(r[4]).indexOf(SOC_AI_NOTE_) >= 0) TITLE_AI_IDS_[String(r[0])] = true; });
+  return TITLE_AI_IDS_;
+}
 // 算出這次要改的影片（預覽與套用共用；套用時會重新算一次，跟預覽時一樣才改）
 // mode：both＝標題＋說明；title＝只改標題；desc＝只改說明；tags＝只改標記；all＝標題＋說明＋標記
 function titleBuildItems_(mode) {
@@ -1179,7 +1228,7 @@ function titleBuildItems_(mode) {
     if (zm) {
       const z = Z[zm[1]];
       if (!z || !z.title || !z.desc) return;
-      const zt = String(z.title).slice(0, 100), zd = String(z.desc).slice(0, 4800), zg = titleFitTags_(z.tags || []);
+      const zt = String(z.title).slice(0, 100), zd = titleKeepAi_(String(z.desc).slice(0, 4800), s.description, vid), zg = titleFitTags_(z.tags || []);
       const tc = zt !== s.title, dc = titleNormDesc_(zd) !== titleNormDesc_(s.description || ''), gc = tagSt ? tagsGate_(tagSt, vid, zg, !titleSameTags_(zg, s.tags)) : !titleSameTags_(zg, s.tags);
       if (!tc && !dc && !gc) return;
       const zs = { t: titleHash_(s.title || ''), d: titleHash_(titleNormDesc_(s.description || '')), g: titleHash_(JSON.stringify(s.tags || [])) };
@@ -1195,6 +1244,7 @@ function titleBuildItems_(mode) {
     if (TITLE_KEEP_.indexOf(vid) >= 0) to = s.title;
     let toDesc = key && P.desc[key] != null ? P.desc[key] : (s.description || '');
     if (key && key !== 'LONG' && P.desc[key] != null) toDesc = shenSutraDesc_(toDesc, sutraId);   // 每集說明掛《心經》古梵語
+    if (key && P.desc[key] != null) toDesc = titleKeepAi_(toDesc, s.description, vid);
     let toTags = s.tags || [];
     if (mode === 'title') toDesc = s.description || '';                       // 只改標題
     if (mode === 'desc') to = s.title;                                        // 只改說明
@@ -2115,6 +2165,8 @@ function answer_(text) {
   if (/^語音快捷指令$/.test(text.replace(/\s+/g, ''))) return { text: '🎙️ 語音快捷指令\n到對話頁按「🎙️ 語音快捷指令」，照一步一步的說明做，就能一鍵複製網址。\n做好後到「設定 → 輔助使用 → 語音快捷指令」綁定「嘿 小乖」。', buttons: QUICK };
   if (text === '更多說明') return { text: HELP_MORE, buttons: MENU };
   if (/^(選單|功能選單|功能|主選單|menu)$/i.test(text.replace(/\s+/g, ''))) return menuCard_();
+  const yn = ynAsk_(text);   // 「公開一念之間第N部」按鈕（YinianLong.gs）；放在貼文字的流程前面，才不會被當成內容存起來
+  if (yn) return yn;
   if (/^(對話頁|對話頁面|對話介面|小乖對話|語音頁|🐾小乖|🐾對話頁)$/.test(String(text).replace(/\s+/g, ''))) return talkLink_();
   if (/^(🔎)?(見證庫|見證庫網頁|見證網頁)$/.test(String(text).replace(/\s+/g, ''))) return wallLink_();
   const vm = String(text).replace(/\s+/g, '').match(/^(?:語音回覆|語音對話|用語音回)(開|關|開啟|關閉|自動)?$/);
@@ -4958,12 +5010,43 @@ function withVoice_(said, ans) {
 // Whisper 在沒人講話、只有噪音或電視聲時，常會寫出字幕式的句子（例如「字幕志願者」「謝謝觀看」），或照抄提示詞。
 // 這種結果不能當成使用者說的話，回傳空字串，當作沒聽清楚（2026-10-25 使用者回報沒說的話被記進行程）。
 const VOICE_GHOST_ = /志願者|Amara|謝謝觀看|感謝收看|不吝點贊|常用指令|以下是繁體中文|不代表本台|本台立場|字幕由|歡迎訂閱|下集見/;
+// 2026-12-22 使用者選「現在換」：whisper-1 在 2027-02-26 停用，改用 gpt-transcribe。
+// gpt-transcribe 只回 json（沒有 segments），聽不出語言時 languages 是空陣列 → 當作沒聽清楚。
+// 新模型失敗時，2/26 前退回 whisper-1。
+const STT_MODEL_ = 'gpt-transcribe';
+const STT_OLD_END_ = new Date('2027-02-26T00:00:00+08:00');
+const STT_PROMPT_ = '以下是繁體中文（台灣）的語音。常用指令：試算、軍師、智囊軍師、今天行程、今天有什麼行程、行程、查看持倉、持倉、查詢案例、我的待辦、我的筆記、本機找、上網找、案例分類、對話頁、選單、說明、打開LINE、導航到、打電話給、幫我記。';
 function transcribe_(blob, filename) {
   usageAdd_('語音轉文字', 'OpenAI次數', 1);
+  let model = prop_('VOICE_MODEL') || STT_MODEL_;
+  if (model === 'whisper-1') model = STT_MODEL_;   // 舊設定也換成新模型（whisper-1 只當備援）
+  if (model !== 'whisper-1') {
+    try { return transcribeNew_(blob, filename, model); }
+    catch (e) {
+      console.error('gpt-transcribe 失敗：' + e.message);
+      if (new Date() >= STT_OLD_END_) throw e;
+    }
+  }
+  return transcribeWhisper_(blob, filename);
+}
+function transcribeNew_(blob, filename, model) {
   const res = netFetch_('https://api.openai.com/v1/audio/transcriptions', {
     method: 'post', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
-    payload: { file: blob.setName(filename), model: prop_('VOICE_MODEL') || 'whisper-1', language: 'zh', response_format: 'verbose_json', prompt: '以下是繁體中文（台灣）的語音。常用指令：試算、軍師、智囊軍師、今天行程、今天有什麼行程、行程、查看持倉、持倉、查詢案例、我的待辦、我的筆記、本機找、上網找、案例分類、對話頁、選單、說明、打開LINE、導航到、打電話給、幫我記。' },
+    payload: { file: blob.copyBlob().setName(filename), model: model, 'languages[]': 'zh', response_format: 'json', prompt: STT_PROMPT_ },
+  });
+  if (res.getResponseCode() !== 200) throw new Error('語音辨識失敗（' + res.getResponseCode() + '）' + res.getContentText().slice(0, 160));
+  const j = JSON.parse(res.getContentText());
+  if (Array.isArray(j.languages) && !j.languages.length) return '';   // 聽不出有人說話
+  const text = voiceText_(j.text);
+  if (text.length < 2 || VOICE_GHOST_.test(text)) return '';
+  return text;
+}
+function transcribeWhisper_(blob, filename) {
+  const res = netFetch_('https://api.openai.com/v1/audio/transcriptions', {
+    method: 'post', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
+    payload: { file: blob.setName(filename), model: 'whisper-1', language: 'zh', response_format: 'verbose_json', prompt: STT_PROMPT_ },
   });
   if (res.getResponseCode() !== 200) throw new Error('語音辨識失敗（' + res.getResponseCode() + '）');
   const j = JSON.parse(res.getContentText());
@@ -5009,13 +5092,19 @@ function voiceSwitch_(w) {
 }
 
 // 把回覆變成講話的稿子：去掉表情符號、符號和網址，太長只念前面
-function speechText_(ans) {
+const SPEECH_MAX_ = 150;   // Telegram 語音只念這麼多字
+function speechText_(ans, max) {
   let t = String(ans && typeof ans === 'object' ? ans.text : ans || '');
   t = t.replace(/\n?要刪掉哪一筆[^\n]*/g, '').replace(/https?:\/\/\S+/g, '')
     .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '')
     .replace(/[*_#`>｜|【】「」]/g, ' ').replace(/[─—=]{2,}/g, ' ').replace(/^[・\-•]\s*/gm, '')
     .replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
-  if (t.length > 600) t = t.slice(0, 600).replace(/[^。！？\n]*$/, '') + '\n其他的請看文字。';
+  // 2026-12-23 使用者選「只念重點」：Telegram 語音回很慢，改成只念前面約 150 字，其餘看文字（捷徑、對話頁照舊 600 字）
+  max = max || 600;
+  if (t.length > max) {
+    const cut = t.slice(0, max), end = cut.replace(/[^。！？!?\n]*$/, '');
+    t = (end.length >= max / 2 ? end : cut) + '\n其他的請看文字。';
+  }
   return t;
 }
 
@@ -5120,19 +5209,38 @@ function ttsSpeech_(text, format) {
 // LINE 的語音訊息要一個公開網址：存到雲端硬碟「小乖語音回覆」資料夾、設「知道連結的人都能看」
 // （使用者 2026-10-14 打字同意「同意 LINE 語音回覆用公開連結」）；超過 2 天的舊檔自動丟垃圾桶
 const VOICE_FOLDER = '小乖語音回覆';
+// 2026-12-23 使用者：「line 也要回語音」。LINE 播不了雲端硬碟的網址，改經過 Cloudflare 中繼站轉（meta-relay/worker.js 的 /audio/）。
+// 中繼站網址用 VOICE_RELAY，沒設就借用 TikTok 圖卡的 TK_IMG；都沒設就不送語音（只回文字）
+function voiceRelay_() { return prop_('VOICE_RELAY') || prop_('TK_IMG') || ''; }
 function lineVoice_(ans) {
-  const t = speechText_(ans);
+  if (!voiceRelay_()) return [];
+  const t = speechText_(ans, SPEECH_MAX_);   // 跟 Telegram 一樣只念重點，回得比較快
   if (!t) return [];
   try {
     const it = DriveApp.getFoldersByName(VOICE_FOLDER);
     const folder = it.hasNext() ? it.next() : DriveApp.createFolder(VOICE_FOLDER);
     cleanVoice_(folder);
-    const file = folder.createFile(tts_(t, 'mp3').setName('小乖語音_' + Date.now() + '.mp3'));
+    const blob = tts_(t, 'mp3').setName('小乖語音_' + Date.now() + '.mp3');
+    const file = folder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    // 2026-12-22：長度照實際音檔算（mp3 約 64kbps＝每秒 8000 位元組），不再用字數估
-    const ms = Math.min(600000, Math.max(1000, Math.round(file.getSize() / 8)));
-    return [{ type: 'audio', originalContentUrl: 'https://drive.usercontent.google.com/download?id=' + file.getId() + '&export=download', duration: ms }];
+    const ms = Math.min(600000, Math.max(1000, mp3Ms_(blob.getBytes())));
+    return [{ type: 'audio', originalContentUrl: voiceRelay_() + '/audio/' + file.getId() + '.mp3', duration: ms }];
   } catch (e) { console.error('LINE 語音回覆失敗：' + e.message); return []; }
+}
+
+// mp3 長度（毫秒）：把每一格的時間加起來（OpenAI、微軟曉臻的位元率不同，檔頭那格也常跟聲音不同，不能用一個數字換算）；讀不到就當 64kbps
+function mp3Ms_(b) {
+  const V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  let ms = 0, i = 0;
+  while (i < b.length - 3) {
+    const v = (b[i + 1] >> 3) & 3, k = ((v === 3 ? V1 : V2)[(b[i + 2] >> 4) & 15] || 0) * 1000;
+    const hz = [44100, 48000, 32000][(b[i + 2] >> 2) & 3] / (v === 3 ? 1 : v === 2 ? 2 : 4);
+    if ((b[i] & 0xff) !== 0xff || (b[i + 1] & 0xe6) !== 0xe2 || v === 1 || !k || !hz) { i++; continue; }   // 不是影格開頭（Layer III）
+    const n = v === 3 ? 1152 : 576;
+    ms += n / hz * 1000;
+    i += Math.floor(n / 8 * k / hz) + ((b[i + 2] >> 1) & 1);
+  }
+  return Math.round(ms || b.length / 8);
 }
 
 function cleanVoice_(folder) {
@@ -5148,7 +5256,7 @@ function cleanVoice_(folder) {
 // 2026-12-22：改用 gpt-audio-1.5 後 Telegram 有文字沒語音。改成出 mp3（Telegram 語音收 mp3），
 // 新語音送不出去就退回舊語音（1/6 前），兩種都失敗時傳一行原因，不再默默沒聲音
 function speakTg_(chatId, ans) {
-  const t = speechText_(ans);
+  const t = speechText_(ans, SPEECH_MAX_);
   if (!t) return;
   const send = blob => UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM_BOT_TOKEN') + '/sendVoice', {
     method: 'post', muteHttpExceptions: true, payload: { chat_id: String(chatId), voice: blob },
@@ -5682,10 +5790,6 @@ function replyOrPush_(uid, replyToken, msg, extra, menu) {
   }
   return code;
 }
-// 語音回覆另外用推播送（使用者 2026-12-22 選的做法；每則語音用 1 則推播額度，失敗就算了，文字已經送出）
-// 2026-12-22 測試結果：LINE 播不了雲端硬碟上的音檔（三種網址都卡住，同一個檔放 GitHub 就能播）。
-// 使用者選「LINE 只回文字」：LINE 不再送語音（也不用推播額度），語音只在 Telegram
-function lineVoiceLater_(uid, ans) { return; }
 // LINE 快速回覆的按鈕列（已經過 quick_）轉成 items，最多 13 個
 function lineItems_(rows) {
   return capMenu_([].concat.apply([], rows || []), 13).map(lineQuick_);
@@ -5764,13 +5868,14 @@ function lineFallbackText_(payload) {
 /* ============ 提醒（時間驅動觸發條件，每 5 分鐘） ============ */
 function checkReminders_body() {
   // 2026-12-22 節流：日曆補同步每 15 分鐘、IG 更新每 30 分鐘；提醒本身（下面）仍每 5 分鐘檢查
-  try { if (throttleDue_('gcal', 15 * 60000)) withLock_(() => gcalSync_(readAll_())); } catch (e) { console.error(e); }
+  try { if (throttleDue_('gcal', 15 * 60000)) schedPart_('checkReminders', '日曆同步', () => withLock_(() => gcalSync_(readAll_()))); } catch (e) { console.error(e); }
   try { kitWatch_(); } catch (e) { console.error(e); }
   try { if (throttleDue_('igRefresh', 30 * 60000)) igRefresh_(); } catch (e) { console.error(e); }
   const owner = prop_('OWNER_USER_ID'), tgOwner = prop_('TG_OWNER_CHAT_ID');
   if ((!owner && !tgOwner) || !prop_('SHEET_ID')) return;
+  if (remNothingDue_()) return;   // 2026-12-23 省執行時間：上次看過、資料沒變、下一個提醒還沒到，就不用讀整份資料
   const due = withLock_(() => {
-    const d = readAll_();
+    const d = schedPart_('checkReminders', '讀資料', () => readAll_());
     const now = Date.now();
     const msgs = [], undo = [];
     const purged = purgePast_(d);   // 順便把過了日期的行程刪掉
@@ -5798,6 +5903,7 @@ function checkReminders_body() {
       r.u = now;
     });
     if (msgs.length || purged || hourAdded) writeAll_(d);
+    remNextSet_(d);
     return { msgs: msgs, undo: undo, title: (d.profile && d.profile.title) || '小乖' };
   });
   if (!due.msgs.length) return;
@@ -5816,6 +5922,18 @@ function checkReminders_body() {
     });
     writeAll_(d, true);
   });
+}
+
+// 下一個提醒的時間（REM_NEXT）：只有 checkReminders 完整讀過才會記；任何寫入（writeAll_）都會先清掉。
+// 每 15 分鐘仍完整讀一次，直接在試算表改的資料也看得到。
+function remNextClear_() { PropertiesService.getScriptProperties().deleteProperty('REM_NEXT'); }
+function remNextSet_(d) {
+  const ts = d.reminders.filter(r => !r.fired).map(r => parseAt_(r.at)).filter(Boolean);
+  setProp_('REM_NEXT', JSON.stringify({ at: Date.now(), next: ts.length ? Math.min.apply(null, ts) : 0 }));
+}
+function remNothingDue_() {
+  let m = null; try { m = JSON.parse(prop_('REM_NEXT') || 'null'); } catch (e) { m = null; }
+  return !!m && Date.now() - m.at < 14 * 60000 && (!m.next || m.next > Date.now());
 }
 
 // 過了日期的行程自動刪除（連同它的提醒），記進刪除紀錄，網頁同步時才不會加回來
@@ -6905,7 +7023,8 @@ function aiReasoning_(m) { return /^gpt-(5|6)/.test(m); }
 
 // opt：{ maxTokens, temperature, effort }，長篇 JSON（名單包）用，避免被截斷
 // effort：推理程度 none／low／medium，預設 low（指令碼屬性 REASONING_EFFORT 可改）；越高越聰明但越慢
-function callOpenAI_(system, messages, asJson, modelOverride, opt) {
+// 組出一次 OpenAI 對話的請求（單獨送用 callOpenAI_，好幾份一起送用 UrlFetchApp.fetchAll）
+function aiChatReq_(system, messages, asJson, modelOverride, opt) {
   opt = opt || {};
   const model = aiModel_(modelOverride || prop_('MODEL'));
   const body = { model: model, messages: [{ role: 'system', content: system }].concat(messages) };
@@ -6917,11 +7036,16 @@ function callOpenAI_(system, messages, asJson, modelOverride, opt) {
     body.max_tokens = opt.maxTokens || (asJson ? 6000 : 2500);
     body.temperature = opt.temperature != null ? opt.temperature : (asJson ? 0 : 0.6);
   }
-  const res = netFetch_('https://api.openai.com/v1/chat/completions', {
+  return { url: 'https://api.openai.com/v1/chat/completions',
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop_('OPENAI_API_KEY') },
     payload: JSON.stringify(body),
-  });
+  };
+}
+function callOpenAI_(system, messages, asJson, modelOverride, opt) {
+  const req = aiChatReq_(system, messages, asJson, modelOverride, opt), url = req.url;
+  delete req.url;
+  const res = netFetch_(url, req);
   const code = res.getResponseCode();
   if (code === 401) throw new Error('OpenAI 金鑰無效');
   if (code !== 200) {   // 把 OpenAI 回的原因一起顯示（例如圖片網址格式不對），方便找問題
@@ -7021,6 +7145,8 @@ function applyActions_(d, acts) {
           done.push('☑️ 完成待辦：' + label);
         } else {
           d[c].splice(i, 1); d.deleted[id] = now;
+          // 行程刪了，它的提醒也要一起刪，不然時間到還會跳「1 小時後」
+          if (c === 'events') d.reminders = d.reminders.filter(r => { if (r.src === id) { d.deleted[r.id] = now; return false; } return true; });
           done.push('🗑️ 刪除' + names[c] + '：' + label);
         }
         return true;
@@ -7139,6 +7265,7 @@ function readAll_() {
 }
 
 function writeAll_(d, skipCal) {
+  remNextClear_();   // 資料有變：下一次提醒檢查一定完整讀一次
   const ss = ss_();
   COLS.forEach(c => {
     // 最新的在最上面（依建立時間，沒有就用更新時間）
@@ -7148,6 +7275,7 @@ function writeAll_(d, skipCal) {
   });
   replaceRows_(ss.getSheetByName(SHEETS.deleted), Object.keys(d.deleted || {}).map(id => [id, d.deleted[id]]).sort((x, y) => y[1] - x[1]), 2);
   replaceRows_(ss.getSheetByName(SHEETS.profile), [[JSON.stringify(d.profile || {})]], 1);
+  remNextClear_();   // 寫完再清一次，避免寫入途中剛好有人讀到舊資料
   if (!skipCal) gcalSync_(d);   // 批次貼上時不在這裡同步日曆（會拖慢回應），交給每 5 分鐘的提醒檢查補上
 }
 
@@ -7170,8 +7298,15 @@ function gcalSync_(d) {
     let cal = null, ops = 0, changed = false;
     const calendar = () => cal || (cal = CalendarApp.getDefaultCalendar());
     const drop = id => {
-      try { const ce = CalendarApp.getEventById(map[id][0]); if (ce) ce.deleteEvent(); } catch (e) { console.error('日曆刪除失敗：' + e.message); }
-      delete map[id]; changed = true; ops++;
+      changed = true; ops++;
+      try { const ce = CalendarApp.getEventById(map[id][0]); if (ce) ce.deleteEvent(); }
+      catch (e) {
+        console.error('日曆刪除失敗：' + e.message);
+        // 日曆一時連不上：先記著下次再刪（最多 5 次），不然舊行程會留在日曆變成兩筆；本來就不在日曆上的直接放掉
+        const n = (map[id][3] || 0) + 1;
+        if (n < 5 && !/not exist|already been deleted|不存在|已刪除|已遭刪除/i.test(String(e.message))) { map[id][3] = n; return; }
+      }
+      delete map[id];
     };
     Object.keys(map).forEach(id => {
       const e = live[id];
@@ -7930,6 +8065,13 @@ function igAsk_(t, raw) {
   const tkk = r.match(/^\s*設定\s*(?:TK|TikTok|抖音)\s*(?:金鑰|權杖|key)\s*(\S+)\s+(\S+)\s*$/i);
   if (tkk) return tkSetKey_(tkk[1], tkk[2]);
   if (/^(TK|TikTok)(設定|連結|登入|重新連結)$/i.test(k)) return tkLink_();
+  const vr = r.match(/^\s*設定\s*語音中繼站\s*(\S+)\s*$/);   // 2026-12-23：LINE 語音經過 Cloudflare 中繼站
+  if (vr) {
+    const m = String(vr[1]).match(/^https:\/\/[\w.-]+\.[a-z]{2,}(?=\/|$)/i);
+    if (!m) return '🔊 網址不對，要像 https://xxx.workers.dev 這樣。';
+    setProp_('VOICE_RELAY', m[0]);
+    return '🔊 LINE 語音中繼站設定好了（' + m[0] + '）。傳一則語音給小乖試試看。';
+  }
   const ti = r.match(/^\s*設定\s*(?:TK|TikTok|抖音)\s*圖卡\s*(\S+)\s*$/i);
   if (ti) return tkImgSet_(ti[1]);
   if (/^(TK|TikTok)圖卡(設定)?$/i.test(k)) return tkImgHelp_();
@@ -8032,16 +8174,19 @@ function igJob_body() {
     if (!job.caps) { job.caps = socCaps_(job); save(); }   // 2026-12-07：依平台改寫文案（只做一次，重試沿用）
   } catch (err) {
     console.error('發文準備失敗：' + err.message);
-    setProp_('IG_JOB', '');
-    igCleanup_(job);
-    if (job.auto) { try { ytIgKickLocked_(); } catch (e) { console.error('IG 接續派送失敗：' + e); } }
-    return igTell_(job, '📤 這次沒發出去：' + String(err.message).slice(0, 300) + '\n\n可以再按一次「' + IG_BTN + '」試試。');
+    if (!job.auto) {
+      setProp_('IG_JOB', '');
+      igCleanup_(job);
+      return igTell_(job, '📤 這次沒發出去：' + String(err.message).slice(0, 300) + '\n\n可以再按一次「' + IG_BTN + '」試試。');
+    }
+    // 自動發文：記成這次失敗，跟發文失敗走同一條路（自動再排 2 次、寫進紀錄），不然這一集就漏發了
+    job.targets.forEach(t => { job.res[t] = { err: '準備影片失敗：' + noTok_(String(err.message)).slice(0, 180) }; });
   }
   for (const t of job.targets) {
     const r = job.res[t] = job.res[t] || {};
     if (r.link !== undefined || r.err) continue;
     try {
-      if (t === 'fb') { r.link = fbPost_(job); save(); continue; }
+      if (t === 'fb') { r.link = fbPost_(job); if (job.fbPending) r.pending = true; save(); continue; }
       if (t === 'tk') {   // 2026-12-19：TikTok 改交小莫存草稿
         const v = job.media.filter(x => x.t === 'video')[0];
         if (!v) { r.err = 'TikTok 需要影片，這次沒有影片'; save(); continue; }
@@ -8066,7 +8211,7 @@ function igJob_body() {
         return igSchedule_(60 * 1000);
       }
       if (st !== 'FINISHED') throw new Error(st);
-      r.link = t === 'ig' ? igPublish_(r.c) : thPublish_(r.c, job.caps && job.caps.thr);
+      r.link = t === 'ig' ? igPublish_(r.c) : thPublish_(r.c, job.media[0].t === 'video' ? '' : (job.caps && job.caps.thr));   // 2026-12-27 使用者選「不要留言（只發影片）」：影片同步到 Threads 不再接第二則
       save();
     } catch (err) {
       console.error(t + ' 發文失敗：' + err.message);
@@ -8081,9 +8226,9 @@ function igJob_body() {
   const retry = job.auto && bad.length && (job.n || 0) < 2;
   if (retry) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次，2 分鐘後）
   if (job.auto) { try { ytIgKickLocked_(); } catch (e) { console.error('IG 接續派送失敗：' + e); } }   // 2026-12-21：發完立刻派下一則
-  if (job.auto) job.targets.forEach(t => { try { socSheetLog_(t, job.name, job.n, job.res[t].err ? '失敗：' + job.res[t].err + (retry ? '（會自動再試）' : '') : '成功' + (job.aiNote ? '（AI 標示參數被拒，改不帶）' : '')); } catch (e) { console.error(e); } });
+  if (job.auto) job.targets.forEach(t => { try { const rr = job.res[t] || {}; const lk = /^https?:/.test(String(rr.link || '')) ? ' ' + rr.link : ''; socSheetLog_(t, job.name, job.n, rr.err ? '失敗：' + rr.err + (retry ? '（會自動再試）' : '') : (t === 'fb' && rr.pending ? '已送出，粉專待確認' + lk : '成功' + lk) + (job.aiNote ? '（AI 標示參數被拒，改不帶）' : '')); } catch (e) { console.error(e); } });
   if (job.auto) {   // 2026-12-11：自動同步的結果改在 13:00／22:00 圖卡回報；只有重試完還失敗才馬上通知
-    const info = { ig: 'Reels 已發佈', th: '主串＋第一則回覆', fb: '影片已發佈' };
+    const info = { ig: 'Reels 已發佈', th: '影片已發佈', fb: '影片已發佈' };
     ok.forEach(t => { try { socLog_(t, job.name, 'ok', info[t] || '已發佈'); } catch (e) { console.error(e); } });
     if (!retry) bad.forEach(t => { try { socLog_(t, job.name, 'fail', String(job.res[t].err || '').slice(0, 24)); } catch (e) { console.error(e); } });
     if (!bad.length || retry) return;
@@ -8430,7 +8575,18 @@ function fbPost_(job) {
   const pg = prop_('FB_PAGE'), cap = socAiAdd_(job, socCap_(job, 'fb'), 63206), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
   if (md[0].t === 'video') {
+    // 2027-01-01 解心結第1集：送出前先查粉專，已出現就不重發；送出後記 video_id 與 status 各階段
+    const jx = String(cap).indexOf('她把便當準備好，等他打開看看') === 0;
+    if (jx) {
+      let seenNow = false; try { seenNow = fbSeePageVideo_(pg, cap, 1); } catch (e) { console.error('預查失敗：' + e); }
+      if (seenNow) { socSheetLog_('fb', job.name || '', 0, '粉專已有這支（重發前查到），跳過不重發'); return 'https://www.facebook.com/'; }
+    }
     const r = fbPostVideo_(pg, cap, md[0].id, !!job.auto);
+    if (jx) {
+      const vid = r && r.reel ? r.id : r;
+      let info = ''; try { info = JSON.stringify(metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', String(vid), { fields: 'id,status,published,permalink_url' }, prop_('FB_TOKEN'))).slice(0, 400); } catch (e) { info = '查狀態失敗：' + String(e.message || e).slice(0, 120); }
+      socSheetLog_('fb', job.name || '', 0, 'Ep01 影片 id=' + vid + ' 狀態=' + info);
+    }
     // 2026-12-21 彥彬指示：以粉專實際看到的貼文為準，不只看 Meta 的接受紀錄。送出後到粉專列表查得到才算成功。
     // Meta 已接受（送出成功）但列表還查不到：記成「待確認」，之後只重查（fbRecheckPending_），不重發，避免重複發文。
     let seen = false; try { seen = fbSeePageVideo_(pg, cap, 3); } catch (e) { console.error('粉專列表查詢失敗：' + e); }
@@ -8438,6 +8594,7 @@ function fbPost_(job) {
       let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
       pend.push({ cap: String(cap).slice(0, 300), name: job.name || '', at: Date.now() });
       setProp_('FB_PENDING', JSON.stringify(pend.slice(-20)));
+      job.fbPending = true;   // 2027-01-01：記下待確認，結果紀錄不可寫成「成功」
       socSheetLog_('fb', job.name || '', 0, '已送出，粉專待確認（不重發，稍後重查）');
     }
     fbFirstComment_(r && r.reel ? r.id : r, job.fbc);
@@ -8478,8 +8635,34 @@ function fbRecheckPending_() {
     if (Date.now() - (p.at || 0) > 3 * 86400000) { console.error('FB 待確認放棄（超過三天仍查不到）：' + (p.name || p.cap || '')); return; }
     let seen = false; try { seen = fbSeePageVideo_(pg, p.cap, 1); } catch (e) { seen = false; }
     if (!seen) keep.push(p);
+    try { socSheetLog_('fb', p.name || '', 0, seen ? '待確認重查：粉專找到（已確認發布）' : '待確認重查：粉專仍查不到，未重發'); } catch (e) { console.error(e); }
   });
   setProp_('FB_PENDING', JSON.stringify(keep));
+}
+// 2027-01-01 唯讀診斷：列出今天粉專的影片與貼文（狀態、是否發布、網址），只讀不發，結果寫進社群發佈紀錄。
+function fbDiagOnce_() {
+  if (prop_('FB_DIAG_JX01') === 'fbdiag-2027-01-01-v1') return;
+  setProp_('FB_DIAG_JX01', 'fbdiag-2027-01-01-v1');
+  const pg = prop_('FB_PAGE'), tok = prop_('FB_TOKEN'), host = 'https://graph.facebook.com/' + IG_VER + '/';
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  const out = [];
+  ['videos', 'video_reels'].forEach(edge => {
+    try {
+      const j = metaCall_(host, 'get', pg + '/' + edge, { fields: 'id,description,published,created_time,permalink_url,status', limit: '10' }, tok);
+      if (j.error) { out.push(edge + ' 錯誤：' + String(j.error.message).slice(0, 80)); return; }
+      (j.data || []).filter(v => String(v.created_time || '').indexOf('2027-01') === 0 || String(v.description || '').indexOf('解心結') >= 0 || String(v.description || '').indexOf('她把便當') >= 0).forEach(v => {
+        const st = v.status ? JSON.stringify(v.status).slice(0, 160) : '';
+        out.push(edge + ' ' + v.id + ' 發布=' + v.published + ' 時間=' + v.created_time + ' 網址=' + (v.permalink_url || '') + ' 狀態=' + st + ' 說明=' + String(v.description || '').slice(0, 14));
+      });
+      if (!(j.data || []).length) out.push(edge + ' 列表為空');
+    } catch (e) { out.push(edge + ' 例外：' + String(e.message || e).slice(0, 120)); }
+  });
+  try {
+    const f = metaCall_(host, 'get', pg + '/feed', { fields: 'id,message,created_time,permalink_url', limit: '8' }, tok);
+    if (f.error) out.push('feed 錯誤：' + String(f.error.message).slice(0, 80));
+    (f.data || []).forEach(x => out.push('feed ' + x.id + ' 時間=' + x.created_time + ' 網址=' + (x.permalink_url || '') + ' 內容=' + String(x.message || '').slice(0, 14)));
+  } catch (e) { out.push('feed 例外：' + String(e.message || e).slice(0, 120)); }
+  socSheetLog_('fb', '解心結 Ep01 唯讀診斷（' + today + '）', 0, out.length ? out.join(' ｜ ').slice(0, 1500) : '粉專沒有任何影片或貼文');
 }
 function fbFindPageVideo_(pg, marker, host, tok) {
   for (const edge of ['videos', 'video_reels']) {
@@ -8530,6 +8713,7 @@ function leadDm_(kw) {
     + '\n2️⃣ 在 LINE 傳「' + kw + '」給我，馬上給你';
 }
 function leadTell_(text) {
+  if (nightHold_(text)) return;   // 深夜先留著，早上合併成一則
   const tg = prop_('TG_OWNER_CHAT_ID'), owner = prop_('OWNER_USER_ID');
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) tgSend_(tg, text);
   else if (owner) push_(owner, text);
@@ -8862,4 +9046,4 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '6884854'; }
+function gasStampCode_() { return '600062f'; }

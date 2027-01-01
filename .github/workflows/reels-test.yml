@@ -75,3 +75,44 @@ jobs:
         run: |
           python3 reels/reels.py --input /tmp/v2.mp4,/tmp/a.jpg,/tmp/b.jpg,/tmp/c.jpg --transcript reels/selftest_silent.json --kind silent --note "環繞 第1到4秒" --out /tmp/orb.mp4 --selftest
           python3 reels/reels.py --input /tmp/in.mp4,/tmp/a.jpg,/tmp/b.jpg --transcript reels/selftest.json --mode long --note "標題牆 第2到5秒" --out /tmp/wall.mp4 --selftest
+
+  breeze:
+    # 台灣國語聽寫（Breeze-ASR-25）：用微軟台灣聲音念一段話，確認聽得出來、每句有時間點，並記下速度
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: reels
+      - name: 台灣國語聽寫模型（存起來下次不用再下載）
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: breeze-model-int8
+      - name: 安裝
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          python3 -m pip install -q --break-system-packages edge-tts==7.3.1 faster-whisper huggingface_hub
+      - name: 念一段約兩分鐘的口播
+        run: |
+          T="大家好，今天跟大家分享三個照顧身體的小習慣。第一個是每天早上起床先喝一杯溫開水，讓身體慢慢醒過來。第二個是吃飯的時候放慢速度，每一口多咀嚼幾下，腸胃會比較輕鬆。第三個是晚上十一點前上床睡覺，讓身體有時間修復。很多朋友問我，這些事情聽起來很簡單，為什麼做不到？其實不是做不到，是沒有人陪你一起做。所以我們團隊每天都會互相提醒，一起打卡，一個月下來，大家的精神都變好了。如果你也想試試看，歡迎留言跟我說，我們一起加油。"
+          python3 -m edge_tts --voice zh-TW-HsiaoChenNeural --text "$T$T" --write-media /tmp/vo.mp3
+          ffmpeg -y -loglevel error -i /tmp/vo.mp3 -ac 1 -ar 16000 -b:a 48k /tmp/audio.mp3
+          ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/audio.mp3
+      - name: 聽寫並檢查時間點
+        working-directory: reels
+        run: |
+          python3 - <<'PY'
+          import reels
+          segs = reels.transcribe_breeze('/tmp/audio.mp3')
+          for s in segs:
+              print('%6.2f → %6.2f  %s' % (s['start'], s['end'], s['text']))
+          assert len(segs) >= 6, len(segs)
+          assert all(s['end'] > s['start'] for s in segs)
+          assert max(len(s['text']) for s in segs) <= 30, '句子太長'
+          assert all(a['start'] <= b['start'] for a, b in zip(segs, segs[1:]))
+          text = ''.join(s['text'] for s in segs)
+          for w in ['溫開水', '咀嚼', '睡覺', '團隊']:
+              assert w in text, w
+          PY

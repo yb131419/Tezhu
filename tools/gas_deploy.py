@@ -99,15 +99,19 @@ def main():
         raise SystemExit('取消部署：下列名稱在多個檔案重複宣告，請先到編輯器刪掉多餘的檔案（例如舊的副本）：' + '；'.join(f'{k}（{"、".join(v)}）' for k, v in dups.items()))
 
     # 2026-12-19：版本數上限是 200，滿了就建立不了新版本（PR 部署會卡住）。先檢查：接近上限就警告，滿了就停在這裡說清楚。
+    # 2027-01-01：版本滿 200 時不再中止。程式碼照樣推送（時間觸發直接跑最新版），只略過建立版本與切換網頁部署，
+    # 並以警告寫明「程式碼已更新、網頁端未更新」，等清掉舊版本後再部署一次即可讓網頁端更新。
+    full = False
     try:
         nver = count_versions(base, tok)
-        if nver >= 200: raise SystemExit('取消部署：Apps Script 版本已滿 200 個，請到編輯器「專案歷程」刪除舊版本（保留最近 20 版即可），刪完再重新部署。')
         if nver >= 180: print(f'::warning::Apps Script 版本已有 {nver} 個（上限 200），請盡快到「專案歷程」清理舊版本。')
-    except SystemExit:
-        raise
+        full = nver >= 200
     except Exception as e:
         print('版本數檢查略過：', e)
     http('PUT', base + '/content', tok, {'files': files})                       # ① 更新程式檔
+    if full:
+        print('::warning::程式碼已更新、網頁端未更新：Apps Script 版本已滿 200 個，本次沒有建立新版本，網頁部署維持舊版。請到編輯器「專案歷程」刪除舊版本（保留最近 20 版），再重新執行部署。')
+        return
     ver = http('POST', base + '/versions', tok, {'description': 'auto ' + os.environ.get('GITHUB_SHA', '')[:7]})   # ② 新版本
     cfg = http('GET', base + '/deployments/' + did, tok).get('deploymentConfig', {})
     http('PUT', base + '/deployments/' + did, tok, {'deploymentConfig': {   # ③ 切換網頁部署（網址不變）
