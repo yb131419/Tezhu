@@ -68,7 +68,7 @@ const fmtTw = (d, tz, f) => { const s = new Date(d.getTime() + 8 * 3600000).toIS
 const slotAt = (now, hour, slots, ref) => {
   const ms = Date.parse(now + '+08:00');
   const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } };
-  return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', 'const YT_ALT_CATS_ = { \'神對話\': 1, \'解心結\': 1 };', trial, fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytDayOwner_'), fn(yt, 'ytNextSlot_')],
+  return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', 'const YT_ALT_CATS_ = { \'神對話\': 1, \'解心結\': 1 };', trial, fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotHour_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytDayOwner_'), fn(yt, 'ytNextSlot_')],
     { Date: FakeDate, Utilities: { formatDate: fmtTw }, ytScheduledSlots_: () => slots || [], prop_: () => '' }, 'ytNextSlot_')(hour, null, ref ? Date.parse(ref + '+08:00') : ms);
 };
 const on = (day, hour) => ({ day: day, hour: hour });
@@ -80,24 +80,24 @@ assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 21)]), '2
 assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 12)]), '2026-12-28T18:00:00+08:00', '真誠同行不佔晚上時段');
 assert.strictEqual(slotAt('2027-01-10T19:00:00', 21), '2027-01-11T21:00:00+08:00', '1/11 回到 21:00');
 assert.strictEqual(slotAt('2026-12-28T10:00:00', 12), '2026-12-28T12:00:00+08:00');
-/* 6. 解心結與神對話隔天輪流：解心結那天 17:00 前沒有影片不改給與神對話，17:00 後沒有解心結影片才改 */
+/* 6. 解心結與神對話隔天輪流：解心結那天 20:00 前沒有影片不改給與神對話，20:00 後沒有解心結影片才改（補位排 21:00） */
 {
   const JX = { start: '2027-01-02' };
   const wait = { v: false };
   const mk = (now) => {
     const ms = Date.parse(now + '+08:00');
     const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } };
-    return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', 'const YT_JX_CUTOFF_HOUR_ = 17;', 'const YT_ALT_CATS_ = { \'神對話\': 1, \'解心結\': 1 };', trial,
-      fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytDayOwner_'), fn(yt, 'ytJxDayOpen_'), fn(yt, 'ytNextSlot_')],
+    return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', 'const YT_JX_CUTOFF_HOUR_ = 20;', 'const YT_ALT_CATS_ = { \'神對話\': 1, \'解心結\': 1 };', trial,
+      fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotHour_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytDayOwner_'), fn(yt, 'ytJxDayOpen_'), fn(yt, 'ytNextSlot_')],
       { Date: FakeDate, Utilities: { formatDate: fmtTw }, ytScheduledSlots_: () => [], prop_: k => (k === 'JX_START' ? JX.start : ''),
         ytJxWaiting_: () => wait.v, ytFolder_: () => null }, 'ytNextSlot_');
   };
   const pick = (now, hour, cat, waiting) => { wait.v = !!waiting; return mk(now)(hour, null, undefined, cat); };
   // 1/2 是解心結的日子，1/3 是與神對話的日子
-  assert.strictEqual(pick('2027-01-02T10:00:00', 21, '神對話', false), '2027-01-03T18:00:00+08:00', '解心結那天 17:00 前不改給與神對話');
-  assert.strictEqual(pick('2027-01-02T17:30:00', 21, '神對話', false), '2027-01-02T18:00:00+08:00', '17:00 後沒有解心結影片，與神對話補上');
-  assert.strictEqual(pick('2027-01-02T17:30:00', 21, '神對話', true), '2027-01-03T18:00:00+08:00', '17:00 後解心結有影片，就留給解心結');
-  assert.strictEqual(pick('2027-01-02T10:00:00', 20, '解心結', false), '2027-01-02T20:00:00+08:00', '解心結自己的日子照排');
-  assert.strictEqual(pick('2027-01-03T10:00:00', 20, '解心結', false), '2027-01-04T20:00:00+08:00', '解心結不排與神對話的日子');
+  assert.strictEqual(pick('2027-01-02T10:00:00', 21, '神對話', false), '2027-01-03T18:00:00+08:00', '解心結那天 20:00 前不改給與神對話');
+  assert.strictEqual(pick('2027-01-02T20:30:00', 21, '神對話', false), '2027-01-02T21:00:00+08:00', '20:00 後沒有解心結影片，與神對話補上，排 21:00');
+  assert.strictEqual(pick('2027-01-02T20:30:00', 21, '神對話', true), '2027-01-03T18:00:00+08:00', '20:00 後解心結有影片，就留給解心結');
+  assert.strictEqual(pick('2027-01-02T10:00:00', 21, '解心結', false), '2027-01-02T21:00:00+08:00', '解心結 21:00，試行期間不變成 18:00');
+  assert.strictEqual(pick('2027-01-03T10:00:00', 21, '解心結', false), '2027-01-04T21:00:00+08:00', '解心結不排與神對話的日子');
 }
 console.log('發文、刪行程、日曆、公開時段流程測試通過');

@@ -179,7 +179,7 @@ function scGap_() {
   // 2026-12-29：神對話與解心結隔天輪流，不是自己的那天不算缺片（解心結只在它輪到的那天才檢查）
   // 2026-12-31：解心結那天雲端有解心結影片才查解心結；沒有的話，那天照規則改由與神對話補（17:00 後）
   const own = ytDayOwner_(day), jxDay = own === '解心結' && ytJxWaiting_();
-  const gaps = [['真誠同行', '真誠同行'], ['神對話', '與神對話'], ['解心結', '解心結']].map(x => ({ cat: x[0], show: x[1], hour: ytHourOn_(YT_UP_CATS_[x[0]].hour, day), base: YT_UP_CATS_[x[0]].hour, s: stock[x[0]] || { wait: 0, ep: 0 } }))
+  const gaps = [['真誠同行', '真誠同行'], ['神對話', '與神對話'], ['解心結', '解心結']].map(x => ({ cat: x[0], show: x[1], hour: ytSlotHour_(x[0], YT_UP_CATS_[x[0]].hour, day), base: YT_UP_CATS_[x[0]].hour, s: stock[x[0]] || { wait: 0, ep: 0 } }))
     .filter(x => x.cat === '解心結' ? jxDay : !(own === '解心結' && jxDay && x.cat === '神對話'))
     .filter(x => !ytSlotTaken_(slots, x.base, day, x.cat));
   if (!gaps.length) return '明天的影片都排好了';
