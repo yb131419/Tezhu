@@ -1,7 +1,7 @@
 """《解心結》連貫短劇：shen/jiexinjie/第NN集.txt ＋ 固定設定.txt（人物）＋ 場景定裝板.txt（場景）→ 劇本頁用的內文。
 由 tools/build_shen_from_repo.py 匯入；單獨執行 python3 tools/build_jiexinjie.py 只做檢查。
 和與神對話分開：不進 shen/9x16，所以每日更新、自動上傳、集數計算都不會讀到。"""
-import glob, os, re, sys
+import glob, json, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SRC = os.path.join(ROOT, 'shen', 'jiexinjie')
@@ -270,7 +270,22 @@ def plans(strict=False):
     bad += check(eps)
     if strict and bad:
         sys.exit('\n'.join(bad))
-    return {'JX%02d' % d['n']: {'title': ytitle(d), 'desc': ydesc(d), 'tags': re.findall(r'#(\S+)', d['標籤'])} for d in eps}
+    out = {'JX%02d' % d['n']: {'title': ytitle(d), 'desc': ydesc(d), 'tags': re.findall(r'#(\S+)', d['標籤'])} for d in eps}
+    # 社群文案.json：彥彬確認過的各平台文案（JX01 起），覆蓋說明，並加上 ig／fb／th／tk／xhs
+    ov_path = os.path.join(SRC, '社群文案.json')
+    if os.path.exists(ov_path):
+        with open(ov_path, encoding='utf-8') as f:
+            ov = json.load(f)
+        for k, v in ov.items():
+            if k not in out:
+                bad.append('社群文案.json 有 %s，但沒有這一集' % k)
+                continue
+            for field in ('desc', 'ig', 'fb', 'th', 'tk', 'xhs'):
+                if v.get(field):
+                    out[k][field] = v[field]
+    if strict and bad:
+        sys.exit('\n'.join(bad))
+    return out
 
 
 if __name__ == '__main__':
