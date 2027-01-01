@@ -1269,14 +1269,14 @@ def full_script(ep, title, segs):
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     import social_posts as _sp
-    _ig, _fb, _th, _thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), STORY[ep][2], STORY[ep][3], STORY[ep][4], "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    _ig, _fb, _th, _thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), STORY[ep][2], STORY[ep][3], STORY[ep][4], PIN.get(ep, "") if int(ep[2:]) >= 9 else "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
     L.append(("h2", "六、各平台貼文"))
     L.append(("p", "Instagram"));  L.append(("code", _ig))
     L.append(("p", "Facebook"));   L.append(("code", _fb))
     L.append(("p", "Threads（主串）"));  L.append(("code", _th))
     L.append(("p", "Threads（第一則回覆）")); L.append(("code", _thr))
     L.append(("p", "TikTok")); L.append(("code", _tk))
-    L.append(("p", "小紅書")); L.append(("code", _sp.xhs_copy(STORY[ep][2], STORY[ep][3], STORY[ep][4], TAGS.split(), invite=int(ep[2:]) <= 8)))
+    L.append(("p", "小紅書")); L.append(("code", _sp.xhs_for('真誠同行', int(ep[2:]), STORY[ep][2], STORY[ep][3], STORY[ep][4], TAGS.split(), PIN.get(ep, ""))))
     # 2026-12-06 使用者回報貼到備忘錄「字變很大、又無法縮小」：照 PR #573 的結論，
     # 純文字段落之間留空行；格式文字的標題用一般大小的粗體（不用 h1–h3，備忘錄會放大字），
     # 提示詞是灰色區塊；要收合時在備忘錄手動設「子標題」。
@@ -1382,14 +1382,14 @@ def ep_page(ep, title, segs):
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     import social_posts as _sp
-    _ig, _fb, _th, _thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    _ig, _fb, _th, _thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), hook, theme, bullets, PIN.get(ep, "") if int(ep[2:]) >= 9 else "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
     def _pb(label, key, text):
         return (f'<div class="line"><b>{label}</b></div><pre class="prompt">{esc(text)}</pre>'
                 f'<div class="bar"><button type="button" class="cp pcp" data-text="{html.escape(text, quote=True)}">複製{label}</button></div>')
     parts.append('<div class="sec">六、各平台貼文</div><div class="card">'
                  + _pb('Instagram', 'ig', _ig) + _pb('Facebook', 'fb', _fb) + _pb('Threads（主串）', 'th', _th)
                  + _pb('Threads（第一則回覆）', 'thr', _thr) + _pb('TikTok', 'tk', _tk)
-                 + _pb('小紅書', 'xhs', _sp.xhs_copy(hook, theme, bullets, TAGS.split(), invite=int(ep[2:]) <= 8)) + '</div>')
+                 + _pb('小紅書', 'xhs', _sp.xhs_for('真誠同行', int(ep[2:]), hook, theme, bullets, TAGS.split(), PIN.get(ep, ""))) + '</div>')
     parts.append('<div class="note">本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。</div></div>')
     parts.append(COPY_JS)
     parts.append(PCP_JS)
@@ -1707,12 +1707,12 @@ print("setting ok")
 # recruit/plans.json：YT 自動上傳讀這份（標題、說明、標記），由上面的劇本資料產生，跟頁面永遠一致
 def plans_entry(ep):
     main_title, story, hook, theme, bullets = STORY[ep]
-    desc = "\n".join(["關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。", hook,
-                      f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
+    head_lines = ["關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。", hook] if int(ep[2:]) < 9 else [hook, "關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。"]   # 2027-01-01：EP09 起第一行是觀眾會搜的開場句
+    desc = "\n".join(head_lines + [f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
                      ["真誠同行播放清單：" + PL_URL, "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", TAGS])
     import social_posts as _sp
-    ig, fb, th, thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
-    return {"title": f"{ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb, "xhs": _sp.xhs_copy(hook, theme, bullets, TAGS.split(), invite=int(ep[2:]) <= 8)}
+    ig, fb, th, thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), hook, theme, bullets, PIN.get(ep, "") if int(ep[2:]) >= 9 else "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
+    return {"title": f"{ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb, "xhs": _sp.xhs_for('真誠同行', int(ep[2:]), hook, theme, bullets, TAGS.split(), PIN.get(ep, ""))}
 
 import json
 # 已用舊劇本做好影片的集數：YouTube 標題、說明、標記鎖在影片實際內容（tools/recruit_plan_lock.json），9:30 不會改成新劇本的標題。

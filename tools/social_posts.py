@@ -50,12 +50,12 @@ def fb_comment(playlist_line):
     return playlist_line
 
 
-def xhs_copy(hook, theme, bullets, tags, invite=False):
+def xhs_copy(hook, theme, bullets, tags, invite=False, ask=None):
     """小紅書文案（2026-12-19 使用者指示「直接加入到劇本，複製給我」）：標題（20 字內）、內文、最多 5 個標籤。
     不放網址（小紅書外部連結會被降觸及），不提佛、不新增數字或承諾。
     2026-12-23 使用者指示「取消留言跟我說說」：未上架集數不寫這句；invite=True 只給已上架的舊集數保留原文。"""
     title = hook if len(hook) <= 20 else re.split(r'[；。，,]', theme)[0].strip()[:20]
-    body = [theme, ''] + ['・' + b for b in bullets] + ['', '你最近有沒有這樣的時刻？' + ('留言跟我說說。' if invite else '')]
+    body = [theme, ''] + ['・' + b for b in bullets] + ['', ask or ('你最近有沒有這樣的時刻？' + ('留言跟我說說。' if invite else ''))]
     tag_line = ' '.join(t if t.startswith('#') else '#' + t for t in tags[:5])
     out = '\n'.join([title, ''] + body + ['', tag_line])
     assert not BAD.search(out), '小紅書'
@@ -100,17 +100,26 @@ Q_IG = ['你最近有沒有這樣的時刻？', '這句話，你會想傳給誰�
 Q_FB = ['你身邊有沒有這樣的人或時刻？留言告訴我。', '你也遇過這種事嗎？留言說說看。', '這一段，你最有感的是哪一句？留言告訴我。']
 
 
-def build_v2(hook, theme, bullets, tags, playlist_line, ep):
-    """未上架集數的各平台文案。IG：分行短句＋收藏理由＋問句；FB：情境與感受＋能留言的問題；
-    Threads 主串只放一句話，回覆放主題與播放清單；TikTok：鉤子＋一句重點＋標籤。問句依集數輪替。"""
+def build_v2(hook, theme, bullets, closing, tags, playlist_line, ep):
+    """未上架集數的各平台文案（2027-01-01）。問句與收藏理由都從該集內容來，不用固定句。
+    IG：分行短句＋收藏理由（引用該集第一個重點）＋該集的問句＋標籤；
+    FB：情境與感受＋重點＋該集的問句；Threads 主串只放開場一句；回覆放主題一句與播放清單（影片發文時不會送出回覆）；
+    TikTok：鉤子＋一句重點＋標籤。"""
     tag5 = ' '.join(tags[:5])
     tag4 = ' '.join(tags[:4])
-    sents = [p.strip() for p in re.split(r'[；;。]', theme) if p.strip()]
+    sents = [x.strip() for x in re.split(r'[；;。]', theme) if x.strip()]
     first = sents[0] if sents else theme
-    ig = '\n'.join([hook, ''] + split_lines(theme)[:4] + [''] + ['・' + b for b in bullets[:3]]
-                   + ['', '下次又卡住的時候，把這一段再看一次。', '', Q_IG[ep % len(Q_IG)], '', tag5])
-    fb = '\n'.join([theme, '', '這一集我們聊到：'] + ['・' + b for b in bullets[:3]]
-                   + ['', Q_FB[ep % len(Q_FB)], '', tag5])
+    save = ('下次遇到「' + bullets[0] + '」這種時候，把這一集存起來再看。') if bullets else ''
+    ig_lines = [hook, ''] + split_lines(theme)[:4] + [''] + ['・' + x for x in bullets[:3]] + ['']
+    if save:
+        ig_lines += [save, '']
+    if closing:
+        ig_lines += [closing, '']
+    ig = '\n'.join(ig_lines + [tag5])
+    fb_lines = [theme, '', '這一集我們聊到：'] + ['・' + x for x in bullets[:3]] + ['']
+    if closing:
+        fb_lines += [closing, '']
+    fb = '\n'.join(fb_lines + [tag5])
     th = hook
     thr = '\n'.join([first, '', playlist_line])
     tk = '\n'.join([hook, first, '', tag4])
@@ -119,11 +128,42 @@ def build_v2(hook, theme, bullets, tags, playlist_line, ep):
     return ig, fb, th, thr, tk
 
 
+def parse_desc_v2(text):
+    """2027-01-01 起未上架集數：影片說明第一行是觀眾會搜的開場句（hook），邀約句接在後面。"""
+    lines = text.split('\n')
+    i = next(k for k, l in enumerate(lines) if l.startswith('關注頻道，每天一則'))
+    hook = lines[i - 1].strip()
+    j = next(k for k in range(i, len(lines)) if lines[k].startswith('#'))
+    blk = lines[i:j + 1]
+    th_line = next(l for l in blk if l.startswith('與神對話 EP') or l.startswith('真誠同行 EP'))
+    theme = th_line.split('：', 1)[1].strip() if '：' in th_line else th_line.strip()
+    bullets = [l[1:].strip() for l in blk if l.startswith('・')]
+    pl_line = next((l for l in blk if l.startswith('心經播放清單')), '心經播放清單：' + PL)
+    closing = ''
+    for k, l in enumerate(blk):
+        if l.startswith('喜歡這一集'):
+            closing = blk[k + 1].strip() if k + 1 < len(blk) else ''
+    tags = blk[-1].split()
+    return hook, theme, bullets, closing, tags, pl_line
+
+
 def build_for(series, ep, hook, theme, bullets, closing, tags, playlist_line):
     """依系列與集數號回傳 (ig, fb, th, thr, tk)：未上架用 build_v2，已上架照舊用 build。"""
     if ep >= V2_FROM[series]:
-        return build_v2(hook, theme, bullets, tags, playlist_line, ep)
+        return build_v2(hook, theme, bullets, closing, tags, playlist_line, ep)
     return build(hook, theme, bullets, closing, tags, playlist_line)
+
+
+def xhs_for(series, ep, hook, theme, bullets, tags, closing):
+    """小紅書文案。未上架集數照 17 手冊：標題、三點編號、該集的問句、標籤（不跟 FB 的內文一樣）；已上架集數照舊。"""
+    if ep >= V2_FROM[series]:
+        title = hook if len(hook) <= 20 else re.split(r'[；。，,]', theme)[0].strip()[:20]
+        body = [str(i + 1) + '. ' + x for i, x in enumerate(bullets[:3])]
+        tag_line = ' '.join(t if t.startswith('#') else '#' + t for t in tags[:5])
+        out = '\n'.join([title, ''] + body + [''] + ([closing, ''] if closing else []) + [tag_line])
+        assert not BAD.search(out), '小紅書'
+        return out
+    return xhs_copy(hook, theme, bullets, tags, invite=ep <= (54 if series == '神對話' else 8))
 
 
 def main():
@@ -135,9 +175,9 @@ def main():
         text = open(f, encoding='utf-8').read()
         # 拿掉區塊前的分隔線再重寫，重複執行才不會越疊越多條「---」
         head = re.sub(r'(\s*\n---)+\s*\Z', '', text.split(MARK)[0]).rstrip() + '\n'
-        hook, theme, bullets, closing, tags, pl_line = parse_desc(head)
+        hook, theme, bullets, closing, tags, pl_line = parse_desc_v2(head) if ep >= V2_FROM['神對話'] else parse_desc(head)
         ig, fb, th, thr, tk = build_for('神對話', ep, hook, theme, bullets, closing, tags, pl_line)
-        xhs = xhs_copy(hook, theme, bullets, tags, invite=ep <= 54)
+        xhs = xhs_for('神對話', ep, hook, theme, bullets, tags, closing)
         open(f, 'w', encoding='utf-8').write(head + '\n---\n\n' + section(ig, fb, th, thr, tk, xhs))
         n += 1
     print('神對話各平台貼文：', n, '集')
