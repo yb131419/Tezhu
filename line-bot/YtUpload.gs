@@ -1478,7 +1478,8 @@ function ytJxStatusSheet_() {
     ['更新時間（台北）', now, '每次上傳前更新'],
     ['YouTube 說明一次性更新', prop_('JX01_DESC_DONE') || '尚未執行', '標記值為確認版時代表已執行'],
     ['IG／FB／Threads 佇列一次性更新', prop_('JX01_COPY_DONE') || '尚未執行', ''],
-    ['確認版說明（前 40 字）', String(j.desc || '').slice(0, 40), '']
+    ['確認版說明（前 40 字）', String(j.desc || '').slice(0, 40), ''],
+    ['補排結果', prop_('JX01_REQ_LOG') || '尚未執行', prop_('JX01_REQ_DONE') ? '已完成' : '未完成（下一輪再試）']
   ];
   if (!mine.length) rows.push(['佇列', '沒有第 1 集項目', '已發出、或尚未排入（看下方紀錄）']);
   mine.forEach(x => {
@@ -1493,27 +1494,37 @@ function ytJxStatusSheet_() {
 const YT_JX01_REQ_TAG_ = 'jx01-requeue-2027-01-01';
 function ytJxRequeueOnce_() {
   if (prop_('JX01_REQ_DONE') === YT_JX01_REQ_TAG_) return;
-  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  const j = ytJxPlan_('JX01');
-  if (!j.desc) return;   // 文案讀不到就先不動，下一輪再試
-  const it = DriveApp.searchFiles('title contains "Ep01" and trashed = false');
-  let f = null;
-  while (it.hasNext()) {
-    const c = it.next();
-    if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
-    let dir = c.getParents().hasNext() ? c.getParents().next() : null, cat = '';
-    for (let i = 0; i < 5 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
-    if (cat === '解心結') { f = c; break; }
+  const log = [];
+  const rec = (m) => { log.push(m); setProp_('JX01_REQ_LOG', log.join('；').slice(0, 450)); };
+  try {
+    const j = ytJxPlan_('JX01');
+    if (!j.desc) { rec('讀不到確認版文案'); return; }
+    let f = null, n = 0;
+    const it = DriveApp.searchFiles('title contains "Ep01" and trashed = false');
+    while (it.hasNext()) {
+      const c = it.next();
+      if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
+      n++;
+      let dir = c.getParents().hasNext() ? c.getParents().next() : null, cat = '';
+      for (let i = 0; i < 6 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+      if (cat === '解心結') { f = c; break; }
+    }
+    if (!f) { rec('找不到解心結資料夾裡的 Ep01 影片（找到同名 ' + n + ' 個）'); return; }
+    let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+    const done = ytIgDone_();
+    const already = ['ig', 'th', 'fb'].filter(p => done.indexOf(ytIgKey_(p, f.getId())) >= 0);
+    if (already.length === 3) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('三個平台都已發過，不補排'); return; }
+    if (q.some(x => x.id === f.getId())) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('佇列已有，不補排'); return; }
+    const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
+      publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
+    ytIgQueue_(st);
+    let q2 = []; try { q2 = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q2 = []; }
+    const mine = q2.filter(x => x.id === f.getId()).map(x => x.p);
+    if (mine.length) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('已排入：' + mine.join('、')); }
+    else rec('ytIgQueue_ 沒有排入任何平台（可能 SOC 未設定或 publishAt 問題）');
+  } catch (e) {
+    rec('錯誤：' + String((e && e.message) || e).slice(0, 200));
   }
-  if (!f) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); ytNotify_('⚠️ 解心結第1集補排：在雲端找不到 Ep01 影片檔，沒有補排。'); return; }
-  setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_);   // 只跑一次
-  const inQueue = q.some(x => x.id === f.getId());
-  const done = ytIgDone_();
-  const already = ['ig', 'th', 'fb'].filter(p => done.indexOf(ytIgKey_(p, f.getId())) >= 0);
-  if (inQueue || already.length === 3) return;
-  const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
-    publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
-  ytIgQueue_(st);
 }
 // 佇列文案：在上傳鎖之內執行（會寫 IG 佇列）
 function ytJxCopyOnce_() {
