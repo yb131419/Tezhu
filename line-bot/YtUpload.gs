@@ -2504,3 +2504,33 @@ function fbVerifyEpOnce_() {
     socSheetLog_('fb', ep + ' 粉專核對2', 0, parts.join('；'));
   });
 }
+
+// 2027-01-01 彥彬選「影片畫面」：已換過設計封面的影片改回影片自己的畫面。
+// 用雲端硬碟裡這支影片檔（EPnn.mov）產生的預覽畫面，設回 YouTube 封面。
+// 影片檔只留最近幾集；找不到的回傳「沒有影片檔」，交給小莫到 YouTube 後台選影片畫面。
+// 手動執行：ytRevertOne_('shen', 'EP56') 一集；ytRevertBatch_(['shen:EP56', ...]) 一批（最多 4 分鐘）。
+function ytRevertOne_(series, key) {
+  const vids = ytMyVideoKeys_();
+  const vid = vids[series + ':' + key];
+  if (!vid) return key + '：YouTube 上沒有這一集';
+  const it = DriveApp.searchFiles('title = "' + key + '.mov" and trashed = false');
+  if (!it.hasNext()) return key + '：雲端沒有影片檔（需小莫在後台選影片畫面）';
+  const f = it.next();
+  const meta = Drive.Files.get(f.getId(), { fields: 'thumbnailLink' });
+  if (!meta.thumbnailLink) return key + '：雲端還沒產生預覽畫面，稍後再試';
+  const link = meta.thumbnailLink.replace(/=s\d+$/, '') + '=s1280';
+  const r = UrlFetchApp.fetch(link, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (r.getResponseCode() !== 200) return key + '：下載預覽畫面失敗 HTTP ' + r.getResponseCode();
+  ytSetThumb_(vid, r.getBlob().getBytes());
+  return key + '：已改回影片畫面';
+}
+function ytRevertBatch_(list) {
+  const started = Date.now(), out = [];
+  for (const item of list) {
+    if (Date.now() - started > 4 * 60 * 1000) { out.push('未處理：' + item); continue; }
+    const [series, key] = item.split(':');
+    try { out.push(series + ' ' + ytRevertOne_(series, key)); }
+    catch (e) { out.push(item + '：失敗 ' + String((e && e.message) || e).slice(0, 120)); }
+  }
+  return out.join('\n');
+}
