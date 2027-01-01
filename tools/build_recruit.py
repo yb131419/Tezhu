@@ -1269,7 +1269,7 @@ def full_script(ep, title, segs):
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     import social_posts as _sp
-    _ig, _fb, _th, _thr, _tk = _sp.build(STORY[ep][2], STORY[ep][3], STORY[ep][4], "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    _ig, _fb, _th, _thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), STORY[ep][2], STORY[ep][3], STORY[ep][4], "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
     L.append(("h2", "六、各平台貼文"))
     L.append(("p", "Instagram"));  L.append(("code", _ig))
     L.append(("p", "Facebook"));   L.append(("code", _fb))
@@ -1382,7 +1382,7 @@ def ep_page(ep, title, segs):
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     import social_posts as _sp
-    _ig, _fb, _th, _thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
+    _ig, _fb, _th, _thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)
     def _pb(label, key, text):
         return (f'<div class="line"><b>{label}</b></div><pre class="prompt">{esc(text)}</pre>'
                 f'<div class="bar"><button type="button" class="cp pcp" data-text="{html.escape(text, quote=True)}">複製{label}</button></div>')
@@ -1711,7 +1711,7 @@ def plans_entry(ep):
                       f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
                      ["真誠同行播放清單：" + PL_URL, "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", TAGS])
     import social_posts as _sp
-    ig, fb, th, thr, _tk = _sp.build(hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
+    ig, fb, th, thr, _tk = _sp.build_for('真誠同行', int(ep[2:]), hook, theme, bullets, "", TAGS.split(), "真誠同行播放清單：" + PL_URL)   # IG／Threads 文案（YT 上傳後同步發用）
     return {"title": f"{ep}｜{main_title} {TAGS.split()[0]}", "desc": desc, "tags": ep_tags(ep), "ig": ig, "th": th, "thr": thr, "fb": fb, "xhs": _sp.xhs_copy(hook, theme, bullets, TAGS.split(), invite=int(ep[2:]) <= 8)}
 
 import json
