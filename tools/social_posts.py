@@ -93,15 +93,50 @@ def parse_desc(text):
     return hook, theme, bullets, closing, tags, pl_line
 
 
+# 2027-01-01 彥彬「所有全平台 參考雲端手冊」：未上架的集數改用 build_v2（依 02、04、17、18、31 手冊與 01 寫作風格，
+# 每個平台寫法不同、不整段複製貼上）。已上架的集數（神對話 EP01–62、真誠同行 EP01–08）仍用 build()，不重寫。
+V2_FROM = {'神對話': 63, '真誠同行': 9}
+Q_IG = ['你最近有沒有這樣的時刻？', '這句話，你會想傳給誰？', '你會先從哪一步開始？']
+Q_FB = ['你身邊有沒有這樣的人或時刻？留言告訴我。', '你也遇過這種事嗎？留言說說看。', '這一段，你最有感的是哪一句？留言告訴我。']
+
+
+def build_v2(hook, theme, bullets, tags, playlist_line, ep):
+    """未上架集數的各平台文案。IG：分行短句＋收藏理由＋問句；FB：情境與感受＋能留言的問題；
+    Threads 主串只放一句話，回覆放主題與播放清單；TikTok：鉤子＋一句重點＋標籤。問句依集數輪替。"""
+    tag5 = ' '.join(tags[:5])
+    tag4 = ' '.join(tags[:4])
+    sents = [p.strip() for p in re.split(r'[；;。]', theme) if p.strip()]
+    first = sents[0] if sents else theme
+    ig = '\n'.join([hook, ''] + split_lines(theme)[:4] + [''] + ['・' + b for b in bullets[:3]]
+                   + ['', '下次又卡住的時候，把這一段再看一次。', '', Q_IG[ep % len(Q_IG)], '', tag5])
+    fb = '\n'.join([theme, '', '這一集我們聊到：'] + ['・' + b for b in bullets[:3]]
+                   + ['', Q_FB[ep % len(Q_FB)], '', tag5])
+    th = hook
+    thr = '\n'.join([first, '', playlist_line])
+    tk = '\n'.join([hook, first, '', tag4])
+    for name, t in (('IG', ig), ('FB', fb), ('Threads', th), ('Threads 回覆', thr), ('TikTok', tk)):
+        assert not BAD.search(t), name
+    return ig, fb, th, thr, tk
+
+
+def build_for(series, ep, hook, theme, bullets, closing, tags, playlist_line):
+    """依系列與集數號回傳 (ig, fb, th, thr, tk)：未上架用 build_v2，已上架照舊用 build。"""
+    if ep >= V2_FROM[series]:
+        return build_v2(hook, theme, bullets, tags, playlist_line, ep)
+    return build(hook, theme, bullets, closing, tags, playlist_line)
+
+
 def main():
     n = 0
     for f in sorted(glob.glob(os.path.join(SHEN, 'Ep*劇本.md'))):
+        ep = int(re.search(r'Ep(\d+)', os.path.basename(f))[1])
+        if ep < V2_FROM['神對話']:
+            continue   # 已上架的集數不重寫（2027-01-01）
         text = open(f, encoding='utf-8').read()
         # 拿掉區塊前的分隔線再重寫，重複執行才不會越疊越多條「---」
         head = re.sub(r'(\s*\n---)+\s*\Z', '', text.split(MARK)[0]).rstrip() + '\n'
         hook, theme, bullets, closing, tags, pl_line = parse_desc(head)
-        ig, fb, th, thr, tk = build(hook, theme, bullets, closing, tags, pl_line)
-        ep = int(re.search(r'Ep(\d+)', os.path.basename(f))[1])
+        ig, fb, th, thr, tk = build_for('神對話', ep, hook, theme, bullets, closing, tags, pl_line)
         xhs = xhs_copy(hook, theme, bullets, tags, invite=ep <= 54)
         open(f, 'w', encoding='utf-8').write(head + '\n---\n\n' + section(ig, fb, th, thr, tk, xhs))
         n += 1
