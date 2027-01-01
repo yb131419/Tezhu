@@ -138,7 +138,7 @@ def parse_desc_v2(text):
     th_line = next(l for l in blk if l.startswith('與神對話 EP') or l.startswith('真誠同行 EP'))
     theme = th_line.split('：', 1)[1].strip() if '：' in th_line else th_line.strip()
     bullets = [l[1:].strip() for l in blk if l.startswith('・')]
-    pl_line = next((l for l in blk if l.startswith('心經播放清單')), '心經播放清單：' + PL)
+    pl_line = '心經播放清單：' + PL   # 連結在劇本裡可能換行，統一用固定播放清單網址
     closing = ''
     for k, l in enumerate(blk):
         if l.startswith('喜歡這一集'):
