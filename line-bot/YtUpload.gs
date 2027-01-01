@@ -2630,8 +2630,25 @@ function ytRevertOne_(series, key) {
   const link = meta.thumbnailLink.replace(/=s\d+$/, '') + '=s1280';
   const r = UrlFetchApp.fetch(link, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
   if (r.getResponseCode() !== 200) return key + '：下載預覽畫面失敗 HTTP ' + r.getResponseCode();
-  ytSetThumb_(vid, r.getBlob().getBytes());
-  return key + '：已改回影片畫面';
+  const bytes = r.getBlob().getBytes();
+  const sent = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes).map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+  const setRes = ytSetThumbResp_(vid, bytes);
+  // 驗證：換完後到 i.ytimg.com 抓一次（加隨機參數避開快取），比大小與雜湊
+  let check = 'ytimg 抓取失敗';
+  try {
+    const c = UrlFetchApp.fetch('https://i.ytimg.com/vi/' + vid + '/maxresdefault.jpg?nc=' + Date.now(), { muteHttpExceptions: true });
+    const cb = c.getContent();
+    const ch = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cb).map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+    check = 'ytimg HTTP ' + c.getResponseCode() + ' 大小 ' + cb.length + ' md5 ' + ch.slice(0, 8) + (ch === sent ? '（與送出的相同）' : '（與送出的不同）');
+  } catch (e) { check = 'ytimg 抓取錯誤 ' + String((e && e.message) || e).slice(0, 80); }
+  return key + '：已改回影片畫面 | 來源雲端檔 ' + f.getId() + ' 預覽 ' + meta.thumbnailLink.replace(/^https?:\/\/([^/]+).*$/, '$1') + ' 送出 ' + bytes.length + ' bytes md5 ' + sent.slice(0, 8) + ' | thumbnails.set HTTP ' + setRes.code + ' ' + String(setRes.body).slice(0, 80) + ' | ' + check;
+}
+function ytSetThumbResp_(videoId, bytes) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
+    method: 'post', contentType: ytIsPng_(bytes) ? 'image/png' : 'image/jpeg', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: bytes,
+  });
+  return { code: res.getResponseCode(), body: res.getContentText() };
 }
 function ytRevertBatch_(list) {
   const started = Date.now(), out = [];
@@ -2649,14 +2666,14 @@ const YT_REVERT_LIST = ['shen:EP56'];   // 2027-01-01 彥彬選「不包含，�
 const YT_REVERT_PER_RUN = 2;
 function ytRevertRun_() {
   const done = JSON.parse(prop_('YT_REVERT_DONE') || '{}');
-  // 2027-01-01：改用 v2| 開頭的記號，舊版（沒有寫記錄表前）已記下的結果不再擋住重試
-  const todo = YT_REVERT_LIST.filter(k => !done['v2|' + k]).slice(0, YT_REVERT_PER_RUN);
+  // 2027-01-01：改用 v3| 開頭的記號，舊版（沒有寫記錄表前）已記下的結果不再擋住重試
+  const todo = YT_REVERT_LIST.filter(k => !done['v3|' + k]).slice(0, YT_REVERT_PER_RUN);
   if (!todo.length) return;
   todo.forEach(item => {
     const [series, key] = item.split(':');
     let msg;
     try { msg = ytRevertOne_(series, key); } catch (e) { msg = key + '：失敗 ' + String((e && e.message) || e).slice(0, 120); }
-    done['v2|' + item] = msg;
+    done['v3|' + item] = msg;
     ytRevertLog_(series, key, msg);
     ytNotify_('🖼️ 改回影片畫面 ' + series + ' ' + msg);
   });
