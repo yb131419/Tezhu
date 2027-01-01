@@ -1540,16 +1540,16 @@ const YT_JX01_CONFIRMED_ = {
 };
 // 2027-01-01 唯讀：記下第 1 集 FB 影片（1956999838799551）的完整處理狀態，只讀不發。
 function fbStatusJx01Once_() {
-  const tag = 'fbstatus-1956999838799551-v1';
+  const tag = 'fbstatus-1956999838799551-v2';
   if (prop_('FB_STATUS_JX01') === tag) return;
   setProp_('FB_STATUS_JX01', tag);
-  const vid = '1956999838799551', tok = prop_('FB_TOKEN');
+  const vid = '1956999838799551', tok = prop_('FB_TOKEN');   // 2027-01-01 v2：分段寫，看到錯誤全文
   let line = '';
   try {
-    const r = metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', vid, { fields: 'id,status,published,permalink_url,length,created_time,title' }, tok);
+    const r = metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', vid, { fields: 'id,status,published,permalink_url,length,created_time,title,error' }, tok);
     line = JSON.stringify(r);
   } catch (e) { line = '查詢失敗：' + String(e.message || e).slice(0, 300); }
-  socSheetLog_('fb', '解心結 Ep01 狀態', 0, line.slice(0, 1400));
+  for (let i = 0; i < line.length && i < 2800; i += 280) socSheetLog_('fb', '解心結 Ep01 狀態' + (i / 280 + 1), 0, line.slice(i, i + 280));   // 紀錄每格上限 300 字，分段寫
 }
 // 2027-01-01：粉專確認查不到第 1 集 FB 貼文（唯讀診斷 21:36 確認），只重排 FB 一次；IG／Threads 已發，不動。
 function fbRepostJx01Once_() {
