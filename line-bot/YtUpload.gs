@@ -2655,6 +2655,14 @@ function ytRevertOne_(series, key) {
     const ch = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cb).map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
     check = 'ytimg HTTP ' + c.getResponseCode() + ' 大小 ' + cb.length + ' md5 ' + ch.slice(0, 8) + (ch === sent ? '（與送出的相同）' : '（與送出的不同）');
   } catch (e) { check = 'ytimg 抓取錯誤 ' + String((e && e.message) || e).slice(0, 80); }
+  // 驗證用：把「送出的圖」和「從 ytimg 抓回的圖」各存一份到雲端「改回驗證」資料夾，方便直接看圖分辨
+  try {
+    const ext = ytIsPng_(bytes) ? '.png' : '.jpg';
+    const fd = DriveApp.getFoldersByName('改回驗證');
+    const dir = fd.hasNext() ? fd.next() : DriveApp.createFolder('改回驗證');
+    dir.createFile(Utilities.newBlob(bytes, ytIsPng_(bytes) ? 'image/png' : 'image/jpeg', key + '-送出' + ext));
+    dir.createFile(Utilities.newBlob(UrlFetchApp.fetch('https://i.ytimg.com/vi/' + vid + '/maxresdefault.jpg?nc=' + Date.now(), { muteHttpExceptions: true }).getContent(), 'image/jpeg', key + '-ytimg抓回.jpg'));
+  } catch (e) { console.error('驗證圖存檔失敗：' + e); }
   return key + '：已改回影片畫面 | 來源雲端檔 ' + f.getId() + ' 預覽 ' + meta.thumbnailLink.replace(/^https?:\/\/([^/]+).*$/, '$1') + ' 送出 ' + bytes.length + ' bytes md5 ' + sent.slice(0, 8) + ' | thumbnails.set HTTP ' + setRes.code + ' ' + String(setRes.body).slice(0, 80) + ' | ' + check;
 }
 function ytSetThumbResp_(videoId, bytes) {
@@ -2680,14 +2688,14 @@ const YT_REVERT_LIST = ['shen:EP56'];   // 2027-01-01 彥彬選「不包含，�
 const YT_REVERT_PER_RUN = 2;
 function ytRevertRun_() {
   const done = JSON.parse(prop_('YT_REVERT_DONE') || '{}');
-  // 2027-01-01：改用 v3| 開頭的記號，舊版（沒有寫記錄表前）已記下的結果不再擋住重試
-  const todo = YT_REVERT_LIST.filter(k => !done['v3|' + k]).slice(0, YT_REVERT_PER_RUN);
+  // 2027-01-01：改用 v4| 開頭的記號，舊版（沒有寫記錄表前）已記下的結果不再擋住重試
+  const todo = YT_REVERT_LIST.filter(k => !done['v4|' + k]).slice(0, YT_REVERT_PER_RUN);
   if (!todo.length) return;
   todo.forEach(item => {
     const [series, key] = item.split(':');
     let msg;
     try { msg = ytRevertOne_(series, key); } catch (e) { msg = key + '：失敗 ' + String((e && e.message) || e).slice(0, 120); }
-    done['v3|' + item] = msg;
+    done['v4|' + item] = msg;
     ytRevertLog_(series, key, msg);
     ytNotify_('🖼️ 改回影片畫面 ' + series + ' ' + msg);
   });
