@@ -1446,6 +1446,14 @@ function ytIgRedoOnce_() {
   if (!at) at = Date.parse('2026-12-10T21:00:00+08:00');
   ytIgRedoEp_('EP42', YT_IG_FIX_TAG_, Utilities.formatDate(new Date(at), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"));
 }
+// 2027-01-01：判斷佇列裡的檔案是不是解心結第1集（檔案會在「已上傳」子資料夾，要往上找分類）
+function ytJxIsMine_(file) {
+  try {
+    let dir = file.getParents().hasNext() ? file.getParents().next() : null, cat = '';
+    for (let i = 0; i < 6 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+    return cat === '解心結' && ytEpKey_(file.getName(), '解心結') === 'JX01';
+  } catch (e) { return false; }
+}
 // 2027-01-01 一次性：第 1 集（影片 LBiLs4Dtg98）換成確認版說明，並把還沒發的 IG／FB／Threads 佇列文案換成確認版。只跑一次，不動其他影片。
 const YT_JX01_TAG_ = 'jx01-confirmed-2027-01-01';
 const YT_JX01_VIDEO_ = 'LBiLs4Dtg98';
@@ -1466,11 +1474,7 @@ function ytJxStatusSheet_() {
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const mine = [];
   q.forEach(x => {
-    try {
-      const f = DriveApp.getFileById(x.id);
-      const dir = f.getParents().hasNext() ? f.getParents().next() : null;
-      if (dir && ytCatOf_(dir.getName()) === '解心結' && ytEpKey_(f.getName(), '解心結') === 'JX01') mine.push(x);
-    } catch (e) { /* 忽略 */ }
+    try { if (ytJxIsMine_(DriveApp.getFileById(x.id))) mine.push(x); } catch (e) { /* 忽略 */ }
   });
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
   const rows = [
@@ -1505,9 +1509,7 @@ function ytJxRequeueOnce_() {
       const c = it.next();
       if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
       n++;
-      let dir = c.getParents().hasNext() ? c.getParents().next() : null, cat = '';
-      for (let i = 0; i < 6 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
-      if (cat === '解心結') { f = c; break; }
+      if (ytJxIsMine_(c)) { f = c; break; }
     }
     if (!f) { rec('找不到解心結資料夾裡的 Ep01 影片（找到同名 ' + n + ' 個）'); return; }
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
@@ -1528,22 +1530,16 @@ function ytJxRequeueOnce_() {
 }
 // 佇列文案：在上傳鎖之內執行（會寫 IG 佇列）
 function ytJxCopyOnce_() {
-  if (prop_('JX01_COPY_DONE') === YT_JX01_TAG_) return;
-  setProp_('JX01_COPY_DONE', YT_JX01_TAG_);   // 先記下，只試一次
+  if (prop_('JX01_CAP2_DONE') === YT_JX01_TAG_) return;
+  setProp_('JX01_CAP2_DONE', YT_JX01_TAG_);   // 先記下，只試一次
   const j = ytJxPlan_('JX01');
   if (!j.desc) return;
-  const problems = [];
   const caps = ytSocCaps_({ epKey: 'JX01', coverDir: 'jiexinjie', title: j.title, tags: j.tags });
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   let n = 0;
   q.forEach(x => {
-    // 佇列的名稱可能只是檔名（例如 Ep01.mov），所以用檔案本身判斷：在「解心結」資料夾、而且是第 1 集
     let mine = false;
-    try {
-      const f = DriveApp.getFileById(x.id);
-      const dir = f.getParents().hasNext() ? f.getParents().next() : null;
-      mine = !!dir && ytCatOf_(dir.getName()) === '解心結' && ytEpKey_(f.getName(), '解心結') === 'JX01';
-    } catch (e) { mine = false; }
+    try { mine = ytJxIsMine_(DriveApp.getFileById(x.id)); } catch (e) { mine = false; }
     if (!mine) return;
     if (x.p === 'ig') x.cap = caps.ig;
     else if (x.p === 'th') { x.cap = caps.th; x.thr = ''; }
@@ -1552,7 +1548,8 @@ function ytJxCopyOnce_() {
     n++;
   });
   if (n) setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
-  if (problems.length) ytNotify_('⚠️ 解心結第1集佇列文案更新沒有全部成功：' + problems.join('；'));
+  const log = prop_('JX01_REQ_LOG') || '';
+  setProp_('JX01_REQ_LOG', (log ? log + '；' : '') + '佇列文案換成確認版：' + n + ' 筆');
 }
 function ytIgRedoEp_(EP, tag, publishAt) {
   if (prop_('IG_REDO_DONE_' + EP) === tag) return;
