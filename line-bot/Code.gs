@@ -8592,7 +8592,7 @@ function fbPost_(job) {
     let seen = false; try { seen = fbSeePageVideo_(pg, cap, 3); } catch (e) { console.error('粉專列表查詢失敗：' + e); }
     if (!seen) {
       let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
-      pend.push({ cap: String(cap).slice(0, 300), name: job.name || '', at: Date.now() });
+      pend.push({ cap: String(cap).slice(0, 300), name: job.name || '', at: Date.now(), vid: String(r && r.reel ? r.id : r || '') });   // 2027-01-01：記下影片 id，之後看 status 判斷
       setProp_('FB_PENDING', JSON.stringify(pend.slice(-20)));
       job.fbPending = true;   // 2027-01-01：記下待確認，結果紀錄不可寫成「成功」
       socSheetLog_('fb', job.name || '', 0, '已送出，粉專待確認（不重發，稍後重查）');
@@ -8627,12 +8627,32 @@ function fbSeePageVideo_(pg, cap, tries) {
   return false;
 }
 // 2026-12-22 補上：YtUpload 每次上傳前呼叫，重查 FB_PENDING 裡「已送出但粉專列表還查不到」的影片。只查不重發；超過三天放棄並記錄。
+// 2027-01-01：成功只看 video_status=ready 且 publish_status=published（published 欄位不可靠）；error 就記錄並通知，不重發。
+function fbVideoVerdict_(vid) {
+  const st = metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', String(vid), { fields: 'status,permalink_url' }, prop_('FB_TOKEN'));
+  const s0 = (st && st.status) || {};
+  const vs = String(s0.video_status || ''), ps = String((s0.publishing_phase && s0.publishing_phase.publish_status) || '');
+  if (vs === 'ready' && ps === 'published') return 'ok';
+  if (vs === 'error') return 'error';
+  return 'wait';
+}
 function fbRecheckPending_() {
   let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
   if (!pend.length) return;
   const pg = prop_('FB_PAGE'), keep = [];
   pend.forEach(p => {
     if (Date.now() - (p.at || 0) > 3 * 86400000) { console.error('FB 待確認放棄（超過三天仍查不到）：' + (p.name || p.cap || '')); return; }
+    if (p.vid) {
+      let v = 'wait';
+      try { v = fbVideoVerdict_(p.vid); } catch (e) { console.error('FB 狀態查詢失敗：' + e); v = 'wait'; }
+      if (v === 'ok') { socSheetLog_('fb', p.name || '', 0, '已確認公開（ready，發布完成）https://www.facebook.com/reel/' + p.vid); return; }
+      if (v === 'error') {
+        socSheetLog_('fb', p.name || '', 0, '失敗：Meta 處理錯誤（video_status=error），粉專沒有，未自動重發');
+        try { ytNotify_('⚠️ FB 發布失敗（Meta 狀態 error）：' + (p.name || '') + '，請告訴我要不要改用 IG 轉檔版補發'); } catch (e) { console.error(e); }
+        return;
+      }
+      keep.push(p); return;
+    }
     let seen = false; try { seen = fbSeePageVideo_(pg, p.cap, 1); } catch (e) { seen = false; }
     if (!seen) keep.push(p);
     try { socSheetLog_('fb', p.name || '', 0, seen ? '待確認重查：粉專找到（已確認發布）' : '待確認重查：粉專仍查不到，未重發'); } catch (e) { console.error(e); }
