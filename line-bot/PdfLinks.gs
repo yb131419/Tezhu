@@ -1,13 +1,16 @@
 // 知識手冊「原連結」抽取（2027-01-01 協調者交辦：不用逐份下載，從全文文字檔一次抽出網址）
 // 來源：試算表「PDF總整理」的 A 分類、B 檔名、E 檔案ID；全文在「PDF全文文字檔」的 <檔案ID>.txt。
 // 只讀全文、只寫新分頁「PDF原連結」，不動「PDF總整理」原本的欄位，也不動 PDF。
-// 分段執行：每次最多跑 PDL_LINKS_BUDGET_MS_，記住做到哪一列（存在「PDF原連結」的 H1），做完自己移除觸發器。
-// 網址規則：照全文原樣抄，不猜；全文只寫「打開原連結」沒有網址的標成「需查PDF註解」；沒有全文的標「無全文」。
+// 不另外裝觸發器：由既有的 pdlTick 每次順便跑一段（pdlLinksStep_），錯誤包 try/catch，不影響影片上傳。
+// 進度存在「PDF原連結」的 H1（已處理到的列號）。新增的列（每日整理的新 PDF）會在下一輪自動接上。
+// 網址規則：照全文「原連結」那行抄，不猜；全文有多個內容網址且分不出來的標「待確認」；
+//           只寫「打開原連結」沒有網址的標「需查PDF註解」；沒有全文的標「無全文」。
 
 const PDL_LINKS_SHEET_ = 'PDF原連結';
-const PDL_LINKS_BUDGET_MS_ = 4.5 * 60 * 1000;
-const PDL_LINKS_TICK_ = 'pdlLinksBatch';
+const PDL_LINKS_BUDGET_MS_ = 90 * 1000;      // 每次 pdlTick 最多花這麼久，避免拖慢影片流程
 const PDL_LINKS_CATS_ = ['14-1', '14-2', '14-3'];   // 影片、圖文、待確認；日報與其他類不抽
+// 內容網址的來源（小紅書、抖音、YouTube、IG、Threads、FB、TikTok 等）；Drive、GitHub 等不算
+const PDL_LINKS_CONTENT_RE_ = /https?:\/\/(?:[a-z0-9-]+\.)*(?:rednote\.com|xiaohongshu\.com|xhslink\.com|douyin\.com|iesdouyin\.com|v\.douyin\.com|youtube\.com|youtu\.be|instagram\.com|threads\.com|threads\.net|facebook\.com|fb\.watch|tiktok\.com|bilibili\.com)\/[^\s）)「」，,<>"']+/g;
 
 function pdlLinksSheet_() {
   const ss = ss_();
@@ -15,73 +18,83 @@ function pdlLinksSheet_() {
   if (!sh) {
     sh = ss.insertSheet(PDL_LINKS_SHEET_);
     sh.getRange(1, 1).setValue('原連結抽取（由全文文字檔抽出，照原文、不猜）');
-    sh.getRange(2, 1, 1, 6).setValues([['列號', '分類', '檔名', '檔案ID', '原連結', '狀態']]);
+    sh.getRange(2, 1, 1, 7).setValues([['列號', '分類', '檔名', '檔案ID', '原連結', '狀態', '備註']]);
     sh.getRange(1, 8).setValue(0);   // H1：已處理到的「PDF總整理」列號
   }
   return sh;
 }
 
-// 從全文找第一個原連結：先去掉所有空白（全文裡網址常被換行切開），再找 rednote 或 xhslink
+// 全文的原連結：去掉所有空白（網址常被換行切開），找「原連結」之後第一個網址
 function pdlLinksFind_(text) {
   const s = String(text || '').replace(/\s+/g, '');
-  const m = s.match(/https?:\/\/(?:www\.)?(?:rednote\.com\/(?:discovery\/item|search_result)\/[0-9a-f]{24}|xhslink\.com\/o\/[A-Za-z0-9]+)/);
-  return m ? m[0] : '';
+  const m = s.match(/原連結[^\n]{0,30}?(https?:\/\/[^\s）)「」，,<>"']+)/);
+  return m ? m[1] : '';
 }
 
-// 一次最多跑 PDL_LINKS_BUDGET_MS_；做到最後一列就移除觸發器
-function pdlLinksBatch() {
-  const t0 = Date.now();
-  const src = pdlSheet_();
-  const out = pdlLinksSheet_();
-  const last = src.getLastRow();
-  const textMap = pdlTextMap_(pdlTextFolderId_());
-  let done = Number(out.getRange(1, 8).getValue()) || 0;   // 已處理到的列號（含）
-  const rows = last >= 3 ? src.getRange(3, 1, last - 2, 5).getValues() : [];
-  const result = [];
-  let row = done + 1;
-  while (row <= last && Date.now() - t0 < PDL_LINKS_BUDGET_MS_) {
-    const r = rows[row - 3];
-    const cat = String(r[0] || '');
-    const fileId = String(r[4] || '');
-    if (PDL_LINKS_CATS_.some(c => cat.indexOf(c) === 0) && fileId) {
-      let link = '', status = '';
-      const tid = textMap[fileId + '.txt'];
-      if (!tid) {
-        status = '無全文';
-      } else {
-        const resp = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + tid + '?alt=media',
-          { headers: pdlAuthHeader_(), muteHttpExceptions: true });
-        const text = resp.getResponseCode() === 200 ? resp.getContentText('UTF-8') : '';
-        link = pdlLinksFind_(text);
-        if (!text) status = '全文讀取失敗';
-        else if (link) status = '已抽出';
-        else if (/打開原連結/.test(text)) status = '需查PDF註解';
-        else status = '全文無網址';
+// 全文裡所有不同的內容網址（判斷是否分不出來）
+function pdlLinksAll_(text) {
+  const s = String(text || '').replace(/\s+/g, '');
+  const found = s.match(PDL_LINKS_CONTENT_RE_) || [];
+  return Array.from(new Set(found));
+}
+
+// 分段處理：從 H1 的下一列開始，花不到 PDL_LINKS_BUDGET_MS_，處理完就停
+// 回傳 { ok, doneRow, lastRow, wrote }；任何錯誤只記 log，不丟出去
+function pdlLinksStep_() {
+  try {
+    const t0 = Date.now();
+    const src = pdlSheet_();
+    const out = pdlLinksSheet_();
+    const last = src.getLastRow();
+    let done = Number(out.getRange(1, 8).getValue()) || 0;
+    if (done >= last) return { ok: true, doneRow: done, lastRow: last, wrote: 0 };   // 已全部處理，不呼叫 Drive
+    const textMap = pdlTextMap_(pdlTextFolderId_());
+    const rows = src.getRange(3, 1, last - 2, 5).getValues();
+    const result = [];
+    let row = done + 1;
+    while (row <= last && Date.now() - t0 < PDL_LINKS_BUDGET_MS_) {
+      const r = rows[row - 3];
+      const cat = String(r[0] || '');
+      const fileId = String(r[4] || '');
+      if (PDL_LINKS_CATS_.some(c => cat.indexOf(c) === 0) && fileId) {
+        let link = '', status = '', note = '';
+        const tid = textMap[fileId + '.txt'];
+        if (!tid) {
+          status = '無全文';
+        } else {
+          const resp = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + tid + '?alt=media',
+            { headers: pdlAuthHeader_(), muteHttpExceptions: true });
+          const text = resp.getResponseCode() === 200 ? resp.getContentText('UTF-8') : '';
+          link = pdlLinksFind_(text);
+          const all = pdlLinksAll_(text);
+          if (!text) status = '全文讀取失敗';
+          else if (link) {
+            status = '已抽出';   // 「原連結」那行的網址即為準；其他網址只記備註
+            if (all.length > 1) note = '全文另有網址：' + all.filter(u => u !== link).join(' ');
+          } else if (all.length === 1) { link = all[0]; status = '待確認'; note = '全文沒有「原連結」標籤，只找到這個網址'; }
+          else if (all.length > 1) { status = '待確認'; note = '全文有 ' + all.length + ' 個內容網址，分不出哪個是原連結：' + all.join(' '); }
+          else if (/打開原連結/.test(text)) status = '需查PDF註解';
+          else status = '全文無網址';
+        }
+        result.push([row, cat, String(r[1] || ''), fileId, link, status, note]);
       }
-      result.push([row, cat, String(r[1] || ''), fileId, link, status]);
+      done = row;
+      row++;
     }
-    done = row;
-    row++;
+    if (result.length) out.getRange(out.getLastRow() + 1, 1, result.length, 7).setValues(result);
+    out.getRange(1, 8).setValue(done);
+    console.log('原連結抽取：處理到列 ' + done + '／' + last + '，寫入 ' + result.length + ' 筆');
+    return { ok: true, doneRow: done, lastRow: last, wrote: result.length };
+  } catch (e) {
+    console.error('原連結抽取失敗（不影響其他流程）：' + e);
+    return { ok: false, error: String(e) };
   }
-  if (result.length) {
-    const start = out.getLastRow() + 1;
-    out.getRange(start, 1, result.length, 6).setValues(result);
-  }
-  out.getRange(1, 8).setValue(done);
-  const finished = done >= last;
-  pdlLinksSetTrigger_(finished);
-  console.log('原連結抽取：處理到列 ' + done + '／' + last + '，寫入 ' + result.length + ' 筆' + (finished ? '，完成' : ''));
-  return { doneRow: done, lastRow: last, wrote: result.length, finished: finished };
 }
 
-// 未完成就裝 5 分鐘後再跑的觸發器；完成就移除
-function pdlLinksSetTrigger_(finished) {
-  const ts = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === PDL_LINKS_TICK_);
-  if (finished) { ts.forEach(t => ScriptApp.deleteTrigger(t)); return; }
-  if (ts.length === 0) ScriptApp.newTrigger(PDL_LINKS_TICK_).timeBased().after(5 * 60 * 1000).create();
-}
-
-// 手動啟動：從頭（或從 H1 記的列號）開始，之後自動分段
-function pdlLinksStart() {
-  return pdlLinksBatch();
+// 還有沒處理完的列？（給 pdlTick 判斷要不要保留 5 分鐘觸發器）
+function pdlLinksPending_() {
+  try {
+    const sh = pdlLinksSheet_();
+    return (Number(sh.getRange(1, 8).getValue()) || 0) < pdlSheet_().getLastRow();
+  } catch (e) { return false; }
 }

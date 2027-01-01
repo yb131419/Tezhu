@@ -332,8 +332,9 @@ function pdlSync_(budgetMs) {
 // 5 分鐘觸發器：一直抽到沒有待抽為止，然後自己移除
 function pdlTick_body() {
   const r = pdlSync_(PDL_BUDGET_MS_);   // 抽取與重點都在這裡做
+  try { pdlLinksStep_(); } catch (e) { console.error('原連結抽取略過：' + e); }   // 2027-01-01 原連結抽取（PdfLinks.gs）：只讀全文、失敗不影響其他流程
   const triggers = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === PDL_TICK);
-  if (r.ok && r.pending > 0) {
+  if ((r.ok && r.pending > 0) || pdlLinksPending_()) {   // 原連結還沒抽完也保留 5 分鐘觸發器
     if (!triggers.length) ScriptApp.newTrigger(PDL_TICK).timeBased().everyMinutes(5).create();
   } else {
     triggers.forEach(t => ScriptApp.deleteTrigger(t));
