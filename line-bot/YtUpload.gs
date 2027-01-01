@@ -232,6 +232,7 @@ function ytUploadNow_body() {
     try { fbSendIgCopyOnce_(); } catch (e) { console.error('IG 副本發送失敗：' + e); }
     try { fbIgSourceOnce_(); } catch (e) { console.error('IG 來源檢查失敗：' + e); }
     try { fbStatusJx01Once_(); } catch (e) { console.error('FB 狀態紀錄失敗：' + e); }
+    try { fbTrashCopyOnce_(); } catch (e) { console.error('fbcopy 清除失敗：' + e); }
     try { fbRepostJx01Once_(); } catch (e) { console.error('FB 重排失敗：' + e); }
     try { fbDiagOnce_(); } catch (e) { console.error('FB 診斷失敗：' + e); }
     try { schedPart_('ytUploadNow', 'FB待確認', () => fbRecheckPending_()); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
