@@ -83,9 +83,9 @@ def build_input_html(titles, descs):
     # 定裝板（2026-12-31 彥彬「把與神對話的劇本提示詞也加上 包含人物跟場景」）：放在最上面，內容由 build_shen_boards.py 產生
     board = lambda n, t: '<details><summary>%s</summary><pre>%s</pre></details>' % (html.escape(n, quote=False), html.escape(t, quote=False))
     parts.append('<h2>定裝板</h2>' + board('與神對話 人物定裝板.md', build_shen_boards.people_text()) + board('與神對話 場景定裝板.md', build_shen_boards.scenes_text()))
-    parts.append('<h2>直式 9:16（EP26 到 EP01）</h2>')
+    parts.append('<h2>直式 9:16（由新到舊）</h2>')
     parts += items(p916, ep_of)
-    parts.append('<h2>橫式 16:9（EP26 到 EP01）</h2>')
+    parts.append('<h2>橫式 16:9（由新到舊）</h2>')
     parts += items(p169, ep_of)
     return '<!doctype html><html><body>' + '\n'.join(parts) + '</body></html>'
 
