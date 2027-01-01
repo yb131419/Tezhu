@@ -1529,12 +1529,18 @@ function ytJxRequeueOnce_() {
   }
 }
 // 佇列文案：在上傳鎖之內執行（會寫 IG 佇列）
+// 2027-01-01：確認版文案（與 shen/jiexinjie/plans.json 的 JX01 相同）。讀 GitHub 計畫檔失敗時用這份。
+const YT_JX01_CONFIRMED_ = {
+  "ig": "有些話，等了很久才說出口。\n\n她把便當準備好，等他打開。\n他忙到忘了吃，只說：再拚一下嘛。\n\n收藏起來，哪天想跟另一半開口時再看。\n你也有等很久、還沒說出口的話嗎？\n\n#解心結 #夫妻 #溝通 #家庭",
+  "fb": "她把便當準備好，等他打開看看。\n他說今天太忙，忘了吃，還說再拚一下嘛，我們就能換大房子了。\n她把便當往他那邊推近一點，問了一句：那今天的便當，你真的沒打開看？\n有些話放在心裡很久，連對方都不一定聽得出來。\n這一集，從一個便當開始，慢慢把心結解開。\n你也有等很久、還沒說出口的話嗎？留言跟我說說看。",
+  "th": "有些話，你會現在說，還是等到來不及？"
+};
 function ytJxCopyOnce_() {
-  if (prop_('JX01_CAP2_DONE') === YT_JX01_TAG_) return;
-  setProp_('JX01_CAP2_DONE', YT_JX01_TAG_);   // 先記下，只試一次
+  if (prop_('JX01_CAP3_DONE') === YT_JX01_TAG_) return;
+  setProp_('JX01_CAP3_DONE', YT_JX01_TAG_);   // 先記下，只試一次
   const j = ytJxPlan_('JX01');
-  if (!j.desc) return;
-  const caps = ytSocCaps_({ epKey: 'JX01', coverDir: 'jiexinjie', title: j.title, tags: j.tags });
+  const src = j.ig ? j : YT_JX01_CONFIRMED_;
+  const caps = { ig: src.ig, th: src.th, fb: src.fb || src.ig };
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   let n = 0;
   q.forEach(x => {
@@ -1543,7 +1549,7 @@ function ytJxCopyOnce_() {
     if (!mine) return;
     if (x.p === 'ig') x.cap = caps.ig;
     else if (x.p === 'th') { x.cap = caps.th; x.thr = ''; }
-    else if (x.p === 'fb') x.cap = caps.fb || caps.ig;
+    else if (x.p === 'fb') x.cap = caps.fb;
     else return;
     n++;
   });
