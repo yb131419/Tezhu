@@ -2538,7 +2538,7 @@ function ytRevertBatch_(list) {
 }
 
 // 2027-01-01 改回影片畫面：依 YT_REVERT_LIST 的順序，每次（每 15 分鐘的封面檢查）最多處理 YT_REVERT_PER_RUN 集，結果記在指令碼屬性 YT_REVERT_DONE。
-const YT_REVERT_LIST = [];   // 2027-01-01 彥彬「已上架的不要在更動」：暫停改回影片畫面，清單清空
+const YT_REVERT_LIST = ['shen:EP56'];   // 2027-01-01 彥彬選「不包含，封面照改」：只改封面，文案不動；先試 EP56
 const YT_REVERT_PER_RUN = 2;
 function ytRevertRun_() {
   const done = JSON.parse(prop_('YT_REVERT_DONE') || '{}');
