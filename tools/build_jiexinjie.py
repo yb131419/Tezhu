@@ -132,6 +132,17 @@ def spot(s):
     return s['place'].split('（')[0]   # 「蓮池（小禾）」給人看時只寫「蓮池」
 
 
+_COPY_CACHE = {}
+def copy_of(n):
+    """第 n 集的各平台文案：shen/jiexinjie/plans.json（社群文案.json 已合進去）。"""
+    if not _COPY_CACHE:
+        try:
+            with open(os.path.join(SRC, 'plans.json'), encoding='utf-8') as f:
+                _COPY_CACHE.update(json.load(f))
+        except (OSError, ValueError):
+            _COPY_CACHE[''] = {}
+    return _COPY_CACHE.get('JX%02d' % n)
+
 def render(d, sc):
     segs = d['segs']
     look = look_map()
@@ -171,6 +182,13 @@ def render(d, sc):
                 '\n'.join(sc['共同']), '場景：' + looks_[i - 1][1] + looks_[i - 1][3], scene_text(sc, s['place'], cast_of(s), s['play']),
                 '%s，%s。%s' % (spot(s), s['shot'], s['play']), '%s說：「%s」' % (s['who'], s['line']), '']
         t += s['sec']
+    # 2027-01-01 彥彬「解心結寫好、改好都要同步」：每集最下面「六、各平台貼文」，格式同與神對話，一鍵複製
+    cp = copy_of(d['n'])
+    if cp:
+        out += ['', '## 六、各平台貼文', '', '每一集都有各平台各自的寫法，發文時直接複製。', '']
+        for label, key in (('Instagram', 'ig'), ('Facebook', 'fb'), ('Threads（主串）', 'th'), ('TikTok', 'tk'), ('小紅書', 'xhs')):
+            if cp.get(key):
+                out += ['### ' + label, '```', cp[key], '```', '']
     return '\n'.join(out)
 
 

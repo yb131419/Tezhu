@@ -211,6 +211,9 @@ function ytUploadNow_body() {
   try { if (throttleDue_('museEnsure', 60 * 60000)) museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-22：改每小時確認一次
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
+  try { ytJxDescOnce_(); } catch (e) { console.error('解心結第1集說明更新失敗：' + e); }   // 2027-01-01：第 1 集確認版說明（在鎖之外）
+  try { ytJxRequeueOnce_(); } catch (e) { console.error('解心結第1集補排失敗：' + e); }
+  try { ytJxStatusSheet_(); } catch (e) { console.error('解心結第1集狀態寫入失敗：' + e); }   // 2027-01-01：狀態寫進試算表（只讀）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
   try { if (throttleDue_('cloudVideo', 60 * 60000)) schedPart_('ytUploadNow', '雲端影片紀錄', () => cloudVideoSync_()); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
   try { schedPart_('ytUploadNow', '自我檢查', () => selfCheck_()); } catch (e) { console.error('自我檢查失敗：' + e); }   // SelfCheck.gs：缺片提醒、貼文核對、試算表備份、工作有沒有跑，每天各一次
@@ -1446,13 +1449,79 @@ function ytIgRedoOnce_() {
 // 2027-01-01 一次性：第 1 集（影片 LBiLs4Dtg98）換成確認版說明，並把還沒發的 IG／FB／Threads 佇列文案換成確認版。只跑一次，不動其他影片。
 const YT_JX01_TAG_ = 'jx01-confirmed-2027-01-01';
 const YT_JX01_VIDEO_ = 'LBiLs4Dtg98';
+// 說明更新不需要鎖，放在上傳鎖之外，避免鎖被占用或前面的步驟出錯時跳過
+function ytJxDescOnce_() {
+  if (prop_('JX01_DESC_DONE') === YT_JX01_TAG_) return;
+  setProp_('JX01_DESC_DONE', YT_JX01_TAG_);   // 先記下，只試一次
+  const j = ytJxPlan_('JX01');
+  if (!j.desc) { ytNotify_('⚠️ 解心結第1集的確認版文案讀不到（plans.json），這次先不更新說明，其他不受影響。'); return; }
+  try { titleWrite_(YT_JX01_VIDEO_, null, j.desc, null); } catch (e) { ytNotify_('⚠️ 解心結第1集 YouTube 說明更新失敗：' + String((e && e.message) || e).slice(0, 120)); }
+}
+// 2027-01-01 解心結第1集狀態：每次上傳前寫進試算表「解心結第1集狀態」分頁（整頁覆寫，只讀佇列與紀錄，不改任何排程）
+function ytJxStatusSheet_() {
+  const ss = ss_();
+  const sh = ss.getSheetByName('解心結第1集狀態') || ss.insertSheet('解心結第1集狀態');
+  const j = ytJxPlan_('JX01');
+  const exp = ytSocCaps_({ epKey: 'JX01', coverDir: 'jiexinjie', title: j.title, tags: j.tags });
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const mine = [];
+  q.forEach(x => {
+    try {
+      const f = DriveApp.getFileById(x.id);
+      const dir = f.getParents().hasNext() ? f.getParents().next() : null;
+      if (dir && ytCatOf_(dir.getName()) === '解心結' && ytEpKey_(f.getName(), '解心結') === 'JX01') mine.push(x);
+    } catch (e) { /* 忽略 */ }
+  });
+  const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
+  const rows = [
+    ['項目', '值', '備註'],
+    ['更新時間（台北）', now, '每次上傳前更新'],
+    ['YouTube 說明一次性更新', prop_('JX01_DESC_DONE') || '尚未執行', '標記值為確認版時代表已執行'],
+    ['IG／FB／Threads 佇列一次性更新', prop_('JX01_COPY_DONE') || '尚未執行', ''],
+    ['確認版說明（前 40 字）', String(j.desc || '').slice(0, 40), '']
+  ];
+  if (!mine.length) rows.push(['佇列', '沒有第 1 集項目', '已發出、或尚未排入（看下方紀錄）']);
+  mine.forEach(x => {
+    const want = exp[x.p] || '';
+    const ok = String(x.cap || '') === String(want);
+    rows.push(['佇列 ' + x.p, x.at ? Utilities.formatDate(new Date(x.at), 'Asia/Taipei', 'MM-dd HH:mm') : '', (ok ? '確認版' : '不是確認版，文案前 40 字：' + String(x.cap || '').slice(0, 40))]);
+  });
+  sh.clear();
+  sh.getRange(1, 1, rows.length, 3).setValues(rows.map(r => r.map(v => String(v))));
+}
+// 2027-01-01 一次性補排：解心結第1集若沒有排進 IG／FB／Threads 佇列，就用確認版文案補排 21:00（去重：已發過的不排）
+const YT_JX01_REQ_TAG_ = 'jx01-requeue-2027-01-01';
+function ytJxRequeueOnce_() {
+  if (prop_('JX01_REQ_DONE') === YT_JX01_REQ_TAG_) return;
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const j = ytJxPlan_('JX01');
+  if (!j.desc) return;   // 文案讀不到就先不動，下一輪再試
+  const it = DriveApp.searchFiles('title contains "Ep01" and trashed = false');
+  let f = null;
+  while (it.hasNext()) {
+    const c = it.next();
+    if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
+    let dir = c.getParents().hasNext() ? c.getParents().next() : null, cat = '';
+    for (let i = 0; i < 5 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+    if (cat === '解心結') { f = c; break; }
+  }
+  if (!f) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); ytNotify_('⚠️ 解心結第1集補排：在雲端找不到 Ep01 影片檔，沒有補排。'); return; }
+  setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_);   // 只跑一次
+  const inQueue = q.some(x => x.id === f.getId());
+  const done = ytIgDone_();
+  const already = ['ig', 'th', 'fb'].filter(p => done.indexOf(ytIgKey_(p, f.getId())) >= 0);
+  if (inQueue || already.length === 3) return;
+  const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
+    publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
+  ytIgQueue_(st);
+}
+// 佇列文案：在上傳鎖之內執行（會寫 IG 佇列）
 function ytJxCopyOnce_() {
   if (prop_('JX01_COPY_DONE') === YT_JX01_TAG_) return;
   setProp_('JX01_COPY_DONE', YT_JX01_TAG_);   // 先記下，只試一次
   const j = ytJxPlan_('JX01');
-  if (!j.desc) { ytNotify_('⚠️ 解心結第1集的確認版文案讀不到（plans.json），這次先不更新，其他不受影響。'); return; }
+  if (!j.desc) return;
   const problems = [];
-  try { titleWrite_(YT_JX01_VIDEO_, null, j.desc, null); } catch (e) { problems.push('YouTube 說明：' + String((e && e.message) || e).slice(0, 120)); }
   const caps = ytSocCaps_({ epKey: 'JX01', coverDir: 'jiexinjie', title: j.title, tags: j.tags });
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   let n = 0;
@@ -1472,7 +1541,7 @@ function ytJxCopyOnce_() {
     n++;
   });
   if (n) setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
-  if (problems.length) ytNotify_('⚠️ 解心結第1集文案更新沒有全部成功：' + problems.join('；'));
+  if (problems.length) ytNotify_('⚠️ 解心結第1集佇列文案更新沒有全部成功：' + problems.join('；'));
 }
 function ytIgRedoEp_(EP, tag, publishAt) {
   if (prop_('IG_REDO_DONE_' + EP) === tag) return;
@@ -2561,8 +2630,25 @@ function ytRevertOne_(series, key) {
   const link = meta.thumbnailLink.replace(/=s\d+$/, '') + '=s1280';
   const r = UrlFetchApp.fetch(link, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
   if (r.getResponseCode() !== 200) return key + '：下載預覽畫面失敗 HTTP ' + r.getResponseCode();
-  ytSetThumb_(vid, r.getBlob().getBytes());
-  return key + '：已改回影片畫面';
+  const bytes = r.getBlob().getBytes();
+  const sent = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes).map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+  const setRes = ytSetThumbResp_(vid, bytes);
+  // 驗證：換完後到 i.ytimg.com 抓一次（加隨機參數避開快取），比大小與雜湊
+  let check = 'ytimg 抓取失敗';
+  try {
+    const c = UrlFetchApp.fetch('https://i.ytimg.com/vi/' + vid + '/maxresdefault.jpg?nc=' + Date.now(), { muteHttpExceptions: true });
+    const cb = c.getContent();
+    const ch = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cb).map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+    check = 'ytimg HTTP ' + c.getResponseCode() + ' 大小 ' + cb.length + ' md5 ' + ch.slice(0, 8) + (ch === sent ? '（與送出的相同）' : '（與送出的不同）');
+  } catch (e) { check = 'ytimg 抓取錯誤 ' + String((e && e.message) || e).slice(0, 80); }
+  return key + '：已改回影片畫面 | 來源雲端檔 ' + f.getId() + ' 預覽 ' + meta.thumbnailLink.replace(/^https?:\/\/([^/]+).*$/, '$1') + ' 送出 ' + bytes.length + ' bytes md5 ' + sent.slice(0, 8) + ' | thumbnails.set HTTP ' + setRes.code + ' ' + String(setRes.body).slice(0, 80) + ' | ' + check;
+}
+function ytSetThumbResp_(videoId, bytes) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
+    method: 'post', contentType: ytIsPng_(bytes) ? 'image/png' : 'image/jpeg', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: bytes,
+  });
+  return { code: res.getResponseCode(), body: res.getContentText() };
 }
 function ytRevertBatch_(list) {
   const started = Date.now(), out = [];
@@ -2580,13 +2666,14 @@ const YT_REVERT_LIST = ['shen:EP56'];   // 2027-01-01 彥彬選「不包含，�
 const YT_REVERT_PER_RUN = 2;
 function ytRevertRun_() {
   const done = JSON.parse(prop_('YT_REVERT_DONE') || '{}');
-  const todo = YT_REVERT_LIST.filter(k => !done[k]).slice(0, YT_REVERT_PER_RUN);
+  // 2027-01-01：改用 v3| 開頭的記號，舊版（沒有寫記錄表前）已記下的結果不再擋住重試
+  const todo = YT_REVERT_LIST.filter(k => !done['v3|' + k]).slice(0, YT_REVERT_PER_RUN);
   if (!todo.length) return;
   todo.forEach(item => {
     const [series, key] = item.split(':');
     let msg;
     try { msg = ytRevertOne_(series, key); } catch (e) { msg = key + '：失敗 ' + String((e && e.message) || e).slice(0, 120); }
-    done[item] = msg;
+    done['v3|' + item] = msg;
     ytRevertLog_(series, key, msg);
     ytNotify_('🖼️ 改回影片畫面 ' + series + ' ' + msg);
   });
