@@ -1706,9 +1706,12 @@ function ytScheduleExisting() {
 // 2026-12-19：封面自動處理（每 15 分鐘，跟著 ytUploadNow 跑），不再是一次性旗標：
 // 「封面匯出」分頁 E 欄含「新版」的列 → ① 先存進雲端硬碟「影片封面」（同名覆蓋）② 再換到 YouTube 影片。
 // 每一集的結果寫在 G 欄；存檔或換封面失敗會馬上通知 LINE／Telegram。每天 9:15 新增的集數也會自動接著做。
+// 2027-01-01 彥彬選「影片畫面，新片也照這樣」：停用自動換設計封面，已上架的改回影片自己的畫面（見 YT_COVER_SWAP_OFF_）。
 function ytCoversBackfillOnce_() {
+  if (YT_COVER_SWAP_OFF_) return;
   ytCoverAutoRun_(30, 15);
 }
+const YT_COVER_SWAP_OFF_ = true;
 // 上傳後直接設成 covers/<系列>/EPnn.jpg（設計封面）；沒有這一集的封面圖回傳 false，改走預覽畫面。
 function ytSetRepoCover_(st) {
   return false; // 2026-12-19：絲絨版封面要重做，暫停上傳時換設計封面（等新樣張確認後再開）。
@@ -1933,6 +1936,7 @@ function ytThumbTrigger_(minutes) {
   ScriptApp.newTrigger('ytRetryThumbs').timeBased().after(minutes * 60 * 1000).create();
 }
 function ytQueueThumb_(fileId, videoId) {
+  if (YT_COVER_SWAP_OFF_) return;
   const list = ytThumbPendingLoad_();
   list.push({ fileId: fileId, videoId: videoId, tries: 0 });
   ytThumbPendingSave_(list);
@@ -1949,6 +1953,7 @@ function ytTryPreviewThumb_(fileId, videoId) {
   return true;
 }
 function ytRetryThumbs_body() {
+  if (YT_COVER_SWAP_OFF_) { ytThumbPendingSave_([]); return; }
   const list = ytThumbPendingLoad_();
   const rest = [];
   list.forEach(item => {
@@ -1994,6 +1999,7 @@ function ytCoverRows_() {
 function ytSetCoversExisting() { return ytCoverAutoRun_(1e9, 1e9, true); }
 // G 欄格式：「<匯出時間>｜已存雲端 時間｜已換封面 時間」或「…｜換封面失敗×n：原因」。匯出時間變了（重新匯出）就重新處理。
 function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
+  if (YT_COVER_SWAP_OFF_) return manual ? '已停用自動換設計封面（影片畫面）' : '';
   // 每天中午 12 點後做一次卡住檢查（9:47 新封面匯出、上午幾輪處理完之後才查，避免誤報）
   if (!manual) {
     try {
