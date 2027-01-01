@@ -165,9 +165,11 @@ function ytSubFolder_(folder, name) {
 }
 
 // 從檔名找出集數：EP31 → EP31；一念之間 → LONG；找不到就回傳空字串
-function ytEpKey_(name) {
+// 2027-01-01：解心結資料夾裡的檔名也認 Ep01、EP01、01（不用改名）；其他資料夾照舊
+function ytEpKey_(name, catName) {
   if (/一念之間|LONG/i.test(name)) return 'LONG';
-  const jx = String(name || '').match(/解心結\s*第\s*(\d{1,3})\s*集/);   // 2026-12-29：解心結用 JX01，不用 EP（避免和與神對話的集數撞號）
+  const s = String(name || '');
+  const jx = s.match(/解心結\s*第\s*(\d{1,3})\s*集/) || (catName === '解心結' ? (s.match(/EP\s*(\d{1,3})(?!\d)/i) || s.match(/^\s*(\d{1,3})(?!\d)/)) : null);   // 2026-12-29：解心結用 JX01，不用 EP（避免和與神對話的集數撞號）
   if (jx) return 'JX' + ('0' + parseInt(jx[1], 10)).slice(-2);
   return ytEpOf_(name);
 }
@@ -365,7 +367,13 @@ function ytCandidates_(folder) {
     }
     list.sort((a, b) => ytByEp_(a.getName(), b.getName()));
     // 解心結第一次看到影片：從明天開始與神對話輪流（見 ytDayOwner_）
-    if (cname === '解心結' && list.length && !prop_('JX_START')) setProp_('JX_START', Utilities.formatDate(new Date(Date.now() + 864e5), 'Asia/Taipei', 'yyyy-MM-dd'));
+    // 20:00 前放進來：當天就輪到解心結（今晚 21:00 上架）；之後放的從明天開始輪流
+    if (cname === '解心結' && list.length) {
+      const tz = 'Asia/Taipei', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+      const early = Number(Utilities.formatDate(new Date(), tz, 'HHmm')) < 2000, cur = prop_('JX_START');
+      if (!cur) setProp_('JX_START', early ? today : Utilities.formatDate(new Date(Date.now() + 864e5), tz, 'yyyy-MM-dd'));
+      else if (early && cur > today) setProp_('JX_START', today);
+    }
     list.forEach(f => cands.push({ file: f, parentId: sub.getId(), catName: cname, cat: cat }));
   });
   return cands;
@@ -377,7 +385,7 @@ function ytPickNext_(folder) {
   for (const c of cands) {
     const name = c.file.getName();
     const part = c.cat.confirm ? ynPartOf_(name) : 0;
-    const key = ytEpKey_(name);
+    const key = ytEpKey_(name, c.catName);
     const meta = c.cat.confirm ? (part ? ynMeta_(part) : null) : key ? ytMetaFor_(key, c.cat) : null;
     if (!meta) {
       if (noted.indexOf(name) < 0) {
@@ -589,7 +597,7 @@ function ytStart_(folder) {
   const f = pick.file, m = pick.meta;
   const st = {
     fileId: f.getId(), name: f.getName(), parentId: pick.parentId, catName: pick.catName,
-    coverDir: pick.cat.plans || '', epKey: ytEpKey_(f.getName()), thumbDone: false,
+    coverDir: pick.cat.plans || '', epKey: ytEpKey_(f.getName(), pick.catName), thumbDone: false,
     title: m.title, desc: m.desc, tags: m.tags,
     mime: /\.mov$/i.test(f.getName()) ? 'video/quicktime' : 'video/mp4',
     size: f.getSize(), offset: 0, sessionUri: '', fails: 0, videoId: '', createdMs: f.getDateCreated().getTime(),

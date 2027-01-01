@@ -80,6 +80,15 @@ assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 21)]), '2
 assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 12)]), '2026-12-28T18:00:00+08:00', '真誠同行不佔晚上時段');
 assert.strictEqual(slotAt('2027-01-10T19:00:00', 21), '2027-01-11T21:00:00+08:00', '1/11 回到 21:00');
 assert.strictEqual(slotAt('2026-12-28T10:00:00', 12), '2026-12-28T12:00:00+08:00');
+/* 7. 解心結檔名：資料夾裡的 Ep01.mov 認成 JX01，不會變成與神對話的 EP01 */
+{
+  const ek = load([fn(yt, 'ytEpPad_'), fn(yt, 'ytEpOf_'), fn(yt, 'ytEpKey_')], {}, 'ytEpKey_');
+  assert.strictEqual(ek('Ep01.mov', '解心結'), 'JX01');
+  assert.strictEqual(ek('EP01.mov', '解心結'), 'JX01');
+  assert.strictEqual(ek('解心結 第01集｜便當.mov', '解心結'), 'JX01');
+  assert.strictEqual(ek('EP05｜x.mp4', '神對話'), 'EP05');
+  assert.strictEqual(ek('Ep01.mov', '神對話'), 'EP01');
+}
 /* 6. 解心結與神對話隔天輪流：解心結那天 20:00 前沒有影片不改給與神對話，20:00 後沒有解心結影片才改（補位排 21:00） */
 {
   const JX = { start: '2027-01-02' };
