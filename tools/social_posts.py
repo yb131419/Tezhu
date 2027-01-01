@@ -111,7 +111,7 @@ def build_v2(series, ep, hook, theme, bullets, closing, tags, playlist_line):
     tail = ([closing, ''] if closing else []) + [tag5]
     ig = '\n'.join([c['ig'], ''] + tail)
     fb = '\n'.join([c['fb'], ''] + tail)
-    th = hook
+    th = c.get('th', hook)   # 2027-01-01 驗收第二輪：Threads 主串用該集具體的一句，沒有才用搜尋句
     thr = '\n'.join([first, '', playlist_line])
     tk = '\n'.join([hook, first, '', tag4])
     for name, t in (('IG', ig), ('FB', fb), ('Threads', th), ('Threads 回覆', thr), ('TikTok', tk)):
@@ -153,6 +153,12 @@ def build_for(series, ep, hook, theme, bullets, closing, tags, playlist_line):
 def xhs_for(series, ep, hook, theme, bullets, tags, closing):
     """小紅書文案。未上架集數照 17 手冊：標題、三點編號、該集的問句、標籤（不跟 FB 的內文一樣）；已上架集數照舊。"""
     if ep >= V2_FROM[series]:
+        c = COPY.get(f'{series}{ep:02d}', {})
+        if c.get('xhs'):   # 2027-01-01 驗收第二輪：小紅書改敘事短句，不編號；標題與內文寫在 copy_v2.json
+            assert len(c['xt']) <= 20, c['xt']
+            out = '\n'.join([c['xt'], '', c['xhs'], '', ' '.join(t if t.startswith('#') else '#' + t for t in tags[:5])])
+            assert not BAD.search(out), '小紅書'
+            return out
         title = hook if len(hook) <= 20 else re.split(r'[；。，,]', theme)[0].strip()[:20]
         body = [str(i + 1) + '. ' + x for i, x in enumerate(bullets[:3])]
         tag_line = ' '.join(t if t.startswith('#') else '#' + t for t in tags[:5])
