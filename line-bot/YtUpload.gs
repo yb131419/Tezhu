@@ -1541,7 +1541,7 @@ const YT_JX01_CONFIRMED_ = {
 };
 // 2027-01-01：兩支（21:06、21:53）都查不到、21:53 為 error 後，用一般影片（/videos）發一次。先再查粉專，有了就跳過。
 function fbVideosJx01Once_() {
-  const tag = 'fbvideos-jx01-v1';
+  const tag = 'fbvideos-jx01-v2';
   if (prop_('FB_VIDEOS_JX01') === tag) return;
   setProp_('FB_VIDEOS_JX01', tag);   // 只試一次
   const pg = prop_('FB_PAGE'), cap = YT_JX01_CONFIRMED_.fb, tok = prop_('FB_TOKEN');
@@ -1549,6 +1549,13 @@ function fbVideosJx01Once_() {
   try { seen = fbSeePageVideo_(pg, cap, 1); }
   catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '粉專查詢失敗，未發：' + String(e.message || e).slice(0, 200)); return; }
   if (seen) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '粉專已有這支，跳過不發'); return; }
+  // 送出前再讀 21:53 那支的 video_status：只有 error 才發；其他狀態（ready、處理中）就不發，留紀錄
+  let vs = '';
+  try {
+    const st = metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', '1956999838799551', { fields: 'status' }, tok);
+    vs = String(st && st.status && st.status.video_status || '');
+  } catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '讀 21:53 影片狀態失敗，未發：' + String(e.message || e).slice(0, 200)); return; }
+  if (vs !== 'error') { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '21:53 影片狀態為 ' + vs + '（不是 error），先不發'); return; }
   let id = '';
   try { id = fbPostVideo_(pg, cap, '1amyFYR2zAmB5fdY0lcN5hFOKDWFvsiBL', false); }
   catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '一般影片送出失敗：' + String(e.message || e).slice(0, 200)); return; }
