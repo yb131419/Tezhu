@@ -1446,6 +1446,14 @@ function ytIgRedoOnce_() {
   if (!at) at = Date.parse('2026-12-10T21:00:00+08:00');
   ytIgRedoEp_('EP42', YT_IG_FIX_TAG_, Utilities.formatDate(new Date(at), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"));
 }
+// 2027-01-01：判斷佇列裡的檔案是不是解心結第1集（檔案會在「已上傳」子資料夾，要往上找分類）
+function ytJxIsMine_(file) {
+  try {
+    let dir = file.getParents().hasNext() ? file.getParents().next() : null, cat = '';
+    for (let i = 0; i < 6 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+    return cat === '解心結' && ytEpKey_(file.getName(), '解心結') === 'JX01';
+  } catch (e) { return false; }
+}
 // 2027-01-01 一次性：第 1 集（影片 LBiLs4Dtg98）換成確認版說明，並把還沒發的 IG／FB／Threads 佇列文案換成確認版。只跑一次，不動其他影片。
 const YT_JX01_TAG_ = 'jx01-confirmed-2027-01-01';
 const YT_JX01_VIDEO_ = 'LBiLs4Dtg98';
@@ -1466,11 +1474,7 @@ function ytJxStatusSheet_() {
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   const mine = [];
   q.forEach(x => {
-    try {
-      const f = DriveApp.getFileById(x.id);
-      const dir = f.getParents().hasNext() ? f.getParents().next() : null;
-      if (dir && ytCatOf_(dir.getName()) === '解心結' && ytEpKey_(f.getName(), '解心結') === 'JX01') mine.push(x);
-    } catch (e) { /* 忽略 */ }
+    try { if (ytJxIsMine_(DriveApp.getFileById(x.id))) mine.push(x); } catch (e) { /* 忽略 */ }
   });
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
   const rows = [
@@ -1479,7 +1483,7 @@ function ytJxStatusSheet_() {
     ['YouTube 說明一次性更新', prop_('JX01_DESC_DONE') || '尚未執行', '標記值為確認版時代表已執行'],
     ['IG／FB／Threads 佇列一次性更新', prop_('JX01_COPY_DONE') || '尚未執行', ''],
     ['確認版說明（前 40 字）', String(j.desc || '').slice(0, 40), ''],
-    ['補排結果', prop_('JX01_REQ_LOG') || '尚未執行', prop_('JX01_REQ_DONE') ? '已完成' : '未完成（下一輪再試）']
+    ['補排結果', prop_('JX01_REQ_LOG') || '尚未執行', prop_('JX01_REQ2_DONE') ? '已完成' : '未完成（下一輪再試）']
   ];
   if (!mine.length) rows.push(['佇列', '沒有第 1 集項目', '已發出、或尚未排入（看下方紀錄）']);
   mine.forEach(x => {
@@ -1491,9 +1495,9 @@ function ytJxStatusSheet_() {
   sh.getRange(1, 1, rows.length, 3).setValues(rows.map(r => r.map(v => String(v))));
 }
 // 2027-01-01 一次性補排：解心結第1集若沒有排進 IG／FB／Threads 佇列，就用確認版文案補排 21:00（去重：已發過的不排）
-const YT_JX01_REQ_TAG_ = 'jx01-requeue-2027-01-01';
+const YT_JX01_REQ_TAG_ = 'jx01-requeue2-2027-01-01';   // 換新的旗標：舊旗標已被 #1225 的版本設成已完成（但沒有排入）
 function ytJxRequeueOnce_() {
-  if (prop_('JX01_REQ_DONE') === YT_JX01_REQ_TAG_) return;
+  if (prop_('JX01_REQ2_DONE') === YT_JX01_REQ_TAG_) return;
   const log = [];
   const rec = (m) => { log.push(m); setProp_('JX01_REQ_LOG', log.join('；').slice(0, 450)); };
   try {
@@ -1505,54 +1509,53 @@ function ytJxRequeueOnce_() {
       const c = it.next();
       if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
       n++;
-      let dir = c.getParents().hasNext() ? c.getParents().next() : null, cat = '';
-      for (let i = 0; i < 6 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
-      if (cat === '解心結') { f = c; break; }
+      if (ytJxIsMine_(c)) { f = c; break; }
     }
     if (!f) { rec('找不到解心結資料夾裡的 Ep01 影片（找到同名 ' + n + ' 個）'); return; }
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     const done = ytIgDone_();
     const already = ['ig', 'th', 'fb'].filter(p => done.indexOf(ytIgKey_(p, f.getId())) >= 0);
-    if (already.length === 3) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('三個平台都已發過，不補排'); return; }
-    if (q.some(x => x.id === f.getId())) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('佇列已有，不補排'); return; }
+    if (already.length === 3) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('三個平台都已發過，不補排'); return; }
+    if (q.some(x => x.id === f.getId())) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('佇列已有，不補排'); return; }
     const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
       publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
     ytIgQueue_(st);
     let q2 = []; try { q2 = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q2 = []; }
     const mine = q2.filter(x => x.id === f.getId()).map(x => x.p);
-    if (mine.length) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('已排入：' + mine.join('、')); }
+    if (mine.length) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('已排入：' + mine.join('、')); }
     else rec('ytIgQueue_ 沒有排入任何平台（可能 SOC 未設定或 publishAt 問題）');
   } catch (e) {
     rec('錯誤：' + String((e && e.message) || e).slice(0, 200));
   }
 }
 // 佇列文案：在上傳鎖之內執行（會寫 IG 佇列）
+// 2027-01-01：確認版文案（與 shen/jiexinjie/plans.json 的 JX01 相同）。讀 GitHub 計畫檔失敗時用這份。
+const YT_JX01_CONFIRMED_ = {
+  "ig": "有些話，等了很久才說出口。\n\n她把便當準備好，等他打開。\n他忙到忘了吃，只說：再拚一下嘛。\n\n收藏起來，哪天想跟另一半開口時再看。\n你也有等很久、還沒說出口的話嗎？\n\n#解心結 #夫妻 #溝通 #家庭",
+  "fb": "她把便當準備好，等他打開看看。\n他說今天太忙，忘了吃，還說再拚一下嘛，我們就能換大房子了。\n她把便當往他那邊推近一點，問了一句：那今天的便當，你真的沒打開看？\n有些話放在心裡很久，連對方都不一定聽得出來。\n這一集，從一個便當開始，慢慢把心結解開。\n你也有等很久、還沒說出口的話嗎？留言跟我說說看。",
+  "th": "有些話，你會現在說，還是等到來不及？"
+};
 function ytJxCopyOnce_() {
-  if (prop_('JX01_COPY_DONE') === YT_JX01_TAG_) return;
-  setProp_('JX01_COPY_DONE', YT_JX01_TAG_);   // 先記下，只試一次
+  if (prop_('JX01_CAP3_DONE') === YT_JX01_TAG_) return;
+  setProp_('JX01_CAP3_DONE', YT_JX01_TAG_);   // 先記下，只試一次
   const j = ytJxPlan_('JX01');
-  if (!j.desc) return;
-  const problems = [];
-  const caps = ytSocCaps_({ epKey: 'JX01', coverDir: 'jiexinjie', title: j.title, tags: j.tags });
+  const src = j.ig ? j : YT_JX01_CONFIRMED_;
+  const caps = { ig: src.ig, th: src.th, fb: src.fb || src.ig };
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   let n = 0;
   q.forEach(x => {
-    // 佇列的名稱可能只是檔名（例如 Ep01.mov），所以用檔案本身判斷：在「解心結」資料夾、而且是第 1 集
     let mine = false;
-    try {
-      const f = DriveApp.getFileById(x.id);
-      const dir = f.getParents().hasNext() ? f.getParents().next() : null;
-      mine = !!dir && ytCatOf_(dir.getName()) === '解心結' && ytEpKey_(f.getName(), '解心結') === 'JX01';
-    } catch (e) { mine = false; }
+    try { mine = ytJxIsMine_(DriveApp.getFileById(x.id)); } catch (e) { mine = false; }
     if (!mine) return;
     if (x.p === 'ig') x.cap = caps.ig;
     else if (x.p === 'th') { x.cap = caps.th; x.thr = ''; }
-    else if (x.p === 'fb') x.cap = caps.fb || caps.ig;
+    else if (x.p === 'fb') x.cap = caps.fb;
     else return;
     n++;
   });
   if (n) setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
-  if (problems.length) ytNotify_('⚠️ 解心結第1集佇列文案更新沒有全部成功：' + problems.join('；'));
+  const log = prop_('JX01_REQ_LOG') || '';
+  setProp_('JX01_REQ_LOG', (log ? log + '；' : '') + '佇列文案換成確認版：' + n + ' 筆');
 }
 function ytIgRedoEp_(EP, tag, publishAt) {
   if (prop_('IG_REDO_DONE_' + EP) === tag) return;
