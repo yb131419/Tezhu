@@ -315,7 +315,9 @@ function museStaleMentioned_(repFiles, tok, createdMs) {
   }
   return false;
 }
+const MUSE_STALE_ALERT_ON_ = false;   // 2027-01-01 彥彬／協調者：配對修好前先關掉逾期提醒
 function museStaleCheck_() {
+  if (!MUSE_STALE_ALERT_ON_) return 'off';
   if (nightQuiet_()) return 'night';   // 深夜不提醒，早上 8 點後再判斷一次，還沒接才傳
   // 2026-12-23 省執行時間：先只查「48 小時內放的任務單」，沒有要追的就結束；要追的才去看回報。
   // 已經確認有回報的單記在 MUSE_STALE_DONE，下次不用再翻回報內文。
@@ -372,13 +374,27 @@ function museSheet_(name, head) {
   if (!sh) { sh = book.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]); }
   return sh;
 }
+// 任務單與回報的配對：編號相同；或去掉【】、日期、_回報 後的核心文字相同或互相包含（至少 6 字）；或同系列同集（例如 解心結 EP01）
+function museCore_(name) {
+  return String(name).replace(/\.md$/i, '').replace(/^【[^】]*】/, '').replace(/^\d{8}-/, '').replace(/(_|-)?(卡點)?(回報|驗收|收到)$/, '').replace(/[「」『』\s_\-]/g, '');
+}
+function museTrackMatch_(taskName, repName) {
+  const tt = museStaleToken_(taskName), rt = museStaleToken_(repName);
+  if (tt && rt) return tt === rt;
+  const tc = museCore_(taskName), rc = museCore_(repName);
+  if (tc && rc && tc === rc) return true;
+  if (Math.min(tc.length, rc.length) >= 6 && (tc.indexOf(rc) >= 0 || rc.indexOf(tc) >= 0)) return true;
+  const te = (tc.match(/EP\d+/i) || [''])[0].toUpperCase(), re = (rc.match(/EP\d+/i) || [''])[0].toUpperCase();
+  const series = x => (x.match(/解心結|神對話|真誠同行|一念之間|外星人/) || [''])[0];
+  return !!te && te === re && !!series(tc) && series(tc) === series(rc);
+}
 // tasks：任務單（48 小時內）；reports：回報資料夾全部（id、name、modifiedTime）。人工欄（討論串、讀取時間、已轉達）由對話填，GAS 不覆蓋
 function museTrackSync_(reports, now) {
   const tId = smFolderId_('任務單', MUSE_HANDOFF_FOLDER_ID_);
   if (!tId) return 'no_task_folder';
   const NOT_DIR = "mimeType != 'application/vnd.google-apps.folder'";
   const tasks = pdlKids_([tId], NOT_DIR + " and createdTime > '" + new Date(now - MUSE_STALE_MAX_AGE_H_ * 3600000).toISOString() + "'", 'id,name,createdTime')
-    .filter(t => /^(【(待執行|完成)】)?\d{8}/.test(t.name) && !/^【(作廢|已過時)】/.test(t.name) && !/^【長期】/.test(t.name));
+    .filter(t => /^(【(待執行|完成)】|\d{8})/.test(t.name) && !/^【(作廢|已過時)】/.test(t.name) && !/^【長期】/.test(t.name));
   const sh = museSheet_(MUSE_TRACK_SHEET_, MUSE_TRACK_HEAD_);
   const last = sh.getLastRow();
   const old = last > 1 ? sh.getRange(2, 1, last - 1, MUSE_TRACK_HEAD_.length).getValues() : [];
@@ -389,14 +405,14 @@ function museTrackSync_(reports, now) {
     const sentAt = Date.parse(t.createdTime);
     const r = rows[key] || ['', '', museFmtTw_(sentAt), museFmtTw_(sentAt + MUSE_TRACK_MIN_ * 60000), '', '', '', '', '', ''];
     r[0] = t.name.replace(/\.md$/i, '');
-    if (r[9] === '待複核') { rows[key] = r; return; }   // 人工標的待複核不覆蓋
-    const rep = reports.filter(f => museStaleToken_(f.name) === museStaleToken_(t.name) && museStaleToken_(t.name) || museStaleNorm_(f.name) === museStaleNorm_(t.name))
+    if (r[9] === '待複核' || r[9] === '暫停') { rows[key] = r; return; }   // 人工標的不覆蓋
+    const rep = reports.filter(f => museTrackMatch_(t.name, f.name))
       .sort((a, b) => Date.parse(b.modifiedTime) - Date.parse(a.modifiedTime))[0];
     if (rep) {
       if (r[4] !== rep.name) { r[4] = rep.name; r[6] = museFmtTw_(now); }   // 新回報第一次掃到
       r[5] = museFmtTw_(Date.parse(rep.modifiedTime));
     }
-    if (r[7]) r[9] = '完成';                          // 已填內文讀取時間
+    if (/^【完成】/.test(t.name) || r[7]) r[9] = '完成';   // 檔名已標完成，或已填內文讀取時間
     else if (rep) r[9] = '新回報未讀';
     else if (now > museParseTw_(r[3])) r[9] = '逾期';
     else r[9] = '等回報';
@@ -404,7 +420,7 @@ function museTrackSync_(reports, now) {
   });
   // 沒有對應任務單檔的列（例如人工放的測試列）：期限已過、還沒有回報就標逾期，讓每小時檢查看得到
   const taskKeys = tasks.map(t => museStaleToken_(t.name) || museStaleNorm_(t.name));
-  Object.keys(rows).forEach(k => { const r = rows[k]; if (taskKeys.indexOf(k) >= 0 || r[9] === '完成' || r[9] === '待複核') return; if (!r[4] && now > museParseTw_(r[3])) r[9] = '逾期'; });
+  Object.keys(rows).forEach(k => { const r = rows[k]; if (taskKeys.indexOf(k) >= 0 || ['完成', '待複核', '暫停'].indexOf(r[9]) >= 0) return; if (!r[4] && now > museParseTw_(r[3])) r[9] = '逾期'; });
   const out = Object.keys(rows).map(k => rows[k]);
   if (out.length) sh.getRange(2, 1, out.length, MUSE_TRACK_HEAD_.length).setValues(out);
   if (last > 1 + out.length) sh.getRange(2 + out.length, 1, last - 1 - out.length, MUSE_TRACK_HEAD_.length).clearContent();
