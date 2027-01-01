@@ -227,6 +227,7 @@ function ytUploadNow_body() {
     try { ytJxCopyOnce_(); } catch (e) { console.error('解心結第1集文案更新失敗：' + e); ytNotify_('⚠️ 解心結第1集文案更新失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
+    try { fbRepostJx01Once_(); } catch (e) { console.error('FB 重排失敗：' + e); }
     try { fbDiagOnce_(); } catch (e) { console.error('FB 診斷失敗：' + e); }
     try { schedPart_('ytUploadNow', 'FB待確認', () => fbRecheckPending_()); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
@@ -1536,6 +1537,32 @@ const YT_JX01_CONFIRMED_ = {
   "fb": "她把便當準備好，等他打開看看。\n他說今天太忙，忘了吃，還說再拚一下嘛，我們就能換大房子了。\n她把便當往他那邊推近一點，問了一句：那今天的便當，你真的沒打開看？\n有些話放在心裡很久，連對方都不一定聽得出來。\n這一集，從一個便當開始，慢慢把心結解開。\n你也有等很久、還沒說出口的話嗎？留言跟我說說看。",
   "th": "有些話，你會現在說，還是等到來不及？"
 };
+// 2027-01-01：粉專確認查不到第 1 集 FB 貼文（唯讀診斷 21:36 確認），只重排 FB 一次；IG／Threads 已發，不動。
+function fbRepostJx01Once_() {
+  if (prop_('FB_REPOST_JX01') === 'fbrepost-2027-01-01-v1') return;
+  setProp_('FB_REPOST_JX01', 'fbrepost-2027-01-01-v1');   // 只試一次
+  let f = null;
+  const it = DriveApp.searchFiles('title contains "Ep01" and trashed = false');
+  while (it.hasNext()) {
+    const c = it.next();
+    if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
+    if (ytJxIsMine_(c)) { f = c; break; }
+  }
+  if (!f) { socSheetLog_('fb', '解心結 Ep01', 0, 'FB 重排：找不到影片，未重排'); return; }
+  let done = ytIgDone_();
+  const k = ytIgKey_('fb', f.getId());
+  if (done.indexOf(k) >= 0) { done = done.filter(x => x !== k); setProp_(YT_IG_DONE_KEY_, JSON.stringify(done)); }
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  if (q.some(x => x.id === f.getId() && x.p === 'fb')) { socSheetLog_('fb', '解心結 Ep01', 0, 'FB 重排：佇列已有，未重排'); return; }
+  const j = ytJxPlan_('JX01');
+  const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
+    publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
+  ytIgQueue_(st, 'fb');
+  let q2 = []; try { q2 = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q2 = []; }
+  q2.forEach(x => { if (x.id === f.getId() && x.p === 'fb') x.cap = YT_JX01_CONFIRMED_.fb; });   // 文案用內建的確認版
+  setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q2));
+  socSheetLog_('fb', '解心結 Ep01', 0, 'FB 重排：粉專查不到，已重排一次（只 FB，IG／Threads 不動）');
+}
 function ytJxCopyOnce_() {
   if (prop_('JX01_CAP3_DONE') === YT_JX01_TAG_) return;
   setProp_('JX01_CAP3_DONE', YT_JX01_TAG_);   // 先記下，只試一次
