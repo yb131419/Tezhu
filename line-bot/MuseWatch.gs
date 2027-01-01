@@ -27,11 +27,15 @@ function museWatch_body() {
   // 2026-12-22 節流：掃描回報資料夾每 15 分鐘一次（小莫回報最多晚 15 分鐘被看到，不會漏）。2026-12-23：還沒到時間就不碰雲端硬碟
   if (!throttleDue_('museRepScan', 15 * 60000)) return 'scan_skipped';
   const seen = Number(prop_('MUSE_REPORT_SEEN') || 0);
-  // 2026-12-23：直接向雲端查「上次之後改過的」，不再把整個資料夾逐檔看過
   const repId = smFolderId_(MUSE_REPORT_FOLDER_NAME_, MUSE_HANDOFF_FOLDER_ID_);
   if (!repId) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
-  const newOnes = schedPart_('museWatch', '找新回報', () => pdlKids_([repId], "modifiedTime > '" + new Date(seen).toISOString() + "' and mimeType != 'application/vnd.google-apps.folder'", 'id'))
-    .map(x => DriveApp.getFileById(x.id)).filter(f => f.getLastUpdated().getTime() > seen);
+  // 2027-01-01 漏看修正：小莫原地更新檔案時，雲端修改時間可能保留他本機的舊時間，用 modifiedTime 比對會漏掉。
+  // 改成列出整個資料夾（一次查詢），和「檔案內容雜湊」比對，狀態記在「小莫回報狀態」分頁。第一次沒有狀態時，沿用舊的修改時間規則。
+  const listed = schedPart_('museWatch', '找新回報', () => pdlKids_([repId], "mimeType != 'application/vnd.google-apps.folder'", 'id,md5Checksum,modifiedTime'));
+  const state = museStateLoad_();
+  const changed = listed.filter(x => state ? museStateSig_(x) !== state[x.id] : Date.parse(x.modifiedTime) > seen);
+  museStateSave_(listed);
+  const newOnes = changed.map(x => DriveApp.getFileById(x.id));
   try { museXhsBackfillOnce(); } catch (e) { console.error('小紅書補登失敗：' + e); }
   if (!newOnes.length) return 'nothing_new';
   try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
@@ -46,6 +50,27 @@ function museWatch_body() {
   setProp_('MUSE_REPORT_SEEN', String(latest));
   museRememberKeys_(newOnes.map(museKey_));
   return 'recorded';
+}
+
+// 回報檔的「內容簽章」：雜湊優先，Google 文件沒有雜湊時用修改時間
+const MUSE_STATE_SHEET_ = '小莫回報狀態';
+function museStateSig_(f) { return f.md5Checksum || ('t' + f.modifiedTime); }
+// 讀出上次記下的 檔案ID→簽章；還沒記過（第一次）回傳 null
+function museStateLoad_() {
+  if (prop_('MUSE_STATE_SEEDED') !== 'v1') return null;
+  const sh = ss_().getSheetByName(MUSE_STATE_SHEET_);
+  if (!sh || sh.getLastRow() < 1) return null;
+  const m = {};
+  sh.getRange(1, 1, sh.getLastRow(), 2).getValues().forEach(r => { if (r[0]) m[String(r[0])] = String(r[1]); });
+  return m;
+}
+// 把整個資料夾目前的簽章寫回分頁（資料夾約幾百個檔，一次寫入）
+function museStateSave_(listed) {
+  const book = ss_();
+  const sh = book.getSheetByName(MUSE_STATE_SHEET_) || book.insertSheet(MUSE_STATE_SHEET_);
+  sh.clearContents();
+  if (listed.length) sh.getRange(1, 1, listed.length, 2).setValues(listed.map(x => [x.id, museStateSig_(x)]));
+  setProp_('MUSE_STATE_SEEDED', 'v1');
 }
 
 // 2026-12-20 小莫回報格式：先給整體整理的重點（各件摘要合併去重，最多 6 行）；不附 Google 文件連結，改指向小乖主頁「📥 小莫回報」
