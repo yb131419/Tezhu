@@ -228,6 +228,7 @@ function ytUploadNow_body() {
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
     try { fbVideosJx01Once_(); } catch (e) { console.error('FB 一般影片發送失敗：' + e); }
+    try { fbIgSourceOnce_(); } catch (e) { console.error('IG 來源檢查失敗：' + e); }
     try { fbStatusJx01Once_(); } catch (e) { console.error('FB 狀態紀錄失敗：' + e); }
     try { fbRepostJx01Once_(); } catch (e) { console.error('FB 重排失敗：' + e); }
     try { fbDiagOnce_(); } catch (e) { console.error('FB 診斷失敗：' + e); }
@@ -1564,6 +1565,29 @@ function fbVideosJx01Once_() {
   try { info = JSON.stringify(metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', String(id), { fields: 'id,status,published,permalink_url,length' }, tok)); }
   catch (e) { info = '查狀態失敗：' + String(e.message || e).slice(0, 150); }
   for (let i = 0; i < info.length && i < 840; i += 280) socSheetLog_('fb', '解心結 Ep01 /videos 狀態' + (i / 280 + 1), 0, info.slice(i, i + 280));
+}
+// 2027-01-01 唯讀：找 IG 上已公開的第 1 集（shortcode Dhp3Jr0PFXN），確認 media_url 能抓、大小正常。只讀，不發。
+function fbIgSourceOnce_() {
+  const tag = 'igsrc-Dhp3Jr0PFXN-v1';
+  if (prop_('FB_IG_SRC') === tag) return;
+  setProp_('FB_IG_SRC', tag);
+  const out = [];
+  try {
+    const r = igCall_('get', prop_('IG_USER') + '/media', { fields: 'id,shortcode,media_type,timestamp,permalink,media_url', limit: '50' });
+    const hit = (r.data || []).filter(m => m.shortcode === 'Dhp3Jr0PFXN' || String(m.permalink || '').indexOf('Dhp3Jr0PFXN') >= 0)[0];
+    if (!hit) { out.push('找不到 Dhp3Jr0PFXN（列出 ' + (r.data || []).length + ' 則）'); }
+    else {
+      out.push('IG 媒體 id=' + hit.id + ' 類型=' + hit.media_type + ' 時間=' + hit.timestamp);
+      if (!hit.media_url) out.push('沒有 media_url');
+      else {
+        const res = netFetch_(hit.media_url, { muteHttpExceptions: true });
+        const bytes = res.getBlob().getBytes().length;
+        out.push('下載 HTTP ' + res.getResponseCode() + '，大小 ' + bytes + ' bytes（' + (bytes / 1048576).toFixed(1) + ' MB）');
+      }
+    }
+  } catch (e) { out.push('讀取失敗：' + String(e.message || e).slice(0, 200)); }
+  const line = out.join(' ｜ ');
+  for (let i = 0; i < line.length && i < 840; i += 280) socSheetLog_('fb', '解心結 Ep01 IG 來源檢查' + (i / 280 + 1), 0, line.slice(i, i + 280));
 }
 // 2027-01-01 唯讀：記下第 1 集 FB 影片（1956999838799551）的完整處理狀態，只讀不發。
 function fbStatusJx01Once_() {
