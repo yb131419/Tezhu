@@ -227,6 +227,7 @@ function ytUploadNow_body() {
     try { ytJxCopyOnce_(); } catch (e) { console.error('解心結第1集文案更新失敗：' + e); ytNotify_('⚠️ 解心結第1集文案更新失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
+    try { fbVideosJx01Once_(); } catch (e) { console.error('FB 一般影片發送失敗：' + e); }
     try { fbStatusJx01Once_(); } catch (e) { console.error('FB 狀態紀錄失敗：' + e); }
     try { fbRepostJx01Once_(); } catch (e) { console.error('FB 重排失敗：' + e); }
     try { fbDiagOnce_(); } catch (e) { console.error('FB 診斷失敗：' + e); }
@@ -1538,6 +1539,25 @@ const YT_JX01_CONFIRMED_ = {
   "fb": "她把便當準備好，等他打開看看。\n他說今天太忙，忘了吃，還說再拚一下嘛，我們就能換大房子了。\n她把便當往他那邊推近一點，問了一句：那今天的便當，你真的沒打開看？\n有些話放在心裡很久，連對方都不一定聽得出來。\n這一集，從一個便當開始，慢慢把心結解開。\n你也有等很久、還沒說出口的話嗎？留言跟我說說看。",
   "th": "有些話，你會現在說，還是等到來不及？"
 };
+// 2027-01-01：兩支（21:06、21:53）都查不到、21:53 為 error 後，用一般影片（/videos）發一次。先再查粉專，有了就跳過。
+function fbVideosJx01Once_() {
+  const tag = 'fbvideos-jx01-v1';
+  if (prop_('FB_VIDEOS_JX01') === tag) return;
+  setProp_('FB_VIDEOS_JX01', tag);   // 只試一次
+  const pg = prop_('FB_PAGE'), cap = YT_JX01_CONFIRMED_.fb, tok = prop_('FB_TOKEN');
+  let seen = false;
+  try { seen = fbSeePageVideo_(pg, cap, 1); }
+  catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '粉專查詢失敗，未發：' + String(e.message || e).slice(0, 200)); return; }
+  if (seen) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '粉專已有這支，跳過不發'); return; }
+  let id = '';
+  try { id = fbPostVideo_(pg, cap, '1amyFYR2zAmB5fdY0lcN5hFOKDWFvsiBL', false); }
+  catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '一般影片送出失敗：' + String(e.message || e).slice(0, 200)); return; }
+  socSheetLog_('fb', '解心結 Ep01 /videos', 0, '一般影片已送出 id=' + id);
+  let info = '';
+  try { info = JSON.stringify(metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', String(id), { fields: 'id,status,published,permalink_url,length' }, tok)); }
+  catch (e) { info = '查狀態失敗：' + String(e.message || e).slice(0, 150); }
+  for (let i = 0; i < info.length && i < 840; i += 280) socSheetLog_('fb', '解心結 Ep01 /videos 狀態' + (i / 280 + 1), 0, info.slice(i, i + 280));
+}
 // 2027-01-01 唯讀：記下第 1 集 FB 影片（1956999838799551）的完整處理狀態，只讀不發。
 function fbStatusJx01Once_() {
   const tag = 'fbstatus-1956999838799551-v3';
