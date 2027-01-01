@@ -736,12 +736,14 @@ function ytNextSlot_(hour, extraDays, refMs, catName) {
     if (extra.indexOf(day) >= 0 || ytSlotTaken_(slots, hour, day, catName)) continue;
     const hh = ('0' + ytSlotHour_(catName, hour, day)).slice(-2);
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
+    // 2027-01-01 彥彬：解心結影片最晚 20:00 放進雲端都算當天（其他系列照 30 分鐘規則）
+    const cut = catName === '解心結' ? new Date(day + 'T20:00:00+08:00').getTime() : slotMs + YT_SLOT_CUTOFF_MIN_ * 60000;
     if (slotMs >= nowMs + minLead) {
-      if (i === 0 || ref <= slotMs + YT_SLOT_CUTOFF_MIN_ * 60000) return day + 'T' + hh + ':00:00+08:00';
+      if ((i === 0 && catName !== '解心結') || ref <= cut) return day + 'T' + hh + ':00:00+08:00';
       continue;
     }
     // 時段快到或剛過：截止前就放進來的，最快 15 分鐘後公開（進位到整分）；過了截止就排下一個時段
-    if (ref > slotMs + YT_SLOT_CUTOFF_MIN_ * 60000 || nowMs > slotMs + YT_SLOT_LATE_MS_) continue;
+    if (ref > cut || nowMs > slotMs + YT_SLOT_LATE_MS_) continue;
     const ms = Math.ceil((nowMs + minLead) / 60000) * 60000;
     return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd'T'HH:mm':00+08:00'");
   }

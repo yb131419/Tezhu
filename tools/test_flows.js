@@ -89,6 +89,18 @@ assert.strictEqual(slotAt('2026-12-28T10:00:00', 12), '2026-12-28T12:00:00+08:00
   assert.strictEqual(ek('EP05｜x.mp4', '神對話'), 'EP05');
   assert.strictEqual(ek('Ep01.mov', '神對話'), 'EP01');
 }
+/* 8. 解心結截止 20:00：21:00 的影片，20:00 前放進來才算當天 */
+{
+  const mk = (now, ref) => {
+    const ms = Date.parse(now + '+08:00');
+    const FakeDate = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } };
+    return load(['const YT_SLOT_CUTOFF_MIN_ = 30, YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;', 'const YT_JX_CUTOFF_HOUR_ = 20;', 'const YT_ALT_CATS_ = { \'神對話\': 1, \'解心結\': 1 };', trial,
+      fn(yt, 'ytHourOn_'), fn(yt, 'ytSlotHour_'), fn(yt, 'ytSlotTaken_'), fn(yt, 'ytDayOwner_'), fn(yt, 'ytNextSlot_')],
+      { Date: FakeDate, Utilities: { formatDate: fmtTw }, ytScheduledSlots_: () => [], prop_: k => (k === 'JX_START' ? '2027-01-01' : '') }, 'ytNextSlot_')(21, null, Date.parse(ref + '+08:00'), '解心結');
+  };
+  assert.strictEqual(mk('2027-01-01T18:00:00', '2027-01-01T17:57:00'), '2027-01-01T21:00:00+08:00', '17:57 放進來，今晚 21:00');
+  assert.strictEqual(mk('2027-01-01T20:10:00', '2027-01-01T20:10:00'), '2027-01-03T21:00:00+08:00', '20:10 才放進來，排到下一個解心結日');
+}
 /* 6. 解心結與神對話隔天輪流：解心結那天 20:00 前沒有影片不改給與神對話，20:00 後沒有解心結影片才改（補位排 21:00） */
 {
   const JX = { start: '2027-01-02' };
