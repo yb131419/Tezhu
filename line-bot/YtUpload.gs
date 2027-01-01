@@ -2549,7 +2549,17 @@ function ytRevertRun_() {
     let msg;
     try { msg = ytRevertOne_(series, key); } catch (e) { msg = key + '：失敗 ' + String((e && e.message) || e).slice(0, 120); }
     done[item] = msg;
+    ytRevertLog_(series, key, msg);
     ytNotify_('🖼️ 改回影片畫面 ' + series + ' ' + msg);
   });
   setProp_('YT_REVERT_DONE', JSON.stringify(done));
+}
+// 結果寫進試算表「改回影片畫面」分頁（時間、系列、集數、結果），之後從表判斷，不靠通知。
+function ytRevertLog_(series, key, msg) {
+  try {
+    const ss = SpreadsheetApp.openById(COVER_EXPORT_SHEET_ID_);
+    let sh = ss.getSheetByName('改回影片畫面');
+    if (!sh) { sh = ss.insertSheet('改回影片畫面'); sh.appendRow(['時間', '系列', '集數', '結果']); }
+    sh.appendRow([Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), series, key, msg]);
+  } catch (e) { console.error('改回影片畫面記錄失敗：' + e); }
 }
