@@ -8575,7 +8575,18 @@ function fbPost_(job) {
   const pg = prop_('FB_PAGE'), cap = socAiAdd_(job, socCap_(job, 'fb'), 63206), md = job.media;
   const blob = m => DriveApp.getFileById(m.id).getBlob();
   if (md[0].t === 'video') {
+    // 2027-01-01 解心結第1集：送出前先查粉專，已出現就不重發；送出後記 video_id 與 status 各階段
+    const jx = String(cap).indexOf('她把便當準備好，等他打開看看') === 0;
+    if (jx) {
+      let seenNow = false; try { seenNow = fbSeePageVideo_(pg, cap, 1); } catch (e) { console.error('預查失敗：' + e); }
+      if (seenNow) { socSheetLog_('fb', job.name || '', 0, '粉專已有這支（重發前查到），跳過不重發'); return 'https://www.facebook.com/'; }
+    }
     const r = fbPostVideo_(pg, cap, md[0].id, !!job.auto);
+    if (jx) {
+      const vid = r && r.reel ? r.id : r;
+      let info = ''; try { info = JSON.stringify(metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', String(vid), { fields: 'id,status,published,permalink_url' }, prop_('FB_TOKEN'))).slice(0, 400); } catch (e) { info = '查狀態失敗：' + String(e.message || e).slice(0, 120); }
+      socSheetLog_('fb', job.name || '', 0, 'Ep01 影片 id=' + vid + ' 狀態=' + info);
+    }
     // 2026-12-21 彥彬指示：以粉專實際看到的貼文為準，不只看 Meta 的接受紀錄。送出後到粉專列表查得到才算成功。
     // Meta 已接受（送出成功）但列表還查不到：記成「待確認」，之後只重查（fbRecheckPending_），不重發，避免重複發文。
     let seen = false; try { seen = fbSeePageVideo_(pg, cap, 3); } catch (e) { console.error('粉專列表查詢失敗：' + e); }
