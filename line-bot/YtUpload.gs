@@ -1479,7 +1479,7 @@ function ytJxStatusSheet_() {
     ['YouTube 說明一次性更新', prop_('JX01_DESC_DONE') || '尚未執行', '標記值為確認版時代表已執行'],
     ['IG／FB／Threads 佇列一次性更新', prop_('JX01_COPY_DONE') || '尚未執行', ''],
     ['確認版說明（前 40 字）', String(j.desc || '').slice(0, 40), ''],
-    ['補排結果', prop_('JX01_REQ_LOG') || '尚未執行', prop_('JX01_REQ_DONE') ? '已完成' : '未完成（下一輪再試）']
+    ['補排結果', prop_('JX01_REQ_LOG') || '尚未執行', prop_('JX01_REQ2_DONE') ? '已完成' : '未完成（下一輪再試）']
   ];
   if (!mine.length) rows.push(['佇列', '沒有第 1 集項目', '已發出、或尚未排入（看下方紀錄）']);
   mine.forEach(x => {
@@ -1491,9 +1491,9 @@ function ytJxStatusSheet_() {
   sh.getRange(1, 1, rows.length, 3).setValues(rows.map(r => r.map(v => String(v))));
 }
 // 2027-01-01 一次性補排：解心結第1集若沒有排進 IG／FB／Threads 佇列，就用確認版文案補排 21:00（去重：已發過的不排）
-const YT_JX01_REQ_TAG_ = 'jx01-requeue-2027-01-01';
+const YT_JX01_REQ_TAG_ = 'jx01-requeue2-2027-01-01';   // 換新的旗標：舊旗標已被 #1225 的版本設成已完成（但沒有排入）
 function ytJxRequeueOnce_() {
-  if (prop_('JX01_REQ_DONE') === YT_JX01_REQ_TAG_) return;
+  if (prop_('JX01_REQ2_DONE') === YT_JX01_REQ_TAG_) return;
   const log = [];
   const rec = (m) => { log.push(m); setProp_('JX01_REQ_LOG', log.join('；').slice(0, 450)); };
   try {
@@ -1513,14 +1513,14 @@ function ytJxRequeueOnce_() {
     let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
     const done = ytIgDone_();
     const already = ['ig', 'th', 'fb'].filter(p => done.indexOf(ytIgKey_(p, f.getId())) >= 0);
-    if (already.length === 3) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('三個平台都已發過，不補排'); return; }
-    if (q.some(x => x.id === f.getId())) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('佇列已有，不補排'); return; }
+    if (already.length === 3) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('三個平台都已發過，不補排'); return; }
+    if (q.some(x => x.id === f.getId())) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('佇列已有，不補排'); return; }
     const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
       publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
     ytIgQueue_(st);
     let q2 = []; try { q2 = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q2 = []; }
     const mine = q2.filter(x => x.id === f.getId()).map(x => x.p);
-    if (mine.length) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); rec('已排入：' + mine.join('、')); }
+    if (mine.length) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('已排入：' + mine.join('、')); }
     else rec('ytIgQueue_ 沒有排入任何平台（可能 SOC 未設定或 publishAt 問題）');
   } catch (e) {
     rec('錯誤：' + String((e && e.message) || e).slice(0, 200));
