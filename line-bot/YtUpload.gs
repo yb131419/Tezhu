@@ -2858,31 +2858,38 @@ function ytRevertLog_(series, key, msg) {
   } catch (e) { console.error('改回影片畫面記錄失敗：' + e); }
 }
 
-// 2027-01-01 彥彬「要沒有字的畫面」：探測 YouTube 自動擷取的影片畫面（oar／maxres／hq720 各段），只存圖、不換封面，只跑一次。
-const YT_PROBE_KEYS = ['shen:EP56', 'shen:EP55', 'shen:EP54'];
-const YT_PROBE_NAMES = ['oar1', 'oar2', 'oar3', 'maxres1', 'maxres2', 'maxres3', 'hq720_1', 'hq720_2', 'hq720_3', 'maxresdefault', 'hqdefault'];
+// 2027-01-01 彥彬「要沒有字的畫面」：分批探測「已上架」全部集數的 YouTube 自動擷取畫面（oar1–3），只存圖到雲端「畫面探測」、不換封面。
+// 每次最多處理 YT_PROBE_PER_RUN 集（不影響 15 分鐘一次的上傳），全部跑完就停；每集結果寫進「改回影片畫面」分頁（key 為 YT_PROBE）。
+const YT_PROBE_NAMES = ['oar1', 'oar2', 'oar3'];
+const YT_PROBE_PER_RUN = 8;
 function ytFrameProbeOnce_() {
-  if (prop_('YT_PROBE_V1')) return;
-  const vids = ytMyVideoKeys_();
+  let st = JSON.parse(prop_('YT_PROBE_V2') || 'null');
+  if (!st) {
+    const vids = ytMyVideoKeys_();
+    const todo = Object.keys(vids).filter(k => /^(shen|zhenchen):/.test(k)).sort().map(k => ({ k: k, vid: vids[k] }));
+    st = { todo: todo, done: 0 };
+  }
+  if (!st.todo.length) return;
   const fd = DriveApp.getFoldersByName('畫面探測');
   const dir = fd.hasNext() ? fd.next() : DriveApp.createFolder('畫面探測');
-  const lines = [];
-  YT_PROBE_KEYS.forEach(item => {
-    const [series, key] = item.split(':');
-    const vid = vids[series + ':' + key];
-    if (!vid) { lines.push(key + ' 沒有影片 ID'); return; }
+  const batch = st.todo.slice(0, YT_PROBE_PER_RUN);
+  batch.forEach(item => {
+    const [series, key] = item.k.split(':');
+    const parts = [];
     YT_PROBE_NAMES.forEach(name => {
-      const r = UrlFetchApp.fetch('https://i.ytimg.com/vi/' + vid + '/' + name + '.jpg?nc=' + Date.now(), { muteHttpExceptions: true });
+      const r = UrlFetchApp.fetch('https://i.ytimg.com/vi/' + item.vid + '/' + name + '.jpg?nc=' + Date.now(), { muteHttpExceptions: true });
       const code = r.getResponseCode();
       if (code === 200) {
         const b = r.getContent();
-        dir.createFile(Utilities.newBlob(b, 'image/jpeg', key + '-' + name + '.jpg'));
-        lines.push(key + ' ' + name + ' 200 ' + b.length + ' bytes');
+        dir.createFile(Utilities.newBlob(b, 'image/jpeg', series + '-' + key + '-' + name + '.jpg'));
+        parts.push(name + ' ' + b.length);
       } else {
-        lines.push(key + ' ' + name + ' ' + code);
+        parts.push(name + ' ' + code);
       }
     });
+    ytRevertLog_('probe', 'YT_PROBE ' + series + ' ' + key, parts.join(' ; '));
   });
-  setProp_('YT_PROBE_V1', '1');
-  ytRevertLog_('probe', 'YT_PROBE', lines.join(' ; ').slice(0, 1500));
+  st.todo = st.todo.slice(YT_PROBE_PER_RUN);
+  st.done += batch.length;
+  setProp_('YT_PROBE_V2', JSON.stringify(st));
 }
