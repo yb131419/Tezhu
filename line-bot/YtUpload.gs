@@ -228,6 +228,7 @@ function ytUploadNow_body() {
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
     try { fbVideosJx01Once_(); } catch (e) { console.error('FB 一般影片發送失敗：' + e); }
+    try { fbSendIgCopyOnce_(); } catch (e) { console.error('IG 副本發送失敗：' + e); }
     try { fbIgSourceOnce_(); } catch (e) { console.error('IG 來源檢查失敗：' + e); }
     try { fbStatusJx01Once_(); } catch (e) { console.error('FB 狀態紀錄失敗：' + e); }
     try { fbRepostJx01Once_(); } catch (e) { console.error('FB 重排失敗：' + e); }
@@ -1565,6 +1566,59 @@ function fbVideosJx01Once_() {
   try { info = JSON.stringify(metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', String(id), { fields: 'id,status,published,permalink_url,length' }, tok)); }
   catch (e) { info = '查狀態失敗：' + String(e.message || e).slice(0, 150); }
   for (let i = 0; i < info.length && i < 840; i += 280) socSheetLog_('fb', '解心結 Ep01 /videos 狀態' + (i / 280 + 1), 0, info.slice(i, i + 280));
+}
+// 2027-01-01 一次性：用 IG 上已公開的 mp4 當副本，先查條件（粉專沒有、兩支 error、mp4 長約 54 秒），都過才用 FB Reels 發一次。
+function fbSendIgCopyOnce_() {
+  const tag = 'fbsend-igcopy-v1';
+  if (prop_('FB_SEND_IGCOPY') === tag) return;
+  setProp_('FB_SEND_IGCOPY', tag);   // 只試一次
+  const L = (t) => socSheetLog_('fb', '解心結 Ep01 IG副本', 0, String(t).slice(0, 290));
+  const pg = prop_('FB_PAGE'), tok = prop_('FB_TOKEN'), host = 'https://graph.facebook.com/' + IG_VER + '/';
+  const cap = YT_JX01_CONFIRMED_.fb;
+  let seen = false;
+  try { seen = fbSeePageVideo_(pg, cap, 1); } catch (e) { L('粉專查詢失敗，未發：' + String(e.message || e).slice(0, 150)); return; }
+  if (seen) { L('粉專已有這支，未發'); return; }
+  for (const id of ['1956999838799551', '1546655343990209']) {
+    let vs = '';
+    try { const st = metaCall_(host, 'get', id, { fields: 'status' }, tok); vs = String(st && st.status && st.status.video_status || ''); }
+    catch (e) { L('讀 ' + id + ' 狀態失敗，未發：' + String(e.message || e).slice(0, 150)); return; }
+    if (vs !== 'error') { L(id + ' 狀態為 ' + vs + '，未發'); return; }
+  }
+  let bytes = null, blob = null;
+  try {
+    const r = igCall_('get', prop_('IG_USER') + '/media', { fields: 'id,shortcode,media_url,permalink', limit: '50' });
+    const hit = (r.data || []).filter(m => m.shortcode === 'Dhp3Jr0PFXN' || String(m.permalink || '').indexOf('Dhp3Jr0PFXN') >= 0)[0];
+    if (!hit || !hit.media_url) { L('找不到 IG 影片或沒有 media_url，未發'); return; }
+    const res = netFetch_(hit.media_url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) { L('下載 IG 影片 HTTP ' + res.getResponseCode() + '，未發'); return; }
+    blob = res.getBlob(); bytes = blob.getBytes();
+  } catch (e) { L('取得 IG 影片失敗，未發：' + String(e.message || e).slice(0, 150)); return; }
+  const u8 = (j) => ((bytes[j] & 255) * 16777216) + ((bytes[j + 1] & 255) << 16) + ((bytes[j + 2] & 255) << 8) + (bytes[j + 3] & 255);
+  let secs = -1;
+  for (let i = 4; i < bytes.length - 40; i++) {
+    if (bytes[i] === 0x6d && bytes[i + 1] === 0x76 && bytes[i + 2] === 0x68 && bytes[i + 3] === 0x64) {   // 'mvhd'
+      if (bytes[i + 4] === 0) secs = u8(i + 20) / u8(i + 16);
+      else secs = (u8(i + 32) + u8(i + 28) * 4294967296) / u8(i + 24);
+      break;
+    }
+  }
+  const mb = (bytes.length / 1048576).toFixed(1);
+  if (!(secs >= 50 && secs <= 58)) { L('IG 影片長度 ' + String(secs) + ' 秒（' + mb + ' MB），不在 50–58 秒，未發'); return; }
+  L('IG 副本檢查通過：' + mb + ' MB，長約 ' + String(secs) + ' 秒，送出');
+  let file = null;
+  try { file = DriveApp.createFile(blob.setName('fbcopy_jx01.mp4')); } catch (e) { L('存副本失敗，未發：' + String(e.message || e).slice(0, 150)); return; }
+  let vid = '';
+  try { vid = fbPostReel_(pg, cap, file.getId()); }
+  catch (e) { L('FB Reels 送出失敗：' + String(e.message || e).slice(0, 250)); return; }
+  L('FB Reels 已送出 id=' + vid + '（副本檔 ' + file.getId() + '）');
+  let info = '';
+  try { info = JSON.stringify(metaCall_(host, 'get', String(vid), { fields: 'id,status,published,permalink_url,length,created_time' }, tok)); }
+  catch (e) { info = '查狀態失敗：' + String(e.message || e).slice(0, 150); }
+  for (let i = 0; i < info.length && i < 840; i += 280) socSheetLog_('fb', '解心結 Ep01 IG副本狀態' + (i / 280 + 1), 0, info.slice(i, i + 280));
+  try {
+    const ep62 = JSON.stringify(metaCall_(host, 'get', '1172349305688320', { fields: 'id,status,published,permalink_url,length' }, tok));
+    for (let i = 0; i < ep62.length && i < 560; i += 280) socSheetLog_('fb', 'EP62 對照' + (i / 280 + 1), 0, ep62.slice(i, i + 280));
+  } catch (e) { L('EP62 對照查詢失敗：' + String(e.message || e).slice(0, 150)); }
 }
 // 2027-01-01 唯讀：找 IG 上已公開的第 1 集（shortcode Dhp3Jr0PFXN），確認 media_url 能抓、大小正常。只讀，不發。
 function fbIgSourceOnce_() {
