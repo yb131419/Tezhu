@@ -8211,7 +8211,7 @@ function igJob_body() {
         return igSchedule_(60 * 1000);
       }
       if (st !== 'FINISHED') throw new Error(st);
-      r.link = t === 'ig' ? igPublish_(r.c) : thPublish_(r.c, job.media[0].t === 'video' ? '' : (job.caps && job.caps.thr));   // 2026-12-27 使用者選「不要留言（只發影片）」：影片同步到 Threads 不再接第二則
+      r.link = t === 'ig' ? igPublish_(r.c, job.media[0].id) : thPublish_(r.c, job.media[0].t === 'video' ? '' : (job.caps && job.caps.thr));   // 2026-12-27 使用者選「不要留言（只發影片）」：影片同步到 Threads 不再接第二則
       save();
     } catch (err) {
       console.error(t + ' 發文失敗：' + err.message);
@@ -8319,8 +8319,10 @@ function socAiAdd_(job, body, limit) {
   const room = limit - SOC_AI_NOTE_.length - 2;
   return (body.length > room ? body.slice(0, room) : body) + '\n\n' + SOC_AI_NOTE_;
 }
-function igPublish_(c) {
+function igPublish_(c, driveId) {
   const pub = igCall_('post', prop_('IG_USER') + '/media_publish', { creation_id: c });
+  // 2027-01-01：記下 IG media id，FB 失敗時用同一支檔案補發（只保留最近 80 筆）
+  try { if (driveId && pub && pub.id) { const m = JSON.parse(prop_('IG_MEDIA_BY_FILE') || '{}'); m[driveId] = String(pub.id); const ks = Object.keys(m); if (ks.length > 80) ks.slice(0, ks.length - 80).forEach(k => delete m[k]); setProp_('IG_MEDIA_BY_FILE', JSON.stringify(m)); } } catch (e) { console.error('IG media 紀錄失敗：' + e); }
   try { return igCall_('get', pub.id, { fields: 'permalink' }).permalink || ''; } catch (e) { console.error(e); return ''; }
 }
 // Threads：圖片、影片都給網址；最多 500 字
@@ -8592,7 +8594,7 @@ function fbPost_(job) {
     let seen = false; try { seen = fbSeePageVideo_(pg, cap, 3); } catch (e) { console.error('粉專列表查詢失敗：' + e); }
     if (!seen) {
       let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
-      pend.push({ cap: String(cap).slice(0, 300), name: job.name || '', at: Date.now(), vid: String(r && r.reel ? r.id : r || '') });   // 2027-01-01：記下影片 id，之後看 status 判斷
+      pend.push({ cap: String(cap).slice(0, 300), name: job.name || '', at: Date.now(), vid: String(r && r.reel ? r.id : r || ''), drive: md[0].id });   // 2027-01-01：記下影片 id，之後看 status 判斷
       setProp_('FB_PENDING', JSON.stringify(pend.slice(-20)));
       job.fbPending = true;   // 2027-01-01：記下待確認，結果紀錄不可寫成「成功」
       socSheetLog_('fb', job.name || '', 0, '已送出，粉專待確認（不重發，稍後重查）');
@@ -8636,6 +8638,23 @@ function fbVideoVerdict_(vid) {
   if (vs === 'error') return 'error';
   return 'wait';
 }
+// 2027-01-01：FB error 且粉專沒有時，用同一支檔案的 IG 轉檔版補發一次（先查粉專，避免重複）。回傳 true 表示已處理（成功送出或粉專已有）。
+function fbResendIgCopy_(p, keep) {
+  const pg = prop_('FB_PAGE');
+  if (fbSeePageVideo_(pg, p.cap, 1)) { socSheetLog_('fb', p.name || '', 0, '粉專已有這支，未補發'); return true; }
+  let map = {}; try { map = JSON.parse(prop_('IG_MEDIA_BY_FILE') || '{}'); } catch (e) { map = {}; }
+  const igId = map[p.drive];
+  if (!igId) { socSheetLog_('fb', p.name || '', 0, '找不到同一集的 IG 媒體 id，未補發'); return false; }
+  const media = igCall_('get', igId, { fields: 'media_url' });
+  if (!media || !media.media_url) { socSheetLog_('fb', p.name || '', 0, 'IG 沒有 media_url，未補發'); return false; }
+  const res = netFetch_(media.media_url, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) { socSheetLog_('fb', p.name || '', 0, '下載 IG 轉檔版 HTTP ' + res.getResponseCode() + '，未補發'); return false; }
+  const file = DriveApp.createFile(res.getBlob().setName('fbresend_' + p.drive + '.mp4'));
+  const vid = fbPostVideoChunked_(pg, p.cap, file.getId());
+  socSheetLog_('fb', p.name || '', 0, '已用 IG 轉檔版補發一次，等待確認 id=' + vid);
+  keep.push({ cap: p.cap, name: p.name, at: Date.now(), vid: String(vid), drive: p.drive, retried: true });
+  return true;
+}
 function fbRecheckPending_() {
   let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
   if (!pend.length) return;
@@ -8647,8 +8666,10 @@ function fbRecheckPending_() {
       try { v = fbVideoVerdict_(p.vid); } catch (e) { console.error('FB 狀態查詢失敗：' + e); v = 'wait'; }
       if (v === 'ok') { socSheetLog_('fb', p.name || '', 0, '已確認公開（ready，發布完成）https://www.facebook.com/reel/' + p.vid); return; }
       if (v === 'error') {
-        socSheetLog_('fb', p.name || '', 0, '失敗：Meta 處理錯誤（video_status=error），粉專沒有，未自動重發');
-        try { ytNotify_('⚠️ FB 發布失敗（Meta 狀態 error）：' + (p.name || '') + '，請告訴我要不要改用 IG 轉檔版補發'); } catch (e) { console.error(e); }
+        socSheetLog_('fb', p.name || '', 0, '失敗：Meta 處理錯誤（video_status=error）');
+        let done = false;
+        if (!p.retried && p.drive) { try { done = fbResendIgCopy_(p, keep); } catch (e) { console.error('FB 補發失敗：' + e); socSheetLog_('fb', p.name || '', 0, '補發失敗：' + String(e.message || e).slice(0, 200)); } }
+        if (!done) { try { ytNotify_('⚠️ FB 發布失敗（Meta 狀態 error）：' + (p.name || '') + '，自動補發沒有成功，請告訴我怎麼處理'); } catch (e) { console.error(e); } }
         return;
       }
       keep.push(p); return;
@@ -9067,3 +9088,14 @@ function oaAsk_(t, raw) {
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
 function gasStampCode_() { return '44c44a5'; }
+
+// 2027-01-01 彥彬不用這個檔了：一次性刪除根目錄的 fbcopy_jx01.mp4（只這個檔名）
+function fbTrashCopyOnce_() {
+  const tag = 'fbtrash-copy-v1';
+  if (prop_('FB_TRASH_COPY') === tag) return;
+  setProp_('FB_TRASH_COPY', tag);
+  const it = DriveApp.getFilesByName('fbcopy_jx01.mp4');
+  const ids = [];
+  while (it.hasNext()) { const f = it.next(); ids.push(f.getId()); try { f.setTrashed(true); } catch (e) { socSheetLog_('fb', 'fbcopy 清除', 0, '刪除失敗 ' + f.getId() + '：' + String(e.message || e).slice(0, 150)); } }
+  socSheetLog_('fb', 'fbcopy 清除', 0, '已丟垃圾桶 ' + ids.length + ' 個：' + ids.join(','));
+}
