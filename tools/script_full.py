@@ -163,7 +163,7 @@ def render_shen(ep, wide, text):
     return new
 
 def write_shen(ep):
-    for wide in (False, True):
+    for wide in (False,):   # 2027-01-01 與神對話取消 16:9
         p = _path(ep, wide); t = open(p, encoding="utf-8").read(); u = render_shen(ep, wide, t)
         if u != t: open(p, "w", encoding="utf-8").write(u)
 
