@@ -212,6 +212,7 @@ function ytUploadNow_body() {
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
   try { ytJxDescOnce_(); } catch (e) { console.error('解心結第1集說明更新失敗：' + e); }   // 2027-01-01：第 1 集確認版說明（在鎖之外）
+  try { ytJxRequeueOnce_(); } catch (e) { console.error('解心結第1集補排失敗：' + e); }
   try { ytJxStatusSheet_(); } catch (e) { console.error('解心結第1集狀態寫入失敗：' + e); }   // 2027-01-01：狀態寫進試算表（只讀）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
   try { if (throttleDue_('cloudVideo', 60 * 60000)) schedPart_('ytUploadNow', '雲端影片紀錄', () => cloudVideoSync_()); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
@@ -1487,6 +1488,32 @@ function ytJxStatusSheet_() {
   });
   sh.clear();
   sh.getRange(1, 1, rows.length, 3).setValues(rows.map(r => r.map(v => String(v))));
+}
+// 2027-01-01 一次性補排：解心結第1集若沒有排進 IG／FB／Threads 佇列，就用確認版文案補排 21:00（去重：已發過的不排）
+const YT_JX01_REQ_TAG_ = 'jx01-requeue-2027-01-01';
+function ytJxRequeueOnce_() {
+  if (prop_('JX01_REQ_DONE') === YT_JX01_REQ_TAG_) return;
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const j = ytJxPlan_('JX01');
+  if (!j.desc) return;   // 文案讀不到就先不動，下一輪再試
+  const it = DriveApp.searchFiles('title contains "Ep01" and trashed = false');
+  let f = null;
+  while (it.hasNext()) {
+    const c = it.next();
+    if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
+    let dir = c.getParents().hasNext() ? c.getParents().next() : null, cat = '';
+    for (let i = 0; i < 5 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+    if (cat === '解心結') { f = c; break; }
+  }
+  if (!f) { setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_); ytNotify_('⚠️ 解心結第1集補排：在雲端找不到 Ep01 影片檔，沒有補排。'); return; }
+  setProp_('JX01_REQ_DONE', YT_JX01_REQ_TAG_);   // 只跑一次
+  const inQueue = q.some(x => x.id === f.getId());
+  const done = ytIgDone_();
+  const already = ['ig', 'th', 'fb'].filter(p => done.indexOf(ytIgKey_(p, f.getId())) >= 0);
+  if (inQueue || already.length === 3) return;
+  const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
+    publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
+  ytIgQueue_(st);
 }
 // 佇列文案：在上傳鎖之內執行（會寫 IG 佇列）
 function ytJxCopyOnce_() {
