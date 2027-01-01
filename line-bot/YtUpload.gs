@@ -2622,13 +2622,14 @@ const YT_REVERT_LIST = ['shen:EP56'];   // 2027-01-01 彥彬選「不包含，�
 const YT_REVERT_PER_RUN = 2;
 function ytRevertRun_() {
   const done = JSON.parse(prop_('YT_REVERT_DONE') || '{}');
-  const todo = YT_REVERT_LIST.filter(k => !done[k]).slice(0, YT_REVERT_PER_RUN);
+  // 2027-01-01：改用 v2| 開頭的記號，舊版（沒有寫記錄表前）已記下的結果不再擋住重試
+  const todo = YT_REVERT_LIST.filter(k => !done['v2|' + k]).slice(0, YT_REVERT_PER_RUN);
   if (!todo.length) return;
   todo.forEach(item => {
     const [series, key] = item.split(':');
     let msg;
     try { msg = ytRevertOne_(series, key); } catch (e) { msg = key + '：失敗 ' + String((e && e.message) || e).slice(0, 120); }
-    done[item] = msg;
+    done['v2|' + item] = msg;
     ytRevertLog_(series, key, msg);
     ytNotify_('🖼️ 改回影片畫面 ' + series + ' ' + msg);
   });
