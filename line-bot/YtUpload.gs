@@ -1108,7 +1108,8 @@ function museTkTaskCard_(st) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
   const label = String(st.name || st.fileId).replace(/[\\\/:*?"<>|]/g, '');
   const title = '【待執行】' + today + '-TikTok-' + label + '.md';
-  const cap = String(st.caption || '').trim() || '（沒有 TikTok 文案，請先補劇本裡的 TikTok 段落）';
+  const cap = String(st.caption || '').trim();
+  if (!cap) { ytNotify_('⚠️ ' + (st.name || st.fileId) + ' 還沒有 TikTok 文案，先不開小莫任務單，請補上文案後再開。'); return; }
   const body = [
     '# 任務單：' + (st.name || st.fileId) + ' TikTok ' + (st.publishAt ? '排定公開' : '存草稿'),
     '',
@@ -2449,8 +2450,9 @@ function museXhsTaskCard_(st) {
   const it = root.getFoldersByName('任務單');
   if (!it.hasNext()) throw new Error('找不到「任務單」資料夾');
   const tasks = it.next();
-  const s = (st.epKey && ytPlanFromScript_(st.epKey)) || {};
-  const xhs = s.xhs || '（這集還沒有小紅書文案，請先補劇本裡的小紅書段落）';
+  // 2027-01-01：改讀各系列的文案欄位（解心結讀 plans.json，其餘照舊）。沒有文案就不開可直接貼上的單，只提醒
+  const xhs = ytSocCaps_(st).xhs || '';
+  if (!xhs) { ytNotify_('⚠️ ' + (st.epKey || st.name) + ' 還沒有小紅書文案，先不開小莫任務單，請補上文案後再開。'); return; }
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
   const title = '【待執行】' + today + '-小紅書-' + (st.epKey || st.name) + '.md';
   const body = [
