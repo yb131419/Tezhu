@@ -1907,7 +1907,7 @@ function ytScheduleExisting() {
 // 每一集的結果寫在 G 欄；存檔或換封面失敗會馬上通知 LINE／Telegram。每天 9:15 新增的集數也會自動接著做。
 // 2027-01-01 彥彬選「影片畫面，新片也照這樣」：停用自動換設計封面，已上架的改回影片自己的畫面（見 YT_COVER_SWAP_OFF_）。
 function ytCoversBackfillOnce_() {
-  if (YT_COVER_SWAP_OFF_) { ytRevertRun_(); return; }
+  if (YT_COVER_SWAP_OFF_) { try { ytFrameProbeOnce_(); } catch (e) { console.error('畫面探測失敗：' + e); } ytRevertRun_(); return; }
   ytCoverAutoRun_(30, 15);
 }
 const YT_COVER_SWAP_OFF_ = true;
@@ -2778,4 +2778,33 @@ function ytRevertLog_(series, key, msg) {
     if (!sh) { sh = ss.insertSheet('改回影片畫面'); sh.appendRow(['時間', '系列', '集數', '結果']); }
     sh.appendRow([Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), series, key, msg]);
   } catch (e) { console.error('改回影片畫面記錄失敗：' + e); }
+}
+
+// 2027-01-01 彥彬「要沒有字的畫面」：探測 YouTube 自動擷取的影片畫面（oar／maxres／hq720 各段），只存圖、不換封面，只跑一次。
+const YT_PROBE_KEYS = ['shen:EP56', 'shen:EP55', 'shen:EP54'];
+const YT_PROBE_NAMES = ['oar1', 'oar2', 'oar3', 'maxres1', 'maxres2', 'maxres3', 'hq720_1', 'hq720_2', 'hq720_3', 'maxresdefault', 'hqdefault'];
+function ytFrameProbeOnce_() {
+  if (prop_('YT_PROBE_V1')) return;
+  const vids = ytMyVideoKeys_();
+  const fd = DriveApp.getFoldersByName('畫面探測');
+  const dir = fd.hasNext() ? fd.next() : DriveApp.createFolder('畫面探測');
+  const lines = [];
+  YT_PROBE_KEYS.forEach(item => {
+    const [series, key] = item.split(':');
+    const vid = vids[series + ':' + key];
+    if (!vid) { lines.push(key + ' 沒有影片 ID'); return; }
+    YT_PROBE_NAMES.forEach(name => {
+      const r = UrlFetchApp.fetch('https://i.ytimg.com/vi/' + vid + '/' + name + '.jpg?nc=' + Date.now(), { muteHttpExceptions: true });
+      const code = r.getResponseCode();
+      if (code === 200) {
+        const b = r.getContent();
+        dir.createFile(Utilities.newBlob(b, 'image/jpeg', key + '-' + name + '.jpg'));
+        lines.push(key + ' ' + name + ' 200 ' + b.length + ' bytes');
+      } else {
+        lines.push(key + ' ' + name + ' ' + code);
+      }
+    });
+  });
+  setProp_('YT_PROBE_V1', '1');
+  ytRevertLog_('probe', 'YT_PROBE', lines.join(' ; ').slice(0, 1500));
 }
