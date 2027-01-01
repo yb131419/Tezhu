@@ -41,7 +41,7 @@ function museWatch_body() {
   if (!repId) { console.error('找不到小莫的「回報」資料夾'); return 'no_folder'; }
   // 2027-01-01 漏看修正：小莫原地更新檔案時，雲端修改時間可能保留他本機的舊時間，用 modifiedTime 比對會漏掉。
   // 改成列出整個資料夾（一次查詢），和「檔案內容雜湊」比對，狀態記在「小莫回報狀態」分頁。第一次沒有狀態時，沿用舊的修改時間規則。
-  const listed = schedPart_('museWatch', '找新回報', () => pdlKids_([repId], "mimeType != 'application/vnd.google-apps.folder'", 'id,md5Checksum,modifiedTime'));
+  const listed = schedPart_('museWatch', '找新回報', () => pdlKids_([repId], "mimeType != 'application/vnd.google-apps.folder'", 'id,name,md5Checksum,modifiedTime'));
   const state = museStateLoad_();
   const changed = listed.filter(x => state ? museStateSig_(x) !== state[x.id] : Date.parse(x.modifiedTime) > seen);
   museStateSave_(listed);
@@ -394,7 +394,7 @@ function museTrackSync_(reports, now) {
   if (!tId) return 'no_task_folder';
   const NOT_DIR = "mimeType != 'application/vnd.google-apps.folder'";
   const tasks = pdlKids_([tId], NOT_DIR + " and createdTime > '" + new Date(now - MUSE_STALE_MAX_AGE_H_ * 3600000).toISOString() + "'", 'id,name,createdTime')
-    .filter(t => /^(【(待執行|完成)】|\d{8})/.test(t.name) && !/^【(作廢|已過時)】/.test(t.name) && !/^【長期】/.test(t.name));
+    .filter(t => /^(【(待執行|完成|任務)】|\d{8})/.test(t.name) && !/^【(作廢|已過時)】/.test(t.name) && !/^【長期】/.test(t.name));
   const sh = museSheet_(MUSE_TRACK_SHEET_, MUSE_TRACK_HEAD_);
   const last = sh.getLastRow();
   const old = last > 1 ? sh.getRange(2, 1, last - 1, MUSE_TRACK_HEAD_.length).getValues() : [];
@@ -405,7 +405,7 @@ function museTrackSync_(reports, now) {
     const sentAt = Date.parse(t.createdTime);
     const r = rows[key] || ['', '', museFmtTw_(sentAt), museFmtTw_(sentAt + MUSE_TRACK_MIN_ * 60000), '', '', '', '', '', ''];
     r[0] = t.name.replace(/\.md$/i, '');
-    if (r[9] === '待複核' || r[9] === '暫停') { rows[key] = r; return; }   // 人工標的不覆蓋
+    if (['待複核', '暫停', '完成'].indexOf(r[9]) >= 0) { rows[key] = r; return; }   // 人工標的與已完成的不覆蓋
     const rep = reports.filter(f => museTrackMatch_(t.name, f.name))
       .sort((a, b) => Date.parse(b.modifiedTime) - Date.parse(a.modifiedTime))[0];
     if (rep) {
