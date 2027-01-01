@@ -41,7 +41,7 @@ def retime(text, ratio="9:16"):
     return ANY.sub(sub, text)
 
 def files():
-    return (sorted(glob.glob(os.path.join(R, "9x16", "Ep*.md"))) + sorted(glob.glob(os.path.join(R, "16x9", "Ep*.md"))))
+    return sorted(glob.glob(os.path.join(R, "9x16", "Ep*.md")))   # 2027-01-01 與神對話取消 16:9
 
 def main():
     check = "--check" in sys.argv; todo = []
