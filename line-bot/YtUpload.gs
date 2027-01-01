@@ -228,6 +228,7 @@ function ytUploadNow_body() {
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
     try { fbVideosJx01Once_(); } catch (e) { console.error('FB 一般影片發送失敗：' + e); }
+    try { fbProbeOnce_(); } catch (e) { console.error('探針失敗：' + e); }
     try { fbSendIgCopyOnce_(); } catch (e) { console.error('IG 副本發送失敗：' + e); }
     try { fbIgSourceOnce_(); } catch (e) { console.error('IG 來源檢查失敗：' + e); }
     try { fbStatusJx01Once_(); } catch (e) { console.error('FB 狀態紀錄失敗：' + e); }
@@ -1634,6 +1635,54 @@ function fbSendIgCopyOnce_() {
     for (let i = 0; i < info.length && i < 840; i += 280) socSheetLog_('fb', '解心結 Ep01 IG副本狀態' + (i / 280 + 1), 0, info.slice(i, i + 280));
   }
   ep62();
+}
+// 2027-01-01 唯讀探針（一次）：讀 Ep01.mov 與 EP62.mov 檔頭與檔尾的 tkhd／mdhd／stsd／stts，比對寬高、編碼、幀率；並讀 1265945796390560 的狀態。只讀，不發。
+function ytProbeU32_(b, j) { return ((b[j] & 255) * 16777216) + ((b[j + 1] & 255) << 16) + ((b[j + 2] & 255) << 8) + (b[j + 3] & 255); }
+function ytProbeFind_(b, name) {
+  const c = [name.charCodeAt(0), name.charCodeAt(1), name.charCodeAt(2), name.charCodeAt(3)], out = [];
+  for (let i = 0; i < b.length - 4; i++) if ((b[i] & 255) === c[0] && (b[i + 1] & 255) === c[1] && (b[i + 2] & 255) === c[2] && (b[i + 3] & 255) === c[3]) out.push(i);
+  return out;
+}
+function ytProbeTracks_(b) {
+  const res = [], tk = ytProbeFind_(b, 'tkhd'), md = ytProbeFind_(b, 'mdhd'), sd = ytProbeFind_(b, 'stsd'), st = ytProbeFind_(b, 'stts');
+  tk.forEach(i => {
+    const off = (b[i + 4] & 255) === 0 ? 80 : 92;
+    const w = ytProbeU32_(b, i + off) / 65536, h = ytProbeU32_(b, i + off + 4) / 65536;
+    if (!(w > 0)) return;
+    const nx = (arr) => arr.filter(x => x > i && x - i < 30000)[0];
+    let ts = 0, fps = 0, codec = '';
+    const m = nx(md);
+    if (m !== undefined) ts = (b[m + 4] & 255) === 0 ? ytProbeU32_(b, m + 16) : ytProbeU32_(b, m + 24);
+    const d = nx(sd);
+    if (d !== undefined) codec = String.fromCharCode(b[d + 16] & 255, b[d + 17] & 255, b[d + 18] & 255, b[d + 19] & 255);
+    const t = nx(st);
+    if (t !== undefined) { const delta = ytProbeU32_(b, t + 16); if (delta > 0 && ts > 0) fps = ts / delta; }
+    res.push(w + 'x' + h + ' ' + codec + ' ' + (fps ? fps.toFixed(2) + 'fps' : 'fps?') + ' ts=' + ts);
+  });
+  return res;
+}
+function fbProbeOnce_() {
+  const tag = 'fbprobe-ep01-ep62-v1';
+  if (prop_('FB_PROBE') === tag) return;
+  setProp_('FB_PROBE', tag);
+  const L = (name, t) => { for (let i = 0; i < t.length && i < 840; i += 280) socSheetLog_('fb', name + (i / 280 + 1), 0, t.slice(i, i + 280)); };
+  const probe = (fileId) => {
+    const size = DriveApp.getFileById(fileId).getSize();
+    const n = Math.min(size, 3145728);
+    const parts = [ytDownloadRange_(fileId, 0, n - 1)];
+    if (size > n) parts.push(ytDownloadRange_(fileId, Math.max(n, size - 3145728), size - 1));
+    const out = [];
+    parts.forEach(b => ytProbeTracks_(b).forEach(x => out.push(x)));
+    return 'size=' + size + ' ' + (out.length ? out.join(' | ') : '讀不到 tkhd');
+  };
+  try { L('Ep01 探針', 'Ep01.mov ' + probe('1amyFYR2zAmB5fdY0lcN5hFOKDWFvsiBL')); }
+  catch (e) { L('Ep01 探針', 'Ep01.mov 失敗：' + String(e.message || e).slice(0, 200)); }
+  try { L('EP62 探針', 'EP62.mov ' + probe('1hcPrpecbrIcJrVcrWcVOwnSI7UqX8vMR')); }
+  catch (e) { L('EP62 探針', 'EP62.mov 失敗：' + String(e.message || e).slice(0, 200)); }
+  try {
+    const j = JSON.stringify(metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', '1265945796390560', { fields: 'id,status,published,permalink_url,length,created_time' }, prop_('FB_TOKEN')));
+    L('直接上傳狀態', j);
+  } catch (e) { L('直接上傳狀態', '查詢失敗：' + String(e.message || e).slice(0, 200)); }
 }
 // 2027-01-01 唯讀：找 IG 上已公開的第 1 集（shortcode Dhp3Jr0PFXN），確認 media_url 能抓、大小正常。只讀，不發。
 function fbIgSourceOnce_() {
