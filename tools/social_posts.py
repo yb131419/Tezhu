@@ -1,7 +1,7 @@
 # 每集劇本最下面的「各平台貼文」（2026-12-07 使用者指示）：IG 情緒開場短句分行、FB 情境與感受、Threads 主串一句＋回覆放網址。
 # 內容全部從該集的影片說明來源取（開場問句、這段對話想告訴你、本集重點），不另外編故事，所以不會有新的承諾或數字。
 # 用法：python3 tools/social_posts.py   （把神對話 9:16 劇本最下面的「六、各平台貼文」重寫一次，可重複執行）
-import glob, os, re
+import glob, json, os, re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SHEN = os.path.join(ROOT, 'shen', '9x16')
@@ -96,30 +96,21 @@ def parse_desc(text):
 # 2027-01-01 彥彬「所有全平台 參考雲端手冊」：未上架的集數改用 build_v2（依 02、04、17、18、31 手冊與 01 寫作風格，
 # 每個平台寫法不同、不整段複製貼上）。已上架的集數（神對話 EP01–62、真誠同行 EP01–08）仍用 build()，不重寫。
 V2_FROM = {'神對話': 63, '真誠同行': 9}
-Q_IG = ['你最近有沒有這樣的時刻？', '這句話，你會想傳給誰？', '你會先從哪一步開始？']
-Q_FB = ['你身邊有沒有這樣的人或時刻？留言告訴我。', '你也遇過這種事嗎？留言說說看。', '這一段，你最有感的是哪一句？留言告訴我。']
+COPY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'copy_v2.json'), encoding='utf-8'))
 
 
-def build_v2(hook, theme, bullets, closing, tags, playlist_line, ep):
-    """未上架集數的各平台文案（2027-01-01）。問句與收藏理由都從該集內容來，不用固定句。
-    IG：分行短句＋收藏理由（引用該集第一個重點）＋該集的問句＋標籤；
-    FB：情境與感受＋重點＋該集的問句；Threads 主串只放開場一句；回覆放主題一句與播放清單（影片發文時不會送出回覆）；
+def build_v2(series, ep, hook, theme, bullets, closing, tags, playlist_line):
+    """未上架集數的各平台文案。IG、FB 的正文逐集寫在 tools/copy_v2.json（2027-01-01 彥彬指示「每集要自己的寫法」），
+    這裡只加上該集的問句（closing）與標籤；Threads 主串只放開場一句；回覆放主題一句與播放清單（影片發文時不會送出回覆）；
     TikTok：鉤子＋一句重點＋標籤。"""
+    c = COPY[f'{series}{ep:02d}']
     tag5 = ' '.join(tags[:5])
     tag4 = ' '.join(tags[:4])
     sents = [x.strip() for x in re.split(r'[；;。]', theme) if x.strip()]
     first = sents[0] if sents else theme
-    save = ('下次遇到「' + bullets[0] + '」這種時候，把這一集存起來再看。') if bullets else ''
-    ig_lines = [hook, ''] + split_lines(theme)[:4] + [''] + ['・' + x for x in bullets[:3]] + ['']
-    if save:
-        ig_lines += [save, '']
-    if closing:
-        ig_lines += [closing, '']
-    ig = '\n'.join(ig_lines + [tag5])
-    fb_lines = [theme, '', '這一集我們聊到：'] + ['・' + x for x in bullets[:3]] + ['']
-    if closing:
-        fb_lines += [closing, '']
-    fb = '\n'.join(fb_lines + [tag5])
+    tail = ([closing, ''] if closing else []) + [tag5]
+    ig = '\n'.join([c['ig'], ''] + tail)
+    fb = '\n'.join([c['fb'], ''] + tail)
     th = hook
     thr = '\n'.join([first, '', playlist_line])
     tk = '\n'.join([hook, first, '', tag4])
@@ -129,10 +120,10 @@ def build_v2(hook, theme, bullets, closing, tags, playlist_line, ep):
 
 
 def parse_desc_v2(text):
-    """2027-01-01 起未上架集數：影片說明第一行是觀眾會搜的開場句（hook），邀約句接在後面。"""
+    """2027-01-01 起未上架集數：影片說明第一行是邀約句，第二行才是觀眾會搜的開場句（hook）。"""
     lines = text.split('\n')
-    i = next(k for k, l in enumerate(lines) if l.startswith('關注頻道，每天一則'))
-    hook = lines[i - 1].strip()
+    i = next(k for k, l in enumerate(lines) if l.startswith('關注頻道'))
+    hook = lines[i + 1].strip()
     j = next(k for k in range(i, len(lines)) if lines[k].startswith('#'))
     blk = lines[i:j + 1]
     th_line = next(l for l in blk if l.startswith('與神對話 EP') or l.startswith('真誠同行 EP'))
@@ -147,10 +138,15 @@ def parse_desc_v2(text):
     return hook, theme, bullets, closing, tags, pl_line
 
 
+# 2027-01-01 彥彬「所有全平台 參考雲端手冊」：未上架的集數改用 build_v2（依 02、04、17、18、31 手冊與 01 寫作風格，
+# 每個平台寫法不同、不整段複製貼上）。已上架的集數（神對話 EP01–62、真誠同行 EP01–08）仍用 build()，不重寫。
+V2_FROM = {'神對話': 63, '真誠同行': 9}
+
+
 def build_for(series, ep, hook, theme, bullets, closing, tags, playlist_line):
     """依系列與集數號回傳 (ig, fb, th, thr, tk)：未上架用 build_v2，已上架照舊用 build。"""
     if ep >= V2_FROM[series]:
-        return build_v2(hook, theme, bullets, closing, tags, playlist_line, ep)
+        return build_v2(series, ep, hook, theme, bullets, closing, tags, playlist_line)
     return build(hook, theme, bullets, closing, tags, playlist_line)
 
 

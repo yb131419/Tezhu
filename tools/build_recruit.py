@@ -1707,7 +1707,7 @@ print("setting ok")
 # recruit/plans.json：YT 自動上傳讀這份（標題、說明、標記），由上面的劇本資料產生，跟頁面永遠一致
 def plans_entry(ep):
     main_title, story, hook, theme, bullets = STORY[ep]
-    head_lines = ["關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。", hook] if int(ep[2:]) < 9 else [hook, "關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。"]   # 2027-01-01：EP09 起第一行是觀眾會搜的開場句
+    head_lines = ["關注頻道，每天一則真誠同行。", "覺得有幫助，就分享給需要的朋友，順手按個讚。", hook] if int(ep[2:]) < 9 else ["關注頻道，每天一則真誠同行。覺得有幫助，就分享給需要的朋友，順手按個讚。", hook]   # 2027-01-01：EP09 起邀約句在最前面，第二行是觀眾會搜的開場句
     desc = "\n".join(head_lines + [f"真誠同行 {ep}，這段對話想告訴你：{theme}", "本集重點："] + ["・" + b for b in bullets] +
                      ["真誠同行播放清單：" + PL_URL, "本系列是陪伴與溝通的分享，不賣產品，也不做任何承諾。", TAGS])
     import social_posts as _sp
