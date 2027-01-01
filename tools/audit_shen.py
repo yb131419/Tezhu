@@ -103,7 +103,7 @@ def main():
             if total < least: bad(w, f"全片 {total} 秒，EP{LONG_FROM} 起要約 55 秒（最少 {least} 秒），請加對話或回憶情節")
             if words > most_words: bad(w, f"台詞合計 {words} 字，這一集最多 {most_words} 字")
         if ep >= FRAME_FROM:
-            for tag, q in (("9:16", p), ("16:9", os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md"))):
+            for tag, q in (("9:16", p),):   # 2027-01-01 與神對話取消 16:9，只檢查 9:16
                 if os.path.exists(q) and f"\n**敘事框架**：{frame(ep)}\n" not in open(q, encoding="utf-8").read(): bad(f"EP{ep:02d} {tag}", f"敘事框架要寫「{frame(ep)}」")
             for x in shen_flash.check(ep, len(s)): bad(w, x)
             if ep in shen_flash.load() and {x["k"] for x in s if "（回憶）" in x["shot"]} != set(shen_flash.load()[ep]["segs"]): bad(w, "回憶段的段號和 shen/full/flash.txt 不同，請用 shen_apply.apply() 重寫")
@@ -188,17 +188,6 @@ def main():
         if "關注頻道，每天一則與神對話。" not in t and "關注頻道，一起看與神對話。" not in t: bad(w, "影片說明缺邀約句")
         # 2026-12-13 使用者指示系列全面改名「與神對話」（PR #822）：劇本裡不再出現單獨的「神對話」
         if re.search(r"(?<!與)神對話", t): bad(w, "系列名稱要寫「與神對話」，不要寫「神對話」")
-        # 16:9
-        p16 = os.path.join(R, "16x9", f"Ep{ep:02d} 劇本 16x9.md")
-        if not os.path.exists(p16): bad(f"EP{ep:02d} 16:9", "缺檔案"); continue
-        t16 = open(p16, encoding="utf-8").read(); s16 = segs(t16)
-        if any(x["ratio"] != "16:9" for x in s16): bad(f"EP{ep:02d} 16:9", "分段標題景別後面要加「｜16:9」")
-        if [(x["a"], x["b"], x["line"]) for x in s16] != [(x["a"], x["b"], x["line"]) for x in s]:
-            bad(f"EP{ep:02d} 16:9", "秒數或台詞與 9:16 不一致")
-        if [x["prompt"] for x in s16] != [x["prompt"].replace("9:16 直式", "16:9 橫式", 1) for x in s]:
-            bad(f"EP{ep:02d} 16:9", "提示詞（場景、角色、動作）與 9:16 不一致")
-        if re.search(r"(?<!與)#神對話", t16): bad(f"EP{ep:02d} 16:9", "仍有舊標籤 #神對話")
-        if re.search(r"(?<!與)神對話", t16): bad(f"EP{ep:02d} 16:9", "系列名稱要寫「與神對話」，不要寫「神對話」")
     for a, eps in acts_seen.items():
         if len(eps) >= 3: bad("動作重複", f"{'、'.join(f'EP{e}' for e in eps)} 說話者動作完全一樣：「{a[:24]}…」，要照台詞寫各自的動作")
     # 一念之間長影片（2026-12-23 彥彬選「確認修改」）：一部講一個故事，和單集各自獨立，不再比對單集台詞；規則與最新版由 tools/build_yinian.py 檢查
