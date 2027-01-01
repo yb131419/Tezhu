@@ -11,6 +11,7 @@ import sys
 
 src = open(sys.argv[1], encoding='utf-8').read()
 JXJ = os.path.basename(sys.argv[2] if len(sys.argv) > 2 else '') == 'JieXinJie.html'   # 《解心結》自己一頁，共用同一套版面
+YNZ = os.path.basename(sys.argv[2] if len(sys.argv) > 2 else '') == 'YiNianZhiJian.html'   # 《一念之間》自己一頁（2026-12-31）
 body = src[src.index('<h2>'):]
 tokens = re.finditer(r'<h2>(.*?)</h2>|<details><summary>(.*?)</summary>.*?<pre>(.*?)</pre></details>', body, re.S)
 
@@ -32,6 +33,10 @@ for m in tokens:
         label, base = '人物', 'jxj-board'
     elif summary == '解心結 場景定裝板.md':
         label, base = '場景', 'jxj-scenes'
+    elif summary == '一念之間 人物定裝板.md':
+        label, base = '人物', 'ynz-board'
+    elif summary == '一念之間 場景定裝板.md':
+        label, base = '場景', 'ynz-scenes'
     elif summary == '與神對話 人物定裝板.md':
         label, base = '人物', 'shen-board'
     elif summary == '與神對話 場景定裝板.md':
@@ -197,7 +202,7 @@ nav = ('<nav class="jump" aria-label="快速導覽">'
        '<div class="jtools"><input id="q" type="search" placeholder="搜尋集數或內文，例如 %s" autocomplete="off">'
        '<button type="button" id="collapse">全部收合</button></div>'
        '<p class="jstat" id="jstat"></p>'
-       .replace('%s', '便當' if JXJ else 'EP10')
+       .replace('%s', '便當' if JXJ else '第1部' if YNZ else 'EP10')
        + ''.join(nav_row(s) for s in sections if s['items']) +
        '</nav>')
 
@@ -279,7 +284,7 @@ TEMPLATE = r'''<!doctype html>
 <body>
 <div class="wrap">
   <div class="top"><a class="back" href="Assistant.html">‹ 回小乖主頁</a><span class="ver">__STAMP__</span></div>
-  <nav class="cats" aria-label="劇本分類"><a class="cat__ON_SHEN__" href="ShenScripts.html">與神對話</a><a class="cat__ON_JXJ__" href="JieXinJie.html">解心結</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
+  <nav class="cats" aria-label="劇本分類"><a class="cat__ON_SHEN__" href="ShenScripts.html">與神對話</a><a class="cat__ON_JXJ__" href="JieXinJie.html">解心結</a><a class="cat__ON_YNZ__" href="YiNianZhiJian.html">一念之間</a><a class="cat" href="recruit/index.html">真誠同行</a></nav>
   <header>
     <p class="kicker">__SERIES__</p>
     <h1>__SERIES__劇本全集</h1>
@@ -295,7 +300,7 @@ TEMPLATE = r'''<!doctype html>
   var items = [].slice.call(document.querySelectorAll('details.item'));
   var chips = [].slice.call(document.querySelectorAll('.chip'));
   var groups = [].slice.call(document.querySelectorAll('.grp'));
-  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes, #shen-board, #shen-scenes').length;   // 定裝板不算一集
+  var total = items.length - document.querySelectorAll('#jxj-board, #jxj-scenes, #shen-board, #shen-scenes, #ynz-board, #ynz-scenes').length;   // 定裝板不算一集
   // 複製全文、下載、搜尋用的原文：依序取各段（### 標題＋換行＋內文），與原本的劇本文字相同
   function rawOf(d){
     return [].slice.call(d.children).filter(function(c){ return c.tagName === 'PRE' || c.classList.contains('seg'); }).map(function(c){
@@ -385,7 +390,7 @@ TEMPLATE = r'''<!doctype html>
     e.preventDefault();
     var d = b.closest('details');
     // 檔名用英數字（部分瀏覽器遇到中文檔名會變成「download」）；匯入後備忘錄的標題取自劇本第一行
-    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1').replace('jxj-board', 'JieXinJie_characters').replace('jxj-scenes', 'JieXinJie_scenes') + '.md';
+    var name = d.id.replace(/^ep(\d+)-916$/, 'EP$1_9x16').replace(/^ep(\d+)-169$/, 'EP$1_16x9').replace(/^long-?(\d*)$/, 'YiNianZhiJian_$1').replace(/^jxj-(\d+)$/, 'JieXinJie_$1').replace('jxj-board', 'JieXinJie_characters').replace('jxj-scenes', 'JieXinJie_scenes').replace('ynz-board', 'YiNianZhiJian_characters').replace('ynz-scenes', 'YiNianZhiJian_scenes') + '.md';
     var blob = new Blob([rawOf(d)],{ type: 'text/markdown;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
@@ -422,13 +427,13 @@ TEMPLATE = r'''<!doctype html>
 import hashlib
 _content_hash = hashlib.sha1((nav + ''.join(group_html(s) for s in sections if s['items'])).encode('utf-8')).hexdigest()[:7]
 STAMP = 'v ' + _content_hash + ' · ' + datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y/%m/%d %H:%M')
-html = (TEMPLATE.replace('__SERIES__', '解心結' if JXJ else '與神對話').replace('__ON_SHEN__', '' if JXJ else ' on').replace('__ON_JXJ__', ' on' if JXJ else '')
+html = (TEMPLATE.replace('__SERIES__', '解心結' if JXJ else '一念之間' if YNZ else '與神對話').replace('__ON_SHEN__', ' on' if not (JXJ or YNZ) else '').replace('__ON_JXJ__', ' on' if JXJ else '').replace('__ON_YNZ__', ' on' if YNZ else '')
         .replace('__STAMP__', STAMP).replace('__NAV__', nav).replace('__GROUPS__', '\n'.join(group_html(s) for s in sections if s['items'])))
 out_path = sys.argv[2] if len(sys.argv) > 2 else 'ShenScripts.html'
 open(out_path, 'w', encoding='utf-8').write(html)
 print('sections items:', count, 'bytes:', len(html.encode()))
 
-if JXJ:   # shen-latest.json 只記與神對話
+if JXJ or YNZ:   # shen-latest.json 只記與神對話
     sys.exit()
 
 # 同一次執行同時產生 shen-latest.json（目前沒有頁面讀取它，保留是因為排程 shen-page.yml 會一併提交它；確認不再需要後可一起移除）

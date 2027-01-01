@@ -5,6 +5,7 @@
 import glob, html, json, os, re, subprocess, sys, tempfile
 import build_jiexinjie
 import build_shen_boards
+import build_yinian
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CODE = os.path.join(ROOT, 'line-bot', 'Code.gs')
@@ -77,14 +78,11 @@ def build_input_html(titles, descs):
                 html.escape(name, quote=False), html.escape(text, quote=False)))
         return out
     ep_of = lambda n: (re.match(r'Ep(\d{2,3})', n).group(1) and 'EP' + re.match(r'Ep(\d{2,3})', n).group(1))
-    long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '一念之間 第*部.md')), key=lambda p: int(re.search(r'第(\d+)部', p)[1]), reverse=True)
     p916 = sorted(glob.glob(os.path.join(ROOT, 'shen', '9x16', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     p169 = sorted(glob.glob(os.path.join(ROOT, 'shen', '16x9', 'Ep*.md')), key=lambda p: (int(re.search(r'Ep(\d+)', os.path.basename(p))[1]), p), reverse=True)
     # 定裝板（2026-12-31 彥彬「把與神對話的劇本提示詞也加上 包含人物跟場景」）：放在最上面，內容由 build_shen_boards.py 產生
     board = lambda n, t: '<details><summary>%s</summary><pre>%s</pre></details>' % (html.escape(n, quote=False), html.escape(t, quote=False))
     parts.append('<h2>定裝板</h2>' + board('與神對話 人物定裝板.md', build_shen_boards.people_text()) + board('與神對話 場景定裝板.md', build_shen_boards.scenes_text()))
-    parts.append('<h2>一念之間長影片</h2>')
-    parts += items(long_paths, lambda n: '')   # 各部的標題、說明寫在自己的檔案裡；Code.gs 的 LONG 是已上架的第一集，不套用
     parts.append('<h2>直式 9:16（EP26 到 EP01）</h2>')
     parts += items(p916, ep_of)
     parts.append('<h2>橫式 16:9（EP26 到 EP01）</h2>')
@@ -109,6 +107,11 @@ def main():
     build_page(build_input_html(titles, descs), 'ShenScripts.html')
     # 《解心結》（2026-12-29 彥彬「劇本頁 要在 與神對話旁邊新增」）：自己一頁，不套用與神對話的標題與說明
     one = lambda n, t: '<details><summary>%s</summary><pre>%s</pre></details>' % (html.escape(n, quote=False), html.escape(t, quote=False))
+    # 《一念之間》（2026-12-31 彥彬「把一念之間也分開區分，加上定裝版的提示詞 人物/場景，排版跟解心結一樣」）：自己一頁
+    parts = build_yinian.parts_all()
+    long_paths = sorted(glob.glob(os.path.join(ROOT, 'shen', 'long', '一念之間 第*部.md')), key=lambda p: int(re.search(r'第(\d+)部', p)[1]), reverse=True)
+    build_page('<h2>定裝板</h2>' + one('一念之間 人物定裝板.md', build_yinian.people_text(parts)) + one('一念之間 場景定裝板.md', build_yinian.scenes_text(parts))
+               + '<h2>一念之間長影片</h2>' + ''.join(one(os.path.basename(f), open(f, encoding='utf-8').read()) for f in long_paths), 'YiNianZhiJian.html')
     build_page('<h2>定裝板</h2>' + one('解心結 人物定裝板.md', build_jiexinjie.board(build_jiexinjie.scenes()))
                + one('解心結 場景定裝板.md', build_jiexinjie.scene_board()) + '<h2>直式 9:16</h2>' + ''.join(one(n, t) for n, t in build_jiexinjie.episodes()), 'JieXinJie.html')
     print('titles:', len(titles), 'descriptions:', len(descs))
