@@ -8228,8 +8228,8 @@ function igJob_body() {
   if (job.auto) { try { ytIgKickLocked_(); } catch (e) { console.error('IG 接續派送失敗：' + e); } }   // 2026-12-21：發完立刻派下一則
   if (job.auto) job.targets.forEach(t => { try { const rr = job.res[t] || {}; const lk = /^https?:/.test(String(rr.link || '')) ? ' ' + rr.link : ''; socSheetLog_(t, job.name, job.n, rr.err ? '失敗：' + rr.err + (retry ? '（會自動再試）' : '') : (t === 'fb' && rr.pending ? '已送出，粉專待確認' + lk : '成功' + lk) + (job.aiNote ? '（AI 標示參數被拒，改不帶）' : '')); } catch (e) { console.error(e); } });
   if (job.auto) {   // 2026-12-11：自動同步的結果改在 13:00／22:00 圖卡回報；只有重試完還失敗才馬上通知
-    const info = { ig: 'Reels 已發佈', th: '影片已發佈', fb: '影片已發佈' };
-    ok.forEach(t => { try { socLog_(t, job.name, 'ok', info[t] || '已發佈'); } catch (e) { console.error(e); } });
+    const info = { ig: 'Reels 已發佈', th: '影片已發佈', fb: '粉專已確認' };   // 2027-01-01：FB 查不到貼文時不寫成已發佈
+    ok.forEach(t => { try { const pend = t === 'fb' && job.res[t] && job.res[t].pending; socLog_(t, job.name, pend ? 'wait' : 'ok', pend ? '粉專待確認，還沒確認公開' : (info[t] || '已發佈')); } catch (e) { console.error(e); } });
     if (!retry) bad.forEach(t => { try { socLog_(t, job.name, 'fail', String(job.res[t].err || '').slice(0, 24)); } catch (e) { console.error(e); } });
     if (!bad.length || retry) return;
     return igTell_(job, '⚠️ ' + (job.name || '') + ' 沒發出去（已自動重試 2 次）：\n' + bad.map(t => '・' + SOC[t].name + '：' + job.res[t].err).join('\n') + '\n請告訴我。');
