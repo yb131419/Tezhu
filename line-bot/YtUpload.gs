@@ -1716,7 +1716,7 @@ function ytScheduleExisting() {
 // 每一集的結果寫在 G 欄；存檔或換封面失敗會馬上通知 LINE／Telegram。每天 9:15 新增的集數也會自動接著做。
 // 2027-01-01 彥彬選「影片畫面，新片也照這樣」：停用自動換設計封面，已上架的改回影片自己的畫面（見 YT_COVER_SWAP_OFF_）。
 function ytCoversBackfillOnce_() {
-  if (YT_COVER_SWAP_OFF_) return;
+  if (YT_COVER_SWAP_OFF_) { ytRevertRun_(); return; }
   ytCoverAutoRun_(30, 15);
 }
 const YT_COVER_SWAP_OFF_ = true;
@@ -2533,4 +2533,21 @@ function ytRevertBatch_(list) {
     catch (e) { out.push(item + '：失敗 ' + String((e && e.message) || e).slice(0, 120)); }
   }
   return out.join('\n');
+}
+
+// 2027-01-01 改回影片畫面：依 YT_REVERT_LIST 的順序，每次（每 15 分鐘的封面檢查）最多處理 YT_REVERT_PER_RUN 集，結果記在指令碼屬性 YT_REVERT_DONE。
+const YT_REVERT_LIST = ['shen:EP56'];
+const YT_REVERT_PER_RUN = 2;
+function ytRevertRun_() {
+  const done = JSON.parse(prop_('YT_REVERT_DONE') || '{}');
+  const todo = YT_REVERT_LIST.filter(k => !done[k]).slice(0, YT_REVERT_PER_RUN);
+  if (!todo.length) return;
+  todo.forEach(item => {
+    const [series, key] = item.split(':');
+    let msg;
+    try { msg = ytRevertOne_(series, key); } catch (e) { msg = key + '：失敗 ' + String((e && e.message) || e).slice(0, 120); }
+    done[item] = msg;
+    ytNotify_('🖼️ 改回影片畫面 ' + series + ' ' + msg);
+  });
+  setProp_('YT_REVERT_DONE', JSON.stringify(done));
 }
