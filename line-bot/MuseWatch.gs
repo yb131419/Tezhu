@@ -18,7 +18,17 @@ function museEnsureTrigger_() {
   museWatchInstall();
 }
 
+// 2027-01-01 一次性更正：解心結 EP01 的 TikTok、小紅書其實都已公開（TikTok 由 Windsor 查到，小紅書由彥彬確認），
+// 之前被「已排定：否」誤記成失敗。以最新結論補記「已公開」，之後的 22:00 與 9:30 圖卡就會顯示正確。只跑一次。
+function socFixEp01Once_() {
+  if (prop_('SOC_FIX_EP01_V1') === 'done') return;
+  socLog_('tk', '解心結 EP01', 'ok', '已公開');
+  socLog_('xhs', '解心結 EP01', 'ok', '已公開');
+  setProp_('SOC_FIX_EP01_V1', 'done');
+}
+
 function museWatch_body() {
+  try { socFixEp01Once_(); } catch (e) { console.error('解心結 EP01 紀錄更正失敗：' + e); }
   try { lineQuotaCache_(); usageSyncLineQuota_(); } catch (e) { console.error('LINE 用量同步失敗：' + e); }   // 2026-12-22 每 5 分鐘順便寫一次官方額度（每小時實際寫入一次）
   // 2026-12-22 彥彬指示「放單後多久沒接就提醒」：先查有沒有放了太久沒回報的任務單（只提醒一次）
   try { schedPart_('museWatch', '寫用量分頁', () => schedSync_()); } catch (e) { console.error('排程用量同步失敗：' + e); }
@@ -157,7 +167,8 @@ function socXhsFromMuse_(files, past) {
     if (byBody) { if (/小紅書/.test(body)) plats.push('xhs'); if (/tiktok/i.test(body)) plats.push('tk'); }
     if (!plats.length) return;   // 不是平台回報（例如 PDF 總整理、股市、海巡）就不記
     // 2026-12-22 起改成「排定公開」：回報格式「已排定（是／否）：是」，或「已存在」（之前就排好了）
-    const fail = /發布失敗|存草稿失敗|排定失敗|未成功|已排定\s*(?:（是[／/]否）)?\s*[：:]\s*否|結論[：:][^\n]*失敗/.test(body);
+    // 2027-01-01 修正：只有明確的失敗結論才算失敗；「已排定：否」「進行中」「未成功」等不算（小莫進行中的回報常這樣寫，之前被誤記成失敗）
+    const fail = /發布失敗|存草稿失敗|排定失敗|結論[：:][^\n]*失敗/.test(body);
     const sched = /已排定\s*(?:（是[／/]否）)?\s*[：:]\s*是|已排定(?!\s*(?:（是|[：:]))|已存在/.test(body);
     const ok = !fail && (sched || /已發布|發布成功|已公開|已存草稿|存草稿成功/.test(body));
     const s = fail ? 'fail' : ok ? 'ok' : 'wait';
@@ -167,7 +178,7 @@ function socXhsFromMuse_(files, past) {
     if (!ep && !/已(?:存草稿|排定|發布)\s*(?:（是[／/]否）)?\s*[：:]\s*[是否]/.test(body)) return;
     // 內文寫了這集還沒到的公開時間，就是「已排定」；「已發布」可能是在講別集
     const at = s === 'ok' ? museSchedAt_(body, ep) : 0;
-    const info = s === 'ok' ? (!at && /已發布|發布成功|已公開/.test(body) ? '已發布' : at || sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '待小莫處理';
+    const info = s === 'ok' ? (!at && /已發布|發布成功|已公開/.test(body) ? '已發布' : at || sched ? '已排定公開' : '已存草稿') : s === 'fail' ? '沒成功' : '等小莫回報';
     plats.forEach(p => socLog_(p, (ep ? (/真誠|外星人/.test(name) ? '真誠同行 ' : /神對話/.test(name) ? '與神對話 ' : '') + ep : name), s, info, at, past ? f.getLastUpdated().getTime() : 0));
   });
 }

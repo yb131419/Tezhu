@@ -2354,7 +2354,7 @@ function socMuseEps_(log, now) {
     if (kind === 'pub' && at > x.t) kind = 'sched';   // 還沒到公開時間就收到的回報，不可能是已公開
     if (kind === 'sched' && at && at <= now) kind = 'due';
     const old = last[k];
-    if (old && (old.kind === 'pub' || (kind === 'wait' && old.kind !== 'wait'))) return;
+    if (old && old.kind === 'pub') return;   // 2027-01-01：以最新結論為準，只有已公開不會被後來的失敗或等待蓋掉
     const series = /真誠|外星人/.test(x.name) ? '真誠同行 ' : /神對話/.test(x.name) ? '與神對話 ' : '';
     last[k] = { p: x.p, ep: ep, name: !ep ? x.name : yt ? yt.name : series + ep, kind: kind, at: at, t: x.t, info: x.info || '' };
   });
