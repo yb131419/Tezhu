@@ -51,8 +51,8 @@ const YT_UP_CATS_ = {
     '#真誠同行 #外星人 #陪伴 #溝通 #為誰努力 #生活',
   ].join('\n') },
   // 2026-12-23 彥彬卡片「確認修改」：一念之間長影片。confirm＝只上傳成私人、不排公開時間、不發其他平台，彥彬按「公開」才公開（YinianLong.gs）
-  // 2026-12-29 彥彬選「每天定時自動公開」、20:00：解心結（連貫短劇，與神對話分開）。資料來自 shen/jiexinjie/plans.json（tools/build_jiexinjie.py --plans）。標題不用 EP 開頭，避免和與神對話的集數混在一起。
-  '解心結': { playlist: '解心結｜連貫短劇', plans: 'jiexinjie', hour: 20, ai: true, desc: [
+  // 2026-12-29 彥彬選「每天定時自動公開」、20:00；2027-01-01 改 21:00（影片最晚 20:00 放進雲端都算當天）：解心結（連貫短劇，與神對話分開）。資料來自 shen/jiexinjie/plans.json（tools/build_jiexinjie.py --plans）。標題不用 EP 開頭，避免和與神對話的集數混在一起。
+  '解心結': { playlist: '解心結｜連貫短劇', plans: 'jiexinjie', hour: 21, ai: true, desc: [
     '跟著一對夫妻，把心結一個一個解開。',
     '',
     '《解心結》是連貫的短劇，每一集接著上一集，一天一集。',
@@ -687,6 +687,12 @@ function ytDayOwner_(day) {
   const n = Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(s + 'T00:00:00Z')) / 864e5);
   return n % 2 === 0 ? '解心結' : '神對話';
 }
+// 某系列某天實際的公開時段：解心結不受與神對話試行時段影響；與神對話補位的那天一律 21:00
+function ytSlotHour_(catName, hour, day) {
+  if (catName === '解心結') return hour;
+  if (catName === '神對話' && ytDayOwner_(day) === '解心結') return hour;
+  return ytHourOn_(hour, day);
+}
 // 那一天的時段是不是已經有影片；晚了一點才公開的（例如 21:45）也算。試行期間原本排在 21:00 的也算，不會同一天排兩支
 // 兩個輪流的系列：那一天只要有任何一支（18:00～23:59）就算占用
 function ytSlotTaken_(slots, hour, day, catName) {
@@ -694,9 +700,10 @@ function ytSlotTaken_(slots, hour, day, catName) {
   const h = ytHourOn_(hour, day);
   return slots.some(x => x.day === day && x.hour >= h && x.hour < hour + 3);
 }
-// 2026-12-31 彥彬選「讓與神對話補上」：解心結那天 17:00（台北）前雲端沒有解心結影片，那天就改上與神對話（仍一天一集）。
-// 17:00 比與神對話 18:00 早，所以這個時間過了才判定；之後才放進來的解心結排到下一個輪到的日子。
-const YT_JX_CUTOFF_HOUR_ = 17;
+// 2026-12-31 彥彬選「讓與神對話補上」：解心結那天 20:00（台北）前雲端沒有解心結影片，那天就改上與神對話（仍一天一集）。
+// 2027-01-01 彥彬：解心結改 21:00 上架，判定時間跟著改成 20:00；補位的與神對話那天排 21:00（試行的 18:00 不用）。
+// 20:00 過了才判定；之後才放進來的解心結排到下一個輪到的日子。
+const YT_JX_CUTOFF_HOUR_ = 20;
 // 雲端「解心結」資料夾裡有沒有等著上傳的影片
 function ytJxWaiting_() {
   const it = ytFolder_().getFoldersByName('解心結');
@@ -705,7 +712,7 @@ function ytJxWaiting_() {
   while (fit.hasNext()) { if (/\.(mp4|mov)$/i.test(fit.next().getName())) return true; }
   return false;
 }
-// 解心結那天是不是可以改給與神對話：過了 17:00 且解心結沒有影片
+// 解心結那天是不是可以改給與神對話：過了 20:00 且解心結沒有影片
 function ytJxDayOpen_(day, nowMs) {
   return (nowMs || Date.now()) >= new Date(day + 'T' + ('0' + YT_JX_CUTOFF_HOUR_).slice(-2) + ':00:00+08:00').getTime() && !ytJxWaiting_();
 }
@@ -719,7 +726,7 @@ function ytNextSlot_(hour, extraDays, refMs, catName) {
     const day = Utilities.formatDate(new Date(nowMs + i * 864e5), tz, 'yyyy-MM-dd');
     if (YT_ALT_CATS_[catName]) { const o = ytDayOwner_(day); if (o && o !== catName && !(catName === '神對話' && ytJxDayOpen_(day, nowMs))) continue; }
     if (extra.indexOf(day) >= 0 || ytSlotTaken_(slots, hour, day, catName)) continue;
-    const hh = ('0' + ytHourOn_(hour, day)).slice(-2);
+    const hh = ('0' + ytSlotHour_(catName, hour, day)).slice(-2);
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
     if (slotMs >= nowMs + minLead) {
       if (i === 0 || ref <= slotMs + YT_SLOT_CUTOFF_MIN_ * 60000) return day + 'T' + hh + ':00:00+08:00';
