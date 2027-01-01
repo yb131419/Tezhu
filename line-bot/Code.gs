@@ -8186,7 +8186,7 @@ function igJob_body() {
     const r = job.res[t] = job.res[t] || {};
     if (r.link !== undefined || r.err) continue;
     try {
-      if (t === 'fb') { r.link = fbPost_(job); save(); continue; }
+      if (t === 'fb') { r.link = fbPost_(job); if (job.fbPending) r.pending = true; save(); continue; }
       if (t === 'tk') {   // 2026-12-19：TikTok 改交小莫存草稿
         const v = job.media.filter(x => x.t === 'video')[0];
         if (!v) { r.err = 'TikTok 需要影片，這次沒有影片'; save(); continue; }
@@ -8226,7 +8226,7 @@ function igJob_body() {
   const retry = job.auto && bad.length && (job.n || 0) < 2;
   if (retry) ytIgRequeueFailed_(job);   // 排程發文失敗：自動再排一次（最多 2 次，2 分鐘後）
   if (job.auto) { try { ytIgKickLocked_(); } catch (e) { console.error('IG 接續派送失敗：' + e); } }   // 2026-12-21：發完立刻派下一則
-  if (job.auto) job.targets.forEach(t => { try { socSheetLog_(t, job.name, job.n, job.res[t].err ? '失敗：' + job.res[t].err + (retry ? '（會自動再試）' : '') : '成功' + (job.aiNote ? '（AI 標示參數被拒，改不帶）' : '')); } catch (e) { console.error(e); } });
+  if (job.auto) job.targets.forEach(t => { try { const rr = job.res[t] || {}; const lk = /^https?:/.test(String(rr.link || '')) ? ' ' + rr.link : ''; socSheetLog_(t, job.name, job.n, rr.err ? '失敗：' + rr.err + (retry ? '（會自動再試）' : '') : (t === 'fb' && rr.pending ? '已送出，粉專待確認' + lk : '成功' + lk) + (job.aiNote ? '（AI 標示參數被拒，改不帶）' : '')); } catch (e) { console.error(e); } });
   if (job.auto) {   // 2026-12-11：自動同步的結果改在 13:00／22:00 圖卡回報；只有重試完還失敗才馬上通知
     const info = { ig: 'Reels 已發佈', th: '主串＋第一則回覆', fb: '影片已發佈' };
     ok.forEach(t => { try { socLog_(t, job.name, 'ok', info[t] || '已發佈'); } catch (e) { console.error(e); } });
@@ -8583,6 +8583,7 @@ function fbPost_(job) {
       let pend = []; try { pend = JSON.parse(prop_('FB_PENDING') || '[]'); } catch (e) { pend = []; }
       pend.push({ cap: String(cap).slice(0, 300), name: job.name || '', at: Date.now() });
       setProp_('FB_PENDING', JSON.stringify(pend.slice(-20)));
+      job.fbPending = true;   // 2027-01-01：記下待確認，結果紀錄不可寫成「成功」
       socSheetLog_('fb', job.name || '', 0, '已送出，粉專待確認（不重發，稍後重查）');
     }
     fbFirstComment_(r && r.reel ? r.id : r, job.fbc);
@@ -8623,8 +8624,34 @@ function fbRecheckPending_() {
     if (Date.now() - (p.at || 0) > 3 * 86400000) { console.error('FB 待確認放棄（超過三天仍查不到）：' + (p.name || p.cap || '')); return; }
     let seen = false; try { seen = fbSeePageVideo_(pg, p.cap, 1); } catch (e) { seen = false; }
     if (!seen) keep.push(p);
+    try { socSheetLog_('fb', p.name || '', 0, seen ? '待確認重查：粉專找到（已確認發布）' : '待確認重查：粉專仍查不到，未重發'); } catch (e) { console.error(e); }
   });
   setProp_('FB_PENDING', JSON.stringify(keep));
+}
+// 2027-01-01 唯讀診斷：列出今天粉專的影片與貼文（狀態、是否發布、網址），只讀不發，結果寫進社群發佈紀錄。
+function fbDiagOnce_() {
+  if (prop_('FB_DIAG_JX01') === 'fbdiag-2027-01-01-v1') return;
+  setProp_('FB_DIAG_JX01', 'fbdiag-2027-01-01-v1');
+  const pg = prop_('FB_PAGE'), tok = prop_('FB_TOKEN'), host = 'https://graph.facebook.com/' + IG_VER + '/';
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  const out = [];
+  ['videos', 'video_reels'].forEach(edge => {
+    try {
+      const j = metaCall_(host, 'get', pg + '/' + edge, { fields: 'id,description,published,created_time,permalink_url,status', limit: '10' }, tok);
+      if (j.error) { out.push(edge + ' 錯誤：' + String(j.error.message).slice(0, 80)); return; }
+      (j.data || []).filter(v => String(v.created_time || '').indexOf('2027-01') === 0 || String(v.description || '').indexOf('解心結') >= 0 || String(v.description || '').indexOf('她把便當') >= 0).forEach(v => {
+        const st = v.status ? JSON.stringify(v.status).slice(0, 160) : '';
+        out.push(edge + ' ' + v.id + ' 發布=' + v.published + ' 時間=' + v.created_time + ' 網址=' + (v.permalink_url || '') + ' 狀態=' + st + ' 說明=' + String(v.description || '').slice(0, 14));
+      });
+      if (!(j.data || []).length) out.push(edge + ' 列表為空');
+    } catch (e) { out.push(edge + ' 例外：' + String(e.message || e).slice(0, 120)); }
+  });
+  try {
+    const f = metaCall_(host, 'get', pg + '/feed', { fields: 'id,message,created_time,permalink_url', limit: '8' }, tok);
+    if (f.error) out.push('feed 錯誤：' + String(f.error.message).slice(0, 80));
+    (f.data || []).forEach(x => out.push('feed ' + x.id + ' 時間=' + x.created_time + ' 網址=' + (x.permalink_url || '') + ' 內容=' + String(x.message || '').slice(0, 14)));
+  } catch (e) { out.push('feed 例外：' + String(e.message || e).slice(0, 120)); }
+  socSheetLog_('fb', '解心結 Ep01 唯讀診斷（' + today + '）', 0, out.length ? out.join(' ｜ ').slice(0, 1500) : '粉專沒有任何影片或貼文');
 }
 function fbFindPageVideo_(pg, marker, host, tok) {
   for (const edge of ['videos', 'video_reels']) {
