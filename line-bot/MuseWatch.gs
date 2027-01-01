@@ -46,6 +46,8 @@ function museWatch_body() {
   const changed = listed.filter(x => state ? museStateSig_(x) !== state[x.id] : Date.parse(x.modifiedTime) > seen);
   museStateSave_(listed);
   const newOnes = changed.map(x => DriveApp.getFileById(x.id));
+  try { museTrackSync_(listed, Date.now()); } catch (e) { console.error('小莫任務追蹤失敗：' + e); }
+  try { socLogSheetSync_(); } catch (e) { console.error('發布紀錄寫入失敗：' + e); }
   try { museXhsBackfillOnce(); } catch (e) { console.error('小紅書補登失敗：' + e); }
   if (!newOnes.length) return 'nothing_new';
   try { socXhsFromMuse_(newOnes); } catch (e) { console.error('小紅書狀態讀取失敗：' + e); }
@@ -355,4 +357,65 @@ function museStaleCheck_() {
     setProp_('MUSE_STALE_SENT', JSON.stringify(sent.slice(-200)));
   }
   return ok ? 'alerted' : 'send_failed';
+}
+
+/* ============ 2027-01-01 小莫任務追蹤（協調者指示）：每張單一列，看得到送出、期限、回報、掃到、讀取與逾期 ============ */
+const MUSE_TRACK_SHEET_ = '小莫任務追蹤';
+const MUSE_TRACK_HEAD_ = ['任務單', '提問的討論串', '送出時間', '期限', '回報檔', '小莫存檔時間', 'GAS掃到時間', '內文讀取時間', '已轉達', '狀態'];
+const MUSE_TRACK_MIN_ = 60;   // 期限：送出後 60 分鐘（與未接單提醒一致）
+const SOC_LOG_SHEET_ = '發布紀錄';
+function museFmtTw_(ms) { return ms ? Utilities.formatDate(new Date(ms), 'Asia/Taipei', 'yyyy-MM-dd HH:mm') : ''; }
+function museParseTw_(s) { return s ? Date.parse(String(s).replace(' ', 'T') + ':00+08:00') : 0; }
+function museSheet_(name, head) {
+  const book = ss_();
+  let sh = book.getSheetByName(name);
+  if (!sh) { sh = book.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]); }
+  return sh;
+}
+// tasks：任務單（48 小時內）；reports：回報資料夾全部（id、name、modifiedTime）。人工欄（討論串、讀取時間、已轉達）由對話填，GAS 不覆蓋
+function museTrackSync_(reports, now) {
+  const tId = smFolderId_('任務單', MUSE_HANDOFF_FOLDER_ID_);
+  if (!tId) return 'no_task_folder';
+  const NOT_DIR = "mimeType != 'application/vnd.google-apps.folder'";
+  const tasks = pdlKids_([tId], NOT_DIR + " and createdTime > '" + new Date(now - MUSE_STALE_MAX_AGE_H_ * 3600000).toISOString() + "'", 'id,name,createdTime')
+    .filter(t => /^(【(待執行|完成)】)?\d{8}/.test(t.name) && !/^【(作廢|已過時)】/.test(t.name) && !/^【長期】/.test(t.name));
+  const sh = museSheet_(MUSE_TRACK_SHEET_, MUSE_TRACK_HEAD_);
+  const last = sh.getLastRow();
+  const old = last > 1 ? sh.getRange(2, 1, last - 1, MUSE_TRACK_HEAD_.length).getValues() : [];
+  const rows = {};
+  old.forEach(r => { if (r[0]) rows[museStaleToken_(r[0]) || museStaleNorm_(r[0])] = r; });
+  tasks.forEach(t => {
+    const key = museStaleToken_(t.name) || museStaleNorm_(t.name);
+    const sentAt = Date.parse(t.createdTime);
+    const r = rows[key] || ['', '', museFmtTw_(sentAt), museFmtTw_(sentAt + MUSE_TRACK_MIN_ * 60000), '', '', '', '', '', ''];
+    r[0] = t.name.replace(/\.md$/i, '');
+    if (r[9] === '待複核') { rows[key] = r; return; }   // 人工標的待複核不覆蓋
+    const rep = reports.filter(f => museStaleToken_(f.name) === museStaleToken_(t.name) && museStaleToken_(t.name) || museStaleNorm_(f.name) === museStaleNorm_(t.name))
+      .sort((a, b) => Date.parse(b.modifiedTime) - Date.parse(a.modifiedTime))[0];
+    if (rep) {
+      if (r[4] !== rep.name) { r[4] = rep.name; r[6] = museFmtTw_(now); }   // 新回報第一次掃到
+      r[5] = museFmtTw_(Date.parse(rep.modifiedTime));
+    }
+    if (r[7]) r[9] = '完成';                          // 已填內文讀取時間
+    else if (rep) r[9] = '新回報未讀';
+    else if (now > museParseTw_(r[3])) r[9] = '逾期';
+    else r[9] = '等回報';
+    rows[key] = r;
+  });
+  // 沒有對應任務單檔的列（例如人工放的測試列）：期限已過、還沒有回報就標逾期，讓每小時檢查看得到
+  const taskKeys = tasks.map(t => museStaleToken_(t.name) || museStaleNorm_(t.name));
+  Object.keys(rows).forEach(k => { const r = rows[k]; if (taskKeys.indexOf(k) >= 0 || r[9] === '完成' || r[9] === '待複核') return; if (!r[4] && now > museParseTw_(r[3])) r[9] = '逾期'; });
+  const out = Object.keys(rows).map(k => rows[k]);
+  if (out.length) sh.getRange(2, 1, out.length, MUSE_TRACK_HEAD_.length).setValues(out);
+  if (last > 1 + out.length) sh.getRange(2 + out.length, 1, last - 1 - out.length, MUSE_TRACK_HEAD_.length).clearContent();
+  return 'synced_' + out.length;
+}
+// 發布紀錄：把 SOC_LOG 最近 60 筆寫成一張可讀的分頁（TikTok、小紅書 更正在這裡確認）
+function socLogSheetSync_() {
+  let log = []; try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { log = []; }
+  const sh = museSheet_(SOC_LOG_SHEET_, ['時間', '平台', '集', '結果', '說明']);
+  const data = log.slice(-60).map(x => [museFmtTw_(x.t), x.p, x.name, x.s, x.info]);
+  sh.clearContents();
+  sh.getRange(1, 1, 1, 5).setValues([['時間', '平台', '集', '結果', '說明']]);
+  if (data.length) sh.getRange(2, 1, data.length, 5).setValues(data);
 }
