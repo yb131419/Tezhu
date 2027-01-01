@@ -13,7 +13,7 @@ function cloudVideoSync_() {
     while (it.hasNext()) {
       const f = it.next();
       if (!/^video\//.test(f.getMimeType())) continue;
-      rows.push([cat, ytEpKey_(f.getName()), f.getName(), where, now]);
+      rows.push([cat, cat === YN_CAT_ ? '第' + (ynPartOf_(f.getName()) || '?') + '部' : ytEpKey_(f.getName()), f.getName(), where, now]);
     }
   };
   const sit = ytFolder_().getFolders();

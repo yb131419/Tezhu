@@ -1,6 +1,6 @@
 /* ============ YouTube 自動上傳（一律私人）：雲端硬碟「全平台自動上傳」（原名 YT自動上傳）資料夾裡的影片 → 上傳到頻道 ============
    未通過審核的 API 專案，上傳的影片會被強制設為「私人」，所以這裡一律用私人上傳。
-   檔名要含集數：例如 EP31.mov、EP32.mp4、一念之間.mp4。
+   檔名要含集數：例如 EP31.mov、EP32.mp4；一念之間長影片寫第幾部（一念之間 第1部.mp4），流程在 YinianLong.gs。
    標題、說明、標記以劇本資料為準：先看 titlePlans_()（Code.gs），沒有的集數再讀 GitHub 上的劇本檔（shen/9x16/EpNN 劇本.md）。
    分段續傳：每次最多跑 4 分鐘，影片每段 8MB，進度存在指令碼屬性，下一次接著傳（不會因超時重複上傳）。
    成功後移到「已上傳」；同一支連續失敗 3 次移到「失敗」。
@@ -49,6 +49,24 @@ const YT_UP_CATS_ = {
     '這個系列不賣產品，只分享陪伴與溝通的心得，不做任何承諾。',
     '',
     '#真誠同行 #外星人 #陪伴 #溝通 #為誰努力 #生活',
+  ].join('\n') },
+  // 2026-12-23 彥彬卡片「確認修改」：一念之間長影片。confirm＝只上傳成私人、不排公開時間、不發其他平台，彥彬按「公開」才公開（YinianLong.gs）
+  // 2026-12-29 彥彬選「每天定時自動公開」、20:00；2027-01-01 改 21:00（影片最晚 20:00 放進雲端都算當天）：解心結（連貫短劇，與神對話分開）。資料來自 shen/jiexinjie/plans.json（tools/build_jiexinjie.py --plans）。標題不用 EP 開頭，避免和與神對話的集數混在一起。
+  '解心結': { playlist: '解心結｜連貫短劇', plans: 'jiexinjie', hour: 21, ai: true, desc: [
+    '跟著一對夫妻，把心結一個一個解開。',
+    '',
+    '《解心結》是連貫的短劇，每一集接著上一集，一天一集。',
+    '家裡的事、說不出口的話、放在心裡很久的疙瘩，都慢慢說。',
+    '',
+    '從第一集看起，會比較清楚。',
+    '',
+    '#解心結 #夫妻 #溝通 #家庭',
+  ].join('\n') },
+  '一念之間': { confirm: true, playlist: '一念之間｜一部一個故事的心靈對話', alias: ['一念之間'], ai: true, plans: '', desc: [
+    '《一念之間》是《與神對話》的長篇，一部講一個故事。',
+    '另一半、孩子、爸媽、工作、朋友，都是放在心裡很久、沒有說出口的事。',
+    '',
+    '每一部都可以單獨看，找一段安靜的時間，慢慢聽完。',
   ].join('\n') },
 };
 
@@ -147,8 +165,12 @@ function ytSubFolder_(folder, name) {
 }
 
 // 從檔名找出集數：EP31 → EP31；一念之間 → LONG；找不到就回傳空字串
-function ytEpKey_(name) {
+// 2027-01-01：解心結資料夾裡的檔名也認 Ep01、EP01、01（不用改名）；其他資料夾照舊
+function ytEpKey_(name, catName) {
   if (/一念之間|LONG/i.test(name)) return 'LONG';
+  const s = String(name || '');
+  const jx = s.match(/解心結\s*第\s*(\d{1,3})\s*集/) || (catName === '解心結' ? (s.match(/EP\s*(\d{1,3})(?!\d)/i) || s.match(/^\s*(\d{1,3})(?!\d)/)) : null);   // 2026-12-29：解心結用 JX01，不用 EP（避免和與神對話的集數撞號）
+  if (jx) return 'JX' + ('0' + parseInt(jx[1], 10)).slice(-2);
   return ytEpOf_(name);
 }
 // 文字裡的集數：EP5 → EP05、EP55 → EP55、EP100 → EP100（2026-12-22：以前只認兩位數，EP100 會被當成 EP10）
@@ -159,7 +181,7 @@ function ytEpOf_(s) {
 function ytEpPad_(n) { const s = String(parseInt(n, 10)); return 'EP' + (s.length < 2 ? '0' + s : s); }
 // 依集數排序檔名（EP99 在 EP100 前面）；看不出集數的照檔名排
 function ytByEp_(a, b) {
-  const n = x => { const m = ytEpOf_(x).match(/\d+/); return m ? parseInt(m[0], 10) : 1e6; };
+  const n = x => { const m = (ytEpKey_(x) || '').match(/\d+/); return m ? parseInt(m[0], 10) : 1e6; };
   return n(a) - n(b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
@@ -189,57 +211,68 @@ function ytUploadNow_body() {
   try { if (throttleDue_('museEnsure', 60 * 60000)) museEnsureTrigger_(); } catch (e) { console.error('小莫回報監看安裝失敗：' + e); }   // 2026-12-22：改每小時確認一次
   try { tradeTriggersCleanupOnce_(); } catch (e) { console.error('交易觸發器清除失敗：' + e); }
   ytApplyOnceCheck_();   // 一次性的舊說明更新（在鎖之外，titleAutoApply_ 自己會上鎖）
+  try { ytJxDescOnce_(); } catch (e) { console.error('解心結第1集說明更新失敗：' + e); }   // 2027-01-01：第 1 集確認版說明（在鎖之外）
+  try { ytJxRequeueOnce_(); } catch (e) { console.error('解心結第1集補排失敗：' + e); }
+  try { ytJxStatusSheet_(); } catch (e) { console.error('解心結第1集狀態寫入失敗：' + e); }   // 2027-01-01：狀態寫進試算表（只讀）
   try { organizeXgOnce_(); } catch (e) { console.error('雲端整理失敗：' + e); }   // 一次性搬移小乖資料夾（2026-12-19）
-  try { if (throttleDue_('cloudVideo', 60 * 60000)) cloudVideoSync_(); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  try { if (throttleDue_('cloudVideo', 60 * 60000)) schedPart_('ytUploadNow', '雲端影片紀錄', () => cloudVideoSync_()); } catch (e) { console.error('雲端影片紀錄失敗：' + e); }   // 2026-12-22：改每小時   // 2026-12-22：每 15 分鐘把雲端影片檔列進「雲端影片紀錄」分頁
+  try { schedPart_('ytUploadNow', '自我檢查', () => selfCheck_()); } catch (e) { console.error('自我檢查失敗：' + e); }   // SelfCheck.gs：缺片提醒、貼文核對、試算表備份、工作有沒有跑，每天各一次
+  try { nightFlush_(); } catch (e) { console.error('夜間通知補送失敗：' + e); }   // Quiet.gs：早上 8 點後把昨晚留下的一般通知合併成一則
   const dailyDue = ytDailyDue_();   // 2026-12-22 分類資料夾、播放清單、頻道說明、只留最近 7 集：每天只做一次（上傳本身仍每 15 分鐘）
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return '上一次上傳還在進行中，這次先不跑。';
+  if (!schedPart_('ytUploadNow', '等鎖', () => lock.tryLock(10000))) return '上一次上傳還在進行中，這次先不跑。';
   try {
     if (dailyDue) ytChannelDescCheck_();
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
+    try { ytJxCopyOnce_(); } catch (e) { console.error('解心結第1集文案更新失敗：' + e); ytNotify_('⚠️ 解心結第1集文案更新失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
     try { fbVerifyEpOnce_(); } catch (e) { console.error('FB 粉專核對失敗：' + e); }
-    try { fbRecheckPending_(); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
+    try { fbVideosJx01Once_(); } catch (e) { console.error('FB 一般影片發送失敗：' + e); }
+    try { fbStatusJx01Once_(); } catch (e) { console.error('FB 狀態紀錄失敗：' + e); }
+    try { fbRepostJx01Once_(); } catch (e) { console.error('FB 重排失敗：' + e); }
+    try { fbDiagOnce_(); } catch (e) { console.error('FB 診斷失敗：' + e); }
+    try { schedPart_('ytUploadNow', 'FB待確認', () => fbRecheckPending_()); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
     try { ytZhenchenBackupOnce_(); } catch (e) { console.error('若熙版備份失敗：' + e); }
     try { ytAlienRetitleOnce_(); } catch (e) { console.error('外星人版改名失敗：' + e); ytNotify_('⚠️ 外星人版影片改名失敗：' + String(e && e.message || e).slice(0, 160)); }
     // 2026-12-19 暫停：等 Canva 設計封面到位再跑（先不換成文字版）。恢復時把下一行的註解拿掉。
     // 2026-12-19 暫停：使用者判定文字版封面不行，補換與上傳換封面都先停止，等決定方向後再開。
     // 2026-12-19 暫停：絲絨版封面要重做，等確認後再開。
-    try { ytCoversBackfillOnce_(); } catch (e) { console.error('封面補換失敗：' + e); }
+    try { schedPart_('ytUploadNow', '封面檢查', () => ytCoversBackfillOnce_()); } catch (e) { console.error('封面補換失敗：' + e); }
     try { ytRestoreDriveOnce_(); } catch (e) { console.error('封面還原失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
-    try { thReplyRunQueue_(); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
+    try { schedPart_('ytUploadNow', 'Threads回覆佇列', () => thReplyRunQueue_()); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
     try { ytThReplyFixOnce_(); } catch (e) { console.error('Threads 回覆補發失敗：' + e); ytNotify_('⚠️ 外星人版 EP01 的 Threads 回覆補發失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytTkRedoOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
-    try { ytRequeueOnce_(); } catch (e) { console.error('EP55 移回失敗：' + e); }
     try { ytOrphanDaily_(); } catch (e) { console.error('已上傳檢查失敗：' + e); }
     try { ytIgRescueOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); socSheetLog_('ig', '一次性補發', 0, '補發程式出錯：' + String(e && e.stack || e).slice(0, 280)); }
     try { ytTkBackfillOnce_(); } catch (e) { console.error('TikTok 補送失敗：' + e); }
     try { if (throttleDue_('socCardEnsure', 60 * 60000)) socCardEnsure_(); } catch (e) { console.error('回報圖卡觸發器失敗：' + e); }
     try { if (throttleDue_('socTokenEnsure', 60 * 60000)) socTokenEnsure_(); } catch (e) { console.error('權杖檢查觸發器失敗：' + e); }
     try { if (throttleDue_('thDailyEnsure', 60 * 60000)) thDailyEnsure_(); } catch (e) { console.error('Threads 原創串觸發器失敗：' + e); }
-    try { if (throttleDue_('srSync', 60 * 60000)) srSync_(false); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
-    try { if (throttleDue_('smSync', 60 * 60000)) smSync_(false); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
-    try { cpiSync_(); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }
-    try { if (throttleDue_('ifSync', 30 * 60000)) ifSync_(); } catch (e) { console.error('迭代素材排隊失敗：' + e); }   // IterationFeed.gs：雲端新 PDF 排給每日迭代讀
-    try { ssSync_(); } catch (e) { console.error('社群成效記錄失敗：' + e); }   // SocialStats.gs：IG、Threads、FB 成效每天記一次，一輪做一個平台
-    pdlCheck_();   // PdfLibrary.gs：彥彬PDF總整理（列出＋合併；文字抽取由 5 分鐘觸發器接著做）
+    try { if (throttleDue_('srSync', 60 * 60000)) schedPart_('ytUploadNow', '劇本日報', () => srSync_(false)); } catch (e) { console.error('劇本優化日報同步失敗：' + e); }   // ScriptReport.gs：日報有更新就抄進試算表
+    try { if (throttleDue_('smSync', 60 * 60000)) schedPart_('ytUploadNow', '小莫產出', () => smSync_(false)); } catch (e) { console.error('小莫產出同步失敗：' + e); }   // SummaryReport.gs：影片總結、視訊筆記 PDF 有更新就抄進試算表
+    try { if (throttleDue_('cpiSync', 60 * 60000)) schedPart_('ytUploadNow', '雲端PDF每日', () => cpiSync_()); } catch (e) { console.error('雲端 PDF 整理失敗：' + e); }
+    try { if (throttleDue_('ifSync', 60 * 60000)) schedPart_('ytUploadNow', '迭代素材', () => ifSync_()); } catch (e) { console.error('迭代素材排隊失敗：' + e); }   // IterationFeed.gs：雲端新 PDF 排給每日迭代讀
+    try { schedPart_('ytUploadNow', '社群成效', () => ssSync_()); } catch (e) { console.error('社群成效記錄失敗：' + e); }   // SocialStats.gs：IG、Threads、FB 成效每天記一次，一輪做一個平台
+    schedPart_('ytUploadNow', 'PDF檢查', () => pdlCheck_());   // PdfLibrary.gs：彥彬PDF總整理（列出＋合併；文字抽取由 5 分鐘觸發器接著做）
     try { if (prop_('SOC_CARD_TEST_ONCE') !== 'v7-2026-12-11') { setProp_('SOC_CARD_TEST_ONCE', 'v7-2026-12-11'); socCardTest(); } } catch (e) { console.error('測試圖卡失敗：' + e); }
-    try { ytIgRunQueue_(); } catch (e) { console.error('IG 佇列失敗：' + e); }
+    try { schedPart_('ytUploadNow', 'IG佇列', () => ytIgRunQueue_()); } catch (e) { console.error('IG 佇列失敗：' + e); }
     try { ytPinRunQueue_(); } catch (e) { console.error('置頂留言佇列失敗：' + e); }
     const started = Date.now();
     try { ytTikTokRunQueue_(); } catch (e) { console.error('TikTok 佇列失敗：' + e); }
-    const folder = ytFolder_();
-    if (dailyDue) ytEnsureCatFolders_(folder);
+    const folder = schedPart_('ytUploadNow', '上傳資料夾', () => ytFolder_());
+    const cats = Object.keys(YT_UP_CATS_).join('、');
+    if (dailyDue || prop_('YT_CAT_FOLDERS') !== cats) { ytEnsureCatFolders_(folder); setProp_('YT_CAT_FOLDERS', cats); }   // 有新分類就當輪建立資料夾，不等隔天
     if (dailyDue) { try { ytKeepLatest_(folder); } catch (e) { console.error('只留最近 7 集失敗：' + e); } }
     if (dailyDue) { try { ytEnsurePlaylists_(); } catch (e) { console.log('播放清單檢查失敗：' + e); } }
     const out = [];
     for (let i = 0; i < 50; i++) {          // 50 只是保險上限，正常用不到
-      const r = ytStep_(folder, started);
+      const r = schedPart_('ytUploadNow', '找影片與上傳', () => ytStep_(folder, started));
       if (r.msg) out.push(r.msg);
       if (!r.keepGoing) break;
     }
+    try { ynTell_(); } catch (e) { console.error('一念之間通知失敗：' + e); }   // YinianLong.gs：上傳好的長影片請彥彬確認要不要公開
     return out.join('\n\n') || '沒有待上傳的影片。';
   } finally { lock.releaseLock(); }
 }
@@ -282,6 +315,11 @@ function ytStep_(folder, started) {
       }
       st.plDone = true; ytSaveState_(st);
     }
+    if (st.confirm) {   // 一念之間長影片：只上傳成私人，等彥彬按公開，不發其他平台
+      ynUploaded_(st);
+      ytFinish_(folder, st);
+      return { keepGoing: Date.now() - started < YT_UP_BUDGET_MS_, msg: '📤 ' + st.name + ' 已上傳（私人，等確認公開）：https://youtu.be/' + st.videoId };
+    }
     ytTikTokQueue_(st, started);   // 同一支影片也送 TikTok 草稿匣（失敗不影響 YouTube 結果）
     try { ytIgQueue_(st); } catch (e) { console.error('IG 排程失敗：' + e); ['ig', 'th', 'fb'].forEach(p => socLog_(p, st.name, 'fail', '排程失敗：' + String(e && e.message || e).slice(0, 24))); }   // 2026-12-20：失敗也記進回報，不再靜悄悄沒發   // 同一支影片排到 YouTube 公開的時間發 IG Reels（失敗不影響 YouTube）
     try { ytPinQueue_(st); } catch (e) { console.error('置頂留言排程失敗：' + e); }   // 公開時間到了，頻道自動留言（置頂由彥彬手動按）
@@ -312,7 +350,9 @@ function ytCandidates_(folder) {
   const subs = [];
   const sit = folder.getFolders();
   while (sit.hasNext()) subs.push(sit.next());
-  subs.sort((a, b) => (a.getName() < b.getName() ? -1 : a.getName() > b.getName() ? 1 : 0));
+  // 要確認才公開的長影片排最後，不擋有公開時間的短劇
+  const late = f => ((YT_UP_CATS_[ytCatOf_(f.getName())] || {}).confirm ? 1 : 0);
+  subs.sort((a, b) => late(a) - late(b) || (a.getName() < b.getName() ? -1 : a.getName() > b.getName() ? 1 : 0));
   subs.forEach(sub => {
     const sname = sub.getName();
     if (sname === YT_UP_DONE_NAME_ || sname === YT_UP_FAIL_NAME_) return;
@@ -334,6 +374,14 @@ function ytCandidates_(folder) {
       if (/\.(mp4|mov)$/i.test(f.getName())) list.push(f);
     }
     list.sort((a, b) => ytByEp_(a.getName(), b.getName()));
+    // 解心結第一次看到影片：從明天開始與神對話輪流（見 ytDayOwner_）
+    // 20:00 前放進來：當天就輪到解心結（今晚 21:00 上架）；之後放的從明天開始輪流
+    if (cname === '解心結' && list.length) {
+      const tz = 'Asia/Taipei', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+      const early = Number(Utilities.formatDate(new Date(), tz, 'HHmm')) < 2000, cur = prop_('JX_START');
+      if (!cur) setProp_('JX_START', early ? today : Utilities.formatDate(new Date(Date.now() + 864e5), tz, 'yyyy-MM-dd'));
+      else if (early && cur > today) setProp_('JX_START', today);
+    }
     list.forEach(f => cands.push({ file: f, parentId: sub.getId(), catName: cname, cat: cat }));
   });
   return cands;
@@ -344,17 +392,20 @@ function ytPickNext_(folder) {
   const noted = ytNotedLoad_();
   for (const c of cands) {
     const name = c.file.getName();
-    const key = ytEpKey_(name);
-    const meta = key ? ytMetaFor_(key, c.cat) : null;
+    const part = c.cat.confirm ? ynPartOf_(name) : 0;
+    const key = ytEpKey_(name, c.catName);
+    const meta = c.cat.confirm ? (part ? ynMeta_(part) : null) : key ? ytMetaFor_(key, c.cat) : null;
     if (!meta) {
       if (noted.indexOf(name) < 0) {
-        ytNotify_('⚠️ ' + name + '：' + (key ? key + ' 還沒有標題或說明資料' : '檔名看不出集數') + '，所以沒有上傳（資料補上後會自動上傳）。');
+        if (c.cat.confirm) ytNotify_('⚠️ ' + name + '：' + (part ? '找不到一念之間第' + part + '部的劇本' : '檔名看不出是第幾部，請改成「一念之間 第1部」這樣的檔名') + '，所以沒有上傳（改好後會自動上傳）。');
+        else if (key === 'LONG') ytNotify_('⚠️ ' + name + ' 是長影片，請移到「' + YT_UP_FOLDER_NAME_ + '／一念之間」資料夾，移過去就會自動上傳。');
+        else ytNotify_('⚠️ ' + name + '：' + (key ? key + ' 還沒有標題或說明資料' : '檔名看不出集數') + '，所以沒有上傳（資料補上後會自動上傳）。');
         noted.push(name); ytNotedSave_(noted);
       }
       continue;
     }
     let plId = '';
-    if (c.cat.playlist) {
+    if (c.cat.playlist && !c.cat.confirm) {   // 要確認的長影片，公開時才加入播放清單
       plId = ytPlaylistId_(c.catName, c.cat.playlist);
       if (!plId) {
         const k = 'pl:' + c.catName;
@@ -365,7 +416,7 @@ function ytPickNext_(folder) {
         continue;
       }
     }
-    return { file: c.file, parentId: c.parentId, meta: meta, cat: c.cat, catName: c.catName, plId: plId };
+    return { file: c.file, parentId: c.parentId, meta: meta, cat: c.cat, catName: c.catName, plId: plId, part: part };
   }
   return null;
 }
@@ -412,6 +463,7 @@ function ytEnsurePlaylists_(force) {
   const rows = [['分類', '播放清單名稱', '播放清單 ID', '網址', '公開狀態', '檢查時間', '說明', '說明寫入結果']];
   let allOk = true;
   Object.keys(YT_UP_CATS_).forEach(cat => {
+   if (YT_UP_CATS_[cat].confirm) return;   // 一念之間的清單等第一次公開才建立（YinianLong.gs）
    let note = '';
    try {
     const title = YT_UP_CATS_[cat].playlist;
@@ -553,12 +605,13 @@ function ytStart_(folder) {
   const f = pick.file, m = pick.meta;
   const st = {
     fileId: f.getId(), name: f.getName(), parentId: pick.parentId, catName: pick.catName,
-    coverDir: pick.cat.plans || '', epKey: ytEpKey_(f.getName()), thumbDone: false,
+    coverDir: pick.cat.plans || '', epKey: ytEpKey_(f.getName(), pick.catName), thumbDone: false,
     title: m.title, desc: m.desc, tags: m.tags,
     mime: /\.mov$/i.test(f.getName()) ? 'video/quicktime' : 'video/mp4',
     size: f.getSize(), offset: 0, sessionUri: '', fails: 0, videoId: '', createdMs: f.getDateCreated().getTime(),
     plId: pick.plId, plDone: !pick.plId, ai: !!pick.cat.ai, hour: pick.cat.hour || 21,
   };
+  if (pick.cat.confirm) { st.confirm = true; st.part = pick.part; st.pin = m.pin || ''; }
   ytSaveState_(st);
   return st;
 }
@@ -586,7 +639,7 @@ function ytTransfer_(st, started) {
   if (!st.sessionUri) {
     // 第一次建立連線時排定公開時間（截止以放進雲端硬碟的時間算），之後重試沿用同一個時間；
     // 2026-12-22：拖太久、原本排的時間已經過了（或剩不到 5 分鐘）就重新排，不然 YouTube 會拒收
-    if (!st.publishAt || Date.parse(st.publishAt) < Date.now() + 5 * 60000) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs);
+    if (!st.confirm && (!st.publishAt || Date.parse(st.publishAt) < Date.now() + 5 * 60000)) st.publishAt = ytNextSlot_(st.hour || 21, null, st.createdMs, st.catName);
     st.sessionUri = ytInit_(st);
     st.offset = 0;
     ytSaveState_(st);
@@ -626,30 +679,79 @@ function ytPut_(st, range, bytes) {
   } catch (e) { return { code: 0, err: netSafe_(e && e.message || e).slice(0, 160) }; }
 }
 
-// 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間），每天每個時段只排一支。
+// 排定公開時間：每個系列有自己的時段（神對話 21:00、真誠同行 12:00，台北時間；試行期間看 YT_HOUR_TRIAL_），每天每個時段只排一支。
 // 截止時間（2026-12-09 使用者指示）：影片放進雲端硬碟的時間（refMs，Drive 建立時間）在時段後 30 分鐘內
 // （中午最晚 12:30、晚上最晚 21:30）仍算當天；當天時段已過但還在截止前，就排在最快 15 分鐘後公開。
 // 過了截止、或當天已有影片，才往後找第一個空的日子。refMs 沒有時用現在時間。
 const YT_SLOT_CUTOFF_MIN_ = 30;
 const YT_SLOT_LATE_MS_ = 3 * 3600 * 1000;   // 來得及當天的影片，時段過了最多再晚 3 小時公開；更晚就排下一個時段（不會半夜公開）
-function ytNextSlot_(hour, extraDays, refMs) {
+// 2026-12-25 彥彬卡片「EP59 起試 18:00 兩週」：12/28～1/10 與神對話改 18:00 公開（18:30 前放進雲端都算當天），1/11 起自動回到 21:00。
+// 真誠同行 12:00 不受影響。試完由彥彬決定，要延長或固定就改這一行。
+const YT_HOUR_TRIAL_ = { base: 21, hour: 18, from: '2026-12-28', to: '2027-01-10' };
+// 某一天（yyyy-MM-dd）實際的公開時段：hour 是系列平常的時段
+function ytHourOn_(hour, day) {
+  const t = YT_HOUR_TRIAL_;
+  return hour === t.base && day >= t.from && day <= t.to ? t.hour : hour;
+}
+// 2026-12-29 彥彬：與神對話、解心結合起來一天只上一集，兩個系列隔天輪流。
+// 解心結第一支影片放進雲端的隔天（JX_START）才開始輪流；之前與神對話照常每天一集。
+// 輪到解心結的那天沒有影片就空著，不讓與神對話補上；已排定的影片不動。
+const YT_ALT_CATS_ = { '神對話': 1, '解心結': 1 };
+function ytDayOwner_(day) {
+  const s = prop_('JX_START');
+  if (!s || day < s) return '';
+  const n = Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(s + 'T00:00:00Z')) / 864e5);
+  return n % 2 === 0 ? '解心結' : '神對話';
+}
+// 某系列某天實際的公開時段：解心結不受與神對話試行時段影響；與神對話補位的那天一律 21:00
+function ytSlotHour_(catName, hour, day) {
+  if (catName === '解心結') return hour;
+  if (catName === '神對話' && ytDayOwner_(day) === '解心結') return hour;
+  return ytHourOn_(hour, day);
+}
+// 那一天的時段是不是已經有影片；晚了一點才公開的（例如 21:45）也算。試行期間原本排在 21:00 的也算，不會同一天排兩支
+// 兩個輪流的系列：那一天只要有任何一支（18:00～23:59）就算占用
+function ytSlotTaken_(slots, hour, day, catName) {
+  if (YT_ALT_CATS_[catName]) return slots.some(x => x.day === day && x.hour >= 18 && x.hour <= 23);
+  const h = ytHourOn_(hour, day);
+  return slots.some(x => x.day === day && x.hour >= h && x.hour < hour + 3);
+}
+// 2026-12-31 彥彬選「讓與神對話補上」：解心結那天 20:00（台北）前雲端沒有解心結影片，那天就改上與神對話（仍一天一集）。
+// 2027-01-01 彥彬：解心結改 21:00 上架，判定時間跟著改成 20:00；補位的與神對話那天排 21:00（試行的 18:00 不用）。
+// 20:00 過了才判定；之後才放進來的解心結排到下一個輪到的日子。
+const YT_JX_CUTOFF_HOUR_ = 20;
+// 雲端「解心結」資料夾裡有沒有等著上傳的影片
+function ytJxWaiting_() {
+  const it = ytFolder_().getFoldersByName('解心結');
+  if (!it.hasNext()) return false;
+  const fit = it.next().getFiles();
+  while (fit.hasNext()) { if (/\.(mp4|mov)$/i.test(fit.next().getName())) return true; }
+  return false;
+}
+// 解心結那天是不是可以改給與神對話：過了 20:00 且解心結沒有影片
+function ytJxDayOpen_(day, nowMs) {
+  return (nowMs || Date.now()) >= new Date(day + 'T' + ('0' + YT_JX_CUTOFF_HOUR_).slice(-2) + ':00:00+08:00').getTime() && !ytJxWaiting_();
+}
+function ytNextSlot_(hour, extraDays, refMs, catName) {
   const tz = 'Asia/Taipei';
-  const hh = ('0' + hour).slice(-2);
-  // 晚了一點才公開的（例如 21:45）也算占用當天這個時段
-  const taken = ytScheduledSlots_().filter(x => x.hour >= hour && x.hour < hour + 3).map(x => x.day).concat(extraDays || []);
+  const slots = ytScheduledSlots_(), extra = extraDays || [];
   const nowMs = Date.now();
   const ref = refMs || nowMs;
   const minLead = 15 * 60 * 1000;   // YouTube 要求排定時間至少幾分鐘後（以現在時間計）
   for (let i = 0; i < 60; i++) {
     const day = Utilities.formatDate(new Date(nowMs + i * 864e5), tz, 'yyyy-MM-dd');
-    if (taken.indexOf(day) >= 0) continue;
+    if (YT_ALT_CATS_[catName]) { const o = ytDayOwner_(day); if (o && o !== catName && !(catName === '神對話' && ytJxDayOpen_(day, nowMs))) continue; }
+    if (extra.indexOf(day) >= 0 || ytSlotTaken_(slots, hour, day, catName)) continue;
+    const hh = ('0' + ytSlotHour_(catName, hour, day)).slice(-2);
     const slotMs = new Date(day + 'T' + hh + ':00:00+08:00').getTime();
+    // 2027-01-01 彥彬：解心結影片最晚 20:00 放進雲端都算當天（其他系列照 30 分鐘規則）
+    const cut = catName === '解心結' ? new Date(day + 'T20:00:00+08:00').getTime() : slotMs + YT_SLOT_CUTOFF_MIN_ * 60000;
     if (slotMs >= nowMs + minLead) {
-      if (i === 0 || ref <= slotMs + YT_SLOT_CUTOFF_MIN_ * 60000) return day + 'T' + hh + ':00:00+08:00';
+      if ((i === 0 && catName !== '解心結') || ref <= cut) return day + 'T' + hh + ':00:00+08:00';
       continue;
     }
     // 時段快到或剛過：截止前就放進來的，最快 15 分鐘後公開（進位到整分）；過了截止就排下一個時段
-    if (ref > slotMs + YT_SLOT_CUTOFF_MIN_ * 60000 || nowMs > slotMs + YT_SLOT_LATE_MS_) continue;
+    if (ref > cut || nowMs > slotMs + YT_SLOT_LATE_MS_) continue;
     const ms = Math.ceil((nowMs + minLead) / 60000) * 60000;
     return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd'T'HH:mm':00+08:00'");
   }
@@ -737,7 +839,8 @@ function ytMoveTo_(st, folder, targetName) {
 function ytFinish_(folder, st) {
   ytMoveTo_(st, folder, YT_UP_DONE_NAME_);
   ytStateClear_();
-  socYtPub_(socCatName_(st), st.publishAt);   // 2026-12-11：改成在 13:00／22:00 圖卡回報，不逐則通知
+  setProp_('COVER_WAIT_UNTIL', '0');   // 有新影片上架：下一輪就去換封面，不等一小時
+  if (!st.confirm) socYtPub_(socCatName_(st), st.publishAt);   // 2026-12-11：改成在 13:00／22:00 圖卡回報，不逐則通知
 }
 
 // 出錯：影片已上傳但移檔失敗，只重試移檔；其他錯誤累計次數，滿 3 次移到「失敗」資料夾
@@ -780,7 +883,14 @@ function ytStuckTell_(what, why) {
 }
 
 // 這一集的標題、說明、標記：先看清單，沒有再讀劇本檔；都沒有回傳 null（不上傳）
+// 解心結：各平台文案（社群文案.json 經 build_jiexinjie.py 合進 plans.json）
+function ytJxPlan_(key) { return ytSeriesPlan_(key, 'shen/jiexinjie/plans.json') || {}; }
 function ytMetaFor_(key, cat) {
+  if (cat && cat.plans === 'jiexinjie') {   // 解心結：標題、說明、標記來自 shen/jiexinjie/plans.json
+    const j = ytSeriesPlan_(key, 'shen/jiexinjie/plans.json');
+    if (!j) return null;
+    return ytFitMeta_(j.title, j.desc, j.tags);
+  }
   if (cat && (cat.plans === 'zhenchen' || cat.plans === 'alien')) {
     const z = ytSeriesPlan_(key, cat.plans === 'alien' ? 'recruit/plans.json' : 'recruit/plans.json');
     if (!z) return null;
@@ -876,7 +986,12 @@ function ytNotify_(text, quiet) {
     seen.keys.push(key); seen.keys = seen.keys.slice(-200);
     setProp_('YT_NOTIFY_SEEN', JSON.stringify(seen));
   } catch (e) { console.error('通知去重失敗：' + e); }
-  try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true, tier: /^(✅|📤|🎉)/.test(String(text)) ? 'nice' : 'must' }); } catch (e) { console.error('LINE 通知失敗：' + e); }
+  if (nightCanWait_(text) && nightHold_(text)) return;   // Quiet.gs：23:00–08:00 的一般通知留到早上
+  // 2026-12-23 彥彬「停在發佈的那一則就好」：例行成功通知（✅ 📤 🎉 開頭）不推 LINE，只走 Telegram；
+  // 失敗、需要他決定或動手的事照舊推 LINE。影片發佈結果由「全平台發佈回報」圖卡負責，不經過這裡。
+  const okOnly = /^(✅|📤|🎉)/.test(String(text));
+  if (!okOnly) { try { const uid = prop_('OWNER_USER_ID'); if (uid) lineApi_('push', { to: uid, messages: withQuick_([{ type: 'text', text: String(text).slice(0, 5000) }]) }, { noFallback: true, allow: true, tier: 'must' }); } catch (e) { console.error('LINE 通知失敗：' + e); } }
+  else console.log('例行成功通知不推 LINE：' + String(text).slice(0, 120));
   try { const tg = prop_('TG_OWNER_CHAT_ID'); if (tg) tgSend_(tg, text); } catch (e) { console.error('Telegram 通知失敗：' + e); }
 }
 
@@ -926,6 +1041,7 @@ const YT_TK_QUEUE_KEY_ = 'TK_QUEUE';
 function ytTikTokCaption_(st) {
   let cap = '';
   try { if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey); cap = s && s.tk || ''; } } catch (e) { cap = ''; }
+  try { if (!cap && st.epKey && st.coverDir === 'jiexinjie') cap = ytJxPlan_(st.epKey).tk || ''; } catch (e) { cap = ''; }
   try { if (!cap && st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit/plans.json'); cap = a ? [a.title, (a.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n') : ''; } } catch (e) { cap = ''; }
   if (!cap) cap = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n');
   return cap;
@@ -1003,7 +1119,8 @@ function museTkTaskCard_(st) {
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
   const label = String(st.name || st.fileId).replace(/[\\\/:*?"<>|]/g, '');
   const title = '【待執行】' + today + '-TikTok-' + label + '.md';
-  const cap = String(st.caption || '').trim() || '（沒有 TikTok 文案，請先補劇本裡的 TikTok 段落）';
+  const cap = String(st.caption || '').trim();
+  if (!cap) { ytNotify_('⚠️ ' + (st.name || st.fileId) + ' 還沒有 TikTok 文案，先不開小莫任務單，請補上文案後再開。'); return; }
   const body = [
     '# 任務單：' + (st.name || st.fileId) + ' TikTok ' + (st.publishAt ? '排定公開' : '存草稿'),
     '',
@@ -1095,6 +1212,7 @@ function ytSocCaps_(st) {
     if (st.epKey && st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; out.ig = s.ig || ''; out.th = s.th || ''; out.thr = s.thr || ''; out.fb = s.fb || ''; out.xhs = s.xhs || ''; }
     if (st.epKey && st.coverDir === 'zhenchen') { const z = ytZhenchenPlan_(st.epKey) || {}; out.ig = z.ig || ''; out.th = z.th || ''; out.thr = z.thr || ''; out.fb = z.fb || ''; out.xhs = z.xhs || ''; }
     if (st.epKey && st.coverDir === 'alien') { const a = ytSeriesPlan_(st.epKey, 'recruit/plans.json') || {}; out.ig = a.ig || ''; out.th = a.th || ''; out.thr = a.thr || ''; out.fb = a.fb || ''; out.xhs = a.xhs || ''; }   // 外星人版（2026-12-13）
+    if (st.epKey && st.coverDir === 'jiexinjie') { const j = ytJxPlan_(st.epKey); out.ig = j.ig || ''; out.th = j.th || ''; out.fb = j.fb || ''; out.xhs = j.xhs || ''; }   // 解心結（2027-01-01）
   } catch (e) { console.error('讀取社群文案失敗：' + e); }
   const fallback = [st.title, (st.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
   if (!out.ig) out.ig = fallback;
@@ -1331,6 +1449,182 @@ function ytIgRedoOnce_() {
   setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
   if (!at) at = Date.parse('2026-12-10T21:00:00+08:00');
   ytIgRedoEp_('EP42', YT_IG_FIX_TAG_, Utilities.formatDate(new Date(at), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"));
+}
+// 2027-01-01：判斷佇列裡的檔案是不是解心結第1集（檔案會在「已上傳」子資料夾，要往上找分類）
+function ytJxIsMine_(file) {
+  try {
+    let dir = file.getParents().hasNext() ? file.getParents().next() : null, cat = '';
+    for (let i = 0; i < 6 && dir && !cat; i++) { cat = ytCatOf_(dir.getName()); const ps = dir.getParents(); dir = ps.hasNext() ? ps.next() : null; }
+    return cat === '解心結' && ytEpKey_(file.getName(), '解心結') === 'JX01';
+  } catch (e) { return false; }
+}
+// 2027-01-01 一次性：第 1 集（影片 LBiLs4Dtg98）換成確認版說明，並把還沒發的 IG／FB／Threads 佇列文案換成確認版。只跑一次，不動其他影片。
+const YT_JX01_TAG_ = 'jx01-confirmed-2027-01-01';
+const YT_JX01_VIDEO_ = 'LBiLs4Dtg98';
+// 說明更新不需要鎖，放在上傳鎖之外，避免鎖被占用或前面的步驟出錯時跳過
+function ytJxDescOnce_() {
+  if (prop_('JX01_DESC_DONE') === YT_JX01_TAG_) return;
+  setProp_('JX01_DESC_DONE', YT_JX01_TAG_);   // 先記下，只試一次
+  const j = ytJxPlan_('JX01');
+  if (!j.desc) { ytNotify_('⚠️ 解心結第1集的確認版文案讀不到（plans.json），這次先不更新說明，其他不受影響。'); return; }
+  try { titleWrite_(YT_JX01_VIDEO_, null, j.desc, null); } catch (e) { ytNotify_('⚠️ 解心結第1集 YouTube 說明更新失敗：' + String((e && e.message) || e).slice(0, 120)); }
+}
+// 2027-01-01 解心結第1集狀態：每次上傳前寫進試算表「解心結第1集狀態」分頁（整頁覆寫，只讀佇列與紀錄，不改任何排程）
+function ytJxStatusSheet_() {
+  const ss = ss_();
+  const sh = ss.getSheetByName('解心結第1集狀態') || ss.insertSheet('解心結第1集狀態');
+  const j = ytJxPlan_('JX01');
+  const exp = ytSocCaps_({ epKey: 'JX01', coverDir: 'jiexinjie', title: j.title, tags: j.tags });
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  const mine = [];
+  q.forEach(x => {
+    try { if (ytJxIsMine_(DriveApp.getFileById(x.id))) mine.push(x); } catch (e) { /* 忽略 */ }
+  });
+  const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
+  const rows = [
+    ['項目', '值', '備註'],
+    ['更新時間（台北）', now, '每次上傳前更新'],
+    ['YouTube 說明一次性更新', prop_('JX01_DESC_DONE') || '尚未執行', '標記值為確認版時代表已執行'],
+    ['IG／FB／Threads 佇列一次性更新', prop_('JX01_COPY_DONE') || '尚未執行', ''],
+    ['確認版說明（前 40 字）', String(j.desc || '').slice(0, 40), ''],
+    ['補排結果', prop_('JX01_REQ_LOG') || '尚未執行', prop_('JX01_REQ2_DONE') ? '已完成' : '未完成（下一輪再試）']
+  ];
+  if (!mine.length) rows.push(['佇列', '沒有第 1 集項目', '已發出、或尚未排入（看下方紀錄）']);
+  mine.forEach(x => {
+    const want = exp[x.p] || '';
+    const ok = String(x.cap || '') === String(want);
+    rows.push(['佇列 ' + x.p, x.at ? Utilities.formatDate(new Date(x.at), 'Asia/Taipei', 'MM-dd HH:mm') : '', (ok ? '確認版' : '不是確認版，文案前 40 字：' + String(x.cap || '').slice(0, 40))]);
+  });
+  sh.clear();
+  sh.getRange(1, 1, rows.length, 3).setValues(rows.map(r => r.map(v => String(v))));
+}
+// 2027-01-01 一次性補排：解心結第1集若沒有排進 IG／FB／Threads 佇列，就用確認版文案補排 21:00（去重：已發過的不排）
+const YT_JX01_REQ_TAG_ = 'jx01-requeue2-2027-01-01';   // 換新的旗標：舊旗標已被 #1225 的版本設成已完成（但沒有排入）
+function ytJxRequeueOnce_() {
+  if (prop_('JX01_REQ2_DONE') === YT_JX01_REQ_TAG_) return;
+  const log = [];
+  const rec = (m) => { log.push(m); setProp_('JX01_REQ_LOG', log.join('；').slice(0, 450)); };
+  try {
+    const j = ytJxPlan_('JX01');
+    if (!j.desc) { rec('讀不到確認版文案'); return; }
+    let f = null, n = 0;
+    const it = DriveApp.searchFiles('title contains "Ep01" and trashed = false');
+    while (it.hasNext()) {
+      const c = it.next();
+      if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
+      n++;
+      if (ytJxIsMine_(c)) { f = c; break; }
+    }
+    if (!f) { rec('找不到解心結資料夾裡的 Ep01 影片（找到同名 ' + n + ' 個）'); return; }
+    let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+    const done = ytIgDone_();
+    const already = ['ig', 'th', 'fb'].filter(p => done.indexOf(ytIgKey_(p, f.getId())) >= 0);
+    if (already.length === 3) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('三個平台都已發過，不補排'); return; }
+    if (q.some(x => x.id === f.getId())) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('佇列已有，不補排'); return; }
+    const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
+      publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
+    ytIgQueue_(st);
+    let q2 = []; try { q2 = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q2 = []; }
+    const mine = q2.filter(x => x.id === f.getId()).map(x => x.p);
+    if (mine.length) { setProp_('JX01_REQ2_DONE', YT_JX01_REQ_TAG_); rec('已排入：' + mine.join('、')); }
+    else rec('ytIgQueue_ 沒有排入任何平台（可能 SOC 未設定或 publishAt 問題）');
+  } catch (e) {
+    rec('錯誤：' + String((e && e.message) || e).slice(0, 200));
+  }
+}
+// 佇列文案：在上傳鎖之內執行（會寫 IG 佇列）
+// 2027-01-01：確認版文案（與 shen/jiexinjie/plans.json 的 JX01 相同）。讀 GitHub 計畫檔失敗時用這份。
+const YT_JX01_CONFIRMED_ = {
+  "ig": "有些話，等了很久才說出口。\n\n她把便當準備好，等他打開。\n他忙到忘了吃，只說：再拚一下嘛。\n\n收藏起來，哪天想跟另一半開口時再看。\n你也有等很久、還沒說出口的話嗎？\n\n#解心結 #夫妻 #溝通 #家庭",
+  "fb": "她把便當準備好，等他打開看看。\n他說今天太忙，忘了吃，還說再拚一下嘛，我們就能換大房子了。\n她把便當往他那邊推近一點，問了一句：那今天的便當，你真的沒打開看？\n有些話放在心裡很久，連對方都不一定聽得出來。\n這一集，從一個便當開始，慢慢把心結解開。\n你也有等很久、還沒說出口的話嗎？留言跟我說說看。",
+  "th": "有些話，你會現在說，還是等到來不及？"
+};
+// 2027-01-01：兩支（21:06、21:53）都查不到、21:53 為 error 後，用一般影片（/videos）發一次。先再查粉專，有了就跳過。
+function fbVideosJx01Once_() {
+  const tag = 'fbvideos-jx01-v2';
+  if (prop_('FB_VIDEOS_JX01') === tag) return;
+  setProp_('FB_VIDEOS_JX01', tag);   // 只試一次
+  const pg = prop_('FB_PAGE'), cap = YT_JX01_CONFIRMED_.fb, tok = prop_('FB_TOKEN');
+  let seen = false;
+  try { seen = fbSeePageVideo_(pg, cap, 1); }
+  catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '粉專查詢失敗，未發：' + String(e.message || e).slice(0, 200)); return; }
+  if (seen) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '粉專已有這支，跳過不發'); return; }
+  // 送出前再讀 21:53 那支的 video_status：只有 error 才發；其他狀態（ready、處理中）就不發，留紀錄
+  let vs = '';
+  try {
+    const st = metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', '1956999838799551', { fields: 'status' }, tok);
+    vs = String(st && st.status && st.status.video_status || '');
+  } catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '讀 21:53 影片狀態失敗，未發：' + String(e.message || e).slice(0, 200)); return; }
+  if (vs !== 'error') { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '21:53 影片狀態為 ' + vs + '（不是 error），先不發'); return; }
+  let id = '';
+  try { id = fbPostVideo_(pg, cap, '1amyFYR2zAmB5fdY0lcN5hFOKDWFvsiBL', false); }
+  catch (e) { socSheetLog_('fb', '解心結 Ep01 /videos', 0, '一般影片送出失敗：' + String(e.message || e).slice(0, 200)); return; }
+  socSheetLog_('fb', '解心結 Ep01 /videos', 0, '一般影片已送出 id=' + id);
+  let info = '';
+  try { info = JSON.stringify(metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', String(id), { fields: 'id,status,published,permalink_url,length' }, tok)); }
+  catch (e) { info = '查狀態失敗：' + String(e.message || e).slice(0, 150); }
+  for (let i = 0; i < info.length && i < 840; i += 280) socSheetLog_('fb', '解心結 Ep01 /videos 狀態' + (i / 280 + 1), 0, info.slice(i, i + 280));
+}
+// 2027-01-01 唯讀：記下第 1 集 FB 影片（1956999838799551）的完整處理狀態，只讀不發。
+function fbStatusJx01Once_() {
+  const tag = 'fbstatus-1956999838799551-v3';
+  if (prop_('FB_STATUS_JX01') === tag) return;
+  setProp_('FB_STATUS_JX01', tag);
+  const vid = '1956999838799551', tok = prop_('FB_TOKEN');   // 2027-01-01 v2：分段寫，看到錯誤全文
+  let line = '';
+  try {
+    const r = metaCall_('https://graph.facebook.com/' + IG_VER + '/', 'get', vid, { fields: 'id,status,published,permalink_url,length,created_time,title' }, tok);
+    line = JSON.stringify(r);
+  } catch (e) { line = '查詢失敗：' + String(e.message || e).slice(0, 300); }
+  for (let i = 0; i < line.length && i < 2800; i += 280) socSheetLog_('fb', '解心結 Ep01 狀態' + (i / 280 + 1), 0, line.slice(i, i + 280));   // 紀錄每格上限 300 字，分段寫
+}
+// 2027-01-01：粉專確認查不到第 1 集 FB 貼文（唯讀診斷 21:36 確認），只重排 FB 一次；IG／Threads 已發，不動。
+function fbRepostJx01Once_() {
+  if (prop_('FB_REPOST_JX01') === 'fbrepost-2027-01-01-v1') return;
+  setProp_('FB_REPOST_JX01', 'fbrepost-2027-01-01-v1');   // 只試一次
+  let f = null;
+  const it = DriveApp.searchFiles('title contains "Ep01" and trashed = false');
+  while (it.hasNext()) {
+    const c = it.next();
+    if (!/^video\//.test(c.getMimeType()) || ytEpKey_(c.getName(), '解心結') !== 'JX01') continue;
+    if (ytJxIsMine_(c)) { f = c; break; }
+  }
+  if (!f) { socSheetLog_('fb', '解心結 Ep01', 0, 'FB 重排：找不到影片，未重排'); return; }
+  let done = ytIgDone_();
+  const k = ytIgKey_('fb', f.getId());
+  if (done.indexOf(k) >= 0) { done = done.filter(x => x !== k); setProp_(YT_IG_DONE_KEY_, JSON.stringify(done)); }
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  if (q.some(x => x.id === f.getId() && x.p === 'fb')) { socSheetLog_('fb', '解心結 Ep01', 0, 'FB 重排：佇列已有，未重排'); return; }
+  const j = ytJxPlan_('JX01');
+  const st = { fileId: f.getId(), name: f.getName(), epKey: 'JX01', coverDir: 'jiexinjie', title: j.title || '', tags: j.tags || [],
+    publishAt: '2027-01-01T13:00:00Z', videoId: YT_JX01_VIDEO_ };
+  ytIgQueue_(st, 'fb');
+  let q2 = []; try { q2 = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q2 = []; }
+  q2.forEach(x => { if (x.id === f.getId() && x.p === 'fb') x.cap = YT_JX01_CONFIRMED_.fb; });   // 文案用內建的確認版
+  setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q2));
+  socSheetLog_('fb', '解心結 Ep01', 0, 'FB 重排：粉專查不到，已重排一次（只 FB，IG／Threads 不動）');
+}
+function ytJxCopyOnce_() {
+  if (prop_('JX01_CAP3_DONE') === YT_JX01_TAG_) return;
+  setProp_('JX01_CAP3_DONE', YT_JX01_TAG_);   // 先記下，只試一次
+  const j = ytJxPlan_('JX01');
+  const src = j.ig ? j : YT_JX01_CONFIRMED_;
+  const caps = { ig: src.ig, th: src.th, fb: src.fb || src.ig };
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  let n = 0;
+  q.forEach(x => {
+    let mine = false;
+    try { mine = ytJxIsMine_(DriveApp.getFileById(x.id)); } catch (e) { mine = false; }
+    if (!mine) return;
+    if (x.p === 'ig') x.cap = caps.ig;
+    else if (x.p === 'th') { x.cap = caps.th; x.thr = ''; }
+    else if (x.p === 'fb') x.cap = caps.fb;
+    else return;
+    n++;
+  });
+  if (n) setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  const log = prop_('JX01_REQ_LOG') || '';
+  setProp_('JX01_REQ_LOG', (log ? log + '；' : '') + '佇列文案換成確認版：' + n + ' 筆');
 }
 function ytIgRedoEp_(EP, tag, publishAt) {
   if (prop_('IG_REDO_DONE_' + EP) === tag) return;
@@ -1591,7 +1885,7 @@ function ytScheduleExisting() {
   const assigned = [];
   const lines = [];
   for (const t of todo) {
-    const iso = ytNextSlot_(21, assigned);
+    const iso = ytNextSlot_(21, assigned, undefined, '神對話');
     assigned.push(iso.slice(0, 10));
     const status = { privacyStatus: 'private', publishAt: iso, selfDeclaredMadeForKids: !!t.status.selfDeclaredMadeForKids };
     if (t.status.containsSyntheticMedia !== undefined) status.containsSyntheticMedia = t.status.containsSyntheticMedia;
@@ -1602,7 +1896,7 @@ function ytScheduleExisting() {
     if (ur.getResponseCode() !== 200) lines.push('❌ EP' + t.ep + '：' + ytUpErr_(ur));
     else lines.push('✅ EP' + t.ep + ' → ' + iso.slice(0, 10).replace(/-/g, '/') + ' ' + ytPubText_(iso));
   }
-  let text = '📅 排定已上傳的與神對話影片（台北時間每天晚上 9 點公開，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
+  let text = '📅 排定已上傳的與神對話影片（台北時間，一天一支）\n' + (lines.join('\n') || '沒有需要排定的影片');
   if (skipped.length) text += '\n\n略過（還在處理中，等處理完再執行一次）：' + skipped.join('、');
   ytNotify_(text);
   return text;
@@ -1611,9 +1905,12 @@ function ytScheduleExisting() {
 // 2026-12-19：封面自動處理（每 15 分鐘，跟著 ytUploadNow 跑），不再是一次性旗標：
 // 「封面匯出」分頁 E 欄含「新版」的列 → ① 先存進雲端硬碟「影片封面」（同名覆蓋）② 再換到 YouTube 影片。
 // 每一集的結果寫在 G 欄；存檔或換封面失敗會馬上通知 LINE／Telegram。每天 9:15 新增的集數也會自動接著做。
+// 2027-01-01 彥彬選「影片畫面，新片也照這樣」：停用自動換設計封面，已上架的改回影片自己的畫面（見 YT_COVER_SWAP_OFF_）。
 function ytCoversBackfillOnce_() {
+  if (YT_COVER_SWAP_OFF_) { ytRevertRun_(); return; }
   ytCoverAutoRun_(30, 15);
 }
+const YT_COVER_SWAP_OFF_ = true;
 // 上傳後直接設成 covers/<系列>/EPnn.jpg（設計封面）；沒有這一集的封面圖回傳 false，改走預覽畫面。
 function ytSetRepoCover_(st) {
   return false; // 2026-12-19：絲絨版封面要重做，暫停上傳時換設計封面（等新樣張確認後再開）。
@@ -1838,6 +2135,7 @@ function ytThumbTrigger_(minutes) {
   ScriptApp.newTrigger('ytRetryThumbs').timeBased().after(minutes * 60 * 1000).create();
 }
 function ytQueueThumb_(fileId, videoId) {
+  if (YT_COVER_SWAP_OFF_) return;
   const list = ytThumbPendingLoad_();
   list.push({ fileId: fileId, videoId: videoId, tries: 0 });
   ytThumbPendingSave_(list);
@@ -1854,6 +2152,7 @@ function ytTryPreviewThumb_(fileId, videoId) {
   return true;
 }
 function ytRetryThumbs_body() {
+  if (YT_COVER_SWAP_OFF_) { ytThumbPendingSave_([]); return; }
   const list = ytThumbPendingLoad_();
   const rest = [];
   list.forEach(item => {
@@ -1899,6 +2198,7 @@ function ytCoverRows_() {
 function ytSetCoversExisting() { return ytCoverAutoRun_(1e9, 1e9, true); }
 // G 欄格式：「<匯出時間>｜已存雲端 時間｜已換封面 時間」或「…｜換封面失敗×n：原因」。匯出時間變了（重新匯出）就重新處理。
 function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
+  if (YT_COVER_SWAP_OFF_) return manual ? '已停用自動換設計封面（影片畫面）' : '';
   // 每天中午 12 點後做一次卡住檢查（9:47 新封面匯出、上午幾輪處理完之後才查，避免誤報）
   if (!manual) {
     try {
@@ -1944,7 +2244,9 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   const pauseUntil = Number(prop_('COVER_THUMB_PAUSE_UNTIL') || 0);
   const paused = Date.now() < pauseUntil;
   let hitLimit = false;
-  if (todo.length && !paused) {
+  // 剩下的都是「影片還沒上傳」時，一小時才查一次頻道（2026-12-24：原本每 15 分鐘查一次，是最花時間的步驟）；存了新封面或有影片剛上架會馬上查
+  const onlyWaiting = !manual && !saved && Date.now() < Number(prop_('COVER_WAIT_UNTIL') || 0);
+  if (todo.length && !paused && !onlyWaiting) {
     const vids = ytMyVideoKeys_();   // { 'shen:EP01': videoId }
     todo.forEach(r => {
       const vid = vids[r.series + ':' + r.key];
@@ -1973,6 +2275,7 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
       }
       sh.getRange(r.row, 7).setValue(r.g);
     });
+    setProp_('COVER_WAIT_UNTIL', String(waiting === todo.length ? Date.now() + 55 * 60000 : 0));
   }
   const remain = data.rows.filter(r => r.g.indexOf('已換封面') < 0 && !/失敗×[3-9]/.test(r.g) && r.g.indexOf('存雲端失敗') < 0).length - waiting;
   // 每日回報用：累計今天的成功／失敗數
@@ -1994,7 +2297,9 @@ function ytCoverAutoRun_(saveLimit, thumbLimit, manual) {
   if (waiting > 0) text += '\n（' + waiting + ' 集影片還沒上傳，上傳後自動換）';
   // 有失敗一定馬上通知；全部成功時只在這一批做完（沒有剩下的）才通知一次，避免洗版
   // 2026-12-22：中途進度與會自動重試的失敗不推播；全部做完、或重試三次仍失敗、或手動執行才通知一次
-  if (finalFails.length || (remain <= 0 && !hitLimit) || manual) ytNotify_(text);
+  // 2026-12-23 彥彬「停在發佈的那一則就好」：晚上 LINE 到「全平台發佈回報」為止，封面換成功不再推播（結果看表格 G 欄）；
+  // 只有重試三次仍失敗、或手動執行才通知。卡住另由每日卡住檢查通知。
+  if (manual || (finalFails.length && !nightHold_(text))) ytNotify_(text);
   return text;
 }
 // 自己頻道的影片 → { '系列:EPnn': videoId }（用上傳清單，每頁只花 1 單位配額）
@@ -2038,10 +2343,10 @@ const SOC_LOG_KEY_ = 'SOC_LOG';
 const SOC_CARD_LAST_KEY_ = 'SOC_CARD_LAST';
 const SOC_PLATS_ = [['yt', 'YouTube'], ['ig', 'Instagram'], ['th', 'Threads'], ['fb', 'Facebook'], ['tk', 'TikTok'], ['xhs', '小紅書']];  // 2026-12-19 加小紅書（小莫存草稿，狀態由 MuseWatch 的小莫回報判斷）
 // 記一筆結果：s＝ok／fail；info＝短說明（例如「12:00 已公開」「Reels 已發布」）
-function socLog_(p, name, s, info) {
+function socLog_(p, name, s, info, at, t) {
   try {
     let a = []; try { a = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { a = []; }
-    a.push({ t: Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) });
+    a.push(Object.assign({ t: t || Date.now(), p: p, name: socShortName_(name), s: s, info: String(info || '').slice(0, 40) }, at ? { at: at } : {}));
     setProp_(SOC_LOG_KEY_, JSON.stringify(a.slice(-60)));
   } catch (e) { console.error('發布紀錄寫入失敗：' + e); }
 }
@@ -2063,19 +2368,49 @@ function socMd_(ms) {
   const d = new Date(ms), today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd'), md = Utilities.formatDate(d, 'Asia/Taipei', 'MM/dd');
   return (md === today ? '' : md + ' ') + socHm_(ms);
 }
+// TikTok、小紅書（小莫發）每一集現在的狀態（2026-12-24 彥彬：「還沒發佈，要一樣顯示已排程」）
+// kind：pub 已公開｜sched 排定、時間還沒到｜due 時間到了但小莫還沒回報｜draft 只存草稿｜fail 失敗｜wait 還沒做
+// 小莫的回報檔名可能是任務單名稱（例如換封面），所以只認集數，名稱用 YouTube 排程裡的「系列 EP」
+function socMuseEps_(log, now) {
+  let pub = []; try { pub = JSON.parse(prop_(SOC_YT_PUB_KEY_) || '[]'); } catch (e) { pub = []; }
+  const epOf = n => (String(n || '').match(/EP\d+/i) || [''])[0].toUpperCase(), last = {};
+  log.filter(x => x.p === 'tk' || x.p === 'xhs').forEach(x => {
+    const ep = epOf(x.name), k = x.p + '|' + (ep || x.name), yt = ep ? pub.filter(v => epOf(v.name) === ep).pop() : null;
+    let kind = x.s === 'fail' ? 'fail' : x.s === 'wait' ? 'wait' : /已排定/.test(x.info) ? 'sched' : /草稿/.test(x.info) ? 'draft' : 'pub';
+    const at = x.at || (yt && yt.at) || 0;
+    if (kind === 'pub' && at > x.t) kind = 'sched';   // 還沒到公開時間就收到的回報，不可能是已公開
+    if (kind === 'sched' && at && at <= now) kind = 'due';
+    const old = last[k];
+    if (old && old.kind === 'pub') return;   // 2027-01-01：以最新結論為準，只有已公開不會被後來的失敗或等待蓋掉
+    const series = /真誠|外星人/.test(x.name) ? '真誠同行 ' : /神對話/.test(x.name) ? '與神對話 ' : '';
+    last[k] = { p: x.p, ep: ep, name: !ep ? x.name : yt ? yt.name : series + ep, kind: kind, at: at, t: x.t, info: x.info || '' };
+  });
+  return Object.keys(last).map(k => last[k]);
+}
 // 整理這一場的資料：每個平台 { st:'ok'|'wait'|'fail'|'none', lines:[] }
 function socCardData_(sinceOverride) {
   const since = sinceOverride || Number(prop_(SOC_CARD_LAST_KEY_) || 0) || (Date.now() - 12 * 3600 * 1000);
   let log = []; try { log = JSON.parse(prop_(SOC_LOG_KEY_) || '[]'); } catch (e) { log = []; }
-  log = log.filter(x => x.t > since);
+  const now = Date.now(), muse = socMuseEps_(log, now);
+  log = log.filter(x => x.t > since && x.p !== 'tk' && x.p !== 'xhs');
   // 2026-12-14：同一支影片、同一平台後來補發成功，就不再列之前的失敗（只留最後結果）
   const okSet = {}; log.forEach(x => { if (x.s === 'ok') okSet[x.p + '|' + x.name] = 1; });
   log = log.filter(x => x.s === 'ok' || !okSet[x.p + '|' + x.name]);
   const rows = {};
   SOC_PLATS_.forEach(([p]) => rows[p] = { ok: 0, wait: 0, fail: 0, sched: 0, lines: [] });
   log.forEach(x => { const r = rows[x.p]; if (!r) return; r[x.s === 'ok' ? 'ok' : x.s === 'wait' ? 'wait' : 'fail']++; r.lines.push({ s: x.s, text: x.name + '　' + (x.info || (x.s === 'ok' ? '已發布' : '沒成功')) }); });
+  // TikTok、小紅書：排定的一直列到公開為止，時間過了還沒回報就寫「等小莫回報」，回報已公開才算成功
+  muse.forEach(x => {
+    const r = rows[x.p], add = (s, t) => { r[s]++; r.lines.push({ s: s, text: x.name + '　' + t }); };
+    if (x.kind === 'sched' && x.at) add('sched', '排定 ' + socMd_(x.at) + ' 公開');
+    else if (x.kind === 'due') { if (x.at > Math.min(since, now - 86400000)) { add('wait', socMd_(x.at) + ' 已到，等小莫回報'); r.due = true; } }
+    else if (x.t <= since) return;
+    else if (x.kind === 'sched') add('sched', '已排定公開');
+    else if (x.kind === 'draft') { add('sched', '已存草稿，還沒公開'); r.draft = true; }
+    else if (x.kind === 'pub') add('ok', x.at ? socMd_(x.at) + ' 已公開' : '已公開');
+    else add(x.kind, x.info || (x.kind === 'fail' ? '沒成功' : '待小莫處理'));
+  });
   // 處理中／排程中：IG／Threads／FB 佇列、正在發的、TikTok 佇列、YouTube 排定公開
-  const now = Date.now();
   let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   // 2026-12-11 修正：還沒到時間的（排定明天 12:00 發）是「已排程」，不算處理中，也不蓋過已成功的狀態
   q.forEach(x => { const r = rows[x.p]; if (!r) return;
@@ -2108,112 +2443,51 @@ function socYtPub_(name, publishAt) {
     setProp_(SOC_YT_PUB_KEY_, JSON.stringify(a.slice(-30)));
   } catch (e) { console.error(e); }
 }
-// 圖卡版面（3:4；2026-12-11 彥彬要「質感一點、字體加大加粗」：深色金字標題、實心狀態色塊）
-function socCardPage_(W, H, draw) {
-  const build = pg => {
-    const req = []; let k = 0;
-    const place = (x, y, w, h) => ({ pageObjectId: pg,
-      size: { width: { magnitude: w, unit: 'PT' }, height: { magnitude: h, unit: 'PT' } },
-      transform: { scaleX: 1, scaleY: 1, translateX: x, translateY: y, unit: 'PT' } });
-    const rect = (x, y, w, h, fill, outline, wt) => {
-      const id = 'soc_r_' + (k++);
-      req.push({ createShape: { objectId: id, shapeType: 'RECTANGLE', elementProperties: place(x, y, w, h) } });
-      req.push({ updateShapeProperties: { objectId: id, fields: 'shapeBackgroundFill,outline', shapeProperties: {
-        shapeBackgroundFill: fill ? { solidFill: { color: { rgbColor: rgb_(fill) } } } : { propertyState: 'NOT_RENDERED' },
-        outline: outline ? { outlineFill: { solidFill: { color: { rgbColor: rgb_(outline) } } }, weight: { magnitude: wt || 1, unit: 'PT' } }
-          : { propertyState: 'NOT_RENDERED' } } } });
-    };
-    const img = (x, y, sz, url) => {
-      const id = 'soc_i_' + (k++);
-      req.push({ createImage: { objectId: id, url: url, elementProperties: place(x, y, sz, sz) } });
-    };
-    const dia = (cx, cy, sz, fill) => {
-      const id = 'soc_d_' + (k++);
-      req.push({ createShape: { objectId: id, shapeType: 'DIAMOND', elementProperties: place(cx - sz / 2, cy - sz / 2, sz, sz) } });
-      req.push({ updateShapeProperties: { objectId: id, fields: 'shapeBackgroundFill,outline', shapeProperties: {
-        shapeBackgroundFill: { solidFill: { color: { rgbColor: rgb_(fill) } } }, outline: { propertyState: 'NOT_RENDERED' } } } });
-    };
-    const text = (x, y, w, h, txt, o) => {
-      const id = 'soc_t_' + (k++);
-      req.push({ createShape: { objectId: id, shapeType: 'TEXT_BOX', elementProperties: place(x, y, w, h) } });
-      req.push({ insertText: { objectId: id, text: String(txt), insertionIndex: 0 } });
-      req.push({ updateTextStyle: { objectId: id, textRange: { type: 'ALL' }, fields: 'fontFamily,fontSize,bold,foregroundColor', style: {
-        fontFamily: o.font || 'Noto Sans TC', fontSize: { magnitude: o.size, unit: 'PT' }, bold: o.bold !== false,
-        foregroundColor: { opaqueColor: { rgbColor: rgb_(o.color) } } } } });
-      req.push({ updateParagraphStyle: { objectId: id, textRange: { type: 'ALL' }, fields: 'alignment', style: { alignment: o.align || 'CENTER' } } });
-      req.push({ updateShapeProperties: { objectId: id, fields: 'contentAlignment', shapeProperties: { contentAlignment: 'MIDDLE' } } });
-    };
-    req.push({ updatePageProperties: { objectId: pg, pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_('#EFE7D8') } } } }, fields: 'pageBackgroundFill.solidFill.color' } });
-    draw({ rect: rect, text: text, dia: dia, img: img });
-    return req;
-  };
-  return { W: W, H: H, build: build };
-}
+// 2026-12-25 彥彬選「一起改」：和每日回報同一套 A4 直式滿版（尺寸、頁首、字級算法共用 ShenDaily.gs 的 RPT_*、rptFit_、shenCardPage_）
 function socCardLayout_(rows, title) {
-  const W = SC_PW, H = SC_PH, P = 72;
-  const K = { PAPER: '#FBF7EF', INK: '#211A13', GOLD: '#C9A56A', GOLDL: '#E2C996', CREAM: '#F7EFDF', DATE: '#CDBB98', SOFT: '#4A3D2E', FRAME: '#E0D0AE', HAIR: '#EADFC8', WHITE: '#FFFFFF' };
-  // 2026-12-11 彥彬：「顏色有點花」→ 只用深棕＋金，失敗才用暗紅；平台名稱前加統一色調的標誌
-  const C = { ok: '#211A13', fail: '#9C4A3A', wait: '#C9A56A', sched: '#C8B898', none: '#C8B898' };
-  // 2026-12-11 彥彬：成功不要黑色，看不清楚
-  // 2026-12-14 修正：fail 原本被併進上一行的註解裡，有「失敗」時畫圖會出錯、整張改成只發文字
-  const PILL = { ok: { fill: '#EFDFB8', line: '#C9A56A', text: '#4A3418' }, fail: { fill: '#9C4A3A', text: '#FFFFFF' },
-    wait: { fill: '#FFFFFF', line: '#C9A56A', text: '#8E6D3A' }, sched: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' }, none: { fill: '#FFFFFF', line: '#C8B898', text: '#8A7A60' } };
-  const ICON = p => 'https://yb131419.github.io/Tezhu/assets/soc-icons/' + p + '.png';
+  const W = RPT_W_, H = RPT_H_, P = RPT_PAD_, IN = RPT_IN_, SANS = 'Noto Sans TC', SERIF = 'Noto Serif TC';
+  const COLOR = { ok: '#4F7350', fail: '#9C4A3A', wait: SC_.GOLD_D, sched: SC_.SOFT, none: SC_.MUTE };
   const word = { ok: '成功', fail: '失敗', wait: '處理中', sched: '已排程', none: '無新發佈' };
-  let nOk = 0, nWait = 0, nFail = 0;
-  // 2026-12-14 彥彬：「成功也顯示三個處理中」→ 統計改成算「平台」，和下面每個平台的狀態一致（5 個平台各算一次）
-  SOC_PLATS_.forEach(([p]) => { const t = rows[p].st; if (t === 'ok') nOk++; else if (t === 'wait') nWait++; else if (t === 'fail') nFail++; });
-  // 每個平台顯示的行數：先各 2 行，放不下就改 1 行（另 n 則）
-  const top = 532, foot = 70;
-  const total = m => SOC_PLATS_.reduce((t, [p]) => t + 56 + Math.max(1, Math.min(m, rows[p].lines.length)) * 32, 0) + 20;
-  const maxLines = total(2) <= H - top - foot ? 2 : 1;
-  const listH = total(maxLines);
-  return socCardPage_(W, H, d => {
-    d.rect(16, 16, W - 32, H - 32, K.PAPER, K.GOLD, 1.5);
-    d.rect(16, 16, W - 32, 340, K.INK, null);
-    d.rect(30, 30, W - 60, 312, null, K.GOLD, 1);
-    d.rect(36, 36, W - 72, 300, null, '#5A4A32', 0.6);
-    d.text(40, 62, W - 80, 40, 'X I A O G U A I　·　小乖', { size: 22, color: K.GOLD });
-    d.text(40, 108, W - 80, 92, '全平台發佈回報', { font: 'Noto Serif TC', size: 64, color: K.CREAM });
-    d.rect(W / 2 - 200, 206, 170, 1.2, K.GOLD, null);
-    d.rect(W / 2 + 30, 206, 170, 1.2, K.GOLD, null);
-    d.dia(W / 2, 206, 14, K.GOLD);
-    // 2026-12-11 彥彬：標題下方改成平台標誌（不用文字），標誌放香檳色小方框，深色標誌也看得清楚
-    const TS = 64, TG = 30, tx0 = W / 2 - (SOC_PLATS_.length * TS + (SOC_PLATS_.length - 1) * TG) / 2;
-    SOC_PLATS_.forEach(([p], i) => {
-      const x = tx0 + i * (TS + TG);
-      d.rect(x, 226, TS, TS, K.CREAM, K.GOLD, 1.2);
-      d.img(x + 10, 236, 44, ICON(p));
+  // 2026-12-14 彥彬：「成功也顯示三個處理中」→ 統計算「平台」，和下面每個平台的狀態一致；2026-12-17：只留「成功」「失敗」兩格
+  const count = s => SOC_PLATS_.filter(([p]) => rows[p].st === s).length, nOk = count('ok'), nFail = count('fail');
+  // 每個平台最多列 4 行，放不下就少列，沒列到的寫「另 n 則」；字級放大後剩下的高度平均分給六個平台，排滿整頁
+  const NAME = 60, LINE = 38, GAP = 18, TOP = 446, room = RPT_END_ - RPT_FOOT_ - TOP;
+  const show = m => SOC_PLATS_.map(([p]) => {
+    const all = rows[p].lines, ls = (all.length ? all : [{ s: 'none', text: '這段時間沒有新的發佈' }]).slice(0, m);
+    const more = all.length - ls.length;
+    return ls.map((l, i) => ({ s: l.s, text: l.text, more: more > 0 && i === ls.length - 1 ? '（另 ' + more + ' 則）' : '' }));
+  });
+  const need = L => L.reduce((n, ls) => n + NAME + ls.length * LINE + GAP, 0);
+  let m = 4; while (m > 1 && need(show(m)) > room) m--;
+  const lists = show(m), k = Math.min(1.4, room / need(lists)), px = v => Math.round(v * k * 10) / 10;
+  const spare = (room - need(lists) * k) / SOC_PLATS_.length;
+  return shenCardPage_(W, H, d => {
+    rptHead_(d, '全平台發佈回報', title, '', true);
+    const w = (IN - 16) / 2;
+    [[nOk, '成功', COLOR.ok], [nFail, '失敗', COLOR.fail]].forEach((c, i) => {
+      const x = P + i * (w + 16);
+      d.rect(x, 338, w, 104, SC_.BOX, SC_.FRAME);
+      d.text(x, 336, w, 70, String(c[0]), { font: SERIF, size: 52, bold: true, color: c[0] ? c[2] : SC_.MUTE, middle: true });
+      d.text(x, 394, w, 44, c[1], { font: SANS, size: 26, color: SC_.SOFT, middle: true });
     });
-    d.text(40, 298, W - 80, 38, title, { size: 23, color: K.DATE });
-    d.rect(P, 380, W - P * 2, 130, K.WHITE, K.FRAME, 1);
-    // 2026-12-17 彥彬：統計區只留「成功」「失敗」兩格，拿掉「處理中」
-    const cw = (W - P * 2) / 2;
-    [[nOk, '成功', K.INK], [nFail, '失敗', nFail ? C.fail : K.INK]].forEach((c, i) => {
-      const x = P + i * cw;
-      if (i) d.rect(x, 400, 1, 90, K.HAIR, null);
-      d.text(x, 390, cw, 76, String(c[0]), { font: 'Noto Serif TC', size: 60, color: c[2] });
-      d.text(x, 466, cw, 36, c[1], { size: 24, color: '#8A7556' });
-    });
-    d.rect(P, top, W - P * 2, listH, K.WHITE, K.FRAME, 1);
-    let y = top + 10;
+    let y = TOP;
     SOC_PLATS_.forEach(([p, label], idx) => {
-      const r = rows[p];
-      const lines = (r.lines.length ? r.lines : [{ s: 'none', text: '這段時間沒有新的發佈' }]).slice(0, maxLines);
-      const more = r.lines.length - lines.length;
-      if (more > 0) { const l = lines[lines.length - 1]; lines[lines.length - 1] = { s: l.s, text: l.text + '（另 ' + more + ' 則）' }; }
-      const h = 56 + lines.length * 32;
-      if (idx) d.rect(P + 24, y, W - P * 2 - 48, 1, K.HAIR, null);
-      d.img(P + 26, y + 10, 42, ICON(p));
-      d.text(P + 82, y + 8, 420, 46, label, { font: 'Noto Serif TC', size: 30, color: K.INK, align: 'START' });
-      const pl = PILL[r.st];
-      const PW = 156;
-      d.rect(W - P - 24 - PW, y + 14, PW, 40, pl.fill, pl.line || null, 1.5);
-      d.text(W - P - 24 - PW, y + 14, PW, 40, (p === 'xhs' || p === 'tk') && r.st === 'wait' ? '待小莫處理' : word[r.st], { size: 23, color: pl.text });
-      lines.forEach((l, i) => d.text(P + 82, y + 50 + i * 32, W - P * 2 - 110, 34, l.text, { size: 23, color: l.s === 'fail' ? C.fail : l.s === 'sched' ? '#8A7A60' : K.SOFT, align: 'START' }));
+      const r = rows[p], ls = lists[idx], h = px(NAME + ls.length * LINE + GAP) + spare, top = y + (h - px(NAME + ls.length * LINE)) / 2;
+      const st = (p === 'xhs' || p === 'tk') && r.st === 'wait' ? (r.due ? '等小莫回報' : '待小莫處理') : r.st === 'sched' && r.draft && r.sched === 1 ? '已存草稿' : word[r.st];
+      d.image(P + px(4), top + px(9), px(42), px(42), PLAT_ICON_URL_ + p + '.png');
+      d.text(P + px(58), top, px(260), px(NAME), label, { font: SANS, size: px(32), bold: true, color: SC_.INK, align: 'START', middle: true });
+      d.text(P + IN - px(220), top, px(220), px(NAME), st, { font: SANS, size: px(30), bold: true, color: COLOR[r.st], align: 'END', middle: true });
+      const lw = IN - px(58);
+      ls.forEach((l, i) => {
+        // 太長先縮小，縮到 20 還放不下才截掉尾巴，「另 n 則」一定留著
+        let t = l.text; const size = Math.max(20, rptFit_(t + l.more, px(26), lw));
+        if ((rptTextW_(t + l.more)) * size > lw - 16) { t = Array.from(t); while (t.length && rptTextW_(t.join('') + '…' + l.more) * size > lw - 16) t.pop(); t = t.join('') + '…'; }
+        d.text(P + px(58), top + px(NAME + i * LINE), lw, px(LINE), t + l.more, { font: SANS, size: size, color: l.s === 'fail' ? COLOR.fail : SC_.SOFT, align: 'START', middle: true });
+      });
       y += h;
+      if (idx < SOC_PLATS_.length - 1) d.rect(P, y, IN, 1, SC_.RULE, null);
     });
-    d.text(40, top + listH + 22, W - 80, 40, '失敗會自動再試，兩次都沒成功才馬上通知你　·　每天 13:00、22:00', { size: 20, color: K.SOFT });
+    d.text(40, H - 66, W - 80, 40, '失敗會自動再試，兩次都沒成功才馬上通知你　·　每天 13:00、22:00', { font: SANS, size: 22, color: SC_.MUTE });
   });
 }
 // 文字版（圖卡畫失敗時用）
@@ -2242,7 +2516,7 @@ function socCardReport_body(test, opt) {
       if (!png) throw new Error('沒有圖卡');
       const u = shenCardUrl_(png);
       shenLinePush_(owner, withQuick_([{ type: 'flex', altText: '全平台發佈回報', contents: { type: 'bubble', size: 'giga',
-        hero: { type: 'image', url: u, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } } }]));   // 回報後也帶快速回覆（2026-12-13 使用者指示）
+        hero: { type: 'image', url: u, size: 'full', aspectRatio: RPT_W_ + ':' + RPT_H_, aspectMode: 'cover', action: { type: 'uri', label: '放大', uri: u } } } }]));   // 回報後也帶快速回覆（2026-12-13 使用者指示）
     } catch (e) { console.error('LINE 圖卡失敗：' + e); try { push_(owner, text); } catch (e2) { console.error(e2); } }
   }
   if (tg && prop_('TELEGRAM_BOT_TOKEN')) {
@@ -2325,30 +2599,6 @@ function ytOrphanDaily_() {
   if (noted.length) ytNotedSave_(noted);
   if (lines.length) ytNotify_('⚠️ 「已上傳」裡有影片，但頻道上查不到，所以不會自動上傳：\n' + lines.join('\n') + '\n如果要上傳，請把檔案移回分類資料夾（例如「與神對話」）。');
 }
-// 2026-12-22 一次性（彥彬指示）：EP55 直接放進「已上傳」，移回「與神對話」讓原本流程上傳（排 12/24 21:00）。
-// 移之前先確認頻道上沒有 EP55，避免重複上傳。
-const YT_REQUEUE_TAG_ = 'requeue-ep55-2026-12-22';
-function ytRequeueOnce_() {
-  if (prop_('REQUEUE_ONCE') === YT_REQUEUE_TAG_) return;
-  const file = DriveApp.getFileById('1Y7tt5Gh8b8oKLx3aD3Icw_nRMN3Jv6K9');
-  const parents = file.getParents();
-  if (!parents.hasNext()) return;
-  const done = parents.next();
-  if (done.getName() !== YT_UP_DONE_NAME_) { setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_); return; }
-  const gp = done.getParents();
-  if (!gp.hasNext()) return;
-  const cat = gp.next();
-  if (ytChannelEpSet_().EP55) {
-    setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
-    ytNotify_('⚠️ EP55 頻道上已經有影片，沒有重新上傳，請確認是否重複。');
-    return;
-  }
-  cat.addFile(file);
-  done.removeFile(file);
-  setProp_('REQUEUE_ONCE', YT_REQUEUE_TAG_);
-  ytNotify_('📤 EP55 已從「已上傳」移回「' + cat.getName() + '」，下一輪自動上傳（排 12/24 21:00）。');
-}
-
 // 2026-12-19 彥彬指示「不要全部保留，只保留最近 7 集」：每個分類的「已上傳」資料夾只留集數最大的 7 支，其餘移到垃圾桶（30 天內可還原）。
 // 只動「已上傳」裡已經上傳到 YouTube 的 EPxx 影片；分類資料夾本身、一念之間、還沒上傳的檔案都不動。
 const YT_KEEP_LATEST_ = 7;
@@ -2388,8 +2638,9 @@ function museXhsTaskCard_(st) {
   const it = root.getFoldersByName('任務單');
   if (!it.hasNext()) throw new Error('找不到「任務單」資料夾');
   const tasks = it.next();
-  const s = (st.epKey && ytPlanFromScript_(st.epKey)) || {};
-  const xhs = s.xhs || '（這集還沒有小紅書文案，請先補劇本裡的小紅書段落）';
+  // 2027-01-01：改讀各系列的文案欄位（解心結讀 plans.json，其餘照舊）。沒有文案就不開可直接貼上的單，只提醒
+  const xhs = ytSocCaps_(st).xhs || '';
+  if (!xhs) { ytNotify_('⚠️ ' + (st.epKey || st.name) + ' 還沒有小紅書文案，先不開小莫任務單，請補上文案後再開。'); return; }
   const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
   const title = '【待執行】' + today + '-小紅書-' + (st.epKey || st.name) + '.md';
   const body = [
@@ -2444,4 +2695,87 @@ function fbVerifyEpOnce_() {
     } catch (e) { parts.push('核對失敗：' + String(e && e.message || e).slice(0, 80)); }
     socSheetLog_('fb', ep + ' 粉專核對2', 0, parts.join('；'));
   });
+}
+
+// 2027-01-01 彥彬選「影片畫面」：已換過設計封面的影片改回影片自己的畫面。
+// 用雲端硬碟裡這支影片檔（EPnn.mov）產生的預覽畫面，設回 YouTube 封面。
+// 影片檔只留最近幾集；找不到的回傳「沒有影片檔」，交給小莫到 YouTube 後台選影片畫面。
+// 手動執行：ytRevertOne_('shen', 'EP56') 一集；ytRevertBatch_(['shen:EP56', ...]) 一批（最多 4 分鐘）。
+function ytRevertOne_(series, key) {
+  const vids = ytMyVideoKeys_();
+  const vid = vids[series + ':' + key];
+  if (!vid) return key + '：YouTube 上沒有這一集';
+  const it = DriveApp.searchFiles('title = "' + key + '.mov" and trashed = false');
+  if (!it.hasNext()) return key + '：雲端沒有影片檔（需小莫在後台選影片畫面）';
+  const f = it.next();
+  const meta = Drive.Files.get(f.getId(), { fields: 'thumbnailLink' });
+  if (!meta.thumbnailLink) return key + '：雲端還沒產生預覽畫面，稍後再試';
+  const link = meta.thumbnailLink.replace(/=s\d+$/, '') + '=s1280';
+  const r = UrlFetchApp.fetch(link, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (r.getResponseCode() !== 200) return key + '：下載預覽畫面失敗 HTTP ' + r.getResponseCode();
+  const bytes = r.getBlob().getBytes();
+  const sent = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes).map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+  const setRes = ytSetThumbResp_(vid, bytes);
+  // 驗證：換完後到 i.ytimg.com 抓一次（加隨機參數避開快取），比大小與雜湊
+  let check = 'ytimg 抓取失敗';
+  try {
+    const c = UrlFetchApp.fetch('https://i.ytimg.com/vi/' + vid + '/maxresdefault.jpg?nc=' + Date.now(), { muteHttpExceptions: true });
+    const cb = c.getContent();
+    const ch = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cb).map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+    check = 'ytimg HTTP ' + c.getResponseCode() + ' 大小 ' + cb.length + ' md5 ' + ch.slice(0, 8) + (ch === sent ? '（與送出的相同）' : '（與送出的不同）');
+  } catch (e) { check = 'ytimg 抓取錯誤 ' + String((e && e.message) || e).slice(0, 80); }
+  // 驗證用：把「送出的圖」和「從 ytimg 抓回的圖」各存一份到雲端「改回驗證」資料夾，方便直接看圖分辨
+  try {
+    const ext = ytIsPng_(bytes) ? '.png' : '.jpg';
+    const fd = DriveApp.getFoldersByName('改回驗證');
+    const dir = fd.hasNext() ? fd.next() : DriveApp.createFolder('改回驗證');
+    dir.createFile(Utilities.newBlob(bytes, ytIsPng_(bytes) ? 'image/png' : 'image/jpeg', key + '-送出' + ext));
+    dir.createFile(Utilities.newBlob(UrlFetchApp.fetch('https://i.ytimg.com/vi/' + vid + '/maxresdefault.jpg?nc=' + Date.now(), { muteHttpExceptions: true }).getContent(), 'image/jpeg', key + '-ytimg抓回.jpg'));
+  } catch (e) { console.error('驗證圖存檔失敗：' + e); }
+  return key + '：已改回影片畫面 | 來源雲端檔 ' + f.getId() + ' 預覽 ' + meta.thumbnailLink.replace(/^https?:\/\/([^/]+).*$/, '$1') + ' 送出 ' + bytes.length + ' bytes md5 ' + sent.slice(0, 8) + ' | thumbnails.set HTTP ' + setRes.code + ' ' + String(setRes.body).slice(0, 80) + ' | ' + check;
+}
+function ytSetThumbResp_(videoId, bytes) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=' + encodeURIComponent(videoId), {
+    method: 'post', contentType: ytIsPng_(bytes) ? 'image/png' : 'image/jpeg', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: bytes,
+  });
+  return { code: res.getResponseCode(), body: res.getContentText() };
+}
+function ytRevertBatch_(list) {
+  const started = Date.now(), out = [];
+  for (const item of list) {
+    if (Date.now() - started > 4 * 60 * 1000) { out.push('未處理：' + item); continue; }
+    const [series, key] = item.split(':');
+    try { out.push(series + ' ' + ytRevertOne_(series, key)); }
+    catch (e) { out.push(item + '：失敗 ' + String((e && e.message) || e).slice(0, 120)); }
+  }
+  return out.join('\n');
+}
+
+// 2027-01-01 改回影片畫面：依 YT_REVERT_LIST 的順序，每次（每 15 分鐘的封面檢查）最多處理 YT_REVERT_PER_RUN 集，結果記在指令碼屬性 YT_REVERT_DONE。
+const YT_REVERT_LIST = ['shen:EP56'];   // 2027-01-01 彥彬選「不包含，封面照改」：只改封面，文案不動；先試 EP56
+const YT_REVERT_PER_RUN = 2;
+function ytRevertRun_() {
+  const done = JSON.parse(prop_('YT_REVERT_DONE') || '{}');
+  // 2027-01-01：改用 v4| 開頭的記號，舊版（沒有寫記錄表前）已記下的結果不再擋住重試
+  const todo = YT_REVERT_LIST.filter(k => !done['v4|' + k]).slice(0, YT_REVERT_PER_RUN);
+  if (!todo.length) return;
+  todo.forEach(item => {
+    const [series, key] = item.split(':');
+    let msg;
+    try { msg = ytRevertOne_(series, key); } catch (e) { msg = key + '：失敗 ' + String((e && e.message) || e).slice(0, 120); }
+    done['v4|' + item] = msg;
+    ytRevertLog_(series, key, msg);
+    ytNotify_('🖼️ 改回影片畫面 ' + series + ' ' + msg);
+  });
+  setProp_('YT_REVERT_DONE', JSON.stringify(done));
+}
+// 結果寫進試算表「改回影片畫面」分頁（時間、系列、集數、結果），之後從表判斷，不靠通知。
+function ytRevertLog_(series, key, msg) {
+  try {
+    const ss = SpreadsheetApp.openById(COVER_EXPORT_SHEET_ID_);
+    let sh = ss.getSheetByName('改回影片畫面');
+    if (!sh) { sh = ss.insertSheet('改回影片畫面'); sh.appendRow(['時間', '系列', '集數', '結果']); }
+    sh.appendRow([Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'), series, key, msg]);
+  } catch (e) { console.error('改回影片畫面記錄失敗：' + e); }
 }

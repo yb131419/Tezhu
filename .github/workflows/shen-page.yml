@@ -13,6 +13,11 @@ on:
       - 'tools/export_plans.py'
       - 'shen-tags.json'
       - 'tools/shen_times.py'
+      - 'tools/build_jiexinjie.py'
+      - 'tools/build_yinian.py'
+      - 'tools/shen_prompt.py'
+      - 'tools/shen_flash.py'
+      - 'tools/script_full.py'
       - '.github/workflows/shen-page.yml'
   workflow_dispatch:
 
@@ -34,6 +39,10 @@ jobs:
       - name: 對齊分段時間
         run: python3 tools/shen_times.py
 
+      # 一念之間長影片：shen/yinian/*.txt → shen/long/一念之間 第N部.md
+      - name: 產生一念之間長影片
+        run: python3 tools/build_yinian.py
+
       - name: 重新產生神劇本頁
         run: python3 tools/build_shen_from_repo.py
 
@@ -48,7 +57,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3 4 5; do
-            git add ShenScripts.html shen-latest.json shen-plans.json shen
+            git add ShenScripts.html JieXinJie.html YiNianZhiJian.html shen-latest.json shen-plans.json shen
             if git diff --cached --quiet; then
               echo "劇本頁沒有變動"; exit 0
             fi
@@ -59,6 +68,7 @@ jobs:
             git fetch -q origin main
             git reset -q --hard origin/main
             python3 tools/shen_times.py
+            python3 tools/build_yinian.py
             python3 tools/build_shen_from_repo.py
             python3 tools/export_plans.py
           done
