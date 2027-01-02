@@ -174,7 +174,7 @@ def main():
             near = {x["k"] for x in s if x["shot"] == "近景"}
             for x in s:
                 if "（回憶）" in x["shot"]: continue
-                head, tail = shell(x["k"], whos, near); who, other = x["who"], "佛祖" if x["who"] == "彥彬" else "彥彬"
+                head, tail = shell(x["k"], whos, near, ep); who, other = x["who"], "佛祖" if x["who"] == "彥彬" else "彥彬"
                 if not (x["prompt"].startswith(head) and x["prompt"].endswith(tail)): bad(w, f"第 {x['k']} 段的人物、場景或運鏡文字和 tools/shen_prompt.py 不同，請用 build() 產生")
                 elif f"只有{who}開口說話，{other}閉口聆聽" not in x["prompt"]: bad(w, f"第 {x['k']} 段沒有寫明只有{who}開口")
                 else: acts_seen.setdefault(x["prompt"][len(head):-len(tail)].split("；")[0], []).append(ep)
