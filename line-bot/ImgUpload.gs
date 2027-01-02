@@ -1,15 +1,15 @@
 // 網頁圖片上傳代理（2027-01-02）：網頁不再放圖床金鑰，改把圖片送到這裡，由 Apps Script 代為上傳。
 // 金鑰存在指令碼屬性 IMGBB_KEY；設定方式見 setImgbbKey（一次性）。
-// 限制：只收圖片、單張約 3MB、每天最多 200 張，避免變成任何人都能用的公開上傳入口。
+// 限制：只收圖片、網頁先縮圖（base64 約 8MB 內）、每天最多 200 張，避免變成任何人都能用的公開上傳入口。
 
 const IMG_UP_DAILY_MAX = 200;
-const IMG_UP_MAX_B64 = 4 * 1024 * 1024;   // base64 約 4MB，原圖約 3MB
+const IMG_UP_MAX_B64 = 8 * 1024 * 1024;   // base64 約 8MB；網頁先縮到 2048px 的 JPEG，通常 1–2MB
 
 function imgUploadHandle_(body) {
   const b64 = String(body.image || '').replace(/^data:image\/[a-z+]+;base64,/, '');
   const mime = String(body.mime || '');
   if (!/^image\/(jpeg|png|gif|webp)$/.test(mime)) return json_({ ok: false, error: '只接受圖片' });
-  if (!b64 || b64.length > IMG_UP_MAX_B64) return json_({ ok: false, error: '圖片太大（上限約 3MB）' });
+  if (!b64 || b64.length > IMG_UP_MAX_B64) return json_({ ok: false, error: '圖片太大（網頁會自動縮圖，請重試）' });
 
   const key = prop_('IMGBB_KEY');
   if (!key) return json_({ ok: false, error: '上傳功能尚未設定' });

@@ -475,7 +475,25 @@ select::-ms-expand {
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbxfVkTzAIU_LkG1QuwyPIGwlis2P--R5ssosl4zme2RodJTW4h-8IpXG2lDZ2leVGeR/exec";
-    const IMGBB_API_KEY = "5be146133d1fa6ded66878aade98880f";
+const IMG_UP_URL = "https://script.google.com/macros/s/AKfycbxfVkTzAIU_LkG1QuwyPIGwlis2P--R5ssosl4zme2RodJTW4h-8IpXG2lDZ2leVGeR/exec";
+
+async function shrinkForUpload_(dataUrl) {
+  const img = new Image();
+  img.src = dataUrl;
+  await img.decode();
+  const max = 2048;
+  const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * r));
+  const h = Math.max(1, Math.round(img.naturalHeight * r));
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  return { mime: "image/jpeg", b64: c.toDataURL("image/jpeg", 0.9).split(",")[1] };
+}
+
 
     let allProducts = [];
     let selectedProducts = [];
@@ -660,17 +678,14 @@ select::-ms-expand {
 
       try {
         const base64Data = previewImage.src.split(",")[1];
-        const formData = new FormData();
-        formData.append("image", base64Data);
-        formData.append("key", IMGBB_API_KEY);
-
-        const res = await fetch("https://api.imgbb.com/1/upload", {
+        const small = await shrinkForUpload_(previewImage.src);
+        const res = await fetch(IMG_UP_URL, {
           method: "POST",
-          body: formData,
+          body: JSON.stringify({ action: "imgUpload", mime: small.mime, image: small.b64 }),
         });
         const result = await res.json();
-        if (result.success) {
-          const imageUrl = result.data.url;
+        if (result.ok) {
+          const imageUrl = result.url;
           const buyerName = buyerInput.value.trim() || "未填";
           const calculatorName = calculatorInput.value.trim() || "未填";
           const lineShareUrl = `https://line.me/R/msg/text/?${encodeURIComponent(
