@@ -12,6 +12,7 @@
 場景（2026-12-23 彥彬選「確認修改」）：蓮池四成水墨、六成真實。
 YouTube 標題與說明（2026-12-28 彥彬選卡片「先用在一念之間」，參考他雲端的 SEO 課程）：「搜尋標題」用觀眾會搜尋的口語問法、講具體處境，影片要真的有回答；
   「回答」是說明邀約句之後的第一段，先直接回答標題，單獨讀也看得懂，只答這一題，不堆關鍵字，不宣稱療效或診斷。「標題」是故事名，用在畫面上的片名卡，和封面大字一樣不跟著改。
+站位（2027-01-02 彥彬確認修改）：三人以上同框的畫面要寫「左、中、右」位置，男主（主角）在右側；同一場前後段左右要一致。--check 會檢查。
 """
 import glob, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -196,6 +197,8 @@ def check(parts):
             if len(x["beat"]) != 2 or not all(x["beat"]): bad.append(f"{q}：要寫「重點=情緒」")
             if BAN.search(words): bad.append(f"{q}：台詞有禁用詞「{BAN.search(words)[0]}」：{words}")
             if re.search("呼吸|背對|遮住眼睛", x["act"]): bad.append(f"{q}：畫面不要寫「{re.search('呼吸|背對|遮住眼睛', x['act'])[0]}」")
+            extra = 2 if re.search("兩位|幾位|大家|們|一家人|三個|幾個|旁邊的人", x["act"]) else 0
+            if len(cast_in(x["act"])) + extra >= 3 and not re.search("左|右|中間", x["act"]): bad.append(f"{q}：三人以上同框要寫左、中、右位置：{x['act']}")
             if "鏡頭" in x["act"] and i > 1: bad.append(f"{q}：畫面寫到鏡頭，要改成看著人或道具：{x['act']}")
             if x["act"] in acts: bad.append(f"{q}：畫面重複：{x['act']}")
             acts.add(x["act"])
