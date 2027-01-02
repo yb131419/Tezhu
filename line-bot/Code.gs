@@ -886,7 +886,7 @@ function versionAlertPush_(n) {
   const level = 150 + Math.floor((n - 150) / 20) * 20;
   if (Number(prop_('VERSION_ALERT_LEVEL') || 0) >= level) return;
   setProp_('VERSION_ALERT_LEVEL', String(level));
-  const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，快滿了，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
+  const text = '⚠ 專案紀錄快滿 200\n小乖的更新紀錄已經有 ' + n + ' 份，滿 200 份就不能再更新。\n請用電腦刪掉舊的：\n1. 打開小乖的試算表，點上方「擴充功能」→「Apps Script」\n2. 點左邊時鐘圖示「專案歷程記錄」\n3. 從最舊的開始刪，先刪 50 份以上';
   const owner = prop_('OWNER_USER_ID');
   if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text, 'nice');
   const tg = prop_('TG_OWNER_CHAT_ID');
