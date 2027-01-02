@@ -257,7 +257,8 @@ function ytUploadNow_body() {
     // 2026-12-19 暫停：使用者判定文字版封面不行，補換與上傳換封面都先停止，等決定方向後再開。
     // 2026-12-19 暫停：絲絨版封面要重做，等確認後再開。
     try { schedPart_('ytUploadNow', '封面檢查', () => ytCoversBackfillOnce_()); } catch (e) { console.error('封面補換失敗：' + e); }
-    try { ytRestoreDriveOnce_(); } catch (e) { console.error('封面還原失敗：' + e); }   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
+    try { ytRestoreDriveOnce_(); } catch (e) { console.error('封面還原失敗：' + e); }
+    try { schedPart_('ytUploadNow', '沒字畫面換封面', () => ytFrameRun_()); } catch (e) { console.error('沒字畫面換封面失敗：' + e); }   // 2027-01-02：依檔案 ID 換沒字的畫面（見 YtFrameOverride.gs）   // 2026-12-19：已上架的神對話、真誠同行換成 Canva 設計封面（只跑一次，不用人工執行）
     try { if (prop_('SOC_CARD_RESEND') !== 'card-2026-12-14-22') { setProp_('SOC_CARD_RESEND', 'card-2026-12-14-22'); socCardReport(true, { since: Date.parse('2026-12-14T13:02:00+08:00'), tag: '補發' }); } } catch (e) { console.error('補發圖卡失敗：' + e); }
     try { thReplyEp46Once_(); } catch (e) { console.error('EP46 回覆補排失敗：' + e); }
     try { schedPart_('ytUploadNow', 'Threads回覆佇列', () => thReplyRunQueue_()); } catch (e) { console.error('Threads 回覆佇列失敗：' + e); }
