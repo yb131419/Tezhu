@@ -9113,7 +9113,7 @@ function oaAsk_(t, raw) {
 }
 
 // 版本短碼（tools/stamp_gas.py 自動產生，請勿手動修改）
-function gasStampCode_() { return '05e692e'; }
+function gasStampCode_() { return 'f95806b'; }
 
 // 2027-01-01 彥彬不用這個檔了：一次性刪除根目錄的 fbcopy_jx01.mp4（只這個檔名）
 function fbTrashCopyOnce_() {
