@@ -1054,7 +1054,21 @@ function ytPinPost_(videoId, text) {
   if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
   if (!ytPinHasOwn_(videoId)) throw new Error('留言送出後查不到，將重試');   // 貼完回頭確認看得到
 }
+// 2027-01-02 彥彬按卡片「確認修改」：補上 5 支舊影片的頻道留言（一次性，已有頻道留言的會略過）
+function ytBackfillComments_() {
+  const items = [
+    ['LBiLs4Dtg98', '你也有等了很久、還沒說出口的話嗎？留言告訴我。'],
+    ['_q1k9zfSY44', '你上次買了沒拆的東西，是什麼？留言告訴我。'],
+    ['VqTolgO5-XY', '你有沒有一樣東西，捨不得放手？留言告訴我。'],
+    ['d-miC-PO1Ds', '今年辛苦了，你願意對自己說一句話嗎？留言告訴我。'],
+    ['Ud4YCiYZbMk', '你現在睡得好嗎？留言告訴我。'],
+  ];
+  const failed = [];
+  items.forEach(([vid, text]) => { try { ytPinPost_(vid, text); } catch (e) { failed.push(vid + '：' + String((e && e.message) || e).slice(0, 80)); } });
+  if (failed.length) ytNotify_('⚠️ 補留言有 ' + failed.length + ' 支沒貼上，請手動留言：\n' + failed.join('\n'));
+}
 function ytPinRunQueue_() {
+  if (!prop_('YT_BACKFILL_20270102')) { setProp_('YT_BACKFILL_20270102', '1'); ytBackfillComments_(); }   // 一次性，之後不再執行
   let q = []; try { q = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
   if (!q.length) return;
   const now = Date.now();
