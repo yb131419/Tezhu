@@ -1003,21 +1003,41 @@ function ytNotify_(text, quiet) {
    YouTube API 沒有置頂功能，所以只留言，置頂由彥彬在 YouTube App 手動按。
    佇列存在 YT_PIN_QUEUE，每次 ytUploadNow（每 15 分鐘）檢查；失敗重試 2 次，都失敗就通知。 */
 const YT_PIN_QUEUE_KEY_ = 'YT_PIN_QUEUE';
+// 2027-01-02 彥彬「每一個影片上架後留言都要加上、並且檢查」：所有系列都留言；文字取各系列劇本／計畫的最後一個問句
 function ytPinQueue_(st) {
-  if (!st.publishAt || !st.videoId || !st.epKey || st.coverDir !== 'shen') return;
-  const s = ytPlanFromScript_(st.epKey) || {};
-  if (!s.pin) { ytNotify_('ℹ️ ' + st.name + ' 劇本裡沒有「置頂留言」，這支不自動留言。'); return; }
+  if (!st.publishAt || !st.videoId || !st.epKey) return;
+  const text = ytAutoCommentText_(st);
+  if (!text) { ytNotify_('⚠️ ' + st.name + ' 找不到留言文字，這支不會自動留言，請手動留言。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  q.push({ vid: st.videoId, at: Date.parse(st.publishAt), text: s.pin, name: socCatName_(st), n: 0 });
+  q.push({ vid: st.videoId, at: Date.parse(st.publishAt), text: text, name: socCatName_(st), n: 0 });
   setProp_(YT_PIN_QUEUE_KEY_, JSON.stringify(q));
 }
+function ytAutoCommentText_(st) {
+  if (st.coverDir === 'shen') { const s = ytPlanFromScript_(st.epKey) || {}; return s.pin || ''; }
+  const p = st.coverDir === 'jiexinjie' ? ytJxPlan_(st.epKey) : st.coverDir === 'alien' ? ytSeriesPlan_(st.epKey, 'recruit/plans.json') : null;
+  const qs = String((p && p.desc) || '').split('\n').map(l => l.trim()).filter(l => /[？?]$/.test(l));
+  return qs.length ? qs[qs.length - 1] : '';
+}
+const YT_CHANNEL_ID_ = 'UCE4E-lnj5eEvFy2l-Ut-NHQ';
+function ytPinHasOwn_(videoId) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&maxResults=100&order=time&videoId=' + encodeURIComponent(videoId), {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
+  return (JSON.parse(res.getContentText() || '{}').items || []).some(it => {
+    const c = it.snippet && it.snippet.topLevelComment && it.snippet.topLevelComment.snippet;
+    return !!c && !!c.authorChannelId && c.authorChannelId.value === YT_CHANNEL_ID_;
+  });
+}
 function ytPinPost_(videoId, text) {
+  if (ytPinHasOwn_(videoId)) return;   // 已有頻道留言就不重複留
   const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet', {
     method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
     payload: JSON.stringify({ snippet: { videoId: videoId, topLevelComment: { snippet: { textOriginal: text } } } }),
   });
   if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
+  if (!ytPinHasOwn_(videoId)) throw new Error('留言送出後查不到，將重試');   // 貼完回頭確認看得到
 }
 function ytPinRunQueue_() {
   let q = []; try { q = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
