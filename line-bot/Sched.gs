@@ -83,6 +83,10 @@ function schedSync_() {
     if (sh.getLastRow() === 0) sh.appendRow(['時間', '日期', '觸發器', '今天次數', '今天總秒數', 'OpenAI次數', 'Gemini次數', 'YouTube配額', 'LINE則數']);
     const today = usageToday_();
     let all = {}; try { all = JSON.parse(prop_('USAGE_JSON') || '{}'); } catch (e) { all = {}; }
+    // 2027-01-02：用量屬性超過 80% 就提早只留最近 5 天，並把長度寫進試算表，方便看是不是快滿了
+    const ulenBefore = JSON.stringify(all).length;
+    if (ulenBefore > 7200) { Object.keys(all).sort().slice(0, -5).forEach(k => delete all[k]); setProp_('USAGE_JSON', JSON.stringify(all)); }
+    sheetAppend_(sh, [[now0_(), today, '（用量屬性）', ulenBefore, ulenBefore > 7200 ? '已清舊資料' : '正常', '', '', '', '']]);
     const u = all[today] || {};
     const sum = svc => Object.keys(u).filter(k => k.split('|')[1] === svc).reduce((a, k) => a + u[k], 0);
     const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
@@ -104,8 +108,13 @@ function schedSync_() {
     if (fsh.getLastRow() === 0) fsh.appendRow(['時間', '日期', '功能', '服務', '今天次數']);
     const frows = Object.keys(u).sort().map(k => { const p = k.split('|'); return [now, today, p[0], p[1], u[k]]; });
     sheetAppend_(fsh, frows);
-  } catch (e) { console.error('排程用量寫入失敗：' + e); }
+  } catch (e) {
+    console.error('排程用量寫入失敗：' + e);
+    // 2027-01-02：失敗也寫進試算表（之前只寫 console，看不到）
+    try { const sh2 = ss_().getSheetByName('排程用量'); if (sh2) sheetAppend_(sh2, [[now0_(), usageToday_(), '（寫入失敗）', String(e).slice(0, 200), '', '', '', '', '']]); } catch (e2) { console.error('寫失敗紀錄也失敗：' + e2); }
+  }
 }
+function now0_() { return Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'); }
 
 // 節流：距離上次執行超過 ms 毫秒才回傳 true（時間存在 THROTTLE_JSON，一個屬性）
 function throttleDue_(key, ms) {

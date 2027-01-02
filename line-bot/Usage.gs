@@ -21,7 +21,7 @@ function usageAdd_(feature, svc, n) {
       const key = feature + '|' + svc;
       d[key] = (d[key] || 0) + (Number(n) || 1);
       Object.keys(all).sort().slice(0, -USAGE_KEEP_DAYS_).forEach(k => delete all[k]);
-      props.setProperty('USAGE_JSON', JSON.stringify(all));
+      setProp_('USAGE_JSON', JSON.stringify(all));   // 2027-01-02 改用 setProp_：超過單一屬性上限時自動分段，不再丟錯停寫
     } finally { lock.releaseLock(); }
   } catch (err) { console.error('用量紀錄失敗：' + err.message); }
 }
