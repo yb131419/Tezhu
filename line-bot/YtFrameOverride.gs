@@ -76,6 +76,22 @@ function ytFrameBackup_(key, videoId) {
   return file.getId();
 }
 
+// 留下證據：換後的封面存到「封面備份」（…-換後封面.jpg），並在試算表「改回影片畫面」寫一列（時間、系列、集數、結果）
+function ytFrameLog_(key, result) {
+  try {
+    const sh = SpreadsheetApp.openById(COVER_EXPORT_SHEET_ID_).getSheetByName('改回影片畫面');
+    const p = key.split(':');
+    const t = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
+    if (sh) sh.appendRow([t, p[0], p[1].toUpperCase(), result]);
+  } catch (e) { console.error('寫入改回影片畫面紀錄失敗：' + e); }
+}
+function ytFrameSaveAfter_(key, videoId, bytes) {
+  try {
+    const name = key.replace(':', '-') + '-' + videoId + '-換後封面.jpg';
+    ytFrameBackupFolder_().createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+  } catch (e) { console.error('存換後封面失敗：' + e); }
+}
+
 function ytFrameRun_() {
   const hm = Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'HHmm'));
   if (hm >= 2030 && hm <= 2130) return '';   // 20:30–21:30 不換，避開上傳
@@ -99,23 +115,28 @@ function ytFrameRun_() {
         if (now.length !== before.length || Utilities.base64Encode(now) !== Utilities.base64Encode(before)) {
           st[key] = { status: 'done', videoId: videoId, tries: cur.tries, backupId: cur.backupId, at: new Date().toISOString() };
           ytFrameStateSave_(st);
+          ytFrameSaveAfter_(key, videoId, now);
+          ytFrameLog_(key, '成功：讀回與換前不同（已換上）｜來源 ' + YT_FRAME_OVERRIDE_[key] + ' ｜ 影片 ' + videoId);
           ok++;
           lines.push('✅ ' + key + ' 讀回確認已換上');
           return;
         }
       }
+      if (cur.status === 'set') ytFrameLog_(key, '讀回未變（還沒換上），第 ' + (cur.tries || 0) + ' 次，將重送');
       // 還沒換過，或讀回沒變：先備份（只在還沒有備份時做），再換
       const backupId = cur.backupId || ytFrameBackup_(key, videoId);
       const bytes = DriveApp.getFileById(YT_FRAME_OVERRIDE_[key]).getBlob().getBytes();
       ytSetThumb_(videoId, bytes);
       st[key] = { status: 'set', videoId: videoId, tries: (cur.tries || 0) + 1, backupId: backupId, at: new Date().toISOString() };
       ytFrameStateSave_(st);
+      ytFrameLog_(key, '已送出換封面（第 ' + st[key].tries + ' 次）｜來源 ' + YT_FRAME_OVERRIDE_[key] + ' ｜ 換前備份 ' + backupId);
       lines.push('… ' + key + ' 已送出換封面，下一輪讀回確認');
     } catch (e) {
       fail++;
       const tries = (cur.tries || 0) + 1;
       st[key] = Object.assign({}, cur, { tries: tries, lastError: String((e && e.message) || e).slice(0, 150) });
       ytFrameStateSave_(st);
+      ytFrameLog_(key, '失敗（第 ' + tries + ' 次）：' + st[key].lastError);
       lines.push('❌ ' + key + '（第 ' + tries + ' 次）：' + st[key].lastError);
       if (tries >= YT_FRAME_MAX_TRIES_) lines.push('⚠️ ' + key + ' 重試已到上限，停止自動重試');
     }
