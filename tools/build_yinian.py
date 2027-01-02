@@ -99,6 +99,18 @@ def cast_in(act):
 
 def is_push(p, k): return k in {p["turn"], *(i for i, b in enumerate(p["beats"], 1) if "哭點" in b[1])}
 
+def craft(p, x, k):
+    """2027-01-02 影片製作五條（彥彬選「確認修改」）：場景數量（每部第 1 段寫明）、表情強度、剪輯點、配音記號。台詞不動。"""
+    n, who = len(p["flat"]), (x["says"][0][0] if x["says"] else "")
+    scene = ""
+    if k == 1:
+        places = list(dict.fromkeys("蓮池" if y["place"] == POND else p["place"][y["place"]] for y in p["flat"]))
+        scene = f"；場景數量：{len(places)}個（{'、'.join(places)}）"
+    if k == n: expr, cut = "落點（情緒在這一句收住）", "末尾留白一秒後淡出"
+    elif who == "彥彬" or k == 1: expr, cut = "起伏（語氣有變化）", "直切"
+    else: expr, cut = "平（靜靜聽，不動聲色）", "直切"
+    return f"{scene}；表情強度：{expr}；剪輯點：{cut}；配音記號：語速平穩，句中停頓約0.3秒，句末停頓約0.5秒"
+
 def prompt(p, x, k):
     says, voice = x["says"], ""
     if x["card"]: voice = "本段沒有台詞，兩人安靜坐著"
@@ -113,7 +125,7 @@ def prompt(p, x, k):
         cs = cast_in(x["act"])
         where, who, only = f"回憶畫面，場景與光線：{p['place'][x['place']]}", "。".join(CAST[c] for c in cs), f"主要人物只有{'、'.join(cs)}，各只出現一次"
     return (f"16:9 橫式，景別：中近景，運鏡：{PUSH if is_push(p, k) else STILL}，無字幕、無文字、無對白字幕、無水印，明亮寫實，紀錄片質感，{where}。"
-            f"{x['act']}。情緒：{x['beat'][1]}。{who}。{only}。{FACE if not x["look"][0][1].startswith("鏡頭，") else FRONT}。{voice}。{CLOSE}對白一律為中文發音，語速偏慢，人物不換位、不互換、不多出人物，手指不黏連。聲音乾淨，沒有背景音樂。")
+            f"{x['act']}。情緒：{x['beat'][1]}。{who}。{only}。{FACE if not x["look"][0][1].startswith("鏡頭，") else FRONT}。{voice}{craft(p, x, k)}。{CLOSE}對白一律為中文發音，語速偏慢，人物不換位、不互換、不多出人物，手指不黏連。聲音乾淨，沒有背景音樂。")
 
 def said(x): return "（片名）" if x["card"] else f"（{x['sound']}）" if not x["says"] else "　".join(f"{w}：{l}" for w, l in x["says"])
 
