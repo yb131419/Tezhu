@@ -83,10 +83,13 @@ function pdlLinksStep_() {
     }
     if (result.length) out.getRange(out.getLastRow() + 1, 1, result.length, 7).setValues(result);
     out.getRange(1, 8).setValue(done);
+    setProp_('PDL_LINKS_FAIL', '0');   // 成功一次就清掉連續失敗次數
     console.log('原連結抽取：處理到列 ' + done + '／' + last + '，寫入 ' + result.length + ' 筆');
     return { ok: true, doneRow: done, lastRow: last, wrote: result.length };
   } catch (e) {
     console.error('原連結抽取失敗（不影響其他流程）：' + e);
+    // 2027-01-02：連續失敗次數記在屬性，錯誤寫進 I1；連續 3 次就不再要求 pdlTick 留著觸發器（避免每 5 分鐘空轉）
+    try { const f = Number(prop_('PDL_LINKS_FAIL') || 0) + 1; setProp_('PDL_LINKS_FAIL', String(f)); pdlLinksSheet_().getRange(1, 9).setValue(new Date().toISOString() + ' #' + f + ' ' + String(e).slice(0, 200)); } catch (e2) { console.error('原連結失敗紀錄也失敗：' + e2); }
     return { ok: false, error: String(e) };
   }
 }
@@ -94,6 +97,7 @@ function pdlLinksStep_() {
 // 還有沒處理完的列？（給 pdlTick 判斷要不要保留 5 分鐘觸發器）
 function pdlLinksPending_() {
   try {
+    if (Number(prop_('PDL_LINKS_FAIL') || 0) >= 3) return false;   // 連續失敗 3 次就停，等根治後再說
     const sh = pdlLinksSheet_();
     return (Number(sh.getRange(1, 8).getValue()) || 0) < pdlSheet_().getLastRow();
   } catch (e) { return false; }
