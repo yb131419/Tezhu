@@ -5333,6 +5333,9 @@ function handleTelegram_(update) {
   const voice = msg.voice || msg.audio;
   CURRENT_TG_CHAT_ = chatId; LINE_MODE_ = false;
 
+  // 每日一問的回答／「發出、改一下、不發」（ThDaily.gs）：要在其他指令之前判斷
+  if (owner && chatId === owner && thQaAnswer_(text, msg.reply_to_message, false, chatId)) return;
+
   // 貼 YouTube 連結：整理逐字稿＋重點（YtSummary.gs）
   if (owner && chatId === owner && ytsumUrl_(text)) return ytsumTg_(chatId, ytsumUrl_(text));
 
@@ -5425,6 +5428,7 @@ function handleTelegram_(update) {
       said = transcribe_(blob, msg.voice ? 'voice.ogg' : (voice.file_name || 'audio.m4a'));
     } catch (err) { console.error(err); return tgSend_(chatId, '語音聽不清楚，再說一次或改打字看看。'); }
     if (!said) return tgSend_(chatId, '沒聽到內容，再說一次看看。');
+    if (owner && chatId === owner && thQaAnswer_(said, null, true, chatId)) return;   // 語音回答每日一問（ThDaily.gs）
     VOICE_IN_ = true;   // 語音進來的指令：交易的買賣、確認不能直接觸發
     const ans = answer_(said);
     if (KIT_PENDING_) {

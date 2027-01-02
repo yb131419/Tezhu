@@ -16,6 +16,7 @@ const TH_SLOTS = [
   { k: 'pat_17', type: 'pat', h: 17, m: 0, label: '17:00', win: [-5, 25] },
   { k: 'own_ev', type: 'own', h: 19, m: 0, label: '晚上', win: [-5, 35] },
   { k: 'pat_21', type: 'pat', h: 21, m: 0, label: '21:00', win: [-5, 25] },
+  { k: 'qa_noon', type: 'qa', h: 12, m: 10, label: '每日一問', win: [0, 30] },   // 2027-01-02 彥彬選「每天問我一題」：12:10–12:40 隨機，掛在 thTick，不另開觸發器
 ];
 const TH_PAT_MAX = 5;            // 每場最多 5 篇
 const TH_TOPICS = ['想太多', '睡不著', '人際訊息與情緒', '靜心與心經', '念頭與放下', '工作', '家人與生活改變'];
@@ -103,7 +104,7 @@ function thTick_body() {
     it.st = 'run';
     setProp_('TH_SCHED', JSON.stringify(s));
     let r = '';
-    try { r = x.type === 'own' ? thOwnPost_(x) : x.type === 'pat' ? thPatrol_(x) : thReport_(); }
+    try { r = x.type === 'own' ? thOwnPost_(x) : x.type === 'pat' ? thPatrol_(x) : x.type === 'qa' ? thQaAsk_() : thReport_(); }
     catch (e) { r = 'err'; console.error('Threads ' + x.k + ' 失敗：' + (e && e.stack || e)); it.err = noTok_(String(e && e.message || e)).slice(0, 120); }
     if ((r === 'retry' || r === 'err') && !it.retried) {   // 失敗先自動再試一次（10 分鐘後），兩次都失敗才通知
       it.retried = true; it.at = Date.now() + 10 * 60000; it.st = '';
@@ -504,4 +505,64 @@ function thDailyStatusLines_() {
   try { st = JSON.parse(prop_('TH_PAT_STATE') || '{}'); } catch (e) { st = {}; }
   if (st.ok === false) out.push('小乖海巡：還不能搜尋別人的貼文（等 Meta 審核）');
   return out;
+}
+
+// ---- 每日一問（2027-01-02 彥彬選「每天問我一題」；協調者與小莫 058 回報的條件）----
+// 12:10–12:40 隨機問一題；回答只整理成預覽，彥彬按「發出」才發（Threads 主串一句）；沒回就不發，不催。
+const TH_QA_Q = [
+  '今天有沒有一句話，聽了之後一直記著？',
+  '剛剛滑手機，看到什麼停下來多看兩眼？',
+  '今天哪一刻覺得「算了」？',
+  '最近一次打了又刪的訊息，大概在講什麼？（不用講對象）',
+  '今天吃到什麼，覺得還不錯？',
+  '有沒有一個小東西，今天一直在找？',
+  '今天什麼時候最想放下手機？',
+  '最近有沒有一句話，講出口才發現講太快？',
+  '今天的天氣，讓你想到什麼？',
+  '睡前腦子最常跑去想哪一件事？（只講類別就好）',
+];
+const TH_QA_SENSITIVE_ = /家人|爸|媽|老婆|太太|老公|先生|孩子|小孩|女兒|兒子|健康|醫|藥|錢|收入|薪水|公司|老闆|同事|客戶/;
+function thQaState_() { try { return JSON.parse(prop_('TH_QA') || 'null') || {}; } catch (e) { return {}; } }
+function thQaSave_(s) { setProp_('TH_QA', JSON.stringify(s)); }
+// 12:10 那一次：依日期輪流問題（一天一題），送出訊息並記下它的 message_id，好認出回覆
+function thQaAsk_() {
+  const tg = prop_('TG_OWNER_CHAT_ID');
+  if (!tg) return 'done';
+  const day = Math.floor(Date.now() / 86400000);
+  const q = TH_QA_Q[day % TH_QA_Q.length];
+  const res = JSON.parse(tgApi_('sendMessage', { chat_id: tg, text: '🧵 今天的一題：\n' + q + '\n\n回覆這則就好；不想答，打「跳過今天」。' }));
+  thQaSave_({ st: 'asked', qid: res.result && res.result.message_id, at: Date.now(), q: q });
+  return 'done';
+}
+// 回答進來時判斷：是不是在回這題（回覆這則、或語音且沒有指令字眼），或按「發出／改一下／不發」。回 true 表示已處理。
+function thQaAnswer_(text, replyTo, fromVoice, chatId) {
+  const s = thQaState_();
+  if (!s.st) return false;
+  const t = String(text || '').trim();
+  if (!t) return false;
+  if (s.st === 'asked') {
+    if (Date.now() - (s.at || 0) > 12 * 3600000) { thQaSave_({}); return false; }   // 超過 12 小時就不再接
+    if (t === '跳過今天') { thQaSave_({}); tgSend_(chatId, '好，今天跳過。'); return true; }
+    const isReply = !!(replyTo && replyTo.message_id === s.qid);
+    if (!isReply && !fromVoice) return false;
+    if (fromVoice && /^(買|賣|平倉|發社群|設定|下一篇|自動發文|發|不發)/.test(t)) return false;
+    s.st = 'draft'; s.draft = t.slice(0, 280); thQaSave_(s);
+    const warn = TH_QA_SENSITIVE_.test(t) ? '\n\n⚠️ 這段可能碰到家人、健康、收入或他人，要拿掉的話，按「改一下」重打。' : '';
+    tgSend_(chatId, { text: '預覽（還沒發）：\n\n' + s.draft + warn, buttons: [['發出', '改一下', '不發']] });
+    return true;
+  }
+  if (s.st === 'draft') {
+    if (t === '發出') {
+      try { thPostText_(s.draft); tgSend_(chatId, '🧵 已發出。'); }
+      catch (e) { console.error('每日一問發出失敗：' + e); tgSend_(chatId, '🧵 發出失敗，這則還留著，可以再按一次「發出」。'); return true; }
+      thQaSave_({}); return true;
+    }
+    if (t === '改一下') {
+      const res = JSON.parse(tgApi_('sendMessage', { chat_id: chatId, text: '好，重打一次你要的版本，回覆這則。' }));
+      thQaSave_({ st: 'asked', qid: res.result && res.result.message_id, at: Date.now(), q: s.q });
+      return true;
+    }
+    if (t === '不發') { thQaSave_({}); tgSend_(chatId, '好，不發。'); return true; }
+  }
+  return false;
 }
