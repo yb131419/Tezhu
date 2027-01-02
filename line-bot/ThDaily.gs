@@ -19,7 +19,7 @@ const TH_SLOTS = [
   { k: 'qa_noon', type: 'qa', h: 12, m: 10, label: '每日一問', win: [0, 30] },   // 2027-01-02 彥彬選「每天問我一題」：12:10–12:40 隨機，掛在 thTick，不另開觸發器
 ];
 const TH_PAT_MAX = 5;            // 每場最多 5 篇
-const TH_TOPICS = ['想太多', '睡不著', '人際訊息與情緒', '靜心與心經', '念頭與放下', '工作', '家人與生活改變'];
+const TH_TOPICS = ['想太多', '睡不著', '人際訊息與情緒', '靜心與心經', '念頭與放下'];   // 2027-01-02：拿掉「工作」「家人與生活改變」（不寫家人、工作）
 const TH_PAT_PREF = {            // 各場次優先巡的主題分類（對照關鍵字庫 B 欄）
   '09:00': ['工作與生活改變', '家人與生活'],
   '13:00': ['佛法／心經／靜心', '念頭與放下'],
@@ -35,9 +35,11 @@ const TH_LEN = [   // [名稱, 最少字, 最多字, 最多行, 給 AI 的說明
   ['中', 24, 50, 2, '中等：兩句左右，24 到 50 字'],
   ['長', 45, 90, 3, '長一點：三四句、像跟朋友講一件小事的經過，45 到 90 字，可以分 2 到 3 行'],
 ];
-const TH_SHAPE = ['只寫一個畫面或一件事，不寫「我」', '自言自語、像在碎念', '話說一半，用「……」或不加標點收尾', '帶一點自嘲或吐槽', '直接講結論或心裡話，不鋪畫面', '問自己一句（不是問讀者）', '用對話或別人說的一句話開頭', '講一個小經過，有前因後果'];
+const TH_SHAPE = ['只寫一個念頭，不寫「我」', '自言自語、像在碎念', '話說一半，用「……」或不加標點收尾', '帶一點自嘲或吐槽', '直接講結論或心裡話，不鋪畫面', '問自己一句（不是問讀者）'];   // 2027-01-02：拿掉「講一個小經過」「用別人說的一句話開頭」（會編事件）
 // 最近幾則都長「某個東西／畫面，我……。」的模子（截圖 12/27 三則），這種直接擋
 const TH_MOLD = /^[^，。！？\n]{3,14}，我[^，。！？\n]{3,22}。$/;
+// 2027-01-02：不寫家人、健康、收入、工作或他人；不寫成「我今天／昨天…」發生過的事
+const TH_NO_EVENT_ = /我(今天|昨天|剛剛|剛才|早上|中午|下午|晚上|凌晨|下班)|我媽|我爸|媽媽|爸爸|老婆|太太|老公|孩子|小孩|女兒|兒子|家人|健康|醫院|吃藥|收入|薪水|錢|工作|公司|老闆|同事|客戶|主管/;
 function thPick_(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function thLenOk_(t, L) { t = String(t || '').trim(); const n = t.replace(/\s/g, '').length; return n >= L[1] && n <= L[2] + 4; }
 const TH_BANNED = /不是[^。！？\n]{0,24}而是|願你|把心放輕|放輕一點|真正的|陪自己|#|https?:|邀請碼|代幣|私訊我|加我/;
@@ -202,7 +204,7 @@ function thOwnWrite_(slot) {
   const recent = hist.slice(0, 5).map(h => '- ' + h.text).join('\n') || '（沒有資料）';
   const L = thPick_(TH_LEN), shape = thPick_(TH_SHAPE);
   const system = [
-    '你就是彥彬本人，在自己的 Threads（@bin_16741，彥彬｜生活筆記）隨手發一則。用繁體中文（台灣用語），像真人當下心裡冒出來的話，不是在經營帳號、不是在發問卷。',
+    '你在幫彥彬寫他的 Threads（@bin_16741，彥彬｜生活筆記）一則隨手發的想法。只寫觀點、心裡的念頭、或一個很小的問題；不寫任何發生過的事，不寫家人、健康、收入、工作或他人，不編生活細節；不用「我今天／昨天／剛剛／早上」開頭。用繁體中文（台灣用語）。',
     '這篇的主題方向：' + topic + '（貼近' + slot.label + '的生活感受；不適合就換成相近的日常感受）。',
     '這則的長度：' + L[4] + '。不加延伸回覆。',
     '這則的寫法：' + shape + '。標點可以不完整、可以不用句號，像手機隨手打的。',
@@ -228,6 +230,12 @@ function thOwnWrite_(slot) {
       if (!thStyleOk_(main, L[2] + 4, L[3]) || !thLenOk_(main, L)) { last = '長度要 ' + L[1] + '–' + L[2] + ' 字、最多 ' + L[3] + ' 行，或用了禁用寫法'; continue; }
       if (TH_SURVEY.test(main)) { last = '像問卷提問、開頭寫了時間或引經文'; continue; }
       if (TH_MOLD.test(main)) { last = '又寫成「某個畫面，我……。」的模子'; continue; }
+      // 2027-01-02 彥彬：自動串文不編事件、不寫家人健康等；句型不連用（開頭兩字、句尾標點跟最近幾則一樣就重寫）
+      if (TH_NO_EVENT_.test(main)) { last = '寫到家人、健康、收入、工作，或寫成發生過的事'; continue; }
+      const openers = hist.slice(0, 5).map(h => String(h.text || '').slice(0, 2));
+      if (openers.indexOf(main.slice(0, 2)) >= 0) { last = '開頭兩字跟最近幾則一樣'; continue; }
+      const ends = hist.slice(0, 2).map(h => String(h.text || '').slice(-1));
+      if (ends.length === 2 && ends[0] === ends[1] && main.slice(-1) === ends[0]) { last = '句尾標點跟最近兩則一樣'; continue; }
       setProp_('TH_TOPIC_IDX', String(idx + 1));
       return { main: main, reply: '', topic: String(j.topic || topic), keep: String(j.keep || ''), variable: String(j.variable || '') + '｜長度' + L[0] + '｜' + shape };
     } catch (e) { last = String(e.message || e).slice(0, 60); }
