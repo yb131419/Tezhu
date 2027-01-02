@@ -1,0 +1,127 @@
+// 2027-01-02 彥彬選「程式換」：封面改用影片裡「沒有字」的畫面，依 Drive 檔案 ID 換（不靠檔名，不會有同名混淆）。
+// 做法：每集換之前，先把 YouTube 目前的封面存一份到雲端「封面備份」資料夾；換完下一輪讀回比對，確認真的變了才記為完成。
+// 每輪最多 YT_FRAME_BATCH_ 集；每集只換一次，讀回沒變最多重試 YT_FRAME_MAX_TRIES_ 次，之後留紀錄並通知。
+// 20:30–21:30（台北）不換，避開上傳。舊的封面檔（雲端與 YouTube）都不動。
+// 要加集數：在 YT_FRAME_OVERRIDE_ 加「系列:EPnn」→ 雲端檔案 ID；已完成的不會重做。
+const YT_FRAME_OVERRIDE_ = {
+  'shen:EP54': '1woYKIRtavEU6RfhRiv40XVL7tMf6Evb_',   // shen-EP54-oar3.jpg（沒有字）
+  'shen:EP55': '11xg5MieZqgF5k6DMfwJUEgqR0LFwTDlj',   // shen-EP55-oar3.jpg（沒有字）
+};
+const YT_FRAME_BATCH_ = 2;
+const YT_FRAME_MAX_TRIES_ = 3;
+const YT_FRAME_BACKUP_FOLDER_ = '封面備份';
+const YT_FRAME_PROP_ = 'FRAME_OVERRIDE_STATE';
+
+function ytFrameState_() {
+  try { return JSON.parse(prop_(YT_FRAME_PROP_) || '{}') || {}; } catch (e) { return {}; }
+}
+function ytFrameStateSave_(st) { setProp_(YT_FRAME_PROP_, JSON.stringify(st)); }
+
+// 找出這些集數目前在頻道上的影片 ID（標題用和 ytSetCoversExisting 相同的規則）
+function ytFrameFindVideos_(keys) {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const want = {};
+  keys.forEach(k => { want[k] = true; });
+  const found = {};
+  let token = '';
+  for (let i = 0; i < 8; i++) {
+    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&forMine=true&type=video&order=date&maxResults=50' + (token ? '&pageToken=' + token : '');
+    const sr = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: auth });
+    if (sr.getResponseCode() !== 200) throw new Error('查詢影片失敗：' + ytUpErr_(sr));
+    const j = JSON.parse(sr.getContentText() || '{}');
+    const ids = (j.items || []).map(x => x.id && x.id.videoId).filter(Boolean);
+    if (ids.length) {
+      const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + ids.join(','), { muteHttpExceptions: true, headers: auth });
+      if (vr.getResponseCode() !== 200) throw new Error('查詢影片標題失敗：' + ytUpErr_(vr));
+      (JSON.parse(vr.getContentText() || '{}').items || []).forEach(v => {
+        const title = String((v.snippet && v.snippet.title) || '');
+        const m = title.match(/EP\s*(\d{1,2})/i);
+        const series = /#真誠同行/.test(title) ? 'zhenchen' : /#與神對話/.test(title) ? 'shen' : '';
+        if (!m || !series) return;
+        const key = series + ':EP' + ('0' + m[1]).slice(-2);
+        if (want[key] && !found[key]) found[key] = v.id;
+      });
+    }
+    token = j.nextPageToken || '';
+    if (!token) break;
+    if (Object.keys(found).length === keys.length) break;
+  }
+  return found;
+}
+
+// 目前 YouTube 上的封面圖（最高畫質，沒有就退而求其次）
+function ytFrameCurrentThumb_(videoId) {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const vr = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + videoId, { muteHttpExceptions: true, headers: auth });
+  if (vr.getResponseCode() !== 200) throw new Error('讀不到影片封面網址：' + ytUpErr_(vr));
+  const sn = ((JSON.parse(vr.getContentText() || '{}').items || [])[0] || {}).snippet || {};
+  const t = sn.thumbnails || {};
+  const th = t.maxres || t.standard || t.high || t.medium || t.default;
+  if (!th || !th.url) throw new Error('讀不到目前的封面網址');
+  const r = UrlFetchApp.fetch(th.url, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('下載目前封面失敗 HTTP ' + r.getResponseCode());
+  return r.getContent();
+}
+
+function ytFrameBackupFolder_() {
+  const it = DriveApp.getFoldersByName(YT_FRAME_BACKUP_FOLDER_);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(YT_FRAME_BACKUP_FOLDER_);
+}
+
+// 換之前先備份；備份失敗就不換
+function ytFrameBackup_(key, videoId) {
+  const bytes = ytFrameCurrentThumb_(videoId);
+  const name = key.replace(':', '-') + '-' + videoId + '-換前封面.jpg';
+  const file = ytFrameBackupFolder_().createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+  return file.getId();
+}
+
+function ytFrameRun_() {
+  const hm = Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'HHmm'));
+  if (hm >= 2030 && hm <= 2130) return '';   // 20:30–21:30 不換，避開上傳
+  const st = ytFrameState_();
+  const keys = Object.keys(YT_FRAME_OVERRIDE_);
+  const todo = keys.filter(k => !(st[k] && st[k].status === 'done') && !(st[k] && st[k].tries >= YT_FRAME_MAX_TRIES_));
+  if (!todo.length) return '';
+  const batch = todo.slice(0, YT_FRAME_BATCH_);
+  const vids = ytFrameFindVideos_(batch);
+  const lines = [];
+  let ok = 0, fail = 0;
+  batch.forEach(key => {
+    const videoId = vids[key];
+    if (!videoId) { fail++; lines.push('❌ ' + key + '：頻道上找不到這一集的影片'); return; }
+    const cur = st[key] || { tries: 0 };
+    try {
+      // 已經換過一次：先讀回比對。跟換之前的備份不同＝換上去了
+      if (cur.status === 'set' && cur.backupId) {
+        const now = ytFrameCurrentThumb_(videoId);
+        const before = DriveApp.getFileById(cur.backupId).getBlob().getBytes();
+        if (now.length !== before.length || Utilities.base64Encode(now) !== Utilities.base64Encode(before)) {
+          st[key] = { status: 'done', videoId: videoId, tries: cur.tries, backupId: cur.backupId, at: new Date().toISOString() };
+          ytFrameStateSave_(st);
+          ok++;
+          lines.push('✅ ' + key + ' 讀回確認已換上');
+          return;
+        }
+      }
+      // 還沒換過，或讀回沒變：先備份（只在還沒有備份時做），再換
+      const backupId = cur.backupId || ytFrameBackup_(key, videoId);
+      const bytes = DriveApp.getFileById(YT_FRAME_OVERRIDE_[key]).getBlob().getBytes();
+      ytSetThumb_(videoId, bytes);
+      st[key] = { status: 'set', videoId: videoId, tries: (cur.tries || 0) + 1, backupId: backupId, at: new Date().toISOString() };
+      ytFrameStateSave_(st);
+      lines.push('… ' + key + ' 已送出換封面，下一輪讀回確認');
+    } catch (e) {
+      fail++;
+      const tries = (cur.tries || 0) + 1;
+      st[key] = Object.assign({}, cur, { tries: tries, lastError: String((e && e.message) || e).slice(0, 150) });
+      ytFrameStateSave_(st);
+      lines.push('❌ ' + key + '（第 ' + tries + ' 次）：' + st[key].lastError);
+      if (tries >= YT_FRAME_MAX_TRIES_) lines.push('⚠️ ' + key + ' 重試已到上限，停止自動重試');
+    }
+  });
+  const text = '🖼️ 沒字畫面換封面：' + lines.join('\n');
+  if (fail) ytNotify_(text);
+  else console.log(text);
+  return text;
+}
