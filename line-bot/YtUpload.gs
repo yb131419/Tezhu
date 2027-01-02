@@ -1025,7 +1025,7 @@ function ytPinQueue_(st) {
   const text = ytAutoCommentText_(st);
   if (!text) { ytNotify_('⚠️ ' + st.name + ' 找不到留言文字，這支不會自動留言，請手動留言。'); return; }
   let q = []; try { q = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
-  q.push({ vid: st.videoId, at: Date.parse(st.publishAt), text: text, name: socCatName_(st), n: 0 });
+  q.push({ vid: st.videoId, at: Date.parse(st.publishAt), text: text, name: socCatName_(st), title: st.title || socCatName_(st), n: 0 });
   setProp_(YT_PIN_QUEUE_KEY_, JSON.stringify(q));
 }
 function ytAutoCommentText_(st) {
@@ -1045,15 +1045,23 @@ function ytPinHasOwn_(videoId) {
     return !!c && !!c.authorChannelId && c.authorChannelId.value === YT_CHANNEL_ID_;
   });
 }
+// 回傳留言編號：'' 表示已有頻道留言（略過），有編號表示送出成功。送出後不重貼；讀回確認由 ytPinRunQueue_ 稍後做。
 function ytPinPost_(videoId, text) {
-  if (ytPinHasOwn_(videoId)) return;   // 已有頻道留言就不重複留
+  if (ytPinHasOwn_(videoId)) return '';   // 已有頻道留言就不重複留
   const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet', {
     method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
     payload: JSON.stringify({ snippet: { videoId: videoId, topLevelComment: { snippet: { textOriginal: text } } } }),
   });
   if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
-  if (!ytPinHasOwn_(videoId)) throw new Error('留言送出後查不到，將重試');   // 貼完回頭確認看得到
+  return String((JSON.parse(res.getContentText() || '{}') || {}).id || 'sent');
+}
+function ytPinHasCommentId_(videoId, id) {
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/commentThreads?part=id&maxResults=100&order=time&videoId=' + encodeURIComponent(videoId), {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) throw new Error(ytUpErr_(res));
+  return (JSON.parse(res.getContentText() || '{}').items || []).some(it => it.id === id);
 }
 // 2027-01-02 彥彬按卡片「確認修改」：補上 5 支舊影片的頻道留言（一次性，已有頻道留言的會略過）
 function ytBackfillComments_() {
@@ -1075,13 +1083,24 @@ function ytPinRunQueue_() {
   const now = Date.now();
   const keep = [];
   q.forEach(item => {
+    // 已送出的：隔 15 分鐘以上再讀回確認；查得到就完成，查不到也不重貼，連續 3 次查不到才通知
+    if (item.id) {
+      if (now - (item.vAt || 0) < 15 * 60 * 1000) { keep.push(item); return; }
+      let seen = false;
+      try { seen = ytPinHasCommentId_(item.vid, item.id); } catch (e) { seen = false; }
+      if (seen) { socLog_('yt', item.name, 'ok', '留言已確認看得到'); return; }
+      item.v = (item.v || 0) + 1; item.vAt = now;
+      if (item.v >= 3) ytNotify_('⚠️ ' + item.title + ' 的留言送出後一直讀不到，請到 YouTube 確認。');
+      else keep.push(item);
+      return;
+    }
     if (item.at > now) { keep.push(item); return; }
     try {
-      ytPinPost_(item.vid, item.text);
-      socLog_('yt', item.name, 'ok', '留言已發，記得手動置頂');
+      const id = ytPinPost_(item.vid, item.text);
+      if (id) { item.id = id; item.vAt = now; keep.push(item); socLog_('yt', item.name, 'ok', '留言已送出，等讀回確認'); }
     } catch (e) {
       item.n = (item.n || 0) + 1;
-      if (item.n >= 3) ytNotify_('⚠️ ' + item.name + ' 的置頂留言留言失敗 3 次，請手動留言：\n' + item.text + '\n原因：' + String((e && e.message) || e).slice(0, 200));
+      if (item.n >= 3) ytNotify_('⚠️ ' + item.title + ' 的留言沒有送出，請到 YouTube 確認。原因：' + String((e && e.message) || e).slice(0, 120));
       else keep.push(item);
     }
   });
