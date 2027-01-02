@@ -8009,10 +8009,25 @@ const SOC_STYLE_ = [
   '【寫法（2027-01-02 彥彬確認）】用原文裡的具體畫面與台詞寫，不編新情節；敘述用旁觀或第三人稱，不用「我」代替彥彬或家人說自己的事；不說教、不用對仗金句；不每則都用「留言告訴我」這類固定結尾，結尾問題每集不同。',
   '【共同禁止】不新增數字、收入或療效承諾；不提佛、菩薩；不寫「不保證」等字眼。',
 ].join('\n');
+// 2027-01-02 彥彬確認的逐字文案（與神對話 EP63、解心結 EP02）：IG 與 Threads 主串直接用這版，不交給 AI 改寫
+function socFixedCaps_(job) {
+  const base = String(job.cap || ''), t = String(job.name || '') + '\n' + base;
+  if (/他說沒事，可是臉色明明不對/.test(base) || (/EP\s?63\b/i.test(t) && /與神對話/.test(t))) return {
+    ig: '他說沒事，可是臉色明明不對。\n\n他包包都沒放，就躲進房間。\n問的人怕他出事，最後才知道，\n他只是累到不想講話。\n\n先倒杯水給他，他想講就會講。\n\n你是在關心他，還是在查他？',
+    th: '他包包都沒放，就躲進房間。'
+  };
+  if (/他答應孩子，要坐第一排/.test(base) || (/解心結/.test(t) && /第\s?02\s?集|EP\s?02\b/i.test(t))) return {
+    ig: '孩子說：媽媽，第一排要留給爸爸喔。\n\n同一天，新案子也接了。\n他說，都是為了家人。\n\n蓮池邊，有人問他：\n大房子裡，誰在等你？\n他說，沒想過。',
+    th: '大房子裡，誰在等你？'
+  };
+  return null;
+}
 function socCaps_(job) {
   const base = String(job.cap || '').trim();
   const out = { ig: base, fb: base, th: base, thr: '', tk: base };
-  if (!base || !prop_('OPENAI_API_KEY')) return out;
+  const fixed = base ? socFixedCaps_(job) : null;
+  if (!base || !prop_('OPENAI_API_KEY')) return Object.assign(out, fixed || {});
+
   try {
     const sys = [
       '你是彥彬的社群小編。下面是同一篇貼文的原文。核心訊息不變，但要依平台改寫成不同說法：是重新選重點，不是單純縮短。',
@@ -8029,6 +8044,7 @@ function socCaps_(job) {
     out.thr = String(j.thr || '').replace(/\r/g, '').trim();
     out.tk = pick(j.tk, base);
   } catch (err) { console.error('社群分平台文案失敗，沿用原文：' + err.message); }
+  if (fixed) { out.ig = fixed.ig; out.th = fixed.th; }
   return out;
 }
 // 這個平台要用的文案（沒有改寫版就用原文）
