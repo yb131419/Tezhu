@@ -83,13 +83,13 @@ def shell(i, whos=None, near=None, ep=0):
     return (f"9:16 直式，景別：{shot}，運鏡：{cam}，無字幕、無文字、無對白字幕、無水印，紀錄片隨手拍風格，膠片顆粒感，色彩克制偏自然，固定場景與光線：{SCENE}，",
             f"。{YANBIN}。{FOZU}。{frame}{LAYOUT}{CLOSE_NEG if ep >= 64 else CLOSE}")
 
-def craft(i, n, who):
+def craft(i, n, who, scene=True):
     """2027-01-02 影片製作五條（彥彬選「確認修改」，EP64 起）：表情強度、剪輯點、配音記號。
     只寫進提示詞，台詞一字不動；配音記號不寫進台詞，免得被唸出來或影響字數檢查。"""
     if i == n: expr, cut = "落點（情緒在這一句收住）", "末尾留白一秒後淡出"
     elif who == "彥彬" or i == 1: expr, cut = "起伏（語氣有變化）", "直切"
     else: expr, cut = "平（靜靜聽，不動聲色）", "直切"
-    scene = "；場景數量：1（晨霧竹林蓮池，全集不換場）" if i == 1 else ""
+    scene = "；場景數量：1（晨霧竹林蓮池，全集不換場）" if i == 1 and scene else ""
     return f"{scene}；表情強度：{expr}；剪輯點：{cut}；配音記號：語速平穩，句中停頓約0.3秒，句末停頓約0.5秒"
 
 def build(acts, near=None, ep=0):

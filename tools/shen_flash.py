@@ -10,6 +10,7 @@
 import os, re, sys, functools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import grid9
+import shen_prompt as sp
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = {"shen": os.path.join(ROOT, "shen", "full", "flash.txt"), "zhenchen": os.path.join(ROOT, "shen", "full", "flash_zhenchen.txt")}
 FLASH_FROM = {"shen": 60, "zhenchen": 9}
@@ -99,7 +100,7 @@ def prompt(ep, k, who, line=""):
             f"場景與光線：{d['place']}，本集回憶段落都是同一個場景與同一套衣服。{act}。"
             f"{'。'.join(CAST[c] for c in cast)}。主要人物只有{'、'.join(cast)}，各只出現一次。{FACE_LOOK if k in d['look'] else FACE}。"
             f"{g + '。' if g else ''}"
-            f"本段只聽得到{who}的旁白，說旁白的人不在畫面裡；畫面裡的人只演動作，聽不到他們的聲音。{CLOSE}")
+            f"本段只聽得到{who}的旁白，說旁白的人不在畫面裡；畫面裡的人只演動作，聽不到他們的聲音。{(sp.craft(k, 0, who, scene=False)[1:] + chr(0x3002)) if ep >= 64 else ''}{CLOSE}")
 
 def intro(ep, series="shen"):
     d = load(series)[ep]
