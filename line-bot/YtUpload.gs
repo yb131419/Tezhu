@@ -100,15 +100,30 @@ function ytFolder_() {
   return f;
 }
 // 頻道說明：不一樣就寫入，寫完從 YouTube 讀回確認；成功只通知一次，失敗也只通知一次（避免每 15 分鐘重複洗版）
+// 頻道說明「已確認版本」的雜湊值：內容和它不同就需要同步；讀回一致才更新雜湊值
+function ytChannelDescHash_() {
+  const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, YT_CH_DESC_, Utilities.Charset.UTF_8);
+  return Utilities.base64Encode(d);
+}
+function ytChannelDescNeeded_() {
+  if (prop_('YT_CHDESC_HASH') === ytChannelDescHash_()) return false;
+  const k = 'YT_CHDESC_FAIL_' + usageToday_();
+  return Number(prop_(k) || 0) < 3;   // 一天最多 3 次，避免每 15 分鐘重試耗用額度
+}
 function ytChannelDescCheck_() {
   try {
     const r = ytChannelDescSync_();
+    setProp_('YT_CHDESC_HASH', ytChannelDescHash_());
+    setProp_('YT_CHDESC_LAST_ERR', '');
     if (r === 'updated') {
       ytNotify_('✅ YouTube 頻道說明已換成新版，並已從 YouTube 讀回確認。');
     }
   } catch (e) {
     const msg = String((e && e.message) || e).slice(0, 200);
     console.error('頻道說明更新失敗：' + msg);
+    const fk = 'YT_CHDESC_FAIL_' + usageToday_();
+    setProp_(fk, String(Number(prop_(fk) || 0) + 1));
+    setProp_('YT_CHDESC_LAST_ERR', usageToday_() + ' ' + msg);
     const noted = ytNotedLoad_();
     const k = 'chdesc-error:' + msg.slice(0, 60);
     if (noted.indexOf(k) < 0) {
@@ -222,7 +237,7 @@ function ytUploadNow_body() {
   const lock = LockService.getScriptLock();
   if (!schedPart_('ytUploadNow', '等鎖', () => lock.tryLock(10000))) return '上一次上傳還在進行中，這次先不跑。';
   try {
-    if (dailyDue) ytChannelDescCheck_();
+    if (dailyDue || ytChannelDescNeeded_()) ytChannelDescCheck_();   // 頻道說明：每天一次，另外只要內容和上次確認的不同就立刻同步（失敗每天最多 3 次）
     try { ytIgRedoOnce_(); } catch (e) { console.error('IG 補發失敗：' + e); }
     try { ytJxCopyOnce_(); } catch (e) { console.error('解心結第1集文案更新失敗：' + e); ytNotify_('⚠️ 解心結第1集文案更新失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { ytSocEp51Once_(); } catch (e) { console.error('EP51 社群補排失敗：' + e); }
