@@ -92,10 +92,38 @@ function ytFrameSaveAfter_(key, videoId, bytes) {
   } catch (e) { console.error('存換後封面失敗：' + e); }
 }
 
+// 已標為完成、但還沒留下證據的集數（早期版本沒記錄）：補做一次讀回，存換後封面、寫一列紀錄。
+// 讀回跟換前一樣＝其實還沒換上，改回待處理，下一輪重送。
+function ytFrameEvidence_(st) {
+  let changed = false;
+  Object.keys(YT_FRAME_OVERRIDE_).forEach(key => {
+    const cur = st[key];
+    if (!cur || cur.status !== 'done' || cur.logged || !cur.backupId) return;
+    try {
+      const now = ytFrameCurrentThumb_(cur.videoId);
+      const before = DriveApp.getFileById(cur.backupId).getBlob().getBytes();
+      const same = now.length === before.length && Utilities.base64Encode(now) === Utilities.base64Encode(before);
+      ytFrameSaveAfter_(key, cur.videoId, now);
+      if (same) {
+        st[key] = Object.assign({}, cur, { status: 'pending' });
+        ytFrameLog_(key, '補檢查：與換前相同（還沒換上），改回待處理，下一輪重送｜影片 ' + cur.videoId);
+      } else {
+        st[key] = Object.assign({}, cur, { logged: true });
+        ytFrameLog_(key, '成功：讀回與換前不同（已換上）｜影片 ' + cur.videoId + ' ｜ 補記錄');
+      }
+      changed = true;
+    } catch (e) {
+      ytFrameLog_(key, '補檢查失敗：' + String((e && e.message) || e).slice(0, 150));
+    }
+  });
+  if (changed) ytFrameStateSave_(st);
+}
+
 function ytFrameRun_() {
   const hm = Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'HHmm'));
   if (hm >= 2030 && hm <= 2130) return '';   // 20:30–21:30 不換，避開上傳
   const st = ytFrameState_();
+  ytFrameEvidence_(st);
   const keys = Object.keys(YT_FRAME_OVERRIDE_);
   const todo = keys.filter(k => !(st[k] && st[k].status === 'done') && !(st[k] && st[k].tries >= YT_FRAME_MAX_TRIES_));
   if (!todo.length) return '';
@@ -113,7 +141,7 @@ function ytFrameRun_() {
         const now = ytFrameCurrentThumb_(videoId);
         const before = DriveApp.getFileById(cur.backupId).getBlob().getBytes();
         if (now.length !== before.length || Utilities.base64Encode(now) !== Utilities.base64Encode(before)) {
-          st[key] = { status: 'done', videoId: videoId, tries: cur.tries, backupId: cur.backupId, at: new Date().toISOString() };
+          st[key] = { status: 'done', videoId: videoId, tries: cur.tries, backupId: cur.backupId, logged: true, at: new Date().toISOString() };
           ytFrameStateSave_(st);
           ytFrameSaveAfter_(key, videoId, now);
           ytFrameLog_(key, '成功：讀回與換前不同（已換上）｜來源 ' + YT_FRAME_OVERRIDE_[key] + ' ｜ 影片 ' + videoId);
