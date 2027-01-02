@@ -10,7 +10,7 @@
 const PDL_FOLDER_NAME_ = '彥彬PDF總整理';
 const PDL_TEXT_FOLDER_NAME_ = 'PDF全文文字檔';
 const PDL_SHEET_ = 'PDF總整理';
-const PDL_VER_ = '版本 v7 · 2026-12-25 重點改用 Gemini';
+const PDL_VER_ = '版本 v8 · 2027-01-02 Gemini 額度用完就等重置，不用 OpenAI';
 const PDL_TEXT_MAX_ = 2500;          // 試算表預覽的字數
 const PDL_TEXT_CAP_ = 1000000;       // 單份全文的上限（字）
 const PDL_RECHECK_BYTES_ = 15000;    // 2026-12-22 以前抽的全文檔可能只到第 80 頁：大於這個大小、又沒有頁數紀錄的，補查一次頁數
@@ -306,6 +306,26 @@ function pdlSummaryFmt_(out) {
 // 2026-12-25 省 OpenAI 額度（彥彬選「改用Gemini」）：重點先用 Gemini（金鑰同影片總結的 GEMINI_API_KEY），
 // Gemini 失敗（額度用完、忙碌、沒回內容）或還沒設 Gemini 金鑰時，才退回原本的 OpenAI。
 const PDL_GEM_MAX_OUT_ = 4096;   // Gemini 回覆上限（含思考），重點本身只要幾百字
+// 2027-01-02（彥彬選「照建議修」，OpenAI 不加值）：Gemini 回 429（每天額度用完）時不再改用 OpenAI，
+// 記下暫停到 Gemini 額度重置（太平洋時間午夜，台北約 16:00），重點先留空，重置後由 pdlCheck_ 補寫。
+const PDL_GEM_PAUSE_ = 'PDL_GEM_PAUSE_UNTIL';   // 指令碼屬性：暫停到這個時間（毫秒）
+const PDL_SUM_WAIT_ = 'PDL_SUM_WAITING';        // 指令碼屬性：有重點因暫停還沒寫
+
+// 下一次太平洋時間午夜（Gemini 每天額度重置），會跟著夏令時間變
+function pdlGemReset_(now) {
+  now = now || new Date();
+  const d = Utilities.formatDate(now, 'America/Los_Angeles', 'yyyy-MM-dd');
+  const off = Utilities.formatDate(now, 'America/Los_Angeles', 'Z');   // 例如 -0800
+  const mid = Date.parse(d + 'T00:00:00' + off.slice(0, 3) + ':' + off.slice(3));
+  return mid + 24 * 60 * 60 * 1000 + 5 * 60 * 1000;   // 隔天午夜再多等 5 分鐘
+}
+function pdlGemPaused_() { return Number(prop_(PDL_GEM_PAUSE_) || 0) > Date.now(); }
+// day 為 true（每天額度用完）暫停到重置；否則（每分鐘限制）只暫停 10 分鐘
+function pdlGemPause_(day) {
+  if (pdlGemPaused_()) return;
+  setProp_(PDL_GEM_PAUSE_, String(day ? pdlGemReset_() : Date.now() + 10 * 60 * 1000));
+  usageAdd_(PDL_SUM_OPT_.feature, day ? 'Gemini額度用完' : 'Gemini每分鐘限制', 1);
+}
 
 function pdlGeminiReq_(text, model) {
   return {
@@ -320,8 +340,13 @@ function pdlGeminiReq_(text, model) {
   };
 }
 
-// 讀 Gemini 回應：成功回傳 { text, tokens }，失敗回傳 null
+// 讀 Gemini 回應：成功回傳 { text, tokens }，額度用完（429）回傳 { quota: true }，其他失敗回傳 null
 function pdlGeminiParse_(res) {
+  if (res.getResponseCode() === 429) {   // 額度或速度限制：內容提到 PerDay 才算每天額度用完
+    const b = res.getContentText();
+    console.error('PDF 重點 Gemini 429：' + b.slice(0, 200));
+    return { quota: true, day: /PerDay/i.test(b) };
+  }
   if (res.getResponseCode() !== 200) { console.error('PDF 重點 Gemini HTTP ' + res.getResponseCode() + '：' + res.getContentText().slice(0, 200)); return null; }
   let j; try { j = JSON.parse(res.getContentText()); } catch (e) { return null; }
   const ps = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
@@ -330,28 +355,35 @@ function pdlGeminiParse_(res) {
   return { text: text, tokens: (j.usageMetadata && j.usageMetadata.totalTokenCount) || 0 };
 }
 
-// 一份用 Gemini（依序試 GEMINI_MODELS_ 的型號）；都不行回傳 ''
+// 一份用 Gemini（依序試 GEMINI_MODELS_ 的型號）；回傳 { text }，或 { quota, day }（有型號被限制、其他型號也沒成功；day＝每個型號都是每天額度用完），或 {}（其他失敗）
 function pdlSummaryGemini_(text) {
-  if (!prop_('GEMINI_API_KEY')) return '';
+  if (!prop_('GEMINI_API_KEY')) return {};
+  let quota = 0, day = false;
   for (const model of GEMINI_MODELS_) {
     try {
       const req = pdlGeminiReq_(text, model), url = req.url;
       delete req.url;
       const g = pdlGeminiParse_(UrlFetchApp.fetch(url, req));
+      if (g && g.quota) { quota++; day = day || g.day; continue; }
       if (g) {
         usageAdd_(PDL_SUM_OPT_.feature, 'Gemini次數', 1);
         if (g.tokens) usageAdd_(PDL_SUM_OPT_.feature, 'Gemini tokens', g.tokens);
-        return pdlSummaryFmt_(g.text);
+        return { text: pdlSummaryFmt_(g.text) };
       }
     } catch (e) { console.error('PDF 重點 Gemini（' + model + '）失敗：' + e); }
   }
-  return '';
+  return quota ? { quota: true, day: day && quota === GEMINI_MODELS_.length } : {};
 }
 
-// 一份：先 Gemini，不行再用 OpenAI。都失敗就回傳一個標記，不會一直重試。
+// 一份：先 Gemini。Gemini 額度用完（或暫停中）就回傳 ''，等額度重置再補寫，不用 OpenAI；
+// 沒有 Gemini 金鑰、或 Gemini 其他原因失敗時才用 OpenAI。都失敗就回傳一個標記，不會一直重試。
 function pdlSummary_(text) {
-  const g = pdlSummaryGemini_(text);
-  if (g) return g;
+  if (prop_('GEMINI_API_KEY')) {
+    if (pdlGemPaused_()) return '';
+    const g = pdlSummaryGemini_(text);
+    if (g.text) return g.text;
+    if (g.quota) { pdlGemPause_(g.day); return ''; }   // 被限制就先不寫、也不改用 OpenAI，等下一輪
+  }
   try {
     return pdlSummaryFmt_(callOpenAI_(PDL_SUM_SYS_, [{ role: 'user', content: text }], false, null, PDL_SUM_OPT_));
   } catch (e) {
@@ -364,12 +396,13 @@ function pdlSummary_(text) {
 // 個別失敗的改用 pdlSummary_ 單獨再試（換 Gemini 其他型號，最後才用 OpenAI）
 function pdlSummaryMany_(texts) {
   const out = texts.map(() => '');
+  if (prop_('GEMINI_API_KEY') && pdlGemPaused_()) return out;   // Gemini 額度用完暫停中：先不寫，等重置
   if (texts.length > 1 && prop_('GEMINI_API_KEY')) {
     try {
       let n = 0, tk = 0;
       UrlFetchApp.fetchAll(texts.map(t => pdlGeminiReq_(t, GEMINI_MODELS_[0]))).forEach((r, i) => {
         const g = pdlGeminiParse_(r);
-        if (!g) return;
+        if (!g || g.quota) return;
         n++; tk += g.tokens;
         out[i] = pdlSummaryFmt_(g.text);
       });
@@ -479,9 +512,12 @@ function pdlSync_(budgetMs) {
     if (!budgetMs || Date.now() - sumStart > PDL_SUMMARY_MS_ || Date.now() > started + PDL_SUMMARY_DEADLINE_) break;
     const group = sumTodo.slice(i, i + PDL_SUM_PAR_);
     const res = pdlSummaryMany_(group.map(r => (r.full || r.text).slice(0, PDL_SUMMARY_IN_)));
-    group.forEach((r, k) => { r.summary = res[k]; });
-    summaries += group.length;
+    group.forEach((r, k) => { r.summary = res[k]; if (res[k]) summaries++; });
   }
+  // Gemini 額度用完暫停中、還有重點沒寫：記下來，這些不算待辦（5 分鐘觸發器可以先移除），重置後 pdlCheck_ 會再叫起來補寫
+  const sumWait = prop_('GEMINI_API_KEY') && pdlGemPaused_() ? rows.filter(r => r.ok && !r.summary).length : 0;
+  if (sumWait) setProp_(PDL_SUM_WAIT_, String(sumWait));
+  else if (budgetMs > 0 && prop_(PDL_SUM_WAIT_)) PropertiesService.getScriptProperties().deleteProperty(PDL_SUM_WAIT_);
   // 孤兒全文檔：PDF 不在資料夾（可能是小莫搬檔時暫時不在）→ 先記下第一次找不到的時間，連續一天都找不到才移到垃圾桶
   // 只有列出的 PDF 不是空的才做，避免清單異常時誤刪
   if (files.length) {
@@ -517,10 +553,10 @@ function pdlSync_(budgetMs) {
     sh.getRange(3, 12, values.length, 1).setValues(rows.map(r => [r.ok || r.failed ? r.f.md5 : '']));
   }
   pdlSelfTestOnce_(sh);   // 每次部署只跑一次（改 PDL_SELFTEST_TAG_ 才會再跑）；15 分鐘檢查也會跑到，所以不會卡在沒有待抽的時候
-  const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary) || r.needText || r.recheck).length;
+  const pending = rows.filter(r => (!r.ok && !r.failed) || (r.ok && !r.summary && !sumWait) || r.needText || r.recheck).length;
   if (budgetMs > 0) {   // 最近一次抽取的紀錄，寫在 K4（方便查為什麼沒抽）
     const waiting = rows.filter(r => !r.ok && !r.failed).length;
-    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；補查頁數 ' + checked + ' 份（補齊 ' + refilled + '）；總待辦 ' + pending + ' 份；共 ' + Math.round((Date.now() - started) / 1000) + ' 秒');
+    sh.getRange(4, 11).setValue('最近一次（' + now + '）：列出 ' + listSecs + ' 秒；抽取嘗試 ' + attempted + ' 份（成功 ' + extracted + '、失敗 ' + exFailed + '）；待抽 ' + waiting + ' 份；新寫重點 ' + summaries + ' 份；補查頁數 ' + checked + ' 份（補齊 ' + refilled + '）；總待辦 ' + pending + ' 份' + (sumWait ? '；Gemini 額度用完，' + sumWait + ' 份重點等重置後補寫' : '') + '；共 ' + Math.round((Date.now() - started) / 1000) + ' 秒');
   }
   return { ok: true, total: rows.length, pending: pending };
 }
@@ -545,7 +581,8 @@ function pdlCheck_() {
     if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === PDL_TICK)) return;   // 還在處理上一批，做完再看
     const changed = pdlChanged_();
     const last = Number(prop_('PDL_LAST_LIST') || 0);
-    if (!changed && Date.now() - last < PDL_FULL_EVERY_MS_) return;
+    const sumDue = !!prop_(PDL_SUM_WAIT_) && !pdlGemPaused_();   // Gemini 額度重置了、還有重點沒寫：叫起來補寫
+    if (!changed && !sumDue && Date.now() - last < PDL_FULL_EVERY_MS_) return;
     ScriptApp.newTrigger(PDL_TICK).timeBased().everyMinutes(5).create();
   } catch (e) { console.error('PDF 總整理失敗：' + e); }
 }
