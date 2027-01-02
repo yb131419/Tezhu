@@ -248,6 +248,7 @@ function ytUploadNow_body() {
     try { fbIgSourceOnce_(); } catch (e) { console.error('IG 來源檢查失敗：' + e); }
     try { fbStatusJx01Once_(); } catch (e) { console.error('FB 狀態紀錄失敗：' + e); }
     try { fbTrashCopyOnce_(); } catch (e) { console.error('fbcopy 清除失敗：' + e); }
+    try { ytEp63FixOnce_(); } catch (e) { console.error('EP63 公開時間修正失敗：' + e); ytNotify_('⚠️ EP63 公開時間修正失敗：' + String(e && e.message || e).slice(0, 160)); }
     try { fbRepostJx01Once_(); } catch (e) { console.error('FB 重排失敗：' + e); }
     try { fbDiagOnce_(); } catch (e) { console.error('FB 診斷失敗：' + e); }
     try { schedPart_('ytUploadNow', 'FB待確認', () => fbRecheckPending_()); } catch (e) { console.error('FB 待確認重查失敗：' + e); }
@@ -3027,4 +3028,38 @@ function ytFrameProbeOnce_() {
   st.todo = st.todo.slice(YT_PROBE_PER_RUN);
   st.done += batch.length;
   setProp_('YT_PROBE_V2', JSON.stringify(st));
+}
+
+// 2027-01-02 EP63（與神對話）：上傳時因試行時段誤排到 1/4 18:00。一次性改成今晚最快可公開的時間（至少 15 分鐘後），
+// 並同步改 IG／Threads／FB 佇列與置頂留言佇列的時間。只改這一支（檔案 ID 11w82HY83YkIz6gtRF0xZtlV3Xbqwx-cn），已經是今晚就不動。
+const EP63_FILE_ = '11w82HY83YkIz6gtRF0xZtlV3Xbqwx-cn';
+function ytEp63FixOnce_() {
+  const tag = 'ep63-publish-v1';
+  if (prop_('EP63_FIX') === tag) return;
+  setProp_('EP63_FIX', tag);
+  const vid = 'PD3nGgNttdI';   // EP63 的 YouTube 影片 ID（2027-01-02 上傳時記下）
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const g = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=' + vid, { muteHttpExceptions: true, headers: auth });
+  if (g.getResponseCode() !== 200) throw new Error('查詢 EP63 失敗：' + ytUpErr_(g));
+  const v = (JSON.parse(g.getContentText() || '{}').items || [])[0];
+  if (!v) throw new Error('YouTube 沒有這支影片：' + vid);
+  const cur = v.status.publishAt || '';
+  const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  const curDay = cur ? Utilities.formatDate(new Date(cur), 'Asia/Taipei', 'yyyy-MM-dd') : '';
+  if (curDay === today && Date.parse(cur) > Date.now()) { ytNotify_('✅ EP63 已排今天 ' + cur + '，不用改'); return; }
+  const target = Math.ceil((Date.now() + 20 * 60000) / 300000) * 300000;   // 至少 15 分鐘後，對齊 5 分鐘
+  const iso = Utilities.formatDate(new Date(target), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00");
+  const ur = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/videos?part=status', {
+    method: 'put', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true, headers: auth,
+    payload: JSON.stringify({ id: vid, status: { privacyStatus: 'private', publishAt: iso, selfDeclaredMadeForKids: !!v.status.selfDeclaredMadeForKids, containsSyntheticMedia: v.status.containsSyntheticMedia } }),
+  });
+  if (ur.getResponseCode() !== 200) throw new Error('改 EP63 時間失敗：' + ytUpErr_(ur));
+  // 佇列同步
+  let q = []; try { q = JSON.parse(prop_(YT_IG_QUEUE_KEY_) || '[]'); } catch (e) { q = []; }
+  let n1 = 0; q.forEach(x => { if (x.id === EP63_FILE_) { x.at = target; n1++; } });
+  setProp_(YT_IG_QUEUE_KEY_, JSON.stringify(q));
+  let pq = []; try { pq = JSON.parse(prop_(YT_PIN_QUEUE_KEY_) || '[]'); } catch (e) { pq = []; }
+  let n2 = 0; pq.forEach(x => { if (x.vid === vid) { x.at = target; n2++; } });
+  setProp_(YT_PIN_QUEUE_KEY_, JSON.stringify(pq));
+  ytNotify_('✅ EP63 公開時間改為 ' + iso + '（原 ' + (cur || '無') + '）；IG／Threads／FB 佇列 ' + n1 + ' 筆、置頂佇列 ' + n2 + ' 筆已同步。');
 }
