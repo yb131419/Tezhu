@@ -104,12 +104,13 @@ def main():
     full = False
     try:
         nver = count_versions(base, tok)
-        if nver >= 180: print(f'::warning::Apps Script 版本已有 {nver} 個（上限 200），請盡快到「專案歷程」清理舊版本。')
+        if nver >= 150: print(f'::warning::Apps Script 版本已有 {nver} 個（上限 200），請盡快到「專案歷程」清理舊版本。')
         full = nver >= 200
     except Exception as e:
         print('版本數檢查略過：', e)
     http('PUT', base + '/content', tok, {'files': files})                       # ① 更新程式檔
     if full:
+        notify_versions(base, tok, did)
         print('::warning::程式碼已更新、網頁端未更新：Apps Script 版本已滿 200 個，本次沒有建立新版本，網頁部署維持舊版。請到編輯器「專案歷程」刪除舊版本（保留最近 20 版），再重新執行部署。')
         return
     ver = http('POST', base + '/versions', tok, {'description': 'auto ' + os.environ.get('GITHUB_SHA', '')[:7]})   # ② 新版本
@@ -166,7 +167,7 @@ def count_versions(base, tok):
 
 
 def notify_versions(base, tok, did):
-    """版本數到 180 以上就通知小乖（LINE／Telegram）提醒清理；未設定 GAS_ALERT_KEY 或失敗都不影響部署。"""
+    """版本數到 150 以上就通知小乖（LINE／Telegram）：到 150 立即提醒，之後每多 20 個再提醒（GAS 端去重）；未設定 GAS_ALERT_KEY 或失敗都不影響部署。"""
     key = os.environ.get('GAS_ALERT_KEY', '').strip()
     try:
         n = count_versions(base, tok)
@@ -174,7 +175,7 @@ def notify_versions(base, tok, did):
         print('版本數檢查略過：', e)
         return
     print(f'目前 Apps Script 版本數：{n}')
-    if n < 180:
+    if n < 150:
         return
     if not key:
         print('版本已達 180 以上，但尚未設定 GAS_ALERT_KEY，略過通知。')

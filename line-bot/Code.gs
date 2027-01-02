@@ -879,10 +879,14 @@ function lineImage_(messageId) {
 }
 
 
-// 版本數提醒：推給彥彬的 LINE（OWNER_USER_ID）與 Telegram（TG_OWNER_CHAT_ID）
+// 版本數提醒：到 150 個就立即推給彥彬的 LINE（OWNER_USER_ID）與 Telegram（TG_OWNER_CHAT_ID），之後每多 20 個再提醒一次（150、170、190…）。
+// 2027-01-02 彥彬：快滿時要立即通知；不受夜間暫停影響。同一級只提醒一次（指令碼屬性 VERSION_ALERT_LEVEL）。
 function versionAlertPush_(n) {
-  const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
-  if (nightHold_(text)) return;
+  if (n < 150) return;
+  const level = 150 + Math.floor((n - 150) / 20) * 20;
+  if (Number(prop_('VERSION_ALERT_LEVEL') || 0) >= level) return;
+  setProp_('VERSION_ALERT_LEVEL', String(level));
+  const text = 'Apps Script 版本已有 ' + n + ' 個，上限是 200 個，快滿了，請清理舊版本。\n\n清理方法：\n1. 打開 Apps Script 編輯器，找到「專案歷程記錄」（版本列表）\n2. 勾選較舊、已不用的版本\n3. 按「刪除」\n（正在被部署使用的版本刪不掉，會自動略過）';
   const owner = prop_('OWNER_USER_ID');
   if (owner && prop_('LINE_CHANNEL_ACCESS_TOKEN')) push_(owner, text, 'nice');
   const tg = prop_('TG_OWNER_CHAT_ID');
