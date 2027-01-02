@@ -113,7 +113,7 @@ def prompt(p, x, k):
         cs = cast_in(x["act"])
         where, who, only = f"回憶畫面，場景與光線：{p['place'][x['place']]}", "。".join(CAST[c] for c in cs), f"主要人物只有{'、'.join(cs)}，各只出現一次"
     return (f"16:9 橫式，景別：中近景，運鏡：{PUSH if is_push(p, k) else STILL}，無字幕、無文字、無對白字幕、無水印，明亮寫實，紀錄片質感，{where}。"
-            f"{x['act']}。情緒：{x['beat'][1]}。{who}。{only}。{FACE if not x["look"][0][1].startswith("鏡頭，") else FRONT}。{voice}。{CLOSE}對白一律為中文發音，語速偏慢，聲音乾淨，沒有背景音樂。")
+            f"{x['act']}。情緒：{x['beat'][1]}。{who}。{only}。{FACE if not x["look"][0][1].startswith("鏡頭，") else FRONT}。{voice}。{CLOSE}對白一律為中文發音，語速偏慢，人物不換位、不互換、不多出人物，手指不黏連。聲音乾淨，沒有背景音樂。")
 
 def said(x): return "（片名）" if x["card"] else f"（{x['sound']}）" if not x["says"] else "　".join(f"{w}：{l}" for w, l in x["says"])
 
