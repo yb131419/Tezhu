@@ -557,6 +557,7 @@ function doPost(e) {
 
   // 網頁 AI 代理（ai-proxy/AiProxy.gs 一起貼進專案後才會啟用）
   if (body.action === 'openai' && typeof handleAiProxy_ === 'function') return handleAiProxy_(body);
+  if (body.action === 'imgUpload') return imgUploadHandle_(body);
 
   // GitHub Actions 自動部署後回報版本數：超過 100 個就推 LINE／Telegram 提醒清理（金鑰在指令碼屬性 VERSION_ALERT_KEY）
   if (body.action === 'gasVersionAlert') {
