@@ -315,7 +315,7 @@ function museStaleMentioned_(repFiles, tok, createdMs) {
   }
   return false;
 }
-const MUSE_STALE_ALERT_ON_ = false;   // 2027-01-01 彥彬／協調者：配對修好前先關掉逾期提醒
+const MUSE_STALE_ALERT_ON_ = true;    // 2027-01-02 配對修好、以追蹤表判斷後打開（完成、暫停、已有回報不提醒）
 function museStaleCheck_() {
   if (!MUSE_STALE_ALERT_ON_) return 'off';
   if (nightQuiet_()) return 'night';   // 深夜不提醒，早上 8 點後再判斷一次，還沒接才傳
@@ -326,9 +326,12 @@ function museStaleCheck_() {
   const now = Date.now(), NOT_DIR = "mimeType != 'application/vnd.google-apps.folder'";
   const listOf = k => { try { const a = JSON.parse(prop_(k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const sent = listOf('MUSE_STALE_SENT'), done = listOf('MUSE_STALE_DONE');
+  const track = museTrackStates_();   // 追蹤表的狀態：完成、暫停、已有回報的不提醒
   const wait = pdlKids_([tId], NOT_DIR + " and createdTime > '" + new Date(now - MUSE_STALE_MAX_AGE_H_ * 3600000).toISOString() + "'", 'id,name,createdTime').map(f => ({ id: f.id, name: f.name, at: Date.parse(f.createdTime) })).filter(f => {
     const n = f.name;
     if (/^【(完成|作廢|已過時)】/.test(n) || /^【長期】/.test(n) || !/^(【待執行】)?\d{8}/.test(n)) return false;
+    const tr = track[n.replace(/\.md$/i, '')];
+    if (tr && (tr.st === '完成' || tr.st === '暫停' || tr.rep)) return false;
     if (now - f.at < MUSE_STALE_MIN_ * 60000 || sent.indexOf(f.id) >= 0 || done.indexOf(f.id) >= 0) return false;
     return !(MUSE_STALE_SKIP_TOKENS_.indexOf(museStaleToken_(n)) >= 0 || /-XL-001/.test(n));   // 2026-12-22 例行搜集併入 9:30 每日回報，不逐次提醒
   });
@@ -374,24 +377,47 @@ function museSheet_(name, head) {
   if (!sh) { sh = book.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]); }
   return sh;
 }
+// 追蹤表各列的狀態與回報檔：{ 任務單名（不含 .md）: { st, rep } }，給未接單提醒判斷用
+function museTrackStates_() {
+  const out = {};
+  const sh = museSheet_(MUSE_TRACK_SHEET_, MUSE_TRACK_HEAD_);
+  const last = sh.getLastRow();
+  if (last < 2) return out;
+  sh.getRange(2, 1, last - 1, MUSE_TRACK_HEAD_.length).getValues().forEach(r => { if (r[0]) out[String(r[0]).replace(/\.md$/i, '')] = { st: r[9], rep: r[4] }; });
+  return out;
+}
 // 任務單與回報的配對：編號相同；或去掉【】、日期、_回報 後的核心文字相同或互相包含（至少 6 字）；或同系列同集（例如 解心結 EP01）
 function museCore_(name) {
   return String(name).replace(/\.md$/i, '').replace(/^【[^】]*】/, '').replace(/^\d{8}-/, '').replace(/(_|-)?(卡點)?(回報|驗收|收到)$/, '').replace(/[「」『』\s_\-]/g, '');
 }
-function museTrackMatch_(taskName, repName) {
+// 配對分數：0 不配；3 編號相同；2 去掉【】日期後名稱相同或同一批次；1 名稱互相包含或同系列同集。平台不同（兩邊都有寫平台、且沒有交集）也不配
+function museTrackScore_(taskName, repName) {
+  const plat = x => { const s = new Set(); String(x).replace(/小紅書/g, () => s.add('xhs')).replace(/tiktok/gi, () => s.add('tt')).replace(/\bIG\b|instagram/gi, () => s.add('ig')).replace(/\bFB\b|facebook/gi, () => s.add('fb')).replace(/threads/gi, () => s.add('th')).replace(/youtube|\bYT\b/gi, () => s.add('yt')); return s; };
+  const pt = plat(taskName), pr = plat(repName);
+  if (pt.size && pr.size && ![...pt].some(p => pr.has(p))) return 0;
   const tt = museStaleToken_(taskName), rt = museStaleToken_(repName);
-  if (tt && rt) return tt === rt;
+  if (tt && rt) return tt === rt ? 3 : 0;
   const code = x => (String(x).replace(/^(【[^】]*】)+/, '').match(/^(?:\d{8}-)?(\d{3})(?=[_\-　 ]|$)/) || [])[1] || '';
   const ct = code(taskName), cr = code(repName);
-  if (ct && cr) return ct === cr;   // 例：「20270102-050-…」與「050_回報」
+  if (ct && cr) return ct === cr ? 3 : 0;   // 例：「20270102-050-…」與「050_回報」
   const bt = x => (String(x).match(/批次\d+/) || [''])[0];
   const tc = museCore_(taskName), rc = museCore_(repName);
-  if (tc && rc && tc === rc) return true;
-  if (bt(tc) && bt(tc) === bt(rc) && tc.slice(0, 3) === rc.slice(0, 3)) return true;   // 例：「原連結整理-批次1」與「原連結_批次1_回報」
-  if (Math.min(tc.length, rc.length) >= 6 && (tc.indexOf(rc) >= 0 || rc.indexOf(tc) >= 0)) return true;
+  if (tc && rc && tc === rc) return 2;
+  if (bt(tc) && bt(tc) === bt(rc) && tc.slice(0, 3) === rc.slice(0, 3)) return 2;   // 例：「原連結整理-批次1」與「原連結_批次1_回報」
   const te = (tc.match(/EP\d+/i) || [''])[0].toUpperCase(), re = (rc.match(/EP\d+/i) || [''])[0].toUpperCase();
   const series = x => (x.match(/解心結|神對話|真誠同行|一念之間|外星人/) || [''])[0];
-  return !!te && te === re && !!series(tc) && series(tc) === series(rc);
+  if (!!te && te === re && !!series(tc) && series(tc) === series(rc)) return 1;
+  if (Math.min(tc.length, rc.length) >= 6 && (tc.indexOf(rc) >= 0 || rc.indexOf(tc) >= 0)) return 1;
+  return 0;
+}
+// 回報一對一配對：分數高的先配，同分取較新的回報；一份回報只配給一張任務單，一張任務單也只配一份回報
+function museTrackPairs_(tasks, reports) {
+  const cand = [];
+  tasks.forEach(t => reports.forEach(f => { const s = museTrackScore_(t.name, f.name); if (s) cand.push({ t: t.name, r: f, s: s }); }));
+  cand.sort((a, b) => (b.s - a.s) || (Date.parse(b.r.modifiedTime) - Date.parse(a.r.modifiedTime)));
+  const byTask = {}, usedRep = {};
+  cand.forEach(c => { if (byTask[c.t] || usedRep[c.r.id]) return; byTask[c.t] = c.r; usedRep[c.r.id] = true; });
+  return byTask;
 }
 // tasks：任務單（48 小時內）；reports：回報資料夾全部（id、name、modifiedTime）。人工欄（討論串、讀取時間、已轉達）由對話填，GAS 不覆蓋
 function museTrackSync_(reports, now) {
@@ -405,18 +431,23 @@ function museTrackSync_(reports, now) {
   const old = last > 1 ? sh.getRange(2, 1, last - 1, MUSE_TRACK_HEAD_.length).getValues() : [];
   const rows = {};
   old.forEach(r => { if (r[0]) rows[museStaleToken_(r[0]) || museStaleNorm_(r[0])] = r; });
+  // 人工確認的列：回報檔欄寫「（人工）…」就不參與配對，狀態固定完成（例如公開頁已由彥彬確認）
+  const isManual = r => String(r[4] || '').indexOf('（人工）') === 0;
+  const auto = tasks.filter(t => { const r = rows[museStaleToken_(t.name) || museStaleNorm_(t.name)]; return !(r && isManual(r)); });
+  const pairs = museTrackPairs_(auto, reports);
   tasks.forEach(t => {
     const key = museStaleToken_(t.name) || museStaleNorm_(t.name);
     const sentAt = Date.parse(t.createdTime);
     const r = rows[key] || ['', '', museFmtTw_(sentAt), museFmtTw_(sentAt + MUSE_TRACK_MIN_ * 60000), '', '', '', '', '', ''];
     r[0] = t.name.replace(/\.md$/i, '');
+    if (isManual(r)) { r[9] = '完成'; rows[key] = r; return; }
     if (['待複核', '暫停'].indexOf(r[9]) >= 0) { rows[key] = r; return; }   // 人工標的不覆蓋（完成仍要配對，回報欄才會寫入）
-    const rep = reports.filter(f => museTrackMatch_(t.name, f.name))
-      .sort((a, b) => Date.parse(b.modifiedTime) - Date.parse(a.modifiedTime))[0];
+    const rep = pairs[t.name];
     if (rep) {
       if (r[4] !== rep.name) { r[4] = rep.name; r[6] = museFmtTw_(now); }   // 新回報第一次掃到
       r[5] = museFmtTw_(Date.parse(rep.modifiedTime));
-    }
+    } else { r[4] = ''; r[5] = ''; r[6] = ''; }   // 沒有配到回報就清空，避免留著舊的配對
+
     if (/^【完成】/.test(t.name) || r[7] || r[9] === '完成') r[9] = '完成';   // 檔名已標完成、已填讀取時間，或人工標完成（完成是終點）
     else if (rep) r[9] = '新回報未讀';
     else if (now > museParseTw_(r[3])) r[9] = '逾期';
