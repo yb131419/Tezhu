@@ -7,6 +7,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SRC = os.path.join(ROOT, 'shen', 'jiexinjie')
 CAST = ('小禾', '安安', '阿誠', '彥彬', '佛祖', '小陳', '客人', '老闆')
 PROPS = ('便當', '縫紉機')
+NEG = '人物不換位、不互換、不多出人物，手指不黏連。'   # 2027-01-02 站位負面句，EP02 起才加
 HEAD = ('標題', '標籤', '封面大字', '置頂留言', '說明', '問句', '場景', '位置', '痛點', '五毒', '四階段', '疑問', '接回')
 SEG = ('sec', 'shot', 'place', 'who', 'line', 'eyes', 'act', 'next')
 GRID_INTRO = ('一張直式 9:16 的九宮格分鏡圖，三列三欄，共九格，每格都是直式 9:16，由左到右、由上到下是第一格到第九格，格與格之間是細白線。'
@@ -179,7 +180,7 @@ def render(d, sc):
     t = 0
     for i, s in enumerate(segs, 1):
         out += ['### %d｜%s–%s（%d 秒）｜%s｜9:16' % (i, clock(t), clock(t + s['sec']), s['sec'], s['shot']),
-                '\n'.join(sc['共同']), '場景：' + looks_[i - 1][1] + looks_[i - 1][3], scene_text(sc, s['place'], cast_of(s), s['play']),
+                '\n'.join(sc['共同'] + ([NEG] if d['n'] >= 2 else [])), '場景：' + looks_[i - 1][1] + looks_[i - 1][3], scene_text(sc, s['place'], cast_of(s), s['play']),
                 '%s，%s。%s' % (spot(s), s['shot'], s['play']), '%s說：「%s」' % (s['who'], s['line']), '']
         t += s['sec']
     # 2027-01-01 彥彬「解心結寫好、改好都要同步」：每集最下面「六、各平台貼文」，格式同與神對話，一鍵複製
