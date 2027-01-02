@@ -74,7 +74,7 @@ def apply(ep, segs, card=None, near=None):
         acts.append((a[0], a[1], c + (FADE if i == len(segs) - 1 else "")))
     assert sum(map(clen, lines)) <= limits(ep)[2], (ep, "台詞太多")
     near = set(sp.default_near(whos) if near is None else near) - flash
-    d, prompts = seconds(lines, ep), sp.build(acts, near)
+    d, prompts = seconds(lines, ep), sp.build(acts, near, ep)
     shots = [s.split("（")[0] for s, _c in sp.cams(whos, near)]
     for k in flash: prompts[k - 1], shots[k - 1] = sf.prompt(ep, k, whos[k - 1], lines[k - 1]), sf.shot(ep, k) + "（回憶）"
     for wide in (False,):   # 2027-01-01 與神對話取消 16:9

@@ -30,6 +30,8 @@ LAYOUT = ("兩人並排在同一條水平線上、離鏡頭一樣遠，彥彬與
           "佛祖是清晰實體，不透明、不漂浮、不放大。畫面中只有一位彥彬與一位佛祖，各只出現一次。")
 CLOSE = ("人物為真人質感，對白一律為中文發音，不使用其他語言，無字幕、無對白字幕、無任何畫面文字、無水印。"
          "聲音乾淨，沒有背景雜音，沒有背景音樂，只有人聲。")
+NEG = "人物不換位、不互換、不多出人物，手指不黏連。"   # 2027-01-02 站位負面句，EP64 起才加
+CLOSE_NEG = CLOSE.replace("聲音乾淨", NEG + "聲音乾淨")
 NEAR = "近景（呈現人物的手與神情，拉近與觀眾的距離）"
 MID = "中景（交代人物與空間的關係）"
 def _cam(name, move, speed, who, why):
@@ -73,17 +75,17 @@ def act_text(i, act):
     assert b.startswith(other), f"第 {i} 段另一人的反應要從{other}寫起：{b}"
     return f"{a}；{b}；{c}；本段只有{who}開口說話，{other}閉口聆聽、嘴唇不動"
 
-def shell(i, whos=None, near=None):
+def shell(i, whos=None, near=None, ep=0):
     """第 i 段提示詞在動作前、後的固定文字（audit_shen.py 用來確認每集的人物與場景一字不差）。"""
     whos = whos or CLASSIC
     shot, cam = cams(whos, default_near(whos) if near is None else near)[i - 1]
     frame = FRAME_NEAR if shot == NEAR else FRAME_MID
     return (f"9:16 直式，景別：{shot}，運鏡：{cam}，無字幕、無文字、無對白字幕、無水印，紀錄片隨手拍風格，膠片顆粒感，色彩克制偏自然，固定場景與光線：{SCENE}，",
-            f"。{YANBIN}。{FOZU}。{frame}{LAYOUT}{CLOSE}")
+            f"。{YANBIN}。{FOZU}。{frame}{LAYOUT}{CLOSE_NEG if ep >= 64 else CLOSE}")
 
-def build(acts, near=None):
+def build(acts, near=None, ep=0):
     whos = [speaker(a) for a in acts]
-    parts = [(shell(i, whos, near), act_text(i, a)) for i, a in enumerate(acts, 1)]
+    parts = [(shell(i, whos, near, ep), act_text(i, a)) for i, a in enumerate(acts, 1)]
     return [h + t + e for (h, e), t in parts]
 
 if __name__ == "__main__":
