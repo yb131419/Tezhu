@@ -83,6 +83,15 @@ def scene_text(sc, place, names, text):
     return '\n'.join(l for l in sc[place] if keep(l))
 
 
+def craft(i, n, who, ep):
+    """2027-01-02 影片製作五條（彥彬選「確認修改」）：EP02 起，表情強度、剪輯點、配音記號寫進提示詞，台詞不動。"""
+    if ep < 2: return ''
+    if i == n: expr, cut = '落點（情緒在這一句收住）', '末尾留白一秒後淡出'
+    elif who == '彥彬' or i == 1: expr, cut = '起伏（語氣有變化）', '直切'
+    else: expr, cut = '平（靜靜聽，不動聲色）', '直切'
+    return '；表情強度：%s；剪輯點：%s；配音記號：語速平穩，句中停頓約0.3秒，句末停頓約0.5秒' % (expr, cut)
+
+
 def clock(t):
     return '%d:%02d' % divmod(t, 60)
 
@@ -181,7 +190,7 @@ def render(d, sc):
     for i, s in enumerate(segs, 1):
         out += ['### %d｜%s–%s（%d 秒）｜%s｜9:16' % (i, clock(t), clock(t + s['sec']), s['sec'], s['shot']),
                 '\n'.join(sc['共同'] + ([NEG] if d['n'] >= 2 else [])), '場景：' + looks_[i - 1][1] + looks_[i - 1][3], scene_text(sc, s['place'], cast_of(s), s['play']),
-                '%s，%s。%s' % (spot(s), s['shot'], s['play']), '%s說：「%s」' % (s['who'], s['line']), '']
+                '%s，%s。%s%s' % (spot(s), s['shot'], s['play'], craft(i, len(segs), s['who'], d['n'])), '%s說：「%s」' % (s['who'], s['line']), '']
         t += s['sec']
     # 2027-01-01 彥彬「解心結寫好、改好都要同步」：每集最下面「六、各平台貼文」，格式同與神對話，一鍵複製
     cp = copy_of(d['n'])
