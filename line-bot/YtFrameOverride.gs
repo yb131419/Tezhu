@@ -4,8 +4,36 @@
 // 20:30–21:30（台北）不換，避開上傳。舊的封面檔（雲端與 YouTube）都不動。
 // 要加集數：在 YT_FRAME_OVERRIDE_ 加「系列:EPnn」→ 雲端檔案 ID；已完成的不會重做。
 const YT_FRAME_OVERRIDE_ = {
-  'shen:EP54': '1woYKIRtavEU6RfhRiv40XVL7tMf6Evb_',   // shen-EP54-oar3.jpg（沒有字）
-  'shen:EP55': '11xg5MieZqgF5k6DMfwJUEgqR0LFwTDlj',   // shen-EP55-oar3.jpg（沒有字）
+  // 第一批（EP54、EP55）已確認換上
+  'shen:EP54': '1woYKIRtavEU6RfhRiv40XVL7tMf6Evb_',   // shen-EP54-oar3.jpg
+  'shen:EP55': '11xg5MieZqgF5k6DMfwJUEgqR0LFwTDlj',   // shen-EP55-oar3.jpg
+  // 第二批（2027-01-02 逐張看過，沒有字）。shen EP24 三張都有字，不在這批，要另外找畫面。
+  'shen:EP02': '1Hqg9srniNDZVzon0g8Q7_Q0Hoz-f2d8n',   // oar1（沒有字，已看過）
+  'shen:EP08': '19j93-lQhKzreNuClI-nSAcrlYG9esAmh',   // oar3（沒有字，已看過）
+  'shen:EP14': '1aZnMyDEc1leY0TA1IH17zP-pnZOKmtH4',   // oar2（沒有字，已看過）
+  'shen:EP15': '1EXZ97haUFAjm8nClx_3iAej9leaf5bIt',   // oar2（沒有字，已看過）
+  'shen:EP22': '1NVgSZVc6497GQKV4_eS2_mX-WwB4j9hk',   // oar3（沒有字，已看過）
+  'shen:EP25': '1XVbVpIaYr-zhJ6BMFdv1YQN1Jc0UNLj4',   // oar3（沒有字，已看過）
+  'shen:EP28': '119tBnOZGoibrz0L8ciAln1uxPbVj98mN',   // oar2（沒有字，已看過）
+  'shen:EP30': '1_i0rItRgrmyNPnYJ-DpcP7YLz9Bre-se',   // oar1（沒有字，已看過）
+  'shen:EP32': '1oZNvlBG3GsOoOB7OTrB5u1eFJmjJNK4d',   // oar2（沒有字，已看過）
+  'shen:EP33': '1J2NqiU8hXp_db5lesxy-wJvPlyaP1Nbd',   // oar1（沒有字，已看過）
+  'shen:EP36': '10yUsB9WaH2cwbFGiDBpJ-_QlZ11DUP8y',   // oar3（沒有字，已看過）
+  'shen:EP38': '1n9zri7_4jCTEACudR7AF54d00s1GwL3I',   // oar1（沒有字，已看過）
+  'shen:EP40': '13kEeSuJhcFj2bpCHhGOa9tn5JQcATBr3',   // oar1（沒有字，已看過）
+  'shen:EP41': '1IDYpmJLK_tBd3q49K6Bd7YHtHfhSFg8K',   // oar2（沒有字，已看過）
+  'shen:EP44': '1bRQSk2HpzjGfKjMpeIGG8zl3tbvrPWhP',   // oar1（沒有字，已看過）
+  'shen:EP46': '1pbxrQMeph9ClG14oja1IwbIEOdK6al8p',   // oar1（沒有字，已看過）
+  'shen:EP50': '17-iuTaRJYkRLR9rxnwLHdtIKzNTUlprQ',   // oar2（沒有字，已看過）
+  'shen:EP51': '1JJm__Vy5YStwS-Npu4vkiEkWvIXXuNvi',   // oar2（沒有字，已看過）
+  'shen:EP52': '1POgxslcMMkFeeJC94o4PmvDSGNKvjgwW',   // oar2（沒有字，已看過）
+  'shen:EP53': '1aAtm3c7uJXxw02pM-dBJibyM1BZ0ZfD3',   // oar3（沒有字，已看過）
+  'shen:EP59': '1dL2xmSUBeYNxogsrJXIJE5rmt29XxaOQ',   // oar3（沒有字，已看過）
+  'shen:EP60': '17HL7ME0VQVpRnz6ou3lzWCUmxCwccgty',   // oar2（沒有字，已看過）
+  'zhenchen:EP03': '1KLEQwKUNS10xRchnJSkO8sbr2_AloyE3',   // oar3（沒有字，已看過）
+  'zhenchen:EP05': '1p2s4ANw_7gcxiLS7eXpOxCveQjEt_TRd',   // oar3（沒有字，已看過）
+  'zhenchen:EP06': '1T-VJ5KGvWjqA7b5nbQC8YBk6A3tkwX8l',   // oar3（沒有字，已看過）
+  'zhenchen:EP08': '12KYuP0MzyJPq0LNGMgnolO92tGQ7qbDK',   // oar3（沒有字，已看過）
 };
 const YT_FRAME_BATCH_ = 2;
 const YT_FRAME_MAX_TRIES_ = 3;
@@ -120,8 +148,9 @@ function ytFrameEvidence_(st) {
 }
 
 function ytFrameRun_() {
+  if (Object.keys(YT_FRAME_OVERRIDE_).every(k => { const x = ytFrameState_()[k]; return x && x.status === 'done' && x.logged; })) return '';   // 全部完成並有紀錄：直接停，不再空跑
   const hm = Number(Utilities.formatDate(new Date(), 'Asia/Taipei', 'HHmm'));
-  if (hm >= 2030 && hm <= 2130) return '';   // 20:30–21:30 不換，避開上傳
+  if ((hm >= 1130 && hm < 1300) || (hm >= 2030 && hm < 2200)) return '';   // 11:30–13:00、20:30–22:00 不換，避開上傳
   const st = ytFrameState_();
   ytFrameEvidence_(st);
   const keys = Object.keys(YT_FRAME_OVERRIDE_);
