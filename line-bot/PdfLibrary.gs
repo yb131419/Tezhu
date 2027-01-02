@@ -563,6 +563,8 @@ function pdlSync_(budgetMs) {
 
 // 5 分鐘觸發器：一直抽到沒有待抽為止，然後自己移除
 function pdlTick_body() {
+  // 2027-01-02：每日排程執行時間上限（約 90 分鐘）會擋住影片上傳觸發器；PDF 整理今天已超過 20 分鐘就先停，明天再接著做
+  try { const st = JSON.parse(prop_('SCHED_STATS') || '{}'); if (st.day === usageToday_() && ((st.t || {}).pdlTick || 0) > 1200) return '今天 PDF 整理已超過 20 分鐘，先停，讓影片上傳用完排程額度。'; } catch (e) { console.error('PDF 用量檢查失敗：' + e); }
   const r = pdlSync_(PDL_BUDGET_MS_);   // 抽取與重點都在這裡做
   try { pdlLinksStep_(); } catch (e) { console.error('原連結抽取略過：' + e); }   // 2027-01-01 原連結抽取（PdfLinks.gs）：只讀全文、失敗不影響其他流程
   const triggers = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === PDL_TICK);

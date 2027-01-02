@@ -62,7 +62,7 @@ const voice = Array(100).fill(frame([0xff, 0xf3, 0x64, 0xc4], 144));   // 24kHz 
 assert.strictEqual(mp3Ms_(mp3(voice)), 2400);
 assert.strictEqual(mp3Ms_(mp3([frame([0xff, 0xf3, 0x84, 0xc4], 192)].concat(voice))), 2424);   // 檔頭那格位元率不同也不影響
 assert.strictEqual(mp3Ms_(Array(80000).fill(0)), 10000);
-/* 5. 公開時段：12/28～1/10 與神對話 18:00，前後都是 21:00；真誠同行一律 12:00 */
+/* 5. 公開時段：與神對話一律 21:00（2027-01-02 試行已結束）；真誠同行一律 12:00 */
 const trial = yt.match(/^const YT_HOUR_TRIAL_ = .*$/m)[0];
 const fmtTw = (d, tz, f) => { const s = new Date(d.getTime() + 8 * 3600000).toISOString(); return f === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 16) + ':00+08:00'; };
 const slotAt = (now, hour, slots, ref) => {
@@ -73,12 +73,12 @@ const slotAt = (now, hour, slots, ref) => {
 };
 const on = (day, hour) => ({ day: day, hour: hour });
 assert.strictEqual(slotAt('2026-12-27T10:00:00', 21), '2026-12-27T21:00:00+08:00');
-assert.strictEqual(slotAt('2026-12-27T10:00:00', 21, [on('2026-12-27', 21)]), '2026-12-28T18:00:00+08:00');
-assert.strictEqual(slotAt('2026-12-28T18:40:00', 21, [], '2026-12-28T18:25:00'), '2026-12-28T18:55:00+08:00', '18:30 前放進雲端算當天');
-assert.strictEqual(slotAt('2026-12-28T18:40:00', 21, [], '2026-12-28T18:35:00'), '2026-12-29T18:00:00+08:00', '18:30 後排隔天');
-assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 21)]), '2026-12-29T18:00:00+08:00', '當天已排 21:00 不能再排一支');
-assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 12)]), '2026-12-28T18:00:00+08:00', '真誠同行不佔晚上時段');
-assert.strictEqual(slotAt('2027-01-10T19:00:00', 21), '2027-01-11T21:00:00+08:00', '1/11 回到 21:00');
+assert.strictEqual(slotAt('2026-12-27T10:00:00', 21, [on('2026-12-27', 21)]), '2026-12-28T21:00:00+08:00');
+assert.strictEqual(slotAt('2026-12-28T20:40:00', 21, [], '2026-12-28T20:25:00'), '2026-12-28T21:00:00+08:00', '21:30 前放進雲端算當天');
+assert.strictEqual(slotAt('2026-12-28T21:40:00', 21, [], '2026-12-28T21:35:00'), '2026-12-29T21:00:00+08:00', '21:30 後排隔天');
+assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 21)]), '2026-12-29T21:00:00+08:00', '當天已排 21:00 不能再排一支');
+assert.strictEqual(slotAt('2026-12-28T10:00:00', 21, [on('2026-12-28', 12)]), '2026-12-28T21:00:00+08:00', '真誠同行不佔晚上時段');
+assert.strictEqual(slotAt('2027-01-10T19:00:00', 21), '2027-01-10T21:00:00+08:00', '1/10 也是 21:00（試行已結束）');
 assert.strictEqual(slotAt('2026-12-28T10:00:00', 12), '2026-12-28T12:00:00+08:00');
 /* 7. 解心結檔名：資料夾裡的 Ep01.mov 認成 JX01，不會變成與神對話的 EP01 */
 {
@@ -115,9 +115,9 @@ assert.strictEqual(slotAt('2026-12-28T10:00:00', 12), '2026-12-28T12:00:00+08:00
   };
   const pick = (now, hour, cat, waiting) => { wait.v = !!waiting; return mk(now)(hour, null, undefined, cat); };
   // 1/2 是解心結的日子，1/3 是與神對話的日子
-  assert.strictEqual(pick('2027-01-02T10:00:00', 21, '神對話', false), '2027-01-03T18:00:00+08:00', '解心結那天 20:00 前不改給與神對話');
+  assert.strictEqual(pick('2027-01-02T10:00:00', 21, '神對話', false), '2027-01-03T21:00:00+08:00', '解心結那天 20:00 前不改給與神對話');
   assert.strictEqual(pick('2027-01-02T20:30:00', 21, '神對話', false), '2027-01-02T21:00:00+08:00', '20:00 後沒有解心結影片，與神對話補上，排 21:00');
-  assert.strictEqual(pick('2027-01-02T20:30:00', 21, '神對話', true), '2027-01-03T18:00:00+08:00', '20:00 後解心結有影片，就留給解心結');
+  assert.strictEqual(pick('2027-01-02T20:30:00', 21, '神對話', true), '2027-01-03T21:00:00+08:00', '20:00 後解心結有影片，就留給解心結');
   assert.strictEqual(pick('2027-01-02T10:00:00', 21, '解心結', false), '2027-01-02T21:00:00+08:00', '解心結 21:00，試行期間不變成 18:00');
   assert.strictEqual(pick('2027-01-03T10:00:00', 21, '解心結', false), '2027-01-04T21:00:00+08:00', '解心結不排與神對話的日子');
 }
